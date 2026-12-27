@@ -7,6 +7,7 @@ use kangentic_ui_diff_editor::view::blocks::{between_brackets, between_quotes, b
 use kangentic_ui_diff_editor::view::copied::{System, copy};
 use kangentic_ui_diff_editor::view::cursor::{Cursor, Move, Page, Press, Selection, Shown};
 use kangentic_ui_diff_editor::view::cursors::{Cursors, Held, Stretch};
+use kangentic_ui_diff_editor::view::keys::{Command, Follows};
 use kangentic_ui_diff_editor::view::line::SpaceSigns;
 use kangentic_ui_diff_editor::view::pane::{Font, Pane, PaneOptions};
 use kangentic_ui_diff_editor::view::text::Text;
@@ -49,6 +50,15 @@ fn selection([anchor_line, anchor, line, column]: [usize; 4]) -> Selection {
     }
 }
 
+/// What a command scrolls to, as the recording calls it.
+fn followed(command: Command, has_several: bool) -> Value {
+    match command.follows(has_several) {
+        Follows::Nothing => Value::Null,
+        Follows::Main => json!("main"),
+        Follows::All => json!("all"),
+    }
+}
+
 fn name_of(shown: Shown) -> Value {
     match shown {
         Shown::No => Value::Null,
@@ -88,12 +98,9 @@ fn moves_several_cursors_as_monaco_does() {
             let mut shown = Value::Null;
             match step {
                 Step::Key { key, selects } => {
-                    // Words of several cursors are not scrolled to.
-                    let stays = key.starts_with("word") && cursors.has_several();
-                    cursors = cursors.moved(page, move_of(&key), selects);
-                    if !stays {
-                        shown = json!("all");
-                    }
+                    let to = move_of(&key);
+                    shown = followed(Command::Move { to, selects }, cursors.has_several());
+                    cursors = cursors.moved(page, to, selects);
                 }
                 Step::Select { select } => {
                     cursors = cursors.selected(page, select.into_iter().map(selection));
@@ -142,6 +149,15 @@ fn moves_several_cursors_as_monaco_does() {
                     shown = name_of(how);
                 }
                 Step::Other { r#do: name } => {
+                    let command = match name.as_str() {
+                        "all" => Command::SelectAll,
+                        "nextLine" => Command::SelectNextLine,
+                        "letGo" => Command::LetGo,
+                        "one" => Command::OneCursor,
+                        "lineEnds" => Command::ToLineEnds,
+                        _ => Command::GoToBracket,
+                    };
+                    shown = followed(command, cursors.has_several());
                     cursors = match name.as_str() {
                         "all" => Cursors::one(Cursor::all(page)),
                         "nextLine" => cursors.with_next_lines(page),
@@ -156,11 +172,6 @@ fn moves_several_cursors_as_monaco_does() {
                             });
                             cursors.selected(page, places.collect::<Vec<_>>())
                         }
-                    };
-                    shown = match name.as_str() {
-                        "nextLine" | "letGo" | "one" => json!("all"),
-                        "bracket" => json!("main"),
-                        _ => Value::Null,
                     };
                 }
             }

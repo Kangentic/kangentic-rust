@@ -278,23 +278,19 @@ impl DesignServeDeps for AppDeps {
         self.app.end_shell_pane(session_id)
     }
 
-    fn is_listening<'a>(&'a self, project_id: &'a str, port: u16) -> BoxFuture<'a, bool> {
+    fn is_listening<'a>(&'a self, project_id: &'a str, port: u16) -> Answer<'a, bool> {
         Box::pin(async move {
             let (app, project) = (Arc::clone(&self.app), project_id.to_owned());
-            // The original's watch of the server ends when the projects cannot be read. Here the next poll asks again.
-            let Ok(host_id) = blocking(move || app.host_of_project(&project)).await else {
-                return false;
-            };
-            if let Some(host_id) = host_id {
+            if let Some(host_id) = blocking(move || app.host_of_project(&project)).await? {
                 let Some(access) = self.app.host_access_for(&host_id) else {
-                    return false;
+                    return Ok(false);
                 };
                 let listening = access.listening_ports().await;
                 if !listening.is_ok_and(|ports| ports.contains(&port)) {
-                    return false;
+                    return Ok(false);
                 }
             }
-            self.accepts_connection(port).await
+            Ok(self.accepts_connection(port).await)
         })
     }
 

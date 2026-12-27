@@ -78,6 +78,8 @@ struct FakeDeps {
     lane: Mutex<&'static str>,
     cannot_read_config: AtomicBool,
     listening: AtomicBool,
+    /// Why nobody can be asked whether it listens.
+    unlistenable: Option<String>,
     clock: AtomicI64,
     /// How far each sleep moves the clock. 0 makes a sleep wait for [`Self::tick`].
     slept_ms: i64,
@@ -113,6 +115,7 @@ impl Default for FakeDeps {
             lane: Mutex::new(LANE),
             cannot_read_config: AtomicBool::new(false),
             listening: AtomicBool::new(false),
+            unlistenable: None,
             clock: AtomicI64::new(START_MS),
             slept_ms: 0,
             sleeping: AtomicUsize::new(0),
@@ -252,11 +255,14 @@ impl DesignServeDeps for FakeDeps {
         })
     }
 
-    fn is_listening<'a>(&'a self, _project_id: &'a str, port: u16) -> BoxFuture<'a, bool> {
+    fn is_listening<'a>(&'a self, _project_id: &'a str, port: u16) -> Answer<'a, bool> {
         assert_eq!(Some(port), self.port);
         Box::pin(async {
             self.listen_gate.pass().await;
-            self.listening.load(Ordering::SeqCst)
+            match &self.unlistenable {
+                Some(message) => Err(Arc::new(PlainError::new(message.as_str())) as Cause),
+                None => Ok(self.listening.load(Ordering::SeqCst)),
+            }
         })
     }
 
@@ -392,6 +398,7 @@ async fn run_script(script: &Value) -> Value {
         port: script.get("port").is_none().then_some(7123),
         build: Mutex::new(plain("unreadable").map_or(Ok(build), |error| Err(Arc::new(error) as Cause))),
         listening: AtomicBool::new(serves_page),
+        unlistenable: script["unlistenable"].as_str().map(str::to_owned),
         slept_ms: 60_000,
         ..FakeDeps::default()
     });

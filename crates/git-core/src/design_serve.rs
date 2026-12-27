@@ -129,7 +129,7 @@ pub trait DesignServeDeps: Send + Sync {
     /// From here on the session's output comes to [`DesignServes::note_serve_output`].
     fn subscribe_output(&self, session_id: &str) -> ReleaseOutput;
     fn end_session<'a>(&'a self, session_id: &'a str) -> Answer<'a, ()>;
-    fn is_listening<'a>(&'a self, project_id: &'a str, port: u16) -> BoxFuture<'a, bool>;
+    fn is_listening<'a>(&'a self, project_id: &'a str, port: u16) -> Answer<'a, bool>;
     /// Closes the Design agent's page, if it shows this server.
     fn close_browser(&self, task_id: &str, served_url: &str);
     fn now_ms(&self) -> i64;
@@ -564,8 +564,8 @@ impl DesignServes {
             self.end_serve_session(deps, &session_id).await;
             return Ok(());
         }
-        self.wait_for_listen(deps, &target, port, &session_id).await;
-        Ok(())
+        // Kept: when it cannot be asked, the original only reports it, and the build stays as one that starts.
+        self.wait_for_listen(deps, &target, port, &session_id).await
     }
 
     fn keep_output_subscription(&self, task_id: &str, session_id: &str, release_output: ReleaseOutput) {
@@ -624,7 +624,7 @@ impl DesignServes {
         target: &ServeTarget,
         port: u16,
         session_id: &str,
-    ) {
+    ) -> Result<(), Cause> {
         let timeout_ms = i64::try_from(SERVE_LISTEN_TIMEOUT.as_millis()).unwrap_or(i64::MAX);
         let deadline = deps.now_ms().saturating_add(timeout_ms);
         let is_starting = |record: &&mut ServeRecord| record.build.state == ServeState::Starting;
@@ -635,12 +635,12 @@ impl DesignServes {
             .filter(is_starting)
             .is_some()
         {
-            if deps.is_listening(&target.project_id, port).await {
+            if deps.is_listening(&target.project_id, port).await? {
                 let mut state = self.state();
                 if let Some(record) = state.record_of(task_id, session_id).filter(is_starting) {
                     record.build.state = ServeState::Ready;
                 }
-                return;
+                return Ok(());
             }
             if deps.now_ms() >= deadline {
                 let minutes = SERVE_LISTEN_TIMEOUT.as_secs() / 60;
@@ -649,10 +649,11 @@ impl DesignServes {
                 if let Some(open_session) = self.fail(task_id, session_id, &reason) {
                     self.end_serve_session(deps, &open_session).await;
                 }
-                return;
+                return Ok(());
             }
             deps.sleep(SERVE_LISTEN_POLL).await;
         }
+        Ok(())
     }
 
     async fn end_serve_session(&self, deps: &dyn DesignServeDeps, session_id: &str) {

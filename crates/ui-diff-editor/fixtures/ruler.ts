@@ -8,6 +8,8 @@ import { OverviewRuler } from '../../../node_modules/monaco-editor/esm/vs/editor
 // @ts-expect-error the same
 import { OverviewRulerZone, OverviewZoneManager } from '../../../node_modules/monaco-editor/esm/vs/editor/common/viewModel/overviewZoneManager.js';
 // @ts-expect-error the same
+import { Selection } from '../../../node_modules/monaco-editor/esm/vs/editor/common/core/selection.js';
+// @ts-expect-error the same
 import { LinesLayout } from '../../../node_modules/monaco-editor/esm/vs/editor/common/viewLayout/linesLayout.js';
 
 const ROW_HEIGHT = 18;
@@ -43,17 +45,19 @@ function changes(rowCount: number, zones: Zone[], content: number, height: numbe
   return canvas.marks;
 }
 
-function decorations(rowCount: number, zones: Zone[], content: number, height: number, ratio: number, rows: [number, number][], cursor: number) {
+function decorations(rowCount: number, zones: Zone[], content: number, height: number, ratio: number, rows: [number, number][], cursors: number[]) {
   const layout = layoutOf(rowCount, zones);
   const canvas = notingCanvas();
   const full = [0, 1, 1, 1, 1, 1, 1, 1];
   const data = rows.flatMap(([first, last]) => [7, first, last]);
-  DecorationsOverviewRuler.prototype._render.call({
-    _settings: { overviewRulerLanes: 2, backgroundColor: null, canvasWidth: 14, canvasHeight: (height * ratio) | 0, lineHeight: ROW_HEIGHT, pixelRatio: ratio, x: full, w: full, hideCursor: false, renderBorder: false },
+  const ruler = Object.assign(Object.create(DecorationsOverviewRuler.prototype), {
+    _settings: { cursorColorSingle: 'white', cursorColorPrimary: 'white', cursorColorSecondary: 'white', overviewRulerLanes: 2, backgroundColor: null, canvasWidth: 14, canvasHeight: (height * ratio) | 0, lineHeight: ROW_HEIGHT, pixelRatio: ratio, x: full, w: full, hideCursor: false, renderBorder: false },
     _context: { theme: null, viewLayout: { getScrollHeight: () => content, getVerticalOffsetForLineNumber: (row: number) => layout.getVerticalOffsetForLineNumber(row) }, viewModel: { getAllOverviewRulerDecorations: () => (rows.length > 0 ? [{ color: 'red', zIndex: 0, data }] : []) } },
-    _actualShouldRender: 2, _cursorPositions: [{ position: { lineNumber: cursor }, color: 'white' }],
     _domNode: { domNode: canvas.domNode, setDisplay() {} },
   });
+  ruler.onCursorStateChanged({ selections: cursors.map((line) => new Selection(line, 1, line, 1)) });
+  ruler._actualShouldRender = 2;
+  ruler._render();
   return canvas.marks;
 }
 
@@ -77,6 +81,6 @@ export default {
   'ruler-decorations': { call: decorations, inputs: some(60, () => {
     const { rowCount, zones, content, height, ratio } = view();
     const rows = some(next(12), (): [number, number] => { const first = 1 + next(rowCount); return [first, Math.min(first + next(3), rowCount)]; });
-    return [rowCount, zones, content, height, ratio, rows.sort((one, other) => one[0] - other[0] || one[1] - other[1]), 1 + next(rowCount)] as const;
+    return [rowCount, zones, content, height, ratio, rows.sort((one, other) => one[0] - other[0] || one[1] - other[1]), some(1 + next(3) * next(5), () => 1 + next(rowCount))] as const;
   }) },
 };

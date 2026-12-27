@@ -63,6 +63,8 @@ struct Memory {
     count_width: i64,
     /// The first character of a text is number 0 where one is asked for by its position.
     counts_from_zero: bool,
+    /// Whether the Tab key goes to the next part of the page, as was last told.
+    tab_moves_focus: bool,
 }
 
 impl Default for Memory {
@@ -73,6 +75,7 @@ impl Default for Memory {
             history: History::default(),
             count_width: COUNT_WIDTH,
             counts_from_zero: false,
+            tab_moves_focus: false,
         }
     }
 }
@@ -90,6 +93,13 @@ impl FindMemory {
 
     pub(super) fn count_from_zero(&self, counts_from_zero: bool) {
         self.0.borrow_mut().counts_from_zero = counts_from_zero;
+    }
+
+    /// Has the Tab key go to the next part of the page, or no longer. Says which it is now.
+    pub(super) fn switch_tab(&self) -> bool {
+        let mut memory = self.0.borrow_mut();
+        memory.tab_moves_focus = !memory.tab_moves_focus;
+        memory.tab_moves_focus
     }
 
     /// Notes that a file in this language is opened.
@@ -253,8 +263,8 @@ impl State {
             }
         }
         let view = &mut self.sides[at(side)];
-        view.pane.select_several(found.selections);
-        self.finding[at(side)].find.keep_session(&view.pane);
+        let find = &mut self.finding[at(side)].find;
+        find.select_found(&mut view.pane, found.selections);
         if let Some(shown) = found.shown {
             self.follow_cursors()?;
             self.show_range(side, shown);
@@ -810,9 +820,10 @@ impl State {
                 state.see_field_focus(side)
             })?;
         }
-        self.listen_for_tip(side, &field, true, |field| {
+        let hints = self.listen_for_tip(side, &field, true, |field| {
             field.get_attribute("placeholder").unwrap_or_default()
         })?;
+        self.keep_listeners(hints);
         for root in &roots {
             self.listen(
                 root,
@@ -872,9 +883,11 @@ impl State {
     }
 
     fn listen_for_label(&mut self, side: Side, target: &HtmlElement) -> Result<(), Error> {
-        self.listen_for_tip(side, target, false, |target| {
+        let hints = self.listen_for_tip(side, target, false, |target| {
             target.get_attribute("aria-label").unwrap_or_default()
-        })
+        })?;
+        self.keep_listeners(hints);
+        Ok(())
     }
 
     fn see_field_focus(&mut self, side: Side) -> Result<(), Error> {

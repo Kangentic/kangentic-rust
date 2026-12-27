@@ -194,6 +194,15 @@ impl DiffEditor {
         place
     }
 
+    /// How far down a line is from the top of all of its text: `getTopForLineNumber`. It draws nothing.
+    #[must_use]
+    pub fn line_top(&self, side: Side, line: usize) -> i64 {
+        self.with(|state| {
+            let pane = state.pane(side);
+            top_of(pane, pane.text().valid(Position::new(line, 1)))
+        })
+    }
+
     /// What is at a place of the window: `getTargetAtClientPoint`.
     #[must_use]
     pub fn spot_at(&self, side: Side, across: f64, down: f64) -> Spot {

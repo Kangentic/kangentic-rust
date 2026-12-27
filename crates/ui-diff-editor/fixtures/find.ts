@@ -234,6 +234,12 @@ const past: Step[] = [
 /** The same in a selection, before its start and behind its end. */
 const pastInScope: Step[] = [['select', 2, 1, 20990, 3], ['scope'], ['type', 'a'], ['next'], ['move', 20995, 1], ['next'], ['move', 1, 1], ['previous'], ['move', 20990, 1], ['next'], ['next'], ['move', 2, 1], ['previous']];
 
+/** The same in two selections. */
+const pastInScopes: Step[] = [
+  ['find'], ['type', 'a'], ['selects', [[2, 1, 12000, 3], [12100, 1, 20990, 2]]], ['scope'], ['next'], ['next'], ['previous'], ['previous'], ['previous'],
+  ['move', 12050, 1], ['next'], ['move', 12050, 1], ['previous'], ['move', 15000, 1], ['next'], ['move', 15000, 1], ['previous'], ['move', 20995, 1], ['next'], ['move', 1, 1], ['previous'],
+];
+
 const withSeveral = Array.from({ length: 120 }, (_, index) => {
   const next = counter(index + 7300);
   const text = TEXTS[index % 3];
@@ -274,7 +280,7 @@ const counts: Parameters<typeof count>[] = [
 
 export default {
   'told-counts': { call: count, inputs: counts },
-  'finds-of-several': { call: findIn, inputs: withSeveral },
+  'finds-of-several': { call: findIn, inputs: [...withSeveral, [Array.from({ length: 21000 }, (_, index) => (index % 3 === 0 ? 'ab a' : 'a')).join('\n'), 400, pastInScopes, true] as const] },
   'finds': {
     call: findIn,
     inputs: [...random, [CODE, 400, swaps] as const, [manyLines(3000), 400, many] as const, [manyLines(1400), 900, many.slice(0, 9)] as const, [Array.from({ length: 21000 }, (_, index) => (index % 3 === 0 ? 'ab a' : 'a')).join('\n'), 400, past] as const, [Array.from({ length: 21000 }, (_, index) => (index % 3 === 0 ? 'ab a' : 'a')).join('\n'), 400, [['find'], ...pastInScope]] as const],

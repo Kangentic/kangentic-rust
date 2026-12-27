@@ -35,9 +35,18 @@ extern "C" {
     fn new() -> Result<EditContext, JsValue>;
 }
 
+/// The element of a box, which is taken out of the page with it.
+struct Floating(Node);
+
+impl Drop for Floating {
+    fn drop(&mut self) {
+        self.0.element.remove();
+    }
+}
+
 /// A box that is there.
 struct Shown {
-    node: Node,
+    node: Floating,
     place: Position,
     bounds: Bounds,
     /// Read from the page once.
@@ -48,15 +57,9 @@ struct Shown {
 
 /// A box that is going.
 struct Fading {
-    node: Node,
+    _node: Floating,
     _timer: Timer,
     _listener: Listener,
-}
-
-impl Drop for Fading {
-    fn drop(&mut self) {
-        self.node.element.remove();
-    }
 }
 
 #[derive(Default)]
@@ -228,7 +231,7 @@ impl State {
             })
         });
         self.telling[at(side)].shown = Some(Shown {
-            node,
+            node: Floating(node),
             place,
             bounds: Bounds::new(place.line),
             size: None,
@@ -246,7 +249,7 @@ impl State {
         let Some(shown) = telling.shown.take() else {
             return Ok(());
         };
-        shown.node.element.class_list().add_1("fadeOut")?;
+        shown.node.0.element.class_list().add_1("fadeOut")?;
         let ends = || {
             let itself = Weak::clone(&self.itself);
             move || {
@@ -258,13 +261,13 @@ impl State {
         };
         let (timed, faded) = (ends(), ends());
         let listener = Listener::new(
-            &shown.node.element,
+            &shown.node.0.element,
             "animationend",
             Order::Usual,
             move |_: &PageEvent| faded(),
         )?;
         self.telling[at(side)].fading = Some(Fading {
-            node: shown.node,
+            _node: shown.node,
             _timer: Timer::after(FADED, timed)?,
             _listener: listener,
         });
@@ -286,6 +289,7 @@ impl State {
                 let active: Option<Element> = document()?.active_element();
                 let holds_focus = shown
                     .node
+                    .0
                     .element
                     .contains(active.as_ref().map(JsCast::unchecked_ref));
                 if shown.is_under_mouse || holds_focus {
@@ -319,19 +323,20 @@ impl State {
         let Some(shown) = &mut self.telling[at(side)].shown else {
             return Ok(());
         };
+        let node = &mut shown.node.0;
         let size = *shown.size.get_or_insert_with(|| {
-            let rect = shown.node.element.get_bounding_client_rect();
+            let rect = node.element.get_bounding_client_rect();
             (rect.width().round(), rect.height().round())
         });
         let Some(placed) = self.sides[at(side)].place_box(shown.place, size, false)? else {
-            shown.node.style("visibility", "hidden");
+            node.style("visibility", "hidden");
             return Ok(());
         };
-        shown.node.pixels("left", placed.left);
-        shown.node.pixels("top", placed.top);
-        shown.node.style("visibility", "inherit");
+        node.pixels("left", placed.left);
+        node.pixels("top", placed.top);
+        node.style("visibility", "inherit");
         let below = if placed.is_below { " below" } else { "" };
-        shown.node.class(&format!("{CLASS} fadeIn{below}"));
+        node.class(&format!("{CLASS} fadeIn{below}"));
         Ok(())
     }
 }

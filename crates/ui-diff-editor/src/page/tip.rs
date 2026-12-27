@@ -58,16 +58,17 @@ pub(super) fn on_pixels(place: f64, end: Option<f64>) -> Result<f64, Error> {
 }
 
 impl State {
-    /// Listens for the mouse on an element, and shows its hint. One `at_mouse` has no arrow.
+    /// Listens for the mouse on an element for as long as the listeners are kept, and shows its hint. One `at_mouse` has
+    /// no arrow.
     pub(super) fn listen_for_tip(
-        &mut self,
+        &self,
         side: Side,
         target: &Element,
         at_mouse: bool,
         text: impl Fn(&Element) -> String + 'static,
-    ) -> Result<(), Error> {
+    ) -> Result<[Listener; 2], Error> {
         let own = target.clone();
-        self.listen(
+        let over = self.listener(
             target,
             "mouseover",
             Order::Usual,
@@ -77,7 +78,7 @@ impl State {
             },
         )?;
         let own = target.clone();
-        self.listen(
+        let left = self.listener(
             target,
             "mouseleave",
             Order::Usual,
@@ -93,7 +94,8 @@ impl State {
                 }
                 Ok(())
             },
-        )
+        )?;
+        Ok([over, left])
     }
 
     fn show_tip(

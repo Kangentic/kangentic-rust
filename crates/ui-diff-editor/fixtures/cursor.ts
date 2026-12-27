@@ -148,15 +148,17 @@ async function readWords(text: string, language: string, lines: number[]) {
   return { words, marked };
 }
 
-/** The two brackets in a box at each place, and whether the ruler has them too. */
-async function frameBrackets(text: string, language: string, selections: [number, number, number, number][]) {
+type Numbers = [number, number, number, number];
+
+/** The two brackets in a box for each group of cursors, and whether the ruler has them too. */
+async function frameForSeveral(text: string, language: string, groups: Numbers[][]) {
   const model = modelOf(text, language);
   await open(language);
   const tree = bracketTreeOf(model);
   Object.assign(model.bracketPairs, { bracketPairsTree: { value: { object: tree } }, updateBracketPairsTree() {} });
-  return selections.map((numbers) => {
+  return groups.map((selections) => {
     let framed: [number[], boolean][] = [];
-    const editor = { hasModel: () => true, hasWidgetFocus: () => true, getModel: () => model, getSelections: () => [new Selection(...numbers)] };
+    const editor = { hasModel: () => true, hasWidgetFocus: () => true, getModel: () => model, getSelections: () => selections.map((numbers) => new Selection(...numbers)) };
     BracketMatchingController.prototype._updateBrackets.call({
       _editor: editor, _matchBrackets: 'always', _lastBracketsData: [], _lastVersionId: 0, _recomputeBrackets: BracketMatchingController.prototype._recomputeBrackets,
       _decorations: { set(decorations: { range: PlainRange; options: { overviewRuler: unknown } }[]) { framed = decorations.map(({ range, options }) => [numbersOf(range), Boolean(options.overviewRuler)]); } },
@@ -164,6 +166,8 @@ async function frameBrackets(text: string, language: string, selections: [number
     return framed;
   });
 }
+
+const frameBrackets = (text: string, language: string, selections: Numbers[]) => frameForSeveral(text, language, selections.map((numbers) => [numbers]));
 
 /** How many rows or characters a held mouse scrolls in a second. All lengths are in pixels. */
 function dragSpeed(isUpright: boolean, unit: number, view: number, outsideDistance: number) {
@@ -247,12 +251,16 @@ const selected: [number, number, number, number][] = [
 const same = [[false, false], [true, false], [false, true], [true, true]].map(([matchCase, wholeWord]) => [REPEATED, matchCase, wholeWord, selected] as const);
 const everyPlace = (text: string) => text.split('\n').flatMap((line, index) => Array.from({ length: line.length + 1 }, (_, offset) => [index + 1, offset + 1, index + 1, offset + 1] as [number, number, number, number]));
 const NESTED = 'f({ a: [1, (2)] })(x)\n  } "(" {\n[(\n)';
+const NESTED_PLACES = everyPlace(NESTED);
+/** Cursors in any order beside texts that are selected, and as many as get a box and one more. */
+const groups: Numbers[][] = [[...NESTED_PLACES].reverse(), [[2, 4, 2, 4], [1, 1, 1, 3], [1, 9, 1, 9], [3, 2, 3, 1], [1, 5, 1, 5]], ...[100, 101].map((count) => Array.from({ length: count }, (_, index) => everyPlace(CODE)[index]))];
 const speeds = [true, false].flatMap((isUpright) => [[18, 540], [18, 60], [14, 900]].flatMap(([unit, view]) => [0, 10, 1.5 * unit, 1.5 * unit + 1, 3 * unit, 3 * unit + 1, 400].map((distance) => [isUpright, unit, view, distance] as const)));
 const REPEATS = Array.from({ length: 700 }, () => 'ab ab').join('\n');
 
 export default {
   'words': { call: readWords, inputs: words },
   'framed-brackets': { call: frameBrackets, inputs: [CODE, NESTED].map((text) => [text, 'typescript', [...everyPlace(text), [1, 1, 1, 4], [1, 3, 1, 2]]] as [string, string, [number, number, number, number][]]) },
+  'framed-for-several': { call: frameForSeveral, inputs: [[NESTED, 'typescript', groups.slice(0, 2)], [CODE, 'typescript', groups.slice(2)]] as [string, string, Numbers[][]][] },
   'drag-speeds': { call: dragSpeed, inputs: speeds },
   'same-texts': { call: markSame, inputs: [...same, [REPEATS, false, false, [[1, 1, 1, 3], [600, 4, 600, 6]]] as const, [`${'x'.repeat(201)} ${'x'.repeat(201)}`, false, false, [[1, 1, 1, 201], [1, 1, 1, 202]]] as const] },
   'moved-cursor': { call: moveCursor, inputs: [...moved, ...pressed] },

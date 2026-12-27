@@ -119,6 +119,41 @@ pub enum Command {
     Nothing,
 }
 
+/// Which cursors a text is scrolled to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Follows {
+    /// None, so it stays where it is.
+    Nothing,
+    Main,
+    All,
+}
+
+impl Command {
+    /// What the text is scrolled to after a command that moves its cursors.
+    #[must_use]
+    pub fn follows(self, has_several: bool) -> Follows {
+        match self {
+            // Words and their parts are only scrolled to while there is one cursor.
+            Self::Move {
+                to:
+                    Move::WordLeft
+                    | Move::WordStartLeft
+                    | Move::WordRight
+                    | Move::WordPartLeft
+                    | Move::WordPartRight,
+                ..
+            } if has_several => Follows::Nothing,
+            Self::Move { .. }
+            | Self::MovePage { .. }
+            | Self::SelectNextLine
+            | Self::LetGo
+            | Self::OneCursor => Follows::All,
+            Self::GoToBracket => Follows::Main,
+            _ => Follows::Nothing,
+        }
+    }
+}
+
 /// What a key does in the box over a text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum QuickKey {

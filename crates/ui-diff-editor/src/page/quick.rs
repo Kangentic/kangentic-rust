@@ -129,7 +129,7 @@ impl QuickView {
         }
         let is_empty = quick.value().is_empty();
         self.field.class_list().toggle_with_force("empty", is_empty)?;
-        let row = quick.focused();
+        let row = quick.named();
         self.tell_row(row)?;
         let id = row.map(|row| format!("list_id_{row}"));
         set(&self.list, "aria-activedescendant", id.as_deref())?;
@@ -137,7 +137,7 @@ impl QuickView {
             element.set_attribute("aria-label", quick.label())?;
         }
         let list = self.list.class_list();
-        list.toggle_with_force("element-focused", row.is_some())?;
+        list.toggle_with_force("element-focused", quick.focused().is_some())?;
         let style = self.list.style();
         style.set_property("max-height", &format!("{}px", frame.list_height))?;
         self.draw_rows(quick, platform)?;
@@ -209,6 +209,16 @@ impl State {
         }
         self.wants_frame = true;
         self.draw_quick(side)
+    }
+
+    /// Hears that the cursor of a text is elsewhere. The place to go back to is that one from then on.
+    pub(super) fn quick_sees_cursor(&mut self, side: Side) -> Result<(), Error> {
+        let quick = &mut self.quick[at(side)].quick;
+        quick.see_cursor();
+        for task in quick.take_tasks() {
+            self.do_for_quick(side, task)?;
+        }
+        Ok(())
     }
 
     fn do_for_quick(&mut self, side: Side, task: Task) -> Result<(), Error> {
@@ -473,14 +483,17 @@ impl State {
         let Some(view) = &self.quick[at(side)].view else {
             return Ok(());
         };
-        if view.has_focus()? {
-            // It is in the box again, or it still is there because the whole window lost it.
-            if document()?.has_focus()? {
-                return Ok(());
-            }
+        // It still is in the box when the whole window lost it. Then no text has it, as the original sees it.
+        let (is_here, in_box) = (document()?.has_focus()?, view.has_focus()?);
+        if is_here && in_box {
+            return Ok(());
+        }
+        let outer = &self.sides[at(side)].outer.element;
+        let in_text = is_here && outer.contains(active_element()?.as_deref());
+        if in_box {
             self.return_focus(side)?;
         }
-        self.quick[at(side)].quick.close(Closing::ByFocus);
+        self.quick[at(side)].quick.close(Closing::ByFocus { in_text });
         self.follow_quick(side)
     }
 

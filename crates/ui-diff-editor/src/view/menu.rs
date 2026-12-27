@@ -26,6 +26,12 @@ const NEAR_PIXEL: f64 = 1.05 / 64.0;
 const USUAL_COLOR: &str = "var(--vscode-menu-foreground)";
 const FOCUSED_COLOR: &str = "var(--vscode-list-hoverForeground)";
 
+/// What the menu opens at when the mouse pressed a sign that ends there: its top, left, width and height.
+#[must_use]
+pub fn anchor_below(sign: f64, mouse: f64) -> [f64; 4] {
+    [sign + as_float(BELOW_SIGN), mouse, 1.0, 2.0]
+}
+
 /// What a key did.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pressed {
@@ -294,7 +300,7 @@ pub fn sign_style(is_shown: bool, top: Option<usize>) -> String {
 }
 
 /// How far below the sign its menu opens.
-pub const BELOW_SIGN: usize = ROW_HEIGHT / 3;
+const BELOW_SIGN: usize = ROW_HEIGHT / 3;
 
 /// Where the sign beside deleted lines goes, and which of the lines it is for, for a pointer this far down their zone.
 /// `rows` says how many rows each line has.

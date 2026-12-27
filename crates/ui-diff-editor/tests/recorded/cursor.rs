@@ -1,15 +1,15 @@
 //! The cursor, by keys and by the mouse, and what a copy takes, against recordings of monaco's own.
 
+use crate::find::FONT;
 use kangentic_port_fixtures::load;
 use kangentic_ui_diff_editor::ranges::{LineRange, Position, Range};
 use kangentic_ui_diff_editor::tokens::{Known, LanguageId, Theme};
-use kangentic_ui_diff_editor::view::blocks::{
-    around, between_brackets, between_quotes, bracket_to_go_to, touching,
-};
+use kangentic_ui_diff_editor::view::blocks::{between_brackets, between_quotes, bracket_to_go_to};
 use kangentic_ui_diff_editor::view::coloring::Coloring;
 use kangentic_ui_diff_editor::view::copied::{System, copy};
 use kangentic_ui_diff_editor::view::cursor::{Cursor, Move, Page, Press, Selection, Shown};
 use kangentic_ui_diff_editor::view::occurrences::{Matching, same_texts, same_words, word_at};
+use kangentic_ui_diff_editor::view::pane::{Pane, PaneOptions};
 use kangentic_ui_diff_editor::view::press::speed_outside;
 use kangentic_ui_diff_editor::view::rows::Rows;
 use kangentic_ui_diff_editor::view::text::Text;
@@ -208,30 +208,37 @@ fn finds_the_word_at_a_place_and_its_like_as_monaco_does() {
     }
 }
 
+/// The brackets a text frames for some cursors, as the recording has them.
+fn framed(pane: &mut Pane, selections: Vec<[usize; 4]>) -> Vec<Value> {
+    let selection = |[anchor_line, anchor, line, column]: [usize; 4]| Selection {
+        anchor: Position::new(anchor_line, anchor),
+        cursor: Position::new(line, column),
+    };
+    pane.select_several(selections.into_iter().map(selection));
+    let framed = pane.matching_brackets().into_iter();
+    framed
+        .flat_map(|(pair, is_in_ruler)| pair.map(|bracket| json!([ends(bracket), is_in_ruler])))
+        .collect()
+}
+
+fn pane(text: &str, language: &str) -> Pane {
+    let text = Text::new(text);
+    let coloring = colored(&text, language, Theme::Dark);
+    Pane::new(text, coloring, FONT, PaneOptions::default())
+}
+
 #[test]
 fn frames_the_brackets_around_the_cursor_as_monaco_does() {
     for case in load(FOLDER, "framed-brackets") {
-        let text = Text::new(&case.argument::<String>(0));
-        let coloring = colored(&text, &case.argument::<String>(1), Theme::Dark);
-        let brackets = coloring.brackets().unwrap();
+        let mut pane = pane(&case.argument::<String>(0), &case.argument::<String>(1));
         let selections: Vec<[usize; 4]> = case.argument(2);
-        let framed = selections.into_iter().map(|[anchor_line, anchor, line, column]| {
-            let place = Position::new(line, column);
-            // As `Pane::matching_brackets` has it.
-            let pair = (place == Position::new(anchor_line, anchor)).then(|| {
-                let touched = touching(brackets, place);
-                touched
-                    .or_else(|| around(brackets, place))
-                    .map(|pair| (pair, touched.is_some()))
-            });
-            pair.flatten()
-                .map_or_else(Vec::new, |((open, close), is_in_ruler)| {
-                    vec![
-                        json!([ends(open), is_in_ruler]),
-                        json!([ends(close), is_in_ruler]),
-                    ]
-                })
-        });
+        let framed = selections.into_iter().map(|own| framed(&mut pane, vec![own]));
+        case.assert_returns(&framed.collect::<Vec<_>>());
+    }
+    for case in load(FOLDER, "framed-for-several") {
+        let mut pane = pane(&case.argument::<String>(0), &case.argument::<String>(1));
+        let groups: Vec<Vec<[usize; 4]>> = case.argument(2);
+        let framed = groups.into_iter().map(|own| framed(&mut pane, own));
         case.assert_returns(&framed.collect::<Vec<_>>());
     }
 }

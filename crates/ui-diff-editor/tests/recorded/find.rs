@@ -126,8 +126,7 @@ fn select_several(find: &mut Find, pane: &mut Pane, name: &str, is_in_text: bool
         "addNext" => find.add_next(pane, is_in_text),
         _ => find.select_same(pane, is_in_text),
     };
-    pane.select_several(found.selections);
-    find.keep_session(pane);
+    find.select_found(pane, found.selections);
     let also = Also {
         shows_flags: found.shows_flags,
         told: pane.cursors().added_since(&before),
@@ -206,7 +205,7 @@ fn coloring() -> Coloring {
     Coloring::new(Known::default(), LanguageId::new("typescript"), Theme::Dark)
 }
 
-const FONT: Font = Font {
+pub const FONT: Font = Font {
     half: 7.0,
     full: 14.0,
     space: 7.0,

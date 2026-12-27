@@ -2,7 +2,7 @@
 
 use kangentic_port_fixtures::{Case, load};
 use kangentic_ui_diff_editor::view::scroll::{
-    Axis, Bar, Reveal, STICKY_LINES, Wheel, reveal_across, reveal_down,
+    Axis, Bar, Reveal, STICKY_LINES, Wheel, fits_across, fits_down, reveal_across, reveal_down,
 };
 use serde_json::json;
 
@@ -74,6 +74,32 @@ fn turns_the_wheel_as_far_as_monaco_does() {
             alt: case.argument(3),
         };
         case.assert_returns(&wheel.distances(false));
+    }
+}
+
+#[test]
+fn scrolls_to_several_cursors_as_monaco_does() {
+    for case in load(FOLDER, "revealed-rows-of-several") {
+        let area = axis(case.argument(1), 1_000_000, case.argument(0));
+        let pieces: Vec<(i64, i64)> = case.argument(2);
+        let top = pieces.iter().map(|(first, _)| first - 1).min().unwrap() * ROW_HEIGHT;
+        let bottom = pieces.iter().map(|(_, last)| *last).max().unwrap() * ROW_HEIGHT;
+        let free = Some(if case.argument(3) { STICKY_LINES } else { 0 });
+        let place = if fits_down(area, ROW_HEIGHT, top, bottom, free) {
+            reveal_down(area, ROW_HEIGHT, top, bottom, Reveal::Near, free)
+        } else {
+            -1.0
+        };
+        case.assert_returns(&place);
+    }
+    for case in load(FOLDER, "revealed-pieces-of-several") {
+        let area = axis(case.argument(1), 1_000_000, case.argument(0));
+        let room = case.argument(2);
+        let pieces: Vec<(f64, f64)> = case.argument(3);
+        let left = pieces.iter().map(|(from, _)| *from).fold(f64::INFINITY, f64::min);
+        let right = pieces.iter().map(|(_, to)| *to).fold(0.0, f64::max);
+        let is_shown = fits_across(area, room, left, right);
+        case.assert_returns(&is_shown.then(|| reveal_across(area, 14, room, left, right, false)));
     }
 }
 

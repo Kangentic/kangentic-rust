@@ -11,6 +11,10 @@ pub type Piece = Range<usize>;
 const LONGEST: usize = 60;
 /// How long a pattern of small or of large letters alone can be.
 const LONGEST_PATTERN: usize = 30;
+/// How many large letters any other pattern can have.
+const MOST_LARGE: usize = 5;
+/// The signs in the order the browser has them in, all of them before the digits and the letters.
+const SIGNS: &str = " _-,;:!?.'\"()[]{}@*/\\&#%`^+<=>|~$";
 
 fn lower(unit: u16) -> u16 {
     let letter = char::from_u32(u32::from(unit));
@@ -40,11 +44,12 @@ fn is_letter_or_digit(unit: u16) -> bool {
 /// The parts of a label that fit what is typed: `matchesFuzzy`. A `*` stands for any text.
 #[must_use]
 pub fn matches(typed: &str, label: &str) -> Option<Vec<Piece>> {
+    let can_be_first_letters = can_be_first_letters(typed);
     let typed: Vec<u16> = typed.encode_utf16().map(lower).collect();
     let own: Vec<u16> = label.encode_utf16().collect();
     find_in_order(&typed, &own)
         .map(|found| vec![found])
-        .or_else(|| matches_first_letters(&typed, &own))
+        .or_else(|| matches_first_letters(&typed, &own).filter(|_| can_be_first_letters))
 }
 
 /// From the first place of the first part to the last place of the last one, as the greedy pattern of the original does.
@@ -80,13 +85,15 @@ fn part_of(units: &[u16], is_one: impl Fn(u16) -> bool) -> f64 {
     count(units.iter().filter(|unit| is_one(**unit)).count()) / count(units.len())
 }
 
-/// `isCamelCasePattern`
-fn can_be_first_letters(typed: &[u16]) -> bool {
-    let count = |is_one: fn(u16) -> bool| typed.iter().filter(|unit| is_one(**unit)).count();
-    let has_blank = typed.iter().any(|unit| matches!(unit, 32 | 9 | 10 | 13));
-    // What is typed has only small letters by now, and the original counts it before that. Of a list that is all the
-    // same, unless more than five large letters come with small ones.
-    has_blank || count(is_upper) > 0 || typed.len() <= LONGEST_PATTERN
+/// `isCamelCasePattern`, for what is typed as it is.
+fn can_be_first_letters(typed: &str) -> bool {
+    let count = |is_one: fn(u16) -> bool| typed.encode_utf16().filter(|unit| is_one(*unit)).count();
+    let (large, small) = (count(is_upper), count(is_lower));
+    if (large == 0 || small == 0) && !typed.contains([' ', '\t', '\n', '\r']) {
+        typed.encode_utf16().count() <= LONGEST_PATTERN
+    } else {
+        large <= MOST_LARGE
+    }
 }
 
 /// The first letters of the words of a label, with some that follow each: `matchesCamelCase`.
@@ -95,9 +102,6 @@ fn matches_first_letters(typed: &[u16], label: &[u16]) -> Option<Vec<Piece>> {
     let start = label.iter().position(|unit| !is_space(unit))?;
     let end = label.iter().rposition(|unit| !is_space(unit))? + 1;
     let label = &label[start..end.min(start + LONGEST)];
-    if !can_be_first_letters(typed) {
-        return None;
-    }
     let (upper, small) = (part_of(label, is_upper), part_of(label, is_lower));
     let has_words = small > 0.2
         && upper < 0.8
@@ -173,10 +177,17 @@ impl FirstLetters<'_> {
     }
 }
 
+/// Where the characters of a label stand in the order of the browser.
+fn places_of(label: &str) -> Vec<(usize, char)> {
+    let signs = label.replace('\u{2026}', "...");
+    let place = |letter: char| SIGNS.find(letter).unwrap_or(SIGNS.len());
+    signs.chars().map(|letter| (place(letter), letter)).collect()
+}
+
 /// Which of two labels comes first: `compareAnything`. `typed` is in small letters.
 ///
-/// The original asks the browser which name is first in the language of the reader. For the English labels here the order
-/// of the letters is the same.
+/// The original asks the browser which name is first in the language of the reader. For the English labels here that is
+/// the order of the letters, with all signs before them.
 #[must_use]
 pub fn compare(one: &str, other: &str, typed: &str) -> Ordering {
     let (one, other) = (one.to_lowercase(), other.to_lowercase());
@@ -191,5 +202,5 @@ pub fn compare(one: &str, other: &str, typed: &str) -> Ordering {
         .cmp(&starts)
         .then(by_length)
         .then_with(|| other.ends_with(typed).cmp(&one.ends_with(typed)))
-        .then_with(|| one.cmp(&other))
+        .then_with(|| places_of(&one).cmp(&places_of(&other)))
 }

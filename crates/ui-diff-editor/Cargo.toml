@@ -45,6 +45,7 @@ features = [
   "FontFaceSet",
   "HtmlCanvasElement",
   "HtmlCollection",
+  "HtmlDocument",
   "HtmlElement",
   "HtmlHeadElement",
   "HtmlInputElement",

@@ -119,7 +119,11 @@ pub enum Step {
 pub enum Closing {
     ByKey,
     /// The focus went elsewhere.
-    ByFocus,
+    ByFocus {
+        /// To the text or to something over it. Else the text does not go back, because the original asks for that of
+        /// the text that has the focus.
+        in_text: bool,
+    },
 }
 
 /// The box of one text. It stays when it is closed, and is used again.
@@ -250,7 +254,7 @@ impl QuickBox {
             })
             .collect();
         self.filter();
-        self.end(old);
+        self.end(old, true);
     }
 
     fn show(&mut self, typed: &str, keeps_typed: bool, text: &Text) {
@@ -277,7 +281,7 @@ impl QuickBox {
             self.selection = Some((if keeps_typed { end } else { prefix.len() }, end));
         }
         self.update(text);
-        self.end(old);
+        self.end(old, true);
     }
 
     fn begin(&mut self, topic: Topic, value: String) {
@@ -291,6 +295,13 @@ impl QuickBox {
         }
     }
 
+    /// Hears that the cursor of the text is elsewhere, which is then where the text goes back to.
+    pub fn see_cursor(&mut self) {
+        if self.is_open && self.topic.leads() {
+            self.keep();
+        }
+    }
+
     fn keep(&mut self) {
         self.kept += 1;
         self.tasks.push(Task::Keep(self.kept));
@@ -298,11 +309,11 @@ impl QuickBox {
 
     /// Ends what the box asked for before. The text goes back only after the new one shows its place, which the reader
     /// then does not see. Kept.
-    fn end(&mut self, old: Option<Self>) {
+    fn end(&mut self, old: Option<Self>, goes_back: bool) {
         let Some(old) = old else {
             return;
         };
-        if old.topic.leads() && !old.has_chosen {
+        if goes_back && old.topic.leads() && !old.has_chosen {
             self.tasks.push(Task::GoBack(old.kept));
         }
         self.unmark(old.topic);
@@ -330,28 +341,23 @@ impl QuickBox {
         }
         if Topic::of(typed) != self.topic {
             let selection = self.selection;
-            self.see_other_topic(typed, text);
+            self.show(typed, true, text);
             // The cursor in the field stays.
             self.selection = selection;
             return;
         }
         typed.clone_into(&mut self.value);
         if self.topic == Topic::Help {
-            // The list takes its first sign for the one that asks for help, which this editor does not have. Kept.
-            let rest = typed
-                .chars()
-                .next()
-                .map_or("", |first| &typed[first.len_utf8()..]);
+            // The list takes its first sign for the one that asks for help, which this editor does not have. Of a sign
+            // of two units it takes the first one, and what is left then asks for nothing. Kept.
+            let first = typed.chars().next().filter(|first| first.len_utf16() == 1);
+            let rest = first.map_or("", |first| &typed[first.len_utf8()..]);
             let other = Topic::of(rest);
             if other != Topic::Help {
                 return self.show(other.prefix(), true, text);
             }
         }
         self.update(text);
-    }
-
-    fn see_other_topic(&mut self, typed: &str, text: &Text) {
-        self.show(typed, true, text);
     }
 
     // The list
@@ -584,7 +590,7 @@ impl QuickBox {
                 self.tasks
                     .push(Task::Tell(format!("Line {line}, column {column}: {own}")));
                 if !stays {
-                    self.shut();
+                    self.shut(true);
                 }
             }
             Topic::Help => self.show(opens, true, text),
@@ -601,12 +607,12 @@ impl QuickBox {
         if closing == Closing::ByKey {
             self.tasks.push(Task::ReturnFocus);
         }
-        self.shut();
+        self.shut(closing != Closing::ByFocus { in_text: false });
     }
 
-    fn shut(&mut self) {
+    fn shut(&mut self, goes_back: bool) {
         self.is_open = false;
-        self.end(Some(self.clone()));
+        self.end(Some(self.clone()), goes_back);
     }
 
     /// Goes away with its text, which needs nothing any more.
@@ -658,19 +664,19 @@ impl QuickBox {
         let mac = if system == System::Mac { " mac" } else { "" };
         let label = self.label();
         let empty = if self.value.is_empty() { " empty" } else { "" };
-        let (of_field, of_list, focused) = if self.focused.is_some() {
+        let focused = if self.focused.is_some() {
+            " element-focused"
+        } else {
+            ""
+        };
+        let (of_field, of_list, popup) = if self.named().is_some() {
             (
                 "aria-activedescendant=\"list_id_0\" aria-autocomplete=\"list\" ",
                 "aria-activedescendant=\"list_id_0\" ",
-                " element-focused",
+                "aria-haspopup=\"listbox\" ",
             )
         } else {
             ("", "", "")
-        };
-        let popup = if self.focused.is_some() {
-            "aria-haspopup=\"listbox\" "
-        } else {
-            ""
         };
         format!(
             "{title}<div class=\"quick-input-header\"><div class=\"quick-input-and-message\">\
@@ -715,6 +721,12 @@ impl QuickBox {
     #[must_use]
     pub fn focused(&self) -> Option<usize> {
         self.focused
+    }
+
+    /// The focused row, for a screen reader. A list too low for any row names none.
+    #[must_use]
+    pub fn named(&self) -> Option<usize> {
+        self.focused.filter(|_| self.room > 0)
     }
 
     /// The buttons in the field.

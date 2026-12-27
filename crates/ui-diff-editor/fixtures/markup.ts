@@ -141,7 +141,7 @@ export class PlainElement {
   get clientHeight() { return this.box.height; }
   get offsetLeft() { return this.box.left; }
   get offsetTop() { return this.box.top; }
-  get offsetParent() { return null; }
+  get offsetParent() { return this.ownerDocument.body.contains(this) ? this.parentElement : null; }
   getRootNode() { return this.ownerDocument; }
   /** What is shut off from the page stands in it like the rest. */
   attachShadow() { return this.appendChild(this.ownerDocument.createElement('shadow')); }

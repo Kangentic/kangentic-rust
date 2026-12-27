@@ -21,6 +21,7 @@ use crate::tokens::Theme;
 use crate::view::align::Filling;
 pub(super) use crate::view::align::Maker;
 use crate::view::cursor::Shown;
+use crate::view::cursors::Cursors;
 use crate::view::layout::{PlacedZone, VisibleRows, Zone};
 use crate::view::line::Places;
 use crate::view::overlays::RulerColor;
@@ -194,6 +195,9 @@ pub(super) struct SideView {
     font: FontStyle,
     /// How far it could be scrolled when it was last drawn: across and down.
     scrolls: Option<[(i64, i64); 2]>,
+    /// The cursors as they were last drawn, and how many of the others were there before that.
+    drawn_cursors: Cursors,
+    old_others: usize,
 }
 
 /// What a drawing leaves to be done.
@@ -406,6 +410,8 @@ impl SideView {
             is_focused: false,
             font: font.clone(),
             scrolls: None,
+            drawn_cursors: Cursors::default(),
+            old_others: 0,
         };
         view.set_theme(theme);
         Ok(view)
@@ -830,6 +836,10 @@ impl SideView {
         for gone in self.others.drain(..self.others.len().saturating_sub(count)) {
             gone.element.remove();
         }
+        if self.drawn_cursors != *self.pane.cursors() {
+            self.drawn_cursors = self.pane.cursors().clone();
+            self.old_others = self.others.len();
+        }
         while self.others.len() < count {
             // Each new one stands right after the main one.
             let next = self.others.last();
@@ -838,6 +848,9 @@ impl SideView {
             cursor.pixels("height", ROW_HEIGHT);
             self.cursors.add_before(&cursor, next)?;
             self.others.push(cursor);
+        }
+        if self.is_focused {
+            self.old_others = self.others.len();
         }
         let main = if count > 0 { "cursor-primary" } else { "" };
         self.cursor
@@ -873,9 +886,10 @@ impl SideView {
             let seen = places.iter().zip(&measured);
             self.cursors_at
                 .extend(seen.filter_map(|(place, cursor)| Some(note(*place, (*cursor)?))));
-            for (cursor, measured) in self.others.iter_mut().zip(measured) {
+            for (index, (cursor, measured)) in self.others.iter_mut().zip(measured).enumerate() {
                 cursor.class("cursor cursor-secondary monaco-mouse-cursor-text ");
-                show_cursor(cursor, measured, is_focused);
+                // Without the focus the original hides the ones it has, and then makes the new ones. Kept.
+                show_cursor(cursor, measured, is_focused || index >= self.old_others);
             }
         }
         Ok(())

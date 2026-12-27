@@ -13,7 +13,7 @@ use super::listen::Order;
 use crate::view::copied::System;
 use crate::view::cursor::Move;
 use crate::view::cursors::{Cursors, Stretch};
-use crate::view::keys::{Command, Place, Waiting, command_of, escape};
+use crate::view::keys::{Command, Follows, Place, Waiting, command_of, escape};
 use crate::view::pane::ROW_HEIGHT;
 use crate::view::scroll::Room;
 
@@ -28,14 +28,6 @@ impl Platform {
             Self::Linux => System::Linux,
         }
     }
-}
-
-/// The moves over words and their parts, which scroll only while there is one cursor.
-fn is_by_word(to: Move) -> bool {
-    matches!(
-        to,
-        Move::WordLeft | Move::WordStartLeft | Move::WordRight | Move::WordPartLeft | Move::WordPartRight
-    )
 }
 
 impl State {
@@ -182,9 +174,8 @@ impl State {
     }
 
     /// The Tab key goes to the next part of the page in a text that cannot be changed anyway.
-    fn toggle_tab(&mut self) -> Result<(), Error> {
-        self.tab_moves_focus = !self.tab_moves_focus;
-        let text = if self.tab_moves_focus {
+    fn toggle_tab(&self) -> Result<(), Error> {
+        let text = if self.memory.switch_tab() {
             "Pressing Tab will now move focus to the next focusable element"
         } else {
             "Pressing Tab will now insert the tab character"
@@ -196,19 +187,14 @@ impl State {
         let view = self.side(side);
         let pane = &mut view.pane;
         let page = pane.page_rows();
+        let follows = command.follows(pane.cursors().has_several());
         let further = |down: bool, rows: usize| {
             let distance = i64::try_from(rows * ROW_HEIGHT).unwrap_or(0);
             pane.down().position() + if down { distance } else { -distance }
         };
         let mut stretch = None;
         match command {
-            Command::Move { to, selects } => {
-                let stays = is_by_word(to) && pane.cursors().has_several();
-                pane.move_cursor(to, selects);
-                if stays {
-                    return;
-                }
-            }
+            Command::Move { to, selects } => pane.move_cursor(to, selects),
             Command::Stretch(how) => stretch = Some(how),
             Command::StretchPage { down } => {
                 stretch = Some(if down {
@@ -235,22 +221,20 @@ impl State {
                 let position = further(down, page);
                 return self.scroll(side, None, Some(position));
             }
-            // This one does not scroll to the cursor.
-            Command::SelectAll => return pane.select_all(),
+            Command::SelectAll => pane.select_all(),
             Command::SelectNextLine => pane.select_next_line(),
             Command::LetGo => pane.let_go(),
-            Command::GoToBracket => {
-                pane.go_to_bracket();
-                return view.reveal_main_cursor();
-            }
+            Command::GoToBracket => pane.go_to_bracket(),
             _ => return,
         }
-        match stretch {
-            Some(how) => {
-                let shown = pane.stretch(how);
-                view.reveal_end_of_block(shown, Room::Usual);
-            }
-            None => view.reveal_cursors(),
+        if let Some(how) = stretch {
+            let shown = pane.stretch(how);
+            return view.reveal_end_of_block(shown, Room::Usual);
+        }
+        match follows {
+            Follows::Nothing => {}
+            Follows::Main => view.reveal_main_cursor(),
+            Follows::All => view.reveal_cursors(),
         }
     }
 
@@ -260,18 +244,21 @@ impl State {
         }
         let system = self.platform.system();
         let family = self.options.font_family.clone();
-        let Some(view) = self.sides.iter().find(|view| view.is_focused) else {
+        let Some(side) = BOTH.into_iter().find(|side| self.sides[at(*side)].is_focused) else {
             return Ok(());
         };
         let Some(clipboard) = event.clipboard_data() else {
             return Ok(());
         };
         let size = usize::try_from(super::diff::FONT_SIZE).unwrap_or(0);
-        let copied = view.pane.copy((&family, size, ROW_HEIGHT), system);
+        let copied = self.pane(side).copy((&family, size, ROW_HEIGHT), system);
         event.prevent_default();
         clipboard.set_data("text/plain", &copied.text)?;
         if let Some(html) = &copied.html {
             clipboard.set_data("text/html", html)?;
+        }
+        if event.type_() == "cut" {
+            self.refuse_edit(side)?;
         }
         Ok(())
     }

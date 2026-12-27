@@ -18,7 +18,7 @@ use super::target::{AtZone, Pointer, Target};
 use super::timer::{Frame, Timer};
 use super::{Error, document, now, window};
 use crate::ranges::{Position, Range};
-use crate::view::cursor::{Press, Shown};
+use crate::view::cursor::{Press, Selection, Shown};
 use crate::view::cursors::Held;
 use crate::view::pane::{ACROSS_BAR, DOWN_BAR, ROW_HEIGHT};
 use crate::view::press::{Presses, speed_outside};
@@ -393,6 +393,12 @@ impl State {
                 state.stop_selecting();
                 Ok(())
             })?;
+            self.listen(
+                &editor,
+                "contextmenu",
+                Order::Usual,
+                move |state, event: &MouseEvent| state.right_click(side, event),
+            )?;
             for direction in [Direction::Across, Direction::Down] {
                 self.listen_to_bar(side, direction)?;
             }
@@ -436,6 +442,22 @@ impl State {
             event: event.clone(),
             spot,
         });
+        Ok(())
+    }
+
+    /// The app turns the original's own menu off. The text gets the focus and the cursor all the same, and what is
+    /// selected under the mouse stays: `_onContextMenu` of `contextmenu.js`.
+    fn right_click(&mut self, side: Side, event: &MouseEvent) -> Result<(), Error> {
+        let view = self.side(side);
+        let place = view
+            .target(&view.pointer(event), target_of(event).as_ref())
+            .place();
+        let place = place.map(|place| view.place_in_text(place));
+        self.focus(side)?;
+        let pane = &mut self.side(side).pane;
+        if let Some(place) = place.filter(|place| !pane.selection().range().contains(*place)) {
+            pane.select(Selection::at(place));
+        }
         Ok(())
     }
 

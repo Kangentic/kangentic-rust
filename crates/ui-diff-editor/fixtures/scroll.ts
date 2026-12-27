@@ -53,6 +53,24 @@ function revealRows(top: number, height: number, first: number, last: number, ho
   return lines._computeScrollTopToRevealRange({ top, height }, byMouse ? 'mouse' : 'api', byMouse, { startLineNumber: first, endLineNumber: last }, null, HOW[how]);
 }
 
+/** How far down several cursors are scrolled to, by the first and the last row of each. -1 is not at all. */
+function revealRowsOfSeveral(top: number, height: number, pieces: [number, number][], hasStickyLines: boolean) {
+  const lines = Object.assign(Object.create(ViewLines.prototype), {
+    _context: { viewLayout: { getVerticalOffsetForLineNumber: (row: number) => (row - 1) * ROW_HEIGHT } },
+    _lineHeight: ROW_HEIGHT, _cursorSurroundingLinesStyle: 'default', _cursorSurroundingLines: 0, _stickyScrollEnabled: hasStickyLines, _maxNumberStickyLines: 5,
+  });
+  return lines._computeScrollTopToRevealRange({ top, height }, 'keyboard', false, null, pieces.map(([startLineNumber, endLineNumber]) => ({ startLineNumber, endLineNumber })), 0);
+}
+
+/** The same across, by where each piece starts and ends. */
+function revealPiecesOfSeveral(left: number, width: number, room: number, pieces: [number, number][]) {
+  const lines = Object.assign(Object.create(ViewLines.prototype), {
+    _context: { viewLayout: { getCurrentViewport: () => ({ left, width }) }, configuration: { options: { get: () => ({ verticalScrollbarWidth: 14 }) } } },
+    _lineIsRenderedRTL: () => false, _visibleRangesForLineRange: (row: number) => ({ ranges: [{ left: pieces[row][0], width: pieces[row][1] - pieces[row][0] }] }), _revealHorizontalRightPadding: room,
+  });
+  return lines._computeScrollLeftToReveal({ type: 'selections', minimalReveal: false, selections: pieces.map((_, row) => ({ startLineNumber: row, endLineNumber: row })) })?.scrollLeft ?? null;
+}
+
 function revealPiece(left: number, width: number, room: number, from: number, to: number, byMouse: boolean) {
   const lines = Object.assign(Object.create(ViewLines.prototype), {
     _context: { viewLayout: { getCurrentViewport: () => ({ left, width }) }, configuration: { options: { get: () => ({ verticalScrollbarWidth: 14 }) } } },
@@ -78,5 +96,13 @@ export default {
   'revealed-pieces': { call: revealPiece, inputs: some(40, () => {
     const from = next(9000) / 10;
     return [next(700), 100 + next(600), next(2) ? 15 : 45, from, from + next(next(4) === 0 ? 9000 : 300) / 10, next(3) === 0] as const;
+  }) },
+  'revealed-rows-of-several': { call: revealRowsOfSeveral, inputs: some(90, () => {
+    const pieces = some(2 + next(4), (): [number, number] => { const first = 1 + next(24); return [first, first + next(3)]; });
+    return [next(500), 60 + next(700), pieces, next(3) > 0] as const;
+  }) },
+  'revealed-pieces-of-several': { call: revealPiecesOfSeveral, inputs: some(90, () => {
+    const pieces = some(2 + next(4), (): [number, number] => { const from = next(5000) / 10; return [from, from + next(600) / 10]; });
+    return [next(500), 100 + next(600), next(2) ? 15 : 45, pieces] as const;
   }) },
 };

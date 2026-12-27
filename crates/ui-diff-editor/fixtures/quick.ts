@@ -29,11 +29,13 @@ const { Emitter } = monaco;
 interface PlainRange { startLineNumber: number; startColumn: number; endLineNumber: number; endColumn: number }
 const numbersOf = (range: PlainRange) => [range.startLineNumber, range.startColumn, range.endLineNumber, range.endColumn];
 
-/** A list is as high as its rows, up to its highest. */
+/** What is free below the rows, inside the highest a list can be: the page sizes an element with its padding. */
+const BELOW_ROWS = 7;
+/** The room for the rows of a list. It is as high as they are, up to its highest. */
 function heightOfList(element: PlainElement): number | null {
   if (!element.classes.includes('monaco-list')) return null;
   const rows = parseFloat(element.querySelector('.monaco-list-rows')?.styles.get('height') ?? '0');
-  return Math.min(rows, parseFloat(element.styles.get('max-height') ?? '440'));
+  return Math.min(rows, Math.max(0, parseFloat(element.styles.get('max-height') ?? '440') - BELOW_ROWS));
 }
 
 /** What the box has and never shows: bars and buttons nothing is in, and what is only for a tree. */
@@ -48,10 +50,14 @@ function boxOver(page: PlainPage, model: unknown, size: { width: number; height:
   let box: PlainElement | null = null;
   const frame = page.createElement('div');
   const input = page.createElement('textarea');
-  page.body.append(frame, input);
+  const elsewhere = page.createElement('button');
+  page.body.append(frame, input, elsewhere);
   input.focus();
+  input.addEventListener('focus', () => { done.push(['in the text']); });
   const moved = new Emitter();
   let views = 1;
+  // Each topic keeps the mark it made. A number tells whose is moved or taken away.
+  let marksMade = 0;
   const editor: Record<string, unknown> = {
     getEditorType: () => 'vs.editor.ICodeEditor', getModel: () => model, hasModel: () => true, getContainerDomNode: () => frame,
     getOptions: () => ({ get: () => ({ renderType: 1 }) }), getLayoutInfo: () => size,
@@ -63,12 +69,13 @@ function boxOver(page: PlainPage, model: unknown, size: { width: number; height:
     revealRangeInCenter: (range: PlainRange) => { done.push(['shown', ...numbersOf(range)]); },
     focus: () => { done.push(['focused']); input.focus(); },
     changeDecorations: (run: (accessor: unknown) => void) => run({ deltaDecorations: (old: string[], marks: { range: PlainRange; options: { className?: string } }[]) => {
-      done.push(marks.length ? ['marked', ...numbersOf(marks[0].range)] : ['unmarked', old.length]);
-      return marks.map((_, index) => `mark${index}`);
+      const own = old[0] ?? String(marksMade++);
+      done.push(marks.length ? ['marked', Number(own), ...numbersOf(marks[0].range)] : ['unmarked', Number(own)]);
+      return marks.map(() => own);
     } }),
   };
   const contribution = new QuickInputEditorContribution(editor);
-  const editors = { getFocusedCodeEditor: () => editor, onCodeEditorAdd: none, onCodeEditorRemove: none, listCodeEditors: () => [editor] };
+  const editors = { getFocusedCodeEditor: () => (page.activeElement === input || frame.contains(page.activeElement) ? editor : null), onCodeEditorAdd: none, onCodeEditorRemove: none, listCodeEditors: () => [editor] };
   const services = new ServiceCollection([ICodeEditorService, editors], [IStorageService, new InMemoryStorageService()]);
   const child = StandaloneServices.get(IInstantiationService).createChild(services);
   const service = new StandaloneQuickInputService(child, editors);
@@ -77,6 +84,7 @@ function boxOver(page: PlainPage, model: unknown, size: { width: number; height:
   const isOpen = () => (box as unknown as PlainElement).firstElementChild?.styles.get('display') !== 'none';
   return {
     service, done, field, isOpen,
+    leave: (isFar: boolean) => (isFar ? elsewhere : input).focus(), move: () => moved.fire(),
     box: () => (box as unknown as PlainElement).firstElementChild as PlainElement,
     /** Its markup. Each list has another number, which only its own rules need. A row that is drawn again keeps an empty description and the name of a key that is gone. */
     drawn: () => ((box as unknown as PlainElement).firstElementChild as PlainElement).seen(NEVER_SEEN).replace(/list_id_\d+/g, 'list_id').replace(/ data-keybinding-context="\d+"/g, '').replaceAll(EMPTY_DESCRIPTION, '').replace(/ aria-label="[^"]*"(?= class="monaco-keybinding"><\/div>)/g, ''),
@@ -96,11 +104,11 @@ function boxOver(page: PlainPage, model: unknown, size: { width: number; height:
 }
 
 type Focus = 'First' | 'Last' | 'Next' | 'Previous' | 'NextPage' | 'PreviousPage';
-type Step = ['type' | 'ask', string] | ['focus', Focus] | ['press' | 'pressMiddle' | 'pressRight', number] | ['accept' | 'stay' | 'hide' | 'leave' | 'zeroBased'];
+type Step = ['type' | 'ask', string] | ['focus', Focus] | ['press' | 'pressMiddle' | 'pressRight', number] | ['accept' | 'stay' | 'hide' | 'leave' | 'leaveFar' | 'moved' | 'zeroBased'];
 const settled = () => new Promise((resolve) => { setTimeout(resolve, 0); });
 
 type Over = ReturnType<typeof boxOver>;
-function play({ service, box, field }: Over, page: PlainPage, step: Step) {
+function play({ service, box, field, leave, move }: Over, step: Step) {
   const rowAt = (index: number) => box().querySelector('.monaco-list-rows')?.children[index] as PlainElement | undefined;
   if (step[0] === 'type') {
     field().value = step[1];
@@ -113,7 +121,8 @@ function play({ service, box, field }: Over, page: PlainPage, step: Step) {
   else if (step[0] === 'accept') service.currentQuickInput?.accept();
   else if (step[0] === 'stay') service.currentQuickInput?.accept(true);
   else if (step[0] === 'hide') service.currentQuickInput?.hide();
-  else if (step[0] === 'leave') (page.body.children[1] as PlainElement).focus();
+  else if (step[0] === 'leave' || step[0] === 'leaveFar') leave(step[0] === 'leaveFar');
+  else if (step[0] === 'moved') move();
   else box().querySelector('.codicon-index-zero')?.tell('click');
 }
 
@@ -131,7 +140,7 @@ function goToLine(text: string, size: { width: number; height: number }, steps: 
     const views = [drawn()];
     const answers: unknown[] = [said()];
     for (const step of steps) {
-      play(over, page, step);
+      play(over, step);
       await settled();
       page.draw();
       const told = [...page.body.html.matchAll(/aria-live="polite" class="monaco-status"[^>]*>([^<]*)</g)].map((match) => match[1]).join('');
@@ -168,7 +177,7 @@ function adjust(inputs: unknown, size: { width: number; height: number }, steps:
     const drawn = [over.drawn()];
     const answers: unknown[] = [over.said()];
     for (const step of steps) {
-      play(over, page, step);
+      play(over, step);
       await settled();
       page.draw();
       answers.push(over.said());
@@ -194,6 +203,8 @@ const adjusted: [unknown, { width: number; height: number }, Step[]][] = [
   [{ codePoint: 0x200b, reason: { kind: 1 }, inComment: false, inString: false }, LARGE, [['stay'], ['type', 'inv'], ['leave']]],
   [alike(0x430, []), LARGE, [['pressMiddle', 1]]],
   [{ codePoint: 0xe9, reason: { kind: 2 }, inComment: true, inString: false }, LARGE, [['type', 'ascii'], ['accept']]],
+  // Large letters count as they were typed.
+  [alike(0x430, [], { inComment: true }), LARGE, [['type', 'DISABLE OF'], ['type', 'DisableHighlightingofCharactersinC'], ['type', 'disablehighlightingofcharactersinc'], ['type', 'DisableHighlightingOfCharactersInC'], ['type', 'DisABLE Of'], ['leaveFar']]],
 ];
 
 /** Where a text leads that was typed after the first colon, and what the box says about it. */
@@ -209,7 +220,7 @@ function asked(text: string, typed: string, isZeroBased: boolean) {
 const TEXT = 'one\n\ttwo\nthree and \u{1F600} more\n\t \tfour\n\u4E00\u4E8C';
 const TYPED = [
   '', '1', '3', '6', '0', '-1', '-2', '-9', ' 2 ', '+3', '2x', 'x2', '99999999999999999999', '2:', '2:1', '2:2', '2:4', '2:5', '2:9', '2,3', '2#3', '2 : 3', '3:11', '3:12', '3:13', '3:99', '3:-1', '3:-4', '3:-99',
-  '4:3', '4:5', '4:8', '4:9', '5:2', '5:3', '5:4', '3:0', '3:x', ':', ':x', ':0', ':1', ':2', ':4', ':5', ':6', ':9', ':12', ':25', ':999', ':-1', ':-2', ':-8', ':-999', ': 7', ':7x', '::7', '2:3:4', '1.5', '-', '3:1e2',
+  '4:3', '4:5', '4:8', '4:9', '5:2', '5:3', '5:4', '3:0', '3:x', ':', ':x', ':0', ':1', ':2', ':4', ':5', ':6', ':9', ':12', ':20', ':21', ':25', ':999', ':-1', ':-2', ':-8', ':-999', ': 7', ':7x', '::7', '2:3:4', '1.5', '-', '3:1e2',
 ];
 const askedFor = [TEXT, 'one\r\ntwo\r\n', ''].flatMap((text) => TYPED.flatMap((typed) => [[text, typed, false], ...(typed.startsWith(':') ? [[text, typed, true]] : [])] as [string, string, boolean][]));
 
@@ -227,6 +238,11 @@ const steps: Step[][] = [
   [['type', ''], ['focus', 'Previous'], ['focus', 'Previous'], ['accept'], ['type', '@x'], ['accept'], ['type', '@:'], ['stay'], ['hide']],
   [['type', '3'], ['ask', ':'], ['type', 'x'], ['type', 'x:2'], ['type', 'x'], ['type', 'x::'], ['type', 'a@'], ['type', '\u2026'], ['accept'], ['type', 'x'], ['type', 'a@'], ['hide']],
   [['type', ':2'], ['press', 0], ['ask', ':'], ['type', ':3'], ['stay'], ['press', 0], ['type', ''], ['press', 2], ['type', ':4'], ['pressMiddle', 0], ['pressMiddle', 0], ['press', 0], ['type', ''], ['pressRight', 1], ['type', ':1'], ['pressRight', 0]],
+  [['type', ':3'], ['moved'], ['leave']],
+  [['type', ':3'], ['leaveFar']],
+  [['moved'], ['type', '::4'], ['moved'], ['moved'], ['type', ':2'], ['leaveFar']],
+  [['type', '::4'], ['moved'], ['hide'], ['moved']],
+  [['type', ''], ['type', '\u{1F600}:2'], ['type', '*'], ['type', '\u4E00:2'], ['type', ''], ['moved'], ['leave']],
   [['type', ''], ['stay'], ['type', '\u2026'], ['type', ''], ['ask', ':'], ['leave'], ['ask', ':'], ['accept']],
 ];
 

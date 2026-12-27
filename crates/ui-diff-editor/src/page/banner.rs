@@ -2,7 +2,6 @@
 
 use std::rc::Weak;
 
-use wasm_bindgen::JsCast;
 use web_sys::{Element, KeyboardEvent, MouseEvent};
 
 use super::Error;
@@ -64,7 +63,7 @@ impl State {
         let outer = &self.sides[at(side)].outer;
         outer.element.prepend_with_node_1(&node.element)?;
         let itself = Weak::clone(&self.itself);
-        let listeners = vec![
+        let mut listeners = vec![
             Listener::new(&node.element, "click", Order::Usual, move |event: &MouseEvent| {
                 if is_on(event, ".action-item") {
                     stop(event);
@@ -89,10 +88,10 @@ impl State {
             )?,
         ];
         let cross: Option<Element> = node.element.query_selector(".action-label")?;
-        self.bannering[at(side)].drawn = Some((many, node, listeners));
         if let Some(cross) = cross {
-            self.listen_for_tip(side, cross.unchecked_ref(), false, |_| CLOSE.to_owned())?;
+            listeners.extend(self.listen_for_tip(side, &cross, false, |_| CLOSE.to_owned())?);
         }
+        self.bannering[at(side)].drawn = Some((many, node, listeners));
         Ok(true)
     }
 }

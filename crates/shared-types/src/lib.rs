@@ -30,7 +30,8 @@
 //! variants are tried in order.
 //!
 //! A struct drops a key it does not have, where the original's object would carry it along. Code that writes
-//! a file back holds the file as JSON, as [`ConfigPatch`] does for the settings.
+//! a file back holds the file as JSON, as [`ConfigPatch`] does for the settings. An [`AutomationConfig`] keeps such
+//! keys in its `rest`.
 //!
 //! A struct also refuses a field of another type, where the original reads a stored object one field at a time
 //! and skips a bad one. So code that reads an [`AutomationConfig`], a [`TaskDetailViewState`] or a settings

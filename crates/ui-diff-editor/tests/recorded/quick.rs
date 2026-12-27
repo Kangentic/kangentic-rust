@@ -4,7 +4,7 @@ use kangentic_port_fixtures::{Case, load};
 use kangentic_ui_diff_editor::ranges::Position;
 use kangentic_ui_diff_editor::view::copied::System;
 use kangentic_ui_diff_editor::view::goto::asked;
-use kangentic_ui_diff_editor::view::quick::{Closing, Frame, QuickBox, Step, Task};
+use kangentic_ui_diff_editor::view::quick::{BELOW_ROWS, Closing, Frame, QuickBox, Step, Task, Topic};
 use kangentic_ui_diff_editor::view::text::Text;
 use kangentic_ui_diff_editor::view::unusual::{Character, SETTINGS};
 use serde::Deserialize;
@@ -25,6 +25,10 @@ struct Page {
     selected: (usize, usize),
     is_in: bool,
     told: String,
+    done: Vec<Value>,
+    /// Whose the marks are that stand in the text, by the number the recording gives them.
+    marks: Vec<(Topic, usize)>,
+    marks_made: usize,
 }
 
 impl Page {
@@ -37,13 +41,20 @@ impl Page {
             selected: (0, 0),
             is_in: false,
             told: String::new(),
+            done: Vec::new(),
+            marks: Vec::new(),
+            marks_made: 0,
         }
     }
 
     /// Follows the box as the page does. The list is as high as its rows, up to its highest.
     fn draw(&mut self, value: &str) {
         let quick = &mut self.quick;
-        quick.set_room(quick.rows_height().min(self.frame.list_height));
+        quick.set_room(
+            quick
+                .rows_height()
+                .min((self.frame.list_height - BELOW_ROWS).max(0)),
+        );
         if quick.value() != value {
             let end = quick.value().encode_utf16().count();
             self.selected = (end, end);
@@ -84,10 +95,15 @@ impl Page {
             "accept" => quick.accept(false, text),
             "stay" => quick.accept(true, text),
             "hide" => quick.close(Closing::ByKey),
-            "leave" => {
-                quick.close(Closing::ByFocus);
+            name @ ("leave" | "leaveFar") => {
+                let in_text = name == "leave";
+                if in_text && self.is_in {
+                    self.done.push(json!(["in the text"]));
+                }
+                quick.close(Closing::ByFocus { in_text });
                 self.is_in = false;
             }
+            "moved" => quick.see_cursor(),
             _ => quick.switch_start(text),
         }
         self.draw(&before);
@@ -113,25 +129,41 @@ impl Page {
             let [line, column, end_line, end_column] = numbers(place);
             json!([name, line, column, end_line, end_column])
         };
-        let mut done = Vec::new();
+        let mut done = std::mem::take(&mut self.done);
         for task in self.quick.take_tasks() {
-            done.push(match task {
+            let told = match task {
                 Task::Keep(number) => json!(["saved", number]),
                 Task::GoBack(number) => json!(["restored", number]),
                 Task::Show(place) => with("shown", place),
-                Task::Mark(_, place) => with("marked", place),
-                // It has two marks in one: one in the text and one beside it.
-                Task::Unmark(_) => json!(["unmarked", 2]),
+                Task::Mark(topic, place) => {
+                    let known = self.marks.iter().find(|(owner, _)| *owner == topic);
+                    let own = known.map_or(self.marks_made, |(_, own)| *own);
+                    if own == self.marks_made {
+                        self.marks.push((topic, own));
+                        self.marks_made += 1;
+                    }
+                    let [line, column, end_line, end_column] = numbers(place);
+                    json!(["marked", own, line, column, end_line, end_column])
+                }
+                Task::Unmark(topic) => {
+                    let index = self.marks.iter().position(|(owner, _)| *owner == topic);
+                    let (_, own) = self.marks.remove(index.unwrap());
+                    json!(["unmarked", own])
+                }
                 Task::Select(place) => with("selected", place),
                 Task::FocusText | Task::ReturnFocus => {
                     self.is_in = false;
-                    json!(["focused"])
+                    if task == Task::FocusText {
+                        done.push(json!(["focused"]));
+                    }
+                    json!(["in the text"])
                 }
                 Task::Tell(text) => {
                     self.told = text;
                     continue;
                 }
-            });
+            };
+            done.push(told);
         }
         done
     }

@@ -67,8 +67,7 @@ impl Ruler<'_> {
         marks
     }
 
-    #[must_use]
-    pub fn cursor(&self, row: usize) -> Mark {
+    fn cursor(&self, row: usize) -> Mark {
         let height = whole(self.height);
         let scale = float(height) / float(self.content);
         let size = whole(CURSOR * self.ratio);

@@ -719,7 +719,7 @@ impl Find {
     }
 
     /// Adds a cursor at the next place of what is selected: `addSelectionToNextFindMatch`. Once it is selected,
-    /// [`Find::keep_session`] has to hear of it.
+    /// [`Find::select_found`] has to hear of it.
     pub fn add_next(&mut self, pane: &Pane, is_in_text: bool) -> Several {
         let selections: Vec<Selection> = pane.cursors().selections().collect();
         let text = pane.text();
@@ -814,8 +814,9 @@ impl Find {
         self.session.is_some()
     }
 
-    /// Notes that what is selected now comes from a key of the session.
-    pub fn keep_session(&mut self, pane: &Pane) {
+    /// Selects what a key of the session found, and notes that it comes from there.
+    pub fn select_found(&mut self, pane: &mut Pane, selections: Vec<Selection>) {
+        pane.select_several(selections);
         if let Some(session) = &mut self.session {
             session.own = pane.cursors().selections().collect();
         }

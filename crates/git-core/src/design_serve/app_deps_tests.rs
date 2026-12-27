@@ -321,7 +321,7 @@ async fn a_project_whose_host_cannot_be_read_is_not_one_of_this_computer() {
 
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
-    assert!(!deps.is_listening(PROJECT, port).await);
+    assert!(deps.is_listening(PROJECT, port).await.is_err());
 }
 
 #[tokio::test]
@@ -385,7 +385,7 @@ async fn finds_a_server_on_either_loopback_address() {
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let (deps, _) = deps_of(FakeApp::default());
-    assert!(deps.is_listening(PROJECT, port).await);
+    assert!(deps.is_listening(PROJECT, port).await.unwrap());
     // The other computer has to have it too, and has to say so.
     for (host_ports, listening) in [
         (Some(Ok(vec![port])), true),
@@ -398,15 +398,15 @@ async fn finds_a_server_on_either_loopback_address() {
             host_ports,
             ..FakeApp::default()
         });
-        assert_eq!(deps.is_listening(PROJECT, port).await, listening);
+        assert_eq!(deps.is_listening(PROJECT, port).await.unwrap(), listening);
     }
     drop(listener);
-    assert!(!deps.is_listening(PROJECT, port).await);
+    assert!(!deps.is_listening(PROJECT, port).await.unwrap());
 
     // A computer may have no IPv6.
     if let Ok(listener) = TcpListener::bind((Ipv6Addr::LOCALHOST, 0)).await {
         let port = listener.local_addr().unwrap().port();
-        assert!(deps.is_listening(PROJECT, port).await);
+        assert!(deps.is_listening(PROJECT, port).await.unwrap());
     }
 }
 
@@ -433,7 +433,8 @@ async fn tries_the_second_loopback_address_only_when_the_first_has_no_answer() {
         let connector = Arc::new(FakeConnector(listening.clone(), Mutex::default()));
         let app = Arc::new(FakeApp::default());
         let deps = AppDeps::new(fake_git().git, app, Arc::clone(&connector) as _);
-        assert_eq!(deps.is_listening(PROJECT, 7123).await, !listening.is_empty());
+        let answer = deps.is_listening(PROJECT, 7123).await.unwrap();
+        assert_eq!(answer, !listening.is_empty());
         let asked: Vec<_> = asked
             .into_iter()
             .map(|address| (address, Duration::from_secs(1)))

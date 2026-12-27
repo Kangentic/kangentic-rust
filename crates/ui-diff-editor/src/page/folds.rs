@@ -504,6 +504,7 @@ impl State {
                 if is_same {
                     continue;
                 }
+                self.quick_sees_cursor(side)?;
                 if !selects_same {
                     self.check_find_session(side, false)?;
                     self.mark_for_cursor(side)?;

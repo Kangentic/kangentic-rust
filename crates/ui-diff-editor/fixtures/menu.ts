@@ -48,7 +48,7 @@ type Step =
   | ['move', boolean, number]
   /** A press of a button on the sign. */
   | ['sign', number]
-  | ['key', string] | ['over' | 'down' | 'up' | 'soonUp', number] | ['out' | 'leave'];
+  | ['key' | 'withShift', string] | ['over' | 'down' | 'up' | 'soonUp', number] | ['out' | 'leave'];
 
 interface Delegate { getAnchor(): unknown; render(view: PlainElement): { dispose(): void }; focus?(): void; onHide?(data: unknown): void }
 
@@ -86,9 +86,9 @@ function play(openers: (services: { showContextMenu(delegate: unknown): void }, 
       const row = (index: unknown) => list()?.children[index as number] as PlainElement | undefined;
       if (step[0] === 'move') move(step[1], step[2]);
       else if (step[0] === 'sign') sign.tell('mousedown', Object.assign(new PlainMouseEvent(step[1]), { pageX: 33, pageY: 44 }));
-      else if (step[0] === 'key') {
+      else if (step[0] === 'key' || step[0] === 'withShift') {
         handled = false;
-        (page.activeElement as PlainElement).tell('keydown', { keyCode: KEYS[step[1]], key: step[1], ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, preventDefault: () => { handled = true; } });
+        (page.activeElement as PlainElement).tell('keydown', { keyCode: KEYS[step[1]], key: step[1], ctrlKey: false, shiftKey: step[0] === 'withShift', altKey: false, metaKey: false, preventDefault: () => { handled = true; } });
       } else if (step[0] === 'over') row(step[1])?.tell('mousemove', { movementX: 1, movementY: 1 });
       else if (step[0] === 'down') row(step[1])?.tell('mousedown', new PlainMouseEvent(0));
       else if (step[0] === 'up' || step[0] === 'soonUp') {
@@ -215,7 +215,7 @@ export default {
       [TEXT, [2, 3], [2, 2], [1], [['move', false, 105], ['move', true, 105], ['sign', 2], ['sign', 0], ['up', 0], ['move', false, 5]]],
       [TEXT, [2, 5], [2, 2], [1, 1, 1], [['move', true, 100], ['move', true, 118], ['move', true, 135.9], ['sign', 0], ['key', 'ArrowDown'], ['key', 'Enter'], ['move', true, 140], ['sign', 0], ['over', 1], ['out'], ['over', 1], ['down', 1], ['soonUp', 1], ['up', 1]]],
       [TEXT.replaceAll('\n', '\r\n'), [2, 5], [2, 4], [1, 3, 1], [['move', true, 153], ['sign', 0], ['key', 'ArrowUp'], ['key', 'Enter'], ['move', true, 175], ['sign', 0], ['key', 'End'], ['key', 'Home'], ['key', 'ArrowUp'], ['key', 'Space'], ['key', 'Escape']]],
-      [TEXT, [4, 6], [2, 4], [1, 1], [['move', true, 125], ['sign', 0], ['key', 'KeyA'], ['key', 'Tab'], ['key', 'PageUp'], ['key', 'PageDown'], ['leave'], ['sign', 0], ['key', 'End'], ['key', 'Enter']]],
+      [TEXT, [4, 6], [2, 4], [1, 1], [['move', true, 125], ['sign', 0], ['key', 'KeyA'], ['key', 'Tab'], ['withShift', 'Tab'], ['withShift', 'End'], ['key', 'PageUp'], ['key', 'PageDown'], ['leave'], ['sign', 0], ['key', 'End'], ['key', 'Enter']]],
       [TEXT, [1, 2], [1, 2], [1], [['move', true, 100], ['sign', 0], ['key', 'ArrowDown'], ['key', 'End'], ['key', 'ArrowUp'], ['key', 'Enter']]],
     ] as Parameters<typeof besideDeleted>[],
   },

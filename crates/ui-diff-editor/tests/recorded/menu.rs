@@ -7,7 +7,8 @@ use kangentic_ui_diff_editor::view::copied::System;
 use kangentic_ui_diff_editor::view::deleted::{DeletedLines, PagePlace, draw_deleted_lines};
 use kangentic_ui_diff_editor::view::line::{Place, SpaceSigns};
 use kangentic_ui_diff_editor::view::menu::{
-    Menu, Pressed, SIGN_CLASS, deleted_copy, deleted_items, highest, place, sign_place, sign_style,
+    Menu, Pressed, SIGN_CLASS, anchor_below, deleted_copy, deleted_items, highest, place, sign_place,
+    sign_style,
 };
 use kangentic_ui_diff_editor::view::text::Text;
 use kangentic_ui_diff_editor::view::wrap::{Breaks, CharacterWidths};
@@ -36,7 +37,7 @@ impl Page {
         let menu = self.menu.as_mut()?;
         let row = || usize::try_from(step[1].as_u64().unwrap()).unwrap();
         match step[0].as_str().unwrap() {
-            "key" => {
+            name @ ("key" | "withShift") => {
                 let code = match step[1].as_str().unwrap() {
                     "Tab" => 9,
                     "Enter" => 13,
@@ -50,7 +51,7 @@ impl Page {
                     "ArrowDown" => 40,
                     _ => 65,
                 };
-                let pressed = menu.press_key(code, true, self.system);
+                let pressed = menu.press_key(code, name == "key", self.system);
                 match pressed {
                     Pressed::Chosen(index) => {
                         self.chosen = Some(index);
@@ -138,11 +139,20 @@ fn offers_deleted_lines_as_monaco_does() {
                 "<div class=\"{SIGN_CLASS}\" style=\"{}\"></div>",
                 sign_style(is_shown, shown)
             ));
-            let anchor = json!({ "x": 33, "y": 100 + shown.unwrap_or(0) + 24 });
+            // The sign is as high as a row.
+            let bottom = f64::from(u32::try_from(100 + shown.unwrap_or(0) + 18).unwrap());
+            let [y, x, ..] = anchor_below(bottom, 33.0);
+            let anchor = json!({ "x": whole(x), "y": whole(y) });
             answers.push(page.said(&sign, &anchor, handled, &written));
         }
         case.assert_returns(&answers);
     }
+}
+
+/// The recording has whole numbers where nothing is behind the point.
+#[expect(clippy::cast_possible_truncation, reason = "they are whole and small")]
+fn whole(place: f64) -> i64 {
+    place as i64
 }
 
 /// How many characters a piece of a row has, or the row itself.

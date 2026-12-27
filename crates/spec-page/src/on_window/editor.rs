@@ -98,9 +98,8 @@ fn font_family(viewer: &DiffEditor) -> String {
     viewer.font_family()
 }
 
-/// From the top of the text, where the port tells it from the top of what is seen.
 fn line_top(viewer: &DiffEditor, side: Side, line: usize) -> JsValue {
-    pixels(viewer.line_place(side, line).top + viewer.scroll_position(side).1)
+    pixels(viewer.line_top(side, line))
 }
 
 /// What the viewers tell by themselves goes to the one function that the page gives.

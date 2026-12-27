@@ -204,8 +204,6 @@ pub(super) struct State {
     pub marked_word: Option<(Side, Selection)>,
     /// The cursors as they were last looked at.
     pub cursors: [Cursors; 2],
-    /// Whether the Tab key goes to the next part of the page, as was last told.
-    pub tab_moves_focus: bool,
     /// The zones that align the texts, as they were last made.
     aligned: Option<LineZones>,
     /// The deleted lines stay as they are drawn once the original text has its colors.
@@ -396,7 +394,6 @@ impl DiffEditor {
                 tip: None,
                 marked_word: None,
                 cursors: Default::default(),
-                tab_moves_focus: false,
                 aligned: None,
                 keeps_deleted: false,
                 deleted_coloring: None,
@@ -535,14 +532,30 @@ impl State {
         order: Order,
         run: impl Fn(&mut Self, &E) -> Result<(), Error> + 'static,
     ) -> Result<(), Error> {
-        let itself = Weak::clone(&self.itself);
-        let run = Rc::new(run);
-        let listener = Listener::new(target, name, order, move |event: &E| {
-            let (run, event) = (Rc::clone(&run), event.clone());
-            act(&itself, move |state| run(state, &event));
-        })?;
+        let listener = self.listener(target, name, order, run)?;
         self.listeners.push(listener);
         Ok(())
+    }
+
+    /// The same for as long as what it gives is kept.
+    pub(super) fn listener<E: JsCast + Clone + 'static>(
+        &self,
+        target: &EventTarget,
+        name: &'static str,
+        order: Order,
+        run: impl Fn(&mut Self, &E) -> Result<(), Error> + 'static,
+    ) -> Result<Listener, Error> {
+        let itself = Weak::clone(&self.itself);
+        let run = Rc::new(run);
+        Listener::new(target, name, order, move |event: &E| {
+            let (run, event) = (Rc::clone(&run), event.clone());
+            act(&itself, move |state| run(state, &event));
+        })
+    }
+
+    /// Keeps listeners for as long as the viewer is there.
+    pub(super) fn keep_listeners(&mut self, listeners: impl IntoIterator<Item = Listener>) {
+        self.listeners.extend(listeners);
     }
 
     fn start(&mut self) -> Result<(), Error> {

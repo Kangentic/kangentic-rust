@@ -44,13 +44,13 @@ fn marks_changes_where_monaco_does() {
 }
 
 #[test]
-fn marks_decorations_and_the_cursor_where_monaco_does() {
+fn marks_decorations_and_the_cursors_where_monaco_does() {
     for case in load(FOLDER, "ruler-decorations") {
         let layout = layout(&case);
         let ruler = ruler(&case, &layout);
         let rows: Vec<(usize, usize)> = case.argument(5);
         let mut marks = ruler.decorations(&rows);
-        marks.push(ruler.cursor(case.argument(6)));
+        marks.extend(ruler.cursors(case.argument(6)));
         case.assert_returns(&pairs(&marks));
     }
 }

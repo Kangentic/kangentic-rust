@@ -28,6 +28,8 @@ interface Script {
   unreadable?: string;
   /** Why the shell cannot be started. */
   unstartable?: string;
+  /** Why nobody can be asked whether it listens. */
+  unlistenable?: string;
   output?: string[];
   serves?: boolean;
   exitCode?: number | null;
@@ -57,7 +59,10 @@ async function runServe(script: Script): Promise<unknown> {
     },
     subscribeOutput: () => () => undefined,
     endSession: async () => undefined,
-    isListening: async () => script.serves === true,
+    isListening: async () => {
+      if (script.unlistenable !== undefined) throw new Error(script.unlistenable);
+      return script.serves === true;
+    },
     closeBrowser: () => undefined,
     now: () => clock,
     sleep: async () => { clock += 60_000; },
@@ -90,6 +95,7 @@ const SCRIPTS: Script[] = [
   { unreadable: 'fatal: not a git repository' },
   { unstartable: 'pty host went away' },
   { unstartable: 'pty host went away', output: ['shell says no\n'] },
+  { unlistenable: 'the projects cannot be read' },
 ];
 
 const SHELLS = ['bash', '/usr/bin/zsh', 'fish', 'nu', 'pwsh', 'powershell.exe', 'cmd.exe', 'cmd', 'C:\\Windows\\System32\\cmd.exe', 'C:\\Program Files\\Git\\bin\\bash.exe', 'sh', ''];

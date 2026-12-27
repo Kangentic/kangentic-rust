@@ -3,9 +3,10 @@
 use std::rc::Weak;
 
 use wasm_bindgen::JsCast;
+use wasm_bindgen_futures::{JsFuture, spawn_local};
 use web_sys::{
-    ClipboardEvent, Element, Event as PageEvent, HtmlElement, KeyboardEvent, MouseEvent, Node as PageNode,
-    ShadowRootInit, ShadowRootMode,
+    ClipboardEvent, Element, Event as PageEvent, HtmlDocument, HtmlElement, HtmlTextAreaElement,
+    KeyboardEvent, MouseEvent, Node as PageNode, ShadowRootInit, ShadowRootMode,
 };
 
 use super::diff::{Side, State, act, at};
@@ -24,9 +25,8 @@ use crate::view::deleted::PagePlace;
 use crate::view::keys::Key;
 use crate::view::line::Place;
 use crate::view::menu::{
-    BELOW_SIGN, Menu, Pressed, deleted_copy, deleted_items, highest, place, sign_place, sign_style,
+    Menu, Pressed, anchor_below, deleted_copy, deleted_items, highest, place, sign_place, sign_style,
 };
-use crate::view::wrap::as_float;
 
 const LAYER: &str = "2575";
 /// Until a menu hears that a button goes up, in milliseconds. The press that opened it does not choose.
@@ -82,6 +82,45 @@ fn active_element() -> Result<Option<Element>, Error> {
         active = Some(inner);
     }
     Ok(active)
+}
+
+/// Copies a text, through a field where the browser does not let the page write it: `writeText`.
+fn write_to_clipboard(text: String) -> Result<(), Error> {
+    let clipboard = window()?.navigator().clipboard();
+    // A page that is not safe has none.
+    let written = (!clipboard.is_undefined()).then(|| JsFuture::from(clipboard.write_text(&text)));
+    spawn_local(async move {
+        let is_written = match written {
+            Some(written) => written.await.is_ok(),
+            None => false,
+        };
+        if !is_written {
+            // As in the original, nobody hears when this fails too.
+            copy_from_field(&text).ok();
+        }
+    });
+    Ok(())
+}
+
+/// `fallbackWriteText`. The browser tells of the copy before this is over, so no state may be in use.
+fn copy_from_field(text: &str) -> Result<(), Error> {
+    let page = document()?;
+    let active: Option<HtmlElement> = page.active_element().and_then(|active| active.dyn_into().ok());
+    let mut node = Node::new("textarea", "")?;
+    node.attribute("aria-hidden", "true")?;
+    node.styles(&[("height", "1px"), ("width", "1px"), ("position", "absolute")]);
+    let body = page.body().ok_or(Error::Missing("body"))?;
+    body.append_child(&node.element)?;
+    let field: &HtmlTextAreaElement = node.element.unchecked_ref();
+    field.set_value(text);
+    field.focus()?;
+    field.select();
+    page.unchecked_ref::<HtmlDocument>().exec_command("copy").ok();
+    if let Some(active) = active {
+        active.focus()?;
+    }
+    node.element.remove();
+    Ok(())
 }
 
 fn part(root: &Element, selector: &str) -> Result<HtmlElement, Error> {
@@ -302,8 +341,7 @@ impl State {
             change,
             line,
         };
-        let top = bottom + as_float(BELOW_SIGN);
-        let anchor = [top, f64::from(event.client_x()), 1.0, 2.0];
+        let anchor = anchor_below(bottom, f64::from(event.client_x()));
         let holder = view.editor.element.clone();
         self.open_menu(items, purpose, &holder, anchor)
     }
@@ -461,7 +499,7 @@ impl State {
             };
         let pressed = menu.menu.press_key(key.code, is_plain, system);
         menu.draw()?;
-        if key.code == TAB {
+        if is_plain && key.code == TAB {
             event.prevent_default();
         } else if pressed != Pressed::Nothing {
             stop(event);
@@ -540,7 +578,6 @@ impl State {
                     menu.choosing = Some(choosing);
                 }
             }
-            "contextmenu" if !listens => {}
             _ => stop(event),
         }
         Ok(())
@@ -568,9 +605,7 @@ impl State {
         let Purpose { change, line, .. } = &menu.purpose;
         let text = deleted_copy(self.pane(Side::Original).text(), change, *line, index);
         self.close_menu()?;
-        // The browser tells of a clipboard it may not use, and the original does not either.
-        let _ = window()?.navigator().clipboard().write_text(&text);
-        Ok(())
+        write_to_clipboard(text)
     }
 
     /// Copies what the browser selected in deleted lines, as it is in the original text. Returns whether the event was
@@ -580,8 +615,12 @@ impl State {
             return Ok(false);
         };
         let view = &self.sides[at(Side::Modified)];
-        if event.type_() != "copy" || !view.editor.element.contains(Some(&lines)) {
+        if !view.editor.element.contains(Some(&lines)) {
             return Ok(false);
+        }
+        // Nothing hears a cut there.
+        if event.type_() != "copy" {
+            return Ok(true);
         }
         event.prevent_default();
         let zone = lines.get_attribute("monaco-view-zone");
@@ -603,7 +642,7 @@ impl State {
             let drawn = self.draw_deleted(change);
             let copied = drawn.copy(self.pane(Side::Original).text(), [start, end]);
             if let Some(text) = copied {
-                let _ = window()?.navigator().clipboard().write_text(&text);
+                write_to_clipboard(text)?;
             }
         }
         Ok(true)
