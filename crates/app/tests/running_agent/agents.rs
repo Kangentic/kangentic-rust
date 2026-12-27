@@ -567,6 +567,7 @@ async fn asked_of_the_window(asks: &mut Follower<WindowAsks>, what: &str) -> Val
 
 /// `notify-adapter.ts` and `stop-script`: the notice of a column is one of the desktop, and what runs for a project is stopped by
 /// its own script before its task is done.
+#[cfg(unix)]
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn a_column_shows_a_notice_on_the_desktop_and_a_task_that_is_done_runs_the_stop_script() {
@@ -577,9 +578,17 @@ async fn a_column_shows_a_notice_on_the_desktop_and_a_task_that_is_done_runs_the
     let words = json!({ "title": "Look at {{title}}", "body": "It is ready." });
     core.give_rows("Testing", &[row("Notice", "notify", "enter", words)])
         .await;
+    // The script runs only for a task that has something running.
+    let left = core.folder.path().join("left.json");
+    let line = format!(
+        "process.env.MOCK_CLAUDE_FAST_DETACH_RESULT_FILE = {};",
+        json!(left)
+    );
+    also_in_the_agent(&core, &line);
     let mut asks = core.window.follow::<WindowAsks>().await.unwrap();
 
     let task = core.working_task().await;
+    until("the agent has left a process", LIMIT, || left.exists()).await;
     core.move_to(&task.id, "Testing").await;
     let notice = asked_of_the_window(&mut asks, "showNotice").await;
     assert_eq!(

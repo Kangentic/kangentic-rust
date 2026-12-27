@@ -321,7 +321,9 @@ async fn a_save_of_the_profiles_keeps_what_the_page_does_not_show_in_its_place()
         name: "Quicker".to_owned(),
         ..shown[0].clone()
     };
-    renamed.columns[&testing].model_override = Some(Some("haiku".to_owned()));
+    // The page makes a changed entry anew, as `diffStrategyAgainstBase` does.
+    let changed = json!({ "modelOverride": "haiku", "autoSpawn": true });
+    renamed.columns[&testing] = serde_json::from_value(changed).unwrap();
     let added = json!({ "id": "n", "name": "New", "columns": {} });
     let asked = json!({ "profiles": [renamed, shown[1], added], "projectId": null });
     desktop

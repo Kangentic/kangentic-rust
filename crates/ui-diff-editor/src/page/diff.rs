@@ -1265,6 +1265,15 @@ impl State {
 
     // Drawing
 
+    /// Draws at once what waits for a frame: `_flushAccumulatedAndRenderNow`.
+    pub(super) fn draw_now(&mut self) -> Result<(), Error> {
+        if self.wants_frame {
+            self.frame = None;
+            self.draw()?;
+        }
+        Ok(())
+    }
+
     pub(super) fn draw(&mut self) -> Result<(), Error> {
         let mut widths_are_open = false;
         // A place across is only known once its row is there, so scrolling to it can need a second time.

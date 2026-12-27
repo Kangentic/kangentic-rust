@@ -13,8 +13,9 @@ export function makeFill(shapes, note) {
   function asTyped(value, empty, words, isSwitch) {
     // The database keeps a switch as 0 or 1, and a spec can seed it so.
     if (isSwitch && (value === 0 || value === 1)) return value === 1;
-    // Nothing, where the type has a text, a number or a list.
-    if (value === null && typeof empty === 'string') return JSON.parse(empty);
+    // Nothing, where the type has a text or a number. A page of the original breaks on nothing in the place of a list, and
+    // a spec can want that.
+    if (value === null && typeof empty === 'string' && !empty.startsWith('[')) return JSON.parse(empty);
     if (typeof value === 'string' && words && !words.includes(value) && words.includes(SENT_AS[value])) return SENT_AS[value];
     return value;
   }

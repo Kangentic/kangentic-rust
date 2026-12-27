@@ -179,17 +179,19 @@ impl DiffEditor {
         self.with(|state| state.pane(side).visible_lines())
     }
 
-    /// Where a line is now: `getScrolledVisiblePosition`.
+    /// Where a line is now: `getScrolledVisiblePosition`. As there, what waits for a frame is drawn before this comes back.
     #[must_use]
     pub fn line_place(&self, side: Side, line: usize) -> LinePlace {
-        self.with(|state| {
+        let place = self.with(|state| {
             let pane = state.pane(side);
             let place = pane.text().valid(Position::new(line, 1));
             LinePlace {
                 top: top_of(pane, place) - pane.down().position(),
                 height: i64::try_from(ROW_HEIGHT).unwrap_or(0),
             }
-        })
+        });
+        self.act(State::draw_now);
+        place
     }
 
     /// What is at a place of the window: `getTargetAtClientPoint`.
