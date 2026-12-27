@@ -24,10 +24,13 @@ const CONTEXT: Record<string, unknown> = {
 };
 const WITH_FIND = { ...CONTEXT, findWidgetVisible: true };
 const IN_WIDGET = { ...WITH_FIND, editorTextFocus: false, textInputFocus: false, findWidgetFocused: true };
+const IN_BOX = { ...CONTEXT, editorTextFocus: false, textInputFocus: false, inQuickInput: true, quickInputType: 'quickPick' };
 /** In a text, in one with the find widget open, on a button of the widget, and in its field. */
 const PLACES = {
   text: CONTEXT, textWithFind: WITH_FIND, widget: IN_WIDGET,
   field: { ...IN_WIDGET, findInputFocussed: true, historyNavigationWidgetFocus: true, historyNavigationForwardsEnabled: true, historyNavigationBackwardsEnabled: true },
+  // In the box over a text, with the cursor of its field at the end or before that, and on its list.
+  boxAtEnd: { ...IN_BOX, inputFocus: true, cursorAtEndOfQuickInputBox: true }, box: { ...IN_BOX, inputFocus: true }, list: { ...IN_BOX, listFocus: true },
 };
 
 /** Each key: the code a page gives it, whether ctrl, shift, alt and meta are down, and its command. */
@@ -45,6 +48,16 @@ function commandsOfKeys(place: keyof typeof PLACES) {
   return [...found.values()].sort((one, other) => one[5].localeCompare(other[5]) || one[0] - other[0]);
 }
 
+/** What Escape does while several things wait for it. Nothing when it is for the page. */
+function commandOfEscape(shift: boolean, waiting: string[]): string | null {
+  const context: Record<string, unknown> = { ...CONTEXT, editorHasSelection: false, ...Object.fromEntries(waiting.map((name) => [name, true])) };
+  const rules = (KeybindingsRegistry.getDefaultKeybindings() as Rule[]).filter(({ keybinding: { chords: [chord] }, when }) =>
+    chord.keyCode === EVENT_KEY_CODE_MAP[27] && chord.shiftKey === shift && !chord.ctrlKey && !chord.altKey && !chord.metaKey && (!when || when.evaluate({ getValue: (key) => context[key] })));
+  return rules.at(-1)?.command ?? null;
+}
+const WAITING = ['messageVisible', 'findWidgetVisible', 'editorHasMultipleSelections', 'editorHasSelection'];
+const escapes = [false, true].flatMap((shift) => Array.from({ length: 16 }, (_, bits) => [shift, WAITING.filter((_name, index) => bits & (1 << index))] as const));
+
 /** What a hint says after the name of a command. */
 const labelOf = (command: string): string => StandaloneServices.get(IKeybindingService).appendKeybinding('', command);
 const LABELED = [
@@ -57,5 +70,6 @@ const recorded = (platform: 'win32' | 'darwin' | 'linux') => ({ call: commandsOf
 const labeled = (platform: 'win32' | 'darwin' | 'linux') => ({ call: labelOf, inputs: LABELED.map((command) => [command] as const), platform });
 export default {
   'keys-windows': recorded('win32'), 'keys-mac': recorded('darwin'), 'keys-linux': recorded('linux'),
+  'escapes': { call: commandOfEscape, inputs: escapes },
   'key-labels-windows': labeled('win32'), 'key-labels-mac': labeled('darwin'), 'key-labels-linux': labeled('linux'),
 };

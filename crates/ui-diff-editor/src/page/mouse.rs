@@ -19,15 +19,27 @@ use super::timer::{Frame, Timer};
 use super::{Error, document, now, window};
 use crate::ranges::{Position, Range};
 use crate::view::cursor::{Press, Shown};
+use crate::view::cursors::Held;
 use crate::view::pane::{ACROSS_BAR, DOWN_BAR, ROW_HEIGHT};
 use crate::view::press::{Presses, speed_outside};
-use crate::view::scroll::{Reveal, float, whole};
+use crate::view::scroll::{Reveal, Room, float, round, whole};
 use crate::view::wrap::as_float;
 
-const LEFT_BUTTON: i16 = 0;
+pub(super) const LEFT_BUTTON: i16 = 0;
 const MIDDLE_BUTTON: i16 = 1;
 /// Until the bar between the texts lights up under the mouse, in milliseconds.
 pub(super) const HOVER_WAIT: i32 = 300;
+
+/// What is down beside the button that selects. The middle one only counts by itself, and on Linux not at all.
+fn held(event: &MouseEvent, middle: bool, columns: i64) -> Held {
+    Held {
+        middle,
+        alt: event.alt_key(),
+        shift: event.shift_key(),
+        other: event.ctrl_key() || event.meta_key(),
+        columns,
+    }
+}
 
 /// Hears all moves of a pointer until it is let go: `GlobalPointerMoveMonitor`.
 pub(super) struct Watch {
@@ -108,11 +120,17 @@ struct Outside {
     edge: Edge,
     distance: f64,
     place: Position,
+    /// How many columns are left of the mouse.
+    columns: i64,
 }
 
 /// Where a press or a move of the mouse goes.
 enum Found {
-    Inside { place: Position, is_injected: bool },
+    Inside {
+        place: Position,
+        is_injected: bool,
+        columns: i64,
+    },
     Outside(Outside),
 }
 
@@ -121,6 +139,8 @@ struct Selecting {
     side: Side,
     count: usize,
     on_numbers: bool,
+    /// The keys and the button that were down at the last move.
+    held: Held,
     /// Where the mouse is across the window.
     across: f64,
     outside: Option<(Outside, f64)>,
@@ -233,11 +253,23 @@ impl SideView {
         Some(if before < anchor { before } else { after })
     }
 
+    /// How many columns are left of the mouse: `_getMouseColumn`. The place it is on says so, but not at the end of a
+    /// row, where the mouse can be further.
+    fn columns_at(&self, pointer: &Pointer, place: Option<Position>) -> i64 {
+        let by_place = place.and_then(|place| self.pane.columns_before(place));
+        by_place.unwrap_or_else(|| {
+            let sizes = self.pane.sizes();
+            let across = float(self.pane.across().position() - sizes.margin) + pointer.own_across;
+            whole(round(across / self.pane.font().half)).max(0)
+        })
+    }
+
     /// `_getPositionOutsideEditor`
     fn outside(&self, pointer: &Pointer) -> Option<Outside> {
         let bottom = pointer.top + pointer.height;
         let sizes = self.pane.sizes();
         let position = float(self.pane.down().position());
+        let columns = self.columns_at(pointer, None);
         let over_zone = |height: f64| self.zone_at(height).and_then(|zone| self.past_zone(&zone));
         if pointer.down < pointer.top {
             let distance = pointer.top - pointer.down;
@@ -247,6 +279,7 @@ impl SideView {
                 edge: Edge::Above,
                 distance,
                 place,
+                columns,
             });
         }
         let height = position + pointer.own_down;
@@ -256,6 +289,7 @@ impl SideView {
                 edge: Edge::Below,
                 distance: pointer.down - bottom,
                 place,
+                columns,
             });
         }
         let (left, right) = (float(sizes.margin), float(sizes.width - DOWN_BAR));
@@ -264,12 +298,14 @@ impl SideView {
                 edge: Edge::Left,
                 distance: left - pointer.own_across,
                 place: Position::new(self.row_at(height), 1),
+                columns,
             });
         }
         (pointer.own_across >= right).then(|| Outside {
             edge: Edge::Right,
             distance: pointer.own_across - right,
             place: self.end_of_row(self.row_at(height)),
+            columns,
         })
     }
 
@@ -283,8 +319,10 @@ impl SideView {
             Target::Zone(zone) => self.past_zone(zone),
             _ => None,
         };
+        let place = target.place().filter(|_| !matches!(target, Target::Zone(_)));
         Some(Found::Inside {
             place: past_zone.or(target.place())?,
+            columns: self.columns_at(pointer, place),
             is_injected: matches!(
                 target,
                 Target::Text {
@@ -313,7 +351,10 @@ impl State {
                 &editor,
                 "mousedown",
                 Order::Usual,
-                move |state, event: &MouseEvent| state.mouse_down(side, event),
+                move |state, event: &MouseEvent| {
+                    state.press_sign(side, event)?;
+                    state.mouse_down(side, event)
+                },
             )?;
             self.listen(
                 &editor,
@@ -333,6 +374,8 @@ impl State {
                     let pointer = view.pointer(event);
                     let target = view.target(&pointer, target_of(event).as_ref());
                     state.seek_link(side, event, &target);
+                    state.message_sees_mouse(side, &target)?;
+                    state.move_sign(side, event, &target)?;
                     state.hover(side, event, (&pointer, &target))
                 },
             )?;
@@ -441,10 +484,16 @@ impl State {
         let Some(found) = view.find(pointer, element) else {
             return Ok(());
         };
-        let (place, on_injected) = match found {
-            Found::Inside { place, is_injected } => (place, is_injected),
-            Found::Outside(outside) => (outside.place, false),
+        let (place, on_injected, columns) = match found {
+            Found::Inside {
+                place,
+                is_injected,
+                columns,
+            } => (place, is_injected, columns),
+            Found::Outside(outside) => (outside.place, false, outside.columns),
         };
+        let middle = event.button() == MIDDLE_BUTTON && self.platform != Platform::Linux;
+        let held = held(event, middle, columns);
         let counted = usize::try_from(event.detail()).unwrap_or(1);
         let count = self.mouse.presses[at(side)].next(counted, place, now());
         let press = Press {
@@ -454,10 +503,10 @@ impl State {
             selects: event.shift_key(),
             on_injected,
         };
-        self.press(side, press, true);
+        self.press(side, press, held, true);
         if let Some(selecting) = &mut self.mouse.selecting {
             // Another button went down as well.
-            (selecting.count, selecting.on_numbers) = (count, on_numbers);
+            (selecting.count, selecting.on_numbers, selecting.held) = (count, on_numbers, held);
             return Ok(());
         }
         let watch = Watch::new(
@@ -485,6 +534,7 @@ impl State {
             side,
             count,
             on_numbers,
+            held,
             across: pointer.across,
             outside: None,
             frame: None,
@@ -506,6 +556,7 @@ impl State {
             return Ok(());
         };
         selecting.across = pointer.across;
+        selecting.held = held(event, selecting.held.middle, selecting.held.columns);
         match found {
             None => Ok(()),
             Some(Found::Outside(outside)) => {
@@ -517,17 +568,22 @@ impl State {
                 }
                 Ok(())
             }
-            Some(Found::Inside { place, is_injected }) => {
+            Some(Found::Inside {
+                place,
+                is_injected,
+                columns,
+            }) => {
                 selecting.outside = None;
                 selecting.frame = None;
-                self.select_to(place, is_injected, true);
+                self.select_to(place, is_injected, columns, true);
                 Ok(())
             }
         }
     }
 
-    fn select_to(&mut self, place: Position, on_injected: bool, follows: bool) {
-        if let Some(selecting) = &self.mouse.selecting {
+    fn select_to(&mut self, place: Position, on_injected: bool, columns: i64, follows: bool) {
+        if let Some(selecting) = &mut self.mouse.selecting {
+            selecting.held.columns = columns;
             let press = Press {
                 place,
                 count: selecting.count,
@@ -535,20 +591,27 @@ impl State {
                 selects: true,
                 on_injected,
             };
-            self.press(selecting.side, press, follows);
+            let (side, held) = (selecting.side, selecting.held);
+            self.press(side, press, held, follows);
         }
     }
 
     /// Takes a press, and scrolls to the cursor when it `follows`.
-    fn press(&mut self, side: Side, press: Press, follows: bool) {
+    fn press(&mut self, side: Side, press: Press, held: Held, follows: bool) {
         let view = self.side(side);
-        let before = view.pane.selection();
-        let shown = view.pane.press(press);
-        let has_moved = view.pane.selection() != before;
-        if follows && shown != Shown::No {
-            let cursor = view.pane.cursor_in_rows();
-            let range = Range::new(cursor, cursor);
-            view.reveal(range, Reveal::Near, true, shown == Shown::DownAndAcross);
+        let before = view.pane.cursors().clone();
+        let shown = view.pane.press(press, held);
+        let has_moved = !view.pane.cursors().are_same_in_text(&before);
+        let at = |place: Position| Range::new(place, place);
+        match shown {
+            Shown::No => {}
+            // A block of columns is followed also while the text scrolls by itself.
+            Shown::First | Shown::Last => view.reveal_end_of_block(shown, Room::Row),
+            _ if follows => {
+                let cursor = at(view.pane.cursor_in_rows());
+                view.reveal(cursor, Reveal::Near, Room::Nothing, shown == Shown::DownAndAcross);
+            }
+            _ => {}
         }
         if has_moved {
             self.see_move(side);
@@ -597,6 +660,7 @@ impl State {
                 edge,
                 distance,
                 place,
+                columns,
             },
         ) = (selecting.side, selecting.across, *outside);
         let pane = self.pane(side);
@@ -624,17 +688,21 @@ impl State {
         self.follow_scrolls()?;
         // The place under the mouse is read from the page, so the rows have to be there.
         self.draw()?;
-        let (place, is_injected) = if edge.is_upright() {
-            self.place_at_edge(side, edge, across)
+        let (place, is_injected, columns) = if edge.is_upright() {
+            self.place_at_edge(side, edge, across, columns)
         } else {
-            (place, false)
+            // Its columns are those of its place, whatever is wide in the row. Kept.
+            let end = self.side(side).end_of_row(place.line);
+            let column = if edge == Edge::Right { end.column } else { 1 };
+            let columns = i64::try_from(column).unwrap_or(1) - 1;
+            (Position::new(place.line, column), false, columns)
         };
-        self.select_to(place, is_injected, false);
+        self.select_to(place, is_injected, columns, false);
         self.scroll_on_later()
     }
 
     /// The place in the first or last row that is under the mouse, or the end of that row.
-    fn place_at_edge(&mut self, side: Side, edge: Edge, across: f64) -> (Position, bool) {
+    fn place_at_edge(&mut self, side: Side, edge: Edge, across: f64, columns: i64) -> (Position, bool, i64) {
         let view = self.side(side);
         let visible = view.pane.visible();
         let is_above = edge == Edge::Above;
@@ -649,12 +717,16 @@ impl State {
         match view.target(&pointer, None) {
             Target::Text {
                 place, is_injected, ..
-            } if place.line == row && !is_at_end => (place, is_injected),
-            target if !is_at_end && target.place().is_some_and(|place| place.line == row) => {
-                (target.place().unwrap_or(Position::new(row, 1)), false)
+            } if place.line == row && !is_at_end => {
+                (place, is_injected, view.columns_at(&pointer, Some(place)))
             }
-            _ if is_above => (Position::new(row, 1), false),
-            _ => (view.end_of_row(row), false),
+            target if !is_at_end && target.place().is_some_and(|place| place.line == row) => {
+                let place = target.place().unwrap_or(Position::new(row, 1));
+                let within = Some(place).filter(|_| !matches!(target, Target::Zone(_)));
+                (place, false, view.columns_at(&pointer, within))
+            }
+            _ if is_above => (Position::new(row, 1), false, columns),
+            _ => (view.end_of_row(row), false, columns),
         }
     }
 

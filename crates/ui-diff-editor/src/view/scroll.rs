@@ -91,10 +91,20 @@ impl Bar {
     /// `opposite` is how wide the other bar is, where this one makes room for it.
     #[must_use]
     pub fn new(axis: Axis, opposite: i64) -> Self {
-        let size = float(axis.size);
+        Self::of(axis, axis.size, opposite)
+    }
+
+    /// The slider beside the whole diff. It takes the height of the diff, also where a banner leaves the text less.
+    #[must_use]
+    pub fn beside(axis: Axis, height: i64) -> Self {
+        Self::of(axis, height, 0)
+    }
+
+    fn of(axis: Axis, seen: i64, opposite: i64) -> Self {
+        let size = float(seen);
         let content = float(axis.content);
-        let length = float((axis.size - opposite).max(0));
-        if axis.content <= 0 || axis.content <= axis.size {
+        let length = float((seen - opposite).max(0));
+        if axis.content <= 0 || axis.content <= seen {
             return Self {
                 length,
                 is_needed: false,
@@ -171,6 +181,17 @@ impl Wheel {
     }
 }
 
+/// What is kept free around a place that is scrolled to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Room {
+    /// The lines that stand still at the top, and more below and beside it.
+    Usual,
+    /// One row, for a block of columns that is selected with the mouse.
+    Row,
+    /// It was pressed or dragged to, and may be at the edge.
+    Nothing,
+}
+
 /// Where a place is wanted that has to be seen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reveal {
@@ -179,6 +200,35 @@ pub enum Reveal {
     Center,
     /// In the center, or where it is when that can be seen.
     CenterIfOutside,
+}
+
+fn with_room_down(
+    axis: Axis,
+    row_height: i64,
+    top: i64,
+    bottom: i64,
+    how: Reveal,
+    free: Option<usize>,
+) -> (f64, f64) {
+    let row = float(row_height);
+    let (above, mut below) = if let Some(free_rows) = free {
+        let lines = (float(axis.size) / row / 2.0).min(as_float(free_rows));
+        (lines * row, (lines - 1.0).max(0.0) * row)
+    } else {
+        (0.0, 0.0)
+    };
+    if how == Reveal::Near && free.is_some() {
+        below += row;
+    }
+    (float(top) - above, float(bottom) + below)
+}
+
+/// Whether the rows between two heights can all be seen at once, near where they are. Several cursors are not scrolled to
+/// when they cannot.
+#[must_use]
+pub fn fits_down(axis: Axis, row_height: i64, top: i64, bottom: i64, free: Option<usize>) -> bool {
+    let (top, bottom) = with_room_down(axis, row_height, top, bottom, Reveal::Near, free);
+    bottom - top <= float(axis.size)
 }
 
 /// Where to scroll down to for the rows between two heights to be seen. `free` is how many rows
@@ -192,18 +242,8 @@ pub fn reveal_down(
     how: Reveal,
     free: Option<usize>,
 ) -> f64 {
-    let row = float(row_height);
     let (size, start) = (float(axis.size), float(axis.position()));
-    let (above, mut below) = if let Some(free_rows) = free {
-        let lines = (size / row / 2.0).min(as_float(free_rows));
-        (lines * row, (lines - 1.0).max(0.0) * row)
-    } else {
-        (0.0, 0.0)
-    };
-    if how == Reveal::Near && free.is_some() {
-        below += row;
-    }
-    let (top, bottom) = (float(top) - above, float(bottom) + below);
+    let (top, bottom) = with_room_down(axis, row_height, top, bottom, how, free);
     if bottom - top > size {
         return top;
     }
@@ -214,14 +254,25 @@ pub fn reveal_down(
     }
 }
 
+fn with_room_across(room: i64, left: f64, right: f64, by_mouse: bool) -> (f64, f64) {
+    let (left_room, room) = if by_mouse { (0, 0) } else { (LEFT_ROOM, room) };
+    let left = float((whole(round(left)) - left_room).max(0));
+    (left, float(whole(round(right)) + room))
+}
+
+/// Whether pieces of several rows can all be seen at once, as [`fits_down`].
+#[must_use]
+pub fn fits_across(axis: Axis, room: i64, left: f64, right: f64) -> bool {
+    let (left, right) = with_room_across(room, left, right, false);
+    right - left <= float(axis.size)
+}
+
 /// Where to scroll across to for a piece of a row to be seen. `covered` is the bar over the right end, and `room` what is
 /// kept free to the right of the piece. A place that is pressed gets no room.
 #[must_use]
 pub fn reveal_across(axis: Axis, covered: i64, room: i64, left: f64, right: f64, by_mouse: bool) -> i64 {
     let start = float(axis.position());
-    let (left_room, room) = if by_mouse { (0, 0) } else { (LEFT_ROOM, room) };
-    let left = float((whole(round(left)) - left_room).max(0));
-    let right = float(whole(round(right)) + room);
+    let (left, right) = with_room_across(room, left, right, by_mouse);
     nearest(start, start + float(axis.size - covered), left, right)
 }
 

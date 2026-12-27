@@ -33,14 +33,14 @@ import { TextualDocumentHighlightProvider } from '../../../node_modules/monaco-e
 
 const { Range, Selection } = monaco;
 const PAGE_SIZE = 5;
-const SEPARATORS = EditorOptions.wordSeparators.defaultValue as string;
+export const SEPARATORS = EditorOptions.wordSeparators.defaultValue as string;
 
 interface Place { lineNumber: number; column: number }
 interface PlainSelection { selectionStartLineNumber: number; selectionStartColumn: number; positionLineNumber: number; positionColumn: number }
-const placesOf = (selection: PlainSelection) => [selection.selectionStartLineNumber, selection.selectionStartColumn, selection.positionLineNumber, selection.positionColumn];
+export const placesOf = (selection: PlainSelection) => [selection.selectionStartLineNumber, selection.selectionStartColumn, selection.positionLineNumber, selection.positionColumn];
 
 /** A view of a text with a cursor in it, and nothing that draws. */
-function viewOf(model: ReturnType<typeof modelOf>, column: number | null, language: string) {
+export function viewOf(model: ReturnType<typeof modelOf>, column: number | null, language: string) {
   const rows = rowsOf(model, model.getOptions().tabSize, column);
   const shown: boolean[] = [];
   const options: Record<number, unknown> = { 59: { ...FONT, fontFamily: 'ui-monospace, "Courier New", monospace', fontWeight: 'normal', lineHeight: 18 } };
@@ -55,8 +55,8 @@ function viewOf(model: ReturnType<typeof modelOf>, column: number | null, langua
   return { view, rows, shown };
 }
 
-type Key = 'left' | 'right' | 'up' | 'down' | 'pageUp' | 'pageDown' | 'home' | 'end' | 'lineStart' | 'lineEnd' | 'top' | 'bottom' | 'wordLeft' | 'wordRight';
-const KEYS: Partial<Record<Key, string>> = { left: 'CursorLeft', right: 'CursorRight', up: 'CursorUp', down: 'CursorDown', pageUp: 'CursorPageUp', pageDown: 'CursorPageDown', home: 'CursorHome', end: 'CursorEnd', lineStart: 'CursorLineStart', lineEnd: 'CursorLineEnd', top: 'CursorTop', bottom: 'CursorBottom' };
+export type Key = 'left' | 'right' | 'up' | 'down' | 'pageUp' | 'pageDown' | 'home' | 'end' | 'lineStart' | 'lineEnd' | 'top' | 'bottom' | 'wordLeft' | 'wordRight';
+export const KEYS: Partial<Record<Key, string>> = { left: 'CursorLeft', right: 'CursorRight', up: 'CursorUp', down: 'CursorDown', pageUp: 'CursorPageUp', pageDown: 'CursorPageDown', home: 'CursorHome', end: 'CursorEnd', lineStart: 'CursorLineStart', lineEnd: 'CursorLineEnd', top: 'CursorTop', bottom: 'CursorBottom' };
 type Step =
   | ['key', Key, boolean] | ['all' | 'nextLine' | 'letGo' | 'bracket'] | ['hide', [number, number][]] | ['select', number, number, number, number]
   /** Row, column, which press it is, on the line numbers, and whether it goes on. */
@@ -192,8 +192,8 @@ function markSame(text: string, matchCase: boolean, wholeWord: boolean, selectio
   });
 }
 
-const CODE = 'import { first, second as other } from "./some-module";\n\n/** What it does. */\nexport function call(value: string[]) {\n\tif (value.length > 0 && other(value[0])) {\n\t\treturn `a ${first(\'b c\')} d` + "" + \'x\';\n\t}\n  // (a comment)  with -> signs\n\treturn { a: [1, 2], b: "c)" };\n}\n';
-const SIGNS = 'e\u0301te\u0301 a\u200db \u{1F468}\u200d\u{1F469}\u200d\u{1F467} x\n\t\u{1F1E6}\u{1F1F9}\u{1F1E9}\u{1F1EA}\u{1F1EB} flags\n\ud55c\uad6d\uc5b4 \u1112\u1161\u11ab\u1100\u1161 \u65e5\u672c\u8a9e word\n  \u2764\ufe0f \u{1F44D}\u{1F3FD} \u0e01\u0e33 \u0915\u094d\u0937\u093f end\n\u0600a \u200b \u0301x alone\n\n\t\t\n  a\tb\tc';
+export const CODE = 'import { first, second as other } from "./some-module";\n\n/** What it does. */\nexport function call(value: string[]) {\n\tif (value.length > 0 && other(value[0])) {\n\t\treturn `a ${first(\'b c\')} d` + "" + \'x\';\n\t}\n  // (a comment)  with -> signs\n\treturn { a: [1, 2], b: "c)" };\n}\n';
+export const SIGNS = 'e\u0301te\u0301 a\u200db \u{1F468}\u200d\u{1F469}\u200d\u{1F467} x\n\t\u{1F1E6}\u{1F1F9}\u{1F1E9}\u{1F1EA}\u{1F1EB} flags\n\ud55c\uad6d\uc5b4 \u1112\u1161\u11ab\u1100\u1161 \u65e5\u672c\u8a9e word\n  \u2764\ufe0f \u{1F44D}\u{1F3FD} \u0e01\u0e33 \u0915\u094d\u0937\u093f end\n\u0600a \u200b \u0301x alone\n\n\t\t\n  a\tb\tc';
 const moved = Array.from({ length: 90 }, (_, index) => {
   const next = counter(index + 700);
   const kind = index % 3;

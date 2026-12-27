@@ -1,7 +1,6 @@
 //! The boxes around characters that look like others or cannot be seen. A port of `unicodeHighlighter.js`.
 //!
-//! Left out: the bar the original puts above a text with more than a thousand of them, where neither draws boxes, and the
-//! list to choose from behind "Adjust settings", which changes settings that the app forgets again.
+//! Left out: the list to choose from behind "Adjust settings", which changes settings that the app forgets again.
 
 use std::rc::Weak;
 
@@ -15,7 +14,7 @@ use crate::ranges::Range;
 use crate::view::overlays::Look;
 use crate::view::pane::Owner;
 use crate::view::told::{Message, Word};
-use crate::view::unusual::{Unusual, is_in_comment, may_have_unusual};
+use crate::view::unusual::{Found, Unusual, is_in_comment, may_have_unusual};
 
 /// Until they are looked for in a new text, in milliseconds.
 const REST: i32 = 250;
@@ -55,15 +54,21 @@ impl State {
         for side in BOTH {
             let text = self.sides[at(side)].pane.text();
             let is_left_out = side == Side::Original && self.boxing.leaves_original;
-            self.boxing.found[at(side)] = if is_left_out || !may_have_unusual(text) {
-                Vec::new()
+            if is_left_out || !may_have_unusual(text) {
+                self.boxing.found[at(side)].clear();
             } else {
                 let finder = self
                     .boxing
                     .finder
                     .get_or_insert_with(|| Unusual::new(&language()));
-                finder.find(text)
-            };
+                let (found, many) = match finder.find(text) {
+                    Found::All(found) => (found, None),
+                    Found::Many(many) => (Vec::new(), Some(many)),
+                };
+                self.boxing.found[at(side)] = found;
+                self.bannering[at(side)].banner.see(many);
+                self.show_banner(side)?;
+            }
             self.mark_unusual(side);
         }
         Ok(())
@@ -87,14 +92,18 @@ impl State {
 
     /// Hears whether the texts are side by side. The app shows the viewer before it has a width, so one that may be
     /// inline when narrow starts that way.
-    pub(super) fn see_sides_for_unusual(&mut self) {
+    pub(super) fn see_sides_for_unusual(&mut self) -> Result<(), Error> {
         let is_first = !std::mem::replace(&mut self.boxing.has_started, true);
         let is_inline = !self.is_side_by_side || (is_first && self.options.is_inline_when_narrow);
         if is_inline && !self.boxing.leaves_original {
             self.boxing.leaves_original = true;
             self.boxing.found[at(Side::Original)].clear();
             self.mark_unusual(Side::Original);
+            self.bannering[at(Side::Original)].banner.see(None);
+            // The texts get their sizes next.
+            self.draw_banner(Side::Original)?;
         }
+        Ok(())
     }
 
     /// What is told of those at a place. Of two that would be told the same, one is.

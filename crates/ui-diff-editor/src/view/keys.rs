@@ -7,7 +7,9 @@ use serde::Deserialize;
 
 use super::copied::System;
 use super::cursor::Move;
+use super::cursors::Stretch;
 use super::find::Way;
+use super::quick::Step;
 
 /// A key with the ones held down beside it. `code` is what the page calls `keyCode`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -29,6 +31,12 @@ pub enum Place {
     Widget,
     /// In the field of the find widget.
     Field,
+    /// In the field of the box over the text, with the cursor at its end.
+    BoxAtEnd,
+    /// Anywhere else in that box.
+    Box,
+    /// On the list in it.
+    BoxList,
 }
 
 /// What can be turned on and off about a search.
@@ -62,6 +70,24 @@ pub enum Command {
     ScrollPage {
         down: bool,
     },
+    /// Makes a block of columns larger or smaller.
+    Stretch(Stretch),
+    /// The same by as many rows as are in view.
+    StretchPage {
+        down: bool,
+    },
+    /// Goes back to what was selected before.
+    GoBack,
+    /// Puts a cursor at the end of each selected line.
+    ToLineEnds,
+    /// Adds a cursor at the next place of what is selected.
+    AddNext,
+    /// Selects every place of what is selected.
+    SelectSame,
+    /// Selects every match of the find widget.
+    SelectMatches,
+    /// Has the Tab key go to the next part of the page, or not. Only a screen reader is told.
+    ToggleTab,
     SelectAll,
     SelectNextLine,
     /// Only with a selection. Without one the key belongs to the page.
@@ -78,10 +104,30 @@ pub enum Command {
     Toggle(Toggle),
     /// Shows another earlier search in the field.
     History(Way),
+    CloseMessage,
+    /// Keeps only the main one of several cursors.
+    OneCursor,
+    /// Opens the box for a line to go to.
+    GoToLine,
+    /// Something the box over the text does.
+    Quick(QuickKey),
+    /// It would change the text, so it only says that nothing can.
+    Refused,
     /// The browser does it in a field, and the page does not hear of it.
     OfField,
     /// Monaco takes the key, so the page does not get it. A text that cannot be changed stays as it is.
     Nothing,
+}
+
+/// What a key does in the box over a text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum QuickKey {
+    /// `stays` leaves the box open.
+    Accept {
+        stays: bool,
+    },
+    Close,
+    Go(Step),
 }
 
 type Row = (u32, bool, bool, bool, bool, String);
@@ -115,12 +161,47 @@ fn find_command(name: &str) -> Option<Command> {
         "history.showNext" => Command::History(Way::Next),
         "history.showPrevious" => Command::History(Way::Previous),
         "undo" | "redo" => Command::OfField,
+        "addSelectionToNextFindMatch" => Command::AddNext,
+        "selectHighlights" => Command::SelectSame,
+        "selectAllMatches" => Command::SelectMatches,
+        "toggleTabFocusMode" => Command::ToggleTab,
+        "gotoLine" => Command::GoToLine,
         _ => return None,
     })
 }
 
+fn stretch_command(name: &str) -> Option<Command> {
+    Some(match name.strip_prefix("cursorColumnSelect")? {
+        "Left" => Command::Stretch(Stretch::Left),
+        "Right" => Command::Stretch(Stretch::Right),
+        "Up" => Command::Stretch(Stretch::Up(1)),
+        "Down" => Command::Stretch(Stretch::Down(1)),
+        "PageUp" => Command::StretchPage { down: false },
+        "PageDown" => Command::StretchPage { down: true },
+        _ => return None,
+    })
+}
+
+fn quick_command(name: &str) -> Option<Command> {
+    Some(Command::Quick(match name.strip_prefix("quickInput.")? {
+        "accept" => QuickKey::Accept { stays: false },
+        "acceptInBackground" => QuickKey::Accept { stays: true },
+        "hide" => QuickKey::Close,
+        "first" => QuickKey::Go(Step::First),
+        "last" => QuickKey::Go(Step::Last),
+        "next" => QuickKey::Go(Step::Next),
+        "previous" => QuickKey::Go(Step::Previous),
+        "pageNext" => QuickKey::Go(Step::NextPage),
+        "pagePrevious" => QuickKey::Go(Step::PreviousPage),
+        "nextSeparator" | "nextSeparatorWithQuickAccessFallback" => QuickKey::Go(Step::NextGroup),
+        "previousSeparator" | "previousSeparatorWithQuickAccessFallback" => QuickKey::Go(Step::PreviousGroup),
+        _ => return None,
+    }))
+}
+
 fn command(name: &str) -> Command {
-    if let Some(command) = find_command(name) {
+    let own = find_command(name).or_else(|| stretch_command(name));
+    if let Some(command) = own.or_else(|| quick_command(name)) {
         return command;
     }
     let (name, selects) = name
@@ -137,6 +218,8 @@ fn command(name: &str) -> Command {
         "cursorPageDown" => return Command::MovePage { down: true, selects },
         "cursorWordLeft" => Move::WordLeft,
         "cursorWordEndRight" => Move::WordRight,
+        "cursorWordPartLeft" => Move::WordPartLeft,
+        "cursorWordPartRight" => Move::WordPartRight,
         "cursorHome" => Move::Home,
         "cursorEnd" => Move::End,
         "cursorLineStart" => Move::LineStart,
@@ -151,6 +234,11 @@ fn command(name: &str) -> Command {
         "expandLineSelection" => return Command::SelectNextLine,
         "cancelSelection" => return Command::LetGo,
         "editor.action.jumpToBracket" => return Command::GoToBracket,
+        "leaveEditorMessage" => return Command::CloseMessage,
+        "removeSecondaryCursors" => return Command::OneCursor,
+        "cursorUndo" => return Command::GoBack,
+        "editor.action.insertCursorAtEndOfEachLineSelected" => return Command::ToLineEnds,
+        "deleteLeft" | "deleteRight" => return Command::Refused,
         _ => return Command::Nothing,
     };
     Command::Move { to, selects }
@@ -196,10 +284,37 @@ pub fn command_of(key: Key, system: System, place: Place) -> Option<Command> {
         Place::TextWithFind => 1,
         Place::Widget => 2,
         Place::Field => 3,
+        Place::BoxAtEnd => 4,
+        Place::Box => 5,
+        Place::BoxList => 6,
     };
     let command = tables.get(index)?.get(&key).copied()?;
-    let is_of_field = place == Place::Field && command == Command::SelectAll;
+    let is_field = matches!(place, Place::Field | Place::BoxAtEnd | Place::Box);
+    let is_of_field = is_field && command == Command::SelectAll;
     Some(if is_of_field { Command::OfField } else { command })
+}
+
+/// What waits for the Escape key in a text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Waiting {
+    pub has_message: bool,
+    pub has_find: bool,
+    pub has_cursors: bool,
+    pub has_selection: bool,
+}
+
+/// What Escape does in a text, or nothing when it is for the page.
+#[must_use]
+pub fn escape(shift: bool, waiting: Waiting) -> Option<Command> {
+    if waiting.has_message && !shift {
+        Some(Command::CloseMessage)
+    } else if waiting.has_find {
+        Some(Command::CloseFind)
+    } else if waiting.has_cursors {
+        Some(Command::OneCursor)
+    } else {
+        waiting.has_selection.then_some(Command::LetGo)
+    }
 }
 
 /// What a hint of the find widget says after the name of what its button does: the key for that.
@@ -265,7 +380,24 @@ mod tests {
             ..Key::default()
         };
         assert_eq!(in_text(letter, System::Windows), None);
-        assert_eq!(in_text(backspace, System::Windows), Some(Command::Nothing));
+        assert_eq!(in_text(backspace, System::Windows), Some(Command::Refused));
+    }
+
+    #[test]
+    fn escape_does_one_thing_at_a_time() {
+        let recorded = include_str!("../../fixtures/escapes.json");
+        let recorded: serde_json::Value = serde_json::from_str(recorded).unwrap();
+        for case in recorded["cases"].as_array().unwrap() {
+            let has = |name: &str| case["input"][1].as_array().unwrap().iter().any(|own| own == name);
+            let waiting = Waiting {
+                has_message: has("messageVisible"),
+                has_find: has("findWidgetVisible"),
+                has_cursors: has("editorHasMultipleSelections"),
+                has_selection: has("editorHasSelection"),
+            };
+            let expected = case["output"].as_str().map(command);
+            assert_eq!(escape(case["input"][0] == true, waiting), expected, "{waiting:?}");
+        }
     }
 
     #[test]
@@ -292,6 +424,38 @@ mod tests {
         };
         let in_field = command_of(all, System::Windows, Place::Field);
         assert_eq!(in_field, Some(Command::OfField));
+    }
+
+    #[test]
+    fn the_box_has_keys_of_its_own() {
+        let on_windows = |code, ctrl, place| {
+            let key = Key {
+                code,
+                ctrl,
+                ..Key::default()
+            };
+            command_of(key, System::Windows, place)
+        };
+        let (enter, escape, right, down, letter_a, letter_g) = (13, 27, 39, 40, 65, 71);
+        let quick = |key| Some(Command::Quick(key));
+        assert_eq!(on_windows(letter_g, true, Place::Text), Some(Command::GoToLine));
+        assert_eq!(on_windows(letter_g, true, Place::Field), Some(Command::GoToLine));
+        assert_eq!(on_windows(letter_g, true, Place::Box), Some(Command::GoToLine));
+        assert_eq!(
+            on_windows(enter, false, Place::Box),
+            quick(QuickKey::Accept { stays: false })
+        );
+        assert_eq!(on_windows(escape, false, Place::BoxList), quick(QuickKey::Close));
+        assert_eq!(
+            on_windows(down, false, Place::Box),
+            quick(QuickKey::Go(Step::Next))
+        );
+        assert_eq!(on_windows(right, false, Place::Box), None);
+        assert_eq!(
+            on_windows(right, false, Place::BoxAtEnd),
+            quick(QuickKey::Accept { stays: true })
+        );
+        assert_eq!(on_windows(letter_a, true, Place::Box), Some(Command::OfField));
     }
 
     #[test]

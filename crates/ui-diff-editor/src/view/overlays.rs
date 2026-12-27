@@ -6,6 +6,7 @@
 use std::fmt::Write as _;
 use std::rc::Rc;
 
+use super::cursor::Selection;
 use super::guides::{active_guide_of_rows, guides_of_rows};
 use super::rows::Rows;
 use super::scroll::round;
@@ -22,6 +23,8 @@ pub enum RulerColor {
     Same,
     Word,
     Unusual,
+    /// The line that a typed number leads to. It is as wide as the ruler.
+    Previewed,
 }
 
 /// How something in the text is marked. Each class is for another place.
@@ -41,7 +44,7 @@ pub struct Look {
     pub sign_class: Option<Rc<str>>,
     /// On the line number.
     pub number_class: Option<Rc<str>>,
-    /// In the middle of the ruler beside the text.
+    /// In the ruler beside the text.
     pub ruler: Option<RulerColor>,
     /// Whether the class is behind the whole line.
     pub is_whole_line: bool,
@@ -213,9 +216,8 @@ pub struct Frame<'view> {
     pub last: usize,
     /// The rows in view, as they are shown.
     pub lines: &'view [&'view ShownLine],
-    /// The selection in rows, and the end of it the cursor is at.
-    pub selection: Range,
-    pub cursor: Position,
+    /// The selections in rows, the main one first.
+    pub selections: &'view [Selection],
     /// The line whose number is bold. That is not always the one the cursor is in now, see [`super::pane::Pane`].
     pub current_line: usize,
     /// The marks in rows, in the order of the text.
@@ -268,9 +270,10 @@ struct SelectedRow {
     end: Corners,
 }
 
-/// The corners of the last drawing. A row at the edge of the view keeps them, so it need not be drawn again.
+/// The corners of the last drawing, for each selection. A row at the edge of the view keeps them, so it need not be
+/// drawn again.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct SelectionEdges(Vec<SelectedRow>);
+pub struct SelectionEdges(Vec<Vec<SelectedRow>>);
 
 impl Frame<'_> {
     fn count(&self) -> usize {
@@ -332,7 +335,10 @@ impl Frame<'_> {
     }
 
     fn draw_current_line(&self, overlays: &mut Overlays) {
-        let is_empty = self.selection.is_empty();
+        let is_empty = self
+            .selections
+            .iter()
+            .all(|selection| selection.range().is_empty());
         let margin = |is_empty: bool| {
             let both = if is_empty { " current-line-margin-both" } else { "" };
             format!(
@@ -346,19 +352,24 @@ impl Frame<'_> {
                 self.widths.scroll.max(self.widths.content)
             )
         };
-        let line = self.rows.row(self.cursor.line).line;
-        let others = if self.wraps_at.is_some() {
-            let first = self.rows.first_row(line);
-            first..=first + self.rows.rows_of(line).max(1) - 1
-        } else {
-            self.cursor.line..=self.cursor.line
-        };
-        for row in others {
-            let exact = if row == self.cursor.line {
-                " current-line-exact"
+        // For each row in view with something to draw, whether a cursor is in it and not only in its line.
+        let mut drawn: Vec<Option<bool>> = vec![None; self.count()];
+        for Selection { cursor, .. } in self.selections {
+            let rows = if self.wraps_at.is_some() {
+                let line = self.rows.row(cursor.line).line;
+                let first = self.rows.first_row(line);
+                first..=first + self.rows.rows_of(line).max(1) - 1
             } else {
-                ""
+                cursor.line..=cursor.line
             };
+            for row in (*rows.start()).max(self.first)..=(*rows.end()).min(self.last) {
+                let is_exact = &mut drawn[row - self.first];
+                *is_exact = Some(*is_exact == Some(true) || row == cursor.line);
+            }
+        }
+        for (row, is_exact) in (self.first..).zip(drawn) {
+            let Some(is_exact) = is_exact else { continue };
+            let exact = if is_exact { " current-line-exact" } else { "" };
             if let Some(text) = self.at(&mut overlays.margin, row) {
                 text.push_str(&margin(is_empty));
             }
@@ -369,26 +380,44 @@ impl Frame<'_> {
     }
 
     fn draw_selection(&self, edges: &mut SelectionEdges, measure: &mut impl Measure, texts: &mut [String]) {
-        if self.selection.is_empty() {
-            edges.0.clear();
-            return;
-        }
-        let selected = self.pieces(self.selection, true, measure);
-        let has_gaps = selected.iter().any(|row| row.pieces.len() > 1);
-        let corners = if has_gaps {
-            Vec::new()
-        } else {
-            self.corners(&selected, &edges.0)
-        };
-        for (index, RowPieces { row, pieces, .. }) in selected.iter().enumerate() {
-            let Some(text) = self.at(texts, *row) else {
+        let has_several = self.selections.len() > 1;
+        // The inner corners of all selections are below the rest of all, or one would cover another.
+        let mut above = vec![String::new(); if has_several { texts.len() } else { 0 }];
+        edges.0.resize_with(self.selections.len(), Vec::new);
+        for (selection, edges) in self.selections.iter().zip(&mut edges.0) {
+            if selection.range().is_empty() {
+                edges.clear();
                 continue;
-            };
-            for piece in pieces {
-                draw_selected(text, *piece, corners.get(index));
             }
+            let selected = self.pieces(selection.range(), true, measure);
+            let has_gaps = selected.iter().any(|row| row.pieces.len() > 1);
+            let corners = if has_gaps {
+                Vec::new()
+            } else {
+                self.corners(&selected, edges)
+            };
+            let last = selected.len().saturating_sub(1);
+            for (index, RowPieces { row, pieces, .. }) in selected.iter().enumerate() {
+                // Several that touch stay apart by a pixel.
+                let gaps = [
+                    has_several && index == 0,
+                    has_several && index == last && index > 0,
+                ];
+                let mut above = row.checked_sub(self.first).and_then(|index| above.get_mut(index));
+                let Some(text) = self.at(texts, *row) else {
+                    continue;
+                };
+                for piece in pieces {
+                    let corners = corners.get(index);
+                    draw_inner_corners(text, *piece, corners, gaps);
+                    draw_selected(above.as_deref_mut().unwrap_or(text), *piece, corners, gaps);
+                }
+            }
+            *edges = corners;
         }
-        edges.0 = corners;
+        for (text, above) in texts.iter_mut().zip(above) {
+            text.push_str(&above);
+        }
     }
 
     /// `_enrichVisibleRangesWithStyle`
@@ -457,7 +486,7 @@ impl Frame<'_> {
             self.text,
             self.rows,
             self.off_side,
-            self.cursor.line,
+            self.selections.first().map_or(1, |main| main.cursor.line),
             self.first,
             last,
         );
@@ -722,18 +751,30 @@ fn touch(one: Range, other: Range) -> bool {
 
 const CORNER_WIDTH: f64 = 10.0;
 
-/// `_actualRenderOneSelection` for one piece.
-fn draw_selected(text: &mut String, Piece { left, width }: Piece, corners: Option<&SelectedRow>) {
-    let mut draw = |classes: std::fmt::Arguments<'_>, left: f64, width: f64| {
-        push(
-            text,
-            format_args!(
-                "<div class=\"cslr {classes}\" style=\"top:0px;bottom:0px;left:{left}px;width:{width}px;\"></div>"
-            ),
-        );
-    };
+/// `_createSelectionPiece`. `gaps` says whether a pixel is left free at the top and at the bottom.
+fn draw_piece(
+    text: &mut String,
+    classes: std::fmt::Arguments<'_>,
+    Piece { left, width }: Piece,
+    gaps: [bool; 2],
+) {
+    let [top, bottom] = gaps.map(u8::from);
+    push(
+        text,
+        format_args!(
+            "<div class=\"cslr {classes}\" style=\"top:{top}px;bottom:{bottom}px;left:{left}px;width:{width}px;\"></div>"
+        ),
+    );
+}
+
+/// The first half of `_actualRenderOneSelection` for one piece.
+fn draw_inner_corners(
+    text: &mut String,
+    Piece { left, width }: Piece,
+    corners: Option<&SelectedRow>,
+    gaps: [bool; 2],
+) {
     let Some(SelectedRow { start, end, .. }) = corners else {
-        draw(format_args!("selected-text"), left, width);
         return;
     };
     // An inner corner is a selected piece with the background over it, which leaves the corner.
@@ -747,15 +788,27 @@ fn draw_selected(text: &mut String, Piece { left, width }: Piece, corners: Optio
         };
         let [top, bottom] = [corners.top, corners.bottom].map(|corner| corner == Corner::Inner);
         if top || bottom {
-            draw(format_args!("selected-text"), left, CORNER_WIDTH);
-            let (top, bottom) = (class(top, "top"), class(bottom, "bottom"));
-            draw(
-                format_args!("monaco-editor-background{top}{bottom}"),
+            let piece = Piece {
                 left,
-                CORNER_WIDTH,
+                width: CORNER_WIDTH,
+            };
+            draw_piece(text, format_args!("selected-text"), piece, gaps);
+            let (top, bottom) = (class(top, "top"), class(bottom, "bottom"));
+            draw_piece(
+                text,
+                format_args!("monaco-editor-background{top}{bottom}"),
+                piece,
+                gaps,
             );
         }
     }
+}
+
+/// The other half.
+fn draw_selected(text: &mut String, piece: Piece, corners: Option<&SelectedRow>, gaps: [bool; 2]) {
+    let Some(SelectedRow { start, end, .. }) = corners else {
+        return draw_piece(text, format_args!("selected-text"), piece, gaps);
+    };
     let mut classes = String::new();
     for (corner, class) in [
         (start.top, " top-left-radius"),
@@ -767,5 +820,5 @@ fn draw_selected(text: &mut String, Piece { left, width }: Piece, corners: Optio
             classes.push_str(class);
         }
     }
-    draw(format_args!("selected-text{classes}"), left, width);
+    draw_piece(text, format_args!("selected-text{classes}"), piece, gaps);
 }

@@ -195,6 +195,18 @@ pub fn align(
     aligner.found
 }
 
+/// Who put a zone there. After the same line they stand in this order.
+///
+/// The original keeps the order in which they were added. But any zone of another maker lets it take its own out and add
+/// them again a moment later, those of the changes first, so they always come after it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Maker {
+    /// The room for the find widget.
+    Find,
+    Changes,
+    Folds,
+}
+
 /// What a zone of the comparison shows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Filling {

@@ -1,6 +1,6 @@
 //! Scrolling against recordings of monaco's own.
 
-use kangentic_port_fixtures::load;
+use kangentic_port_fixtures::{Case, load};
 use kangentic_ui_diff_editor::view::scroll::{
     Axis, Bar, Reveal, STICKY_LINES, Wheel, reveal_across, reveal_down,
 };
@@ -33,20 +33,34 @@ fn scrolls_an_area_as_monaco_does() {
     }
 }
 
+fn assert_bar(case: &Case, bar: Bar) {
+    let places: Vec<f64> = case.argument(4);
+    case.assert_returns(&json!({
+        "length": bar.length,
+        "isNeeded": bar.is_needed,
+        "slider": bar.slider,
+        "sliderAt": bar.slider_at,
+        "at": places.iter().map(|place| bar.position_at(*place)).collect::<Vec<_>>(),
+        "after": places.iter().map(|place| bar.position_after(*place)).collect::<Vec<_>>(),
+    }));
+}
+
 #[test]
 fn sizes_a_scrollbar_as_monaco_does() {
     for case in load(FOLDER, "scrollbars") {
         let area = axis(case.argument(1), case.argument(2), case.argument(3));
-        let bar = Bar::new(area, case.argument(0));
-        let places: Vec<f64> = case.argument(4);
-        case.assert_returns(&json!({
-            "length": bar.length,
-            "isNeeded": bar.is_needed,
-            "slider": bar.slider,
-            "sliderAt": bar.slider_at,
-            "at": places.iter().map(|place| bar.position_at(*place)).collect::<Vec<_>>(),
-            "after": places.iter().map(|place| bar.position_after(*place)).collect::<Vec<_>>(),
-        }));
+        assert_bar(&case, Bar::new(area, case.argument(0)));
+    }
+}
+
+/// The original gives `ScrollbarState` the height of the diff there, not of the text under the banner.
+#[test]
+fn sizes_the_slider_beside_a_diff_as_without_its_banner() {
+    let cases = load(FOLDER, "scrollbars").into_iter();
+    for case in cases.filter(|case| case.argument::<i64>(0) == 0) {
+        let size: i64 = case.argument(1);
+        let under_banner = axis((size - 26).max(0), case.argument(2), case.argument(3));
+        assert_bar(&case, Bar::beside(under_banner, size));
     }
 }
 

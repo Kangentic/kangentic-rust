@@ -233,10 +233,11 @@ impl SideView {
             });
         }
         let across = self.across_text(pointer);
-        if let Some((place, left, top)) = self.cursor_place()
-            && (left..=left + 2.0).contains(&across)
-            && (top..=top + as_float(ROW_HEIGHT)).contains(&height)
-        {
+        let is_on = |(_, left, top): &&(Position, f64, f64)| {
+            (*left..=left + 2.0).contains(&across) && (*top..=top + as_float(ROW_HEIGHT)).contains(&height)
+        };
+        if let Some((place, ..)) = self.cursor_places().iter().find(is_on) {
+            let place = *place;
             return Some(Target::Text {
                 place,
                 is_injected: false,

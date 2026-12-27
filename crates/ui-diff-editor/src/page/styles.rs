@@ -52,6 +52,8 @@ pub(super) struct Colors {
     pub word: String,
     #[serde(rename = "editorUnicodeHighlight.border")]
     pub unusual: String,
+    #[serde(rename = "editorOverviewRuler.rangeHighlightForeground")]
+    pub previewed: String,
     #[serde(rename = "diffEditor.insertedTextBackground")]
     pub inserted: String,
     #[serde(rename = "diffEditor.removedTextBackground")]
@@ -66,6 +68,7 @@ impl Colors {
             RulerColor::Same => &self.same,
             RulerColor::Word => &self.word,
             RulerColor::Unusual => &self.unusual,
+            RulerColor::Previewed => &self.previewed,
         }
     }
 }
@@ -131,6 +134,12 @@ pub(super) fn add_swatches<'color>(colors: impl Iterator<Item = &'color str>) ->
         rules.push('\n');
     }
     set(&document, SWATCHES, &rules)
+}
+
+/// The rules for a menu in a part of the page that the others do not reach.
+pub(super) fn of_menu() -> String {
+    let rules: Vec<Vec<String>> = recorded(include_str!("../../fixtures/menu-styles.json"));
+    rules.concat().join("\n")
 }
 
 /// Puts the styles in the page, where they stay. Monaco has one theme at a time for the whole page.

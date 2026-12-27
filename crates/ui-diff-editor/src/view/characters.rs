@@ -13,6 +13,11 @@ pub(crate) fn is_space(unit: u16) -> bool {
     unit == 0xFEFF || char::from_u32(u32::from(unit)).is_some_and(is_white)
 }
 
+/// The same for a letter, as `trim` asks.
+pub(crate) fn is_space_letter(letter: char) -> bool {
+    u16::try_from(letter).is_ok_and(is_space)
+}
+
 /// `firstNonWhitespaceIndex`, which knows spaces and tabs only.
 pub(crate) fn first_not_blank(text: &[u16]) -> Option<usize> {
     text.iter().position(|unit| !is_blank(*unit))

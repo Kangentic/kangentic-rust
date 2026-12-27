@@ -25,6 +25,7 @@ use crate::view::overlays::{Look, Measure};
 use crate::view::pane::{Owner, ROW_HEIGHT};
 use crate::view::scroll::float;
 use crate::view::told::{Message, Word, long_line_message};
+use crate::view::unusual::Character;
 use crate::view::wrap::{Side as BreakSide, as_float};
 
 /// Until it is told, and until the box goes once the pointer is elsewhere, in milliseconds.
@@ -495,7 +496,12 @@ impl State {
 
     fn press_in_card(&mut self, side: Side, button: Button) -> Result<(), Error> {
         let index = match button {
-            Button::Link(url) => return self.follow_link(side, &url),
+            Button::Link(url) => {
+                return match Character::from_url(&url) {
+                    Some(character) => self.ask_about(side, &character),
+                    None => self.follow_link(side, &url),
+                };
+            }
             Button::Copy(index) => index,
         };
         let card = self.hovering[at(side)].card.as_ref();

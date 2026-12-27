@@ -11,7 +11,7 @@ use super::node::Node;
 use super::side::{Maker, SideView, ViewZone};
 use super::{Error, window};
 use crate::ranges::{LineRange, Position, Range};
-use crate::view::cursor::Cursor;
+use crate::view::cursors::Cursors;
 use crate::view::folds::{End, Fold, From};
 use crate::view::layout::VisibleRows;
 use crate::view::overlays::{Decoration, Look};
@@ -491,22 +491,33 @@ impl State {
         for _ in 0..4 {
             let mut has_shown = false;
             for side in BOTH {
-                let cursor = *self.pane(side).cursor();
-                let old = std::mem::replace(&mut self.cursors[at(side)], cursor);
-                if old.is_same_in_text(&cursor) {
+                let now = self.pane(side).cursors();
+                let old = &self.cursors[at(side)];
+                if old == now {
                     continue;
                 }
-                if old.selection() != cursor.selection() {
+                let is_same = old.are_same_in_text(now);
+                let selects_same = old.selections().eq(now.selections());
+                let main = now.main().selection().range();
+                let selected: Vec<Range> = now.selections().map(|own| own.range()).collect();
+                self.cursors[at(side)] = now.clone();
+                if is_same {
+                    continue;
+                }
+                if !selects_same {
+                    self.check_find_session(side, false)?;
                     self.mark_for_cursor(side)?;
                     self.see_selection(side)?;
-                    let Range { start, end } = cursor.selection().range();
-                    if start.column != end.column {
+                    self.close_message(side)?;
+                    if main.start.column != main.end.column {
                         self.forget_link(side);
                     }
                 }
                 let before = self.folds.clone();
-                let range = cursor.selection().range();
-                for line in [range.start.line, range.end.line] {
+                for line in selected
+                    .iter()
+                    .flat_map(|range| [range.start.line, range.end.line])
+                {
                     match side {
                         Side::Original => self.folds.show_original(line),
                         Side::Modified => self.folds.show_modified(line, From::CloserEnd),
@@ -525,8 +536,8 @@ impl State {
     }
 
     /// A text that was replaced has its cursor at the start, which shows no line.
-    pub(super) fn cursors_now(&self) -> [Cursor; 2] {
-        BOTH.map(|side| *self.pane(side).cursor())
+    pub(super) fn cursors_now(&self) -> [Cursors; 2] {
+        BOTH.map(|side| self.pane(side).cursors().clone())
     }
 }
 

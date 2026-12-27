@@ -17,7 +17,7 @@ use crate::view::cursor::Selection;
 use crate::view::links::{Leads, Link, leads, links};
 use crate::view::overlays::Look;
 use crate::view::pane::Owner;
-use crate::view::scroll::Reveal;
+use crate::view::scroll::{Reveal, Room};
 
 /// What the original calls a text. A link to a name in it has this before the place.
 const ADDRESS: &str = "inmemory://model/1";
@@ -171,7 +171,7 @@ impl State {
                 let place = view.pane.text().valid(place);
                 view.pane.select(Selection::at(place));
                 let row = view.pane.cursor_in_rows();
-                view.reveal(Range::new(row, row), Reveal::Center, false, true);
+                view.reveal(Range::new(row, row), Reveal::Center, Room::Usual, true);
                 self.wants_frame = true;
             }
             Leads::Nowhere => {}

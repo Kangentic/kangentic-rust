@@ -46,12 +46,12 @@ fn whole_line(text: &Text, line: usize) -> Range {
     )
 }
 
-/// Reads what a selection copies. `font` is the font family of the page, its size and the height of a row.
+/// Reads what the selections copy, one after the other. `font` is the font family of the page, its size and the height of a row.
 #[must_use]
 pub fn copy(
     text: &Text,
     coloring: &Coloring,
-    selection: Selection,
+    selections: &[Selection],
     font: (&str, usize, usize),
     system: System,
 ) -> Copied {
@@ -60,18 +60,40 @@ pub fn copy(
     } else {
         text.line_end()
     };
-    let mut range = selection.range();
+    let mut ranges: Vec<Range> = selections.iter().map(|selection| selection.range()).collect();
+    ranges.sort_by_key(|range| (range.start, range.end));
     let mut copied = String::new();
-    if range.is_empty() {
-        range = whole_line(text, range.start.line);
-        copied = text.between(range, line_end);
-        copied.push_str(line_end);
-    } else {
-        copied.push_str(&text.between(range, line_end));
+    let mut before = None;
+    for range in &ranges {
+        let line = range.start.line;
+        // A line is copied once, however many cursors with nothing selected are in it.
+        let is_done = range.is_empty() && before == Some(line);
+        if before.is_some() && !is_done {
+            // On Windows the pieces have the line ends of there inside, and those of the text between them. Kept.
+            copied.push_str(text.line_end());
+        }
+        before = Some(line);
+        if !range.is_empty() {
+            copied.push_str(&text.between(*range, line_end));
+        } else if !is_done {
+            copied.push_str(&text.between(whole_line(text, line), line_end));
+            copied.push_str(line_end);
+        }
     }
-    let has_colors =
-        coloring.language().name() != "plaintext" && copied.encode_utf16().count() < MOST_WITH_COLORS;
-    let html = has_colors.then(|| with_colors(text, coloring, range, font, system));
+    let html = match &*ranges {
+        [range]
+            if coloring.language().name() != "plaintext"
+                && copied.encode_utf16().count() < MOST_WITH_COLORS =>
+        {
+            let range = if range.is_empty() {
+                whole_line(text, range.start.line)
+            } else {
+                *range
+            };
+            Some(with_colors(text, coloring, range, font, system))
+        }
+        _ => None,
+    };
     Copied { text: copied, html }
 }
 

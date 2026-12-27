@@ -7,13 +7,15 @@
 use wasm_bindgen::JsCast;
 use web_sys::{HtmlElement, HtmlTextAreaElement};
 
+use super::aria::{Urgency, tell};
 use super::pattern::problem;
 use super::tip::{context_view, on_pixels};
 use super::{Error, document};
 use crate::view::copied::System;
-use crate::view::find::{Find, Flags, LIMIT};
+use crate::view::find::{Counted, Find, Flags};
 use crate::view::keys::{Labeled, key_label};
 use crate::view::occurrences::Matching;
+use crate::view::text::Text;
 
 /// `FIND_WIDGET_INITIAL_WIDTH`
 pub(super) const WIDTH: i64 = 419;
@@ -150,6 +152,8 @@ pub(super) struct FindView {
     pub options: HtmlElement,
     pub option_toggles: [ToggleView; 3],
     pub is_visible: bool,
+    /// Which of two names the toggles were lit up by last. The browser starts over only for another name.
+    is_second_light: bool,
     /// It was made wider or narrower by hand.
     pub is_resized: bool,
     pub height: i64,
@@ -242,6 +246,7 @@ impl FindView {
             root,
             options,
             is_visible: false,
+            is_second_light: false,
             is_resized: false,
             height: 0,
             field_height: -1,
@@ -257,6 +262,19 @@ impl FindView {
     pub(super) fn turn_toggles(&mut self, flags: Flags) -> Result<(), Error> {
         turn_all(&mut self.toggles, flags)?;
         turn_all(&mut self.option_toggles, flags)
+    }
+
+    /// Lights up the three toggles for a moment: `highlightFindOptions`.
+    pub(super) fn light_toggles(&mut self) -> Result<(), Error> {
+        let classes = self.input.class_list();
+        let (old, new) = if self.is_second_light {
+            ("highlight-1", "highlight-0")
+        } else {
+            ("highlight-0", "highlight-1")
+        };
+        self.is_second_light = !self.is_second_light;
+        classes.remove_1(old)?;
+        Ok(classes.add_1(new)?)
     }
 
     pub(super) fn has_field_focus(&self) -> bool {
@@ -526,32 +544,16 @@ impl FindView {
     // What was found
 
     /// Says which match it is, of how many: `_updateMatchesCount`. Returns how wide that is.
-    pub(super) fn count(&self, find: &Find, least_width: i64) -> Result<i64, Error> {
-        let (position, count) = find.place();
-        let has_none = !find.text().is_empty() && count == 0;
+    pub(super) fn count(&self, find: &Find, text: &Text, least_width: i64) -> Result<i64, Error> {
+        let has_none = !find.text().is_empty() && find.place().1 == 0;
         self.root.class_list().toggle_with_force("no-results", has_none)?;
         self.count
             .style()
             .set_property("min-width", &format!("{least_width}px"))?;
-        let has_all = count < LIMIT;
-        self.count.set_title(&if has_all {
-            String::new()
-        } else {
-            format!(
-                "Only the first {LIMIT} results are highlighted, but all find operations work on the entire text."
-            )
-        });
-        let text = if count == 0 {
-            "No results".to_owned()
-        } else {
-            let position = if position == 0 {
-                "?".to_owned()
-            } else {
-                position.to_string()
-            };
-            format!("{position} of {count}{}", if has_all { "" } else { "+" })
-        };
-        self.count.set_text_content(Some(&text));
+        let counted = Counted::new(find.place(), find.text(), find.current(), text);
+        self.count.set_title(&counted.title);
+        self.count.set_text_content(Some(&counted.shown));
+        tell(Urgency::Alert, &counted.told)?;
         Ok(i64::from(self.count.client_width()).max(least_width))
     }
 

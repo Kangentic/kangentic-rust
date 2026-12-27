@@ -1,7 +1,7 @@
 //! One side of the comparison: its text as rows, what is marked and selected in it, and where it is scrolled to.
 //! It says what is to be drawn, and the page draws it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
 
 use super::blocks::{around, between_brackets, between_quotes, bracket_to_go_to, touching};
@@ -9,13 +9,14 @@ use super::characters::{has_right_to_left, is_basic_ascii};
 use super::coloring::Coloring;
 use super::copied::{Copied, System, copy};
 use super::cursor::{Cursor, Move, Page, Press, Selection, Shown};
+use super::cursors::{Cursors, Held, Stretch};
 use super::layout::{Layout, VisibleRows, Zone};
 use super::line::{DecorationKind, DrawnLine, LineDecoration, LineInput, Places, SpaceSigns, draw_line};
 use super::overlays::{
     Decoration, Frame, Marks, Measure, Overlays, RulerColor, SelectionEdges, Widths, marks_in_view,
 };
 use super::rows::Rows;
-use super::scroll::{Axis, Reveal, reveal_across, reveal_down, round, whole};
+use super::scroll::{Axis, Reveal, Room, fits_across, fits_down, reveal_across, reveal_down, round, whole};
 use super::spaces::SpaceDrawing;
 use super::text::Text;
 use super::wrap::{Breaks, CharacterWidths, Injected, ShownLine, Side, as_float};
@@ -36,6 +37,10 @@ const SIGNS_WIDTH: i64 = 10;
 const FEWEST_DIGITS: usize = 5;
 /// `scrollBeyondLastColumn`
 const COLUMNS_PAST_END: f64 = 4.0;
+/// How many places of the cursors can be gone back to.
+const MOST_PLACES: usize = 50;
+/// With more cursors than this no brackets are framed.
+const MOST_FRAMING: usize = 100;
 /// How many levels of brackets have a class of their own.
 const BRACKET_CLASSES: usize = 30;
 
@@ -89,10 +94,22 @@ pub enum Owner {
     Unusual,
     App,
     Hovered,
+    /// The line that a typed number leads to.
+    PreviewedLine,
+    /// The line of a typed character position.
+    PreviewedOffset,
 }
 
 /// Texts that are not in the file, by the line they are in.
 pub type Injections = BTreeMap<usize, Vec<Injected>>;
+
+/// What was selected, and how far the text was scrolled then: `cursorUndo.js`.
+#[derive(Clone, Debug)]
+struct Before {
+    selections: Vec<Selection>,
+    down: i64,
+    across: i64,
+}
 
 /// A row as it is drawn.
 #[derive(Clone, Debug)]
@@ -117,8 +134,10 @@ pub struct Pane {
     widest: i64,
     /// Whether the next width that is read takes its place, wider or not.
     widest_is_old: bool,
-    cursor: Cursor,
-    /// The line the cursor was in when it last moved. Lines that are hidden or shown under it do not change this,
+    cursors: Cursors,
+    /// Where the cursors were before, the newest last.
+    before: VecDeque<Before>,
+    /// The line the main cursor was in when it last moved. Lines that are hidden or shown under it do not change this,
     /// which the original only looks at when it hears of the cursor.
     current_line: usize,
     /// The first row that was drawn last, and how far below its top the view starts. None once it was scrolled.
@@ -153,7 +172,8 @@ impl Pane {
             down: Axis::default(),
             widest: 0,
             widest_is_old: false,
-            cursor: Cursor::default(),
+            cursors: Cursors::default(),
+            before: VecDeque::new(),
             current_line: 1,
             drawn_from: None,
             sticky_lines: 0,
@@ -174,7 +194,8 @@ impl Pane {
     pub fn replace(&mut self, text: &str, coloring: Coloring) {
         self.text = self.text.replaced_by(text);
         self.coloring = coloring;
-        self.cursor = Cursor::default();
+        self.cursors = Cursors::default();
+        self.before.clear();
         self.current_line = 1;
         self.drawn_from = None;
         self.injections.clear();
@@ -317,14 +338,56 @@ impl Pane {
 
     fn rows_changed(&mut self) {
         self.layout.set_row_count(self.rows.count());
-        self.set_cursor(self.cursor.placed_again(self.page()));
+        self.set_cursors(self.cursors.placed_again(self.page()));
     }
 
-    fn set_cursor(&mut self, cursor: Cursor) {
-        if self.cursor != cursor {
-            self.cursor = cursor;
-            self.current_line = self.rows.row(self.cursor_in_rows().line).line;
+    fn set_cursors(&mut self, cursors: Cursors) {
+        if self.cursors == cursors {
+            return;
         }
+        if !self.cursors.are_same_in_text(&cursors) {
+            self.keep_place();
+        }
+        self.put_cursors(cursors);
+    }
+
+    fn put_cursors(&mut self, cursors: Cursors) {
+        self.cursors = cursors;
+        self.current_line = self.rows.row(self.cursor_in_rows().line).line;
+    }
+
+    /// Notes what is selected now, to go back to it later.
+    fn keep_place(&mut self) {
+        let last = self.before.back();
+        if last.is_some_and(|last| self.cursors.selections().eq(last.selections.iter().copied())) {
+            return;
+        }
+        let (across, down) = self.scroll_position();
+        self.before.push_back(Before {
+            selections: self.cursors.selections().collect(),
+            down,
+            across,
+        });
+        if self.before.len() > MOST_PLACES {
+            self.before.pop_front();
+        }
+    }
+
+    /// Goes back to what was selected before, and to where the text was scrolled to then: `cursorUndo`. Returns whether
+    /// there was something to go back to.
+    pub fn go_back(&mut self) -> bool {
+        let Some(Before {
+            selections,
+            down,
+            across,
+        }) = self.before.pop_back()
+        else {
+            return false;
+        };
+        self.put_cursors(self.cursors.selected(self.page(), selections));
+        self.scroll_down(down);
+        self.scroll_across(across);
+        true
     }
 
     fn page(&self) -> Page<'_> {
@@ -477,38 +540,67 @@ impl Pane {
     }
 
     pub fn select(&mut self, selection: Selection) {
-        self.set_cursor(Cursor::new(self.page(), selection));
+        self.set_cursors(Cursors::one(Cursor::new(self.page(), selection)));
     }
 
+    /// Selects several at once. The first is the main one, and those that touch become one.
+    pub fn select_several(&mut self, selections: impl IntoIterator<Item = Selection>) {
+        self.set_cursors(self.cursors.selected(self.page(), selections));
+    }
+
+    /// The main cursor.
     #[must_use]
     pub fn cursor(&self) -> &Cursor {
-        &self.cursor
+        self.cursors.main()
     }
 
     #[must_use]
-    pub fn selection(&self) -> Selection {
-        self.cursor.selection()
+    pub fn cursors(&self) -> &Cursors {
+        &self.cursors
     }
 
-    /// Moves the cursor by a key. With `selects` the selection goes along.
+    /// What the main cursor has selected.
+    #[must_use]
+    pub fn selection(&self) -> Selection {
+        self.cursors.main().selection()
+    }
+
+    /// Moves the cursors by a key. With `selects` the selection goes along.
     pub fn move_cursor(&mut self, to: Move, selects: bool) {
-        self.set_cursor(self.cursor.moved(self.page(), to, selects));
+        self.set_cursors(self.cursors.moved(self.page(), to, selects));
     }
 
     pub fn select_all(&mut self) {
-        self.set_cursor(Cursor::all(self.page()));
+        self.set_cursors(Cursors::one(Cursor::all(self.page())));
     }
 
     pub fn select_next_line(&mut self) {
-        self.set_cursor(self.cursor.with_next_line(self.page()));
+        self.set_cursors(self.cursors.with_next_lines(self.page()));
     }
 
     pub fn let_go(&mut self) {
-        self.set_cursor(self.cursor.let_go(self.page()));
+        self.set_cursors(self.cursors.let_go(self.page()));
+    }
+
+    /// Takes away all cursors but the main one.
+    pub fn keep_main_cursor(&mut self) {
+        self.set_cursors(self.cursors.only_main());
+    }
+
+    /// Puts a cursor at the end of each selected line.
+    pub fn go_to_line_ends(&mut self) {
+        self.set_cursors(self.cursors.at_line_ends(self.page()));
+    }
+
+    /// Makes the selected block of columns larger or smaller, and says how to show it.
+    pub fn stretch(&mut self, how: Stretch) -> Shown {
+        let (cursors, shown) = self.cursors.stretched(self.page(), how);
+        self.set_cursors(cursors);
+        shown
     }
 
     /// Takes a press of the mouse, and says how to show the cursor after it.
-    pub fn press(&mut self, press: Press) -> Shown {
+    pub fn press(&mut self, press: Press, held: Held) -> Shown {
         let block = |place: Position| {
             let brackets = self.coloring.brackets();
             brackets
@@ -518,38 +610,54 @@ impl Pane {
                     between_quotes(self.text.line(place.line), &tokens, place)
                 })
         };
-        let (cursor, shown) = self.cursor.pressed(self.page(), press, block);
-        self.set_cursor(cursor);
+        let (cursors, shown) = self.cursors.pressed(self.page(), press, held, block);
+        self.set_cursors(cursors);
         shown
     }
 
     pub fn go_to_bracket(&mut self) {
-        let from = self.selection().range().start;
-        let place = self
-            .coloring
-            .brackets()
-            .map_or(from, |brackets| bracket_to_go_to(brackets, from));
-        self.select(Selection::at(place));
+        let places = self.cursors.selections().map(|selection| {
+            let from = selection.range().start;
+            let brackets = self.coloring.brackets();
+            Selection::at(brackets.map_or(from, |brackets| bracket_to_go_to(brackets, from)))
+        });
+        self.set_cursors(self.cursors.selected(self.page(), places));
     }
 
-    /// The two brackets to frame for the cursor, and whether one of them is at the cursor.
+    /// The two brackets to frame for each cursor, and whether one of them is at the cursor.
     #[must_use]
-    pub fn matching_brackets(&self) -> Option<([Range; 2], bool)> {
-        let selection = self.selection();
-        let brackets = self
+    pub fn matching_brackets(&self) -> Vec<([Range; 2], bool)> {
+        let Some(brackets) = self
             .coloring
             .brackets()
-            .filter(|_| selection.range().is_empty())?;
-        let place = selection.cursor;
-        let touched = touching(brackets, place);
-        let (open, close) = touched.or_else(|| around(brackets, place))?;
-        Some(([open, close], touched.is_some()))
+            .filter(|_| self.cursors.count() <= MOST_FRAMING)
+        else {
+            return Vec::new();
+        };
+        let selections = self.cursors.selections();
+        let empty = selections.filter(|selection| selection.range().is_empty());
+        let mut places: Vec<Position> = empty.map(|selection| selection.cursor).collect();
+        places.sort_unstable();
+        let framed = places.into_iter().filter_map(|place| {
+            let touched = touching(brackets, place);
+            let (open, close) = touched.or_else(|| around(brackets, place))?;
+            Some(([open, close], touched.is_some()))
+        });
+        framed.collect()
     }
 
     /// What a copy takes. `font` is the font family, its size and the height of a row.
     #[must_use]
     pub fn copy(&self, font: (&str, usize, usize), system: System) -> Copied {
-        copy(&self.text, &self.coloring, self.selection(), font, system)
+        let selections: Vec<Selection> = self.cursors.selections().collect();
+        copy(&self.text, &self.coloring, &selections, font, system)
+    }
+
+    /// How many columns are left of a place in a row, or nothing when it is at the end of the row.
+    #[must_use]
+    pub fn columns_before(&self, place: Position) -> Option<i64> {
+        let page = self.page();
+        (place.column < page.last_column(place.line)).then(|| page.columns_left_of(place))
     }
 
     /// How many rows a page up or down goes.
@@ -561,13 +669,13 @@ impl Pane {
 
     #[must_use]
     pub fn selection_in_rows(&self) -> Selection {
-        self.cursor.selection_in_rows()
+        self.cursors.main().selection_in_rows()
     }
 
-    /// The cursor as a place in a row.
+    /// The main cursor as a place in a row.
     #[must_use]
     pub fn cursor_in_rows(&self) -> Position {
-        self.cursor.selection_in_rows().cursor
+        self.selection_in_rows().cursor
     }
 
     #[must_use]
@@ -645,18 +753,48 @@ impl Pane {
     }
 
     /// Scrolls down for a range of the text to be seen. What is right of the view follows once its row is drawn.
-    pub fn reveal(&mut self, range: Range, how: Reveal, by_mouse: bool) -> bool {
+    pub fn reveal(&mut self, range: Range, how: Reveal, room: Room) -> bool {
         let range = self.rows.range_to_rows(&self.text, range, Side::Either);
-        self.reveal_rows(range, how, by_mouse)
+        self.reveal_rows(range, how, room)
     }
 
-    /// The same for a range that is given in rows.
-    pub fn reveal_rows(&mut self, range: Range, how: Reveal, by_mouse: bool) -> bool {
+    /// From where to where rows go, and how many are kept free above them.
+    fn heights_of(&self, range: Range, room: Room) -> (i64, i64, Option<usize>) {
         let height = |rows: usize| i64::try_from(rows).unwrap_or(i64::MAX);
         let top = height(self.layout.top(range.start.line));
         let bottom = height(self.layout.top(range.end.line) + ROW_HEIGHT);
-        let free = (!by_mouse).then_some(self.sticky_lines);
-        let position = reveal_down(self.down, height(ROW_HEIGHT), top, bottom, how, free);
+        let free = match room {
+            Room::Usual => Some(self.sticky_lines),
+            Room::Row => Some(1),
+            Room::Nothing => None,
+        };
+        (top, bottom, free)
+    }
+
+    /// Whether some rows can all be seen at once.
+    #[must_use]
+    pub fn fits(&self, range: Range) -> bool {
+        let (top, bottom, free) = self.heights_of(range, Room::Usual);
+        fits_down(
+            self.down,
+            i64::try_from(ROW_HEIGHT).unwrap_or(0),
+            top,
+            bottom,
+            free,
+        )
+    }
+
+    /// Whether what is between two places across can all be seen at once.
+    #[must_use]
+    pub fn fits_across(&self, left: f64, right: f64, room: i64) -> bool {
+        fits_across(self.across, room, left, right)
+    }
+
+    /// The same for a range that is given in rows.
+    pub fn reveal_rows(&mut self, range: Range, how: Reveal, room: Room) -> bool {
+        let (top, bottom, free) = self.heights_of(range, room);
+        let height = i64::try_from(ROW_HEIGHT).unwrap_or(0);
+        let position = reveal_down(self.down, height, top, bottom, how, free);
         self.scroll_down(whole(position))
     }
 
@@ -822,7 +960,7 @@ impl Pane {
         marks: &[Decoration],
         measure: &mut impl Measure,
     ) -> Overlays {
-        let selection = self.cursor.selection_in_rows();
+        let selections: Vec<Selection> = self.cursors.iter().map(Cursor::selection_in_rows).collect();
         let Sizes {
             glyphs,
             numbers_width,
@@ -838,8 +976,7 @@ impl Pane {
             first: view.first,
             last: view.last,
             lines,
-            selection: selection.range(),
-            cursor: selection.cursor,
+            selections: &selections,
             current_line: self.current_line,
             decorations: marks,
             widths: Widths {

@@ -1,6 +1,8 @@
 //! The viewer in a page. It draws what [`crate::view`] works out, with the elements and class names of monaco-editor.
 
 mod app;
+mod aria;
+mod banner;
 mod bar;
 mod diff;
 mod find;
@@ -14,10 +16,13 @@ mod links;
 mod listen;
 mod marks;
 mod measure;
+mod menu;
+mod message;
 mod mouse;
 mod node;
 mod pace;
 mod pattern;
+mod quick;
 mod resize;
 mod ruler;
 mod side;

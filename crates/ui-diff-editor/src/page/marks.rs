@@ -115,18 +115,27 @@ impl State {
     /// Frames the brackets at the cursor or around it, in the text with the focus.
     pub(super) fn mark_brackets(&mut self, side: Side) {
         let view = self.side(side);
-        let found = view.pane.matching_brackets().filter(|_| view.holds_focus());
-        let found = found.map_or_else(Vec::new, |(brackets, touches)| {
-            marks(
-                brackets.to_vec(),
-                Look {
-                    class: Some("bracket-match".into()),
-                    inline_class: Some("bracket-match-inline".into()),
-                    ruler: touches.then_some(RulerColor::Bracket),
-                    ..Look::default()
-                },
-            )
+        let found = if view.holds_focus() {
+            view.pane.matching_brackets()
+        } else {
+            Vec::new()
+        };
+        let looks = [false, true].map(|touches| {
+            Rc::new(Look {
+                class: Some("bracket-match".into()),
+                inline_class: Some("bracket-match-inline".into()),
+                ruler: touches.then_some(RulerColor::Bracket),
+                ..Look::default()
+            })
         });
+        let found = found.into_iter().flat_map(|(brackets, touches)| {
+            let look = &looks[usize::from(touches)];
+            brackets.map(|range| Decoration {
+                range,
+                look: Rc::clone(look),
+            })
+        });
+        let found = found.collect();
         view.pane.mark(Owner::Brackets, found);
         self.wants_frame = true;
     }

@@ -4,7 +4,7 @@ use kangentic_port_fixtures::{Case, load};
 use kangentic_ui_diff_editor::compare::normalized;
 use kangentic_ui_diff_editor::ranges::{Change, InnerChange, LineRange, Position, Range};
 use kangentic_ui_diff_editor::tokens::TokenStyle;
-use kangentic_ui_diff_editor::view::align::{Filling, LineZone, added_heights, align, zones};
+use kangentic_ui_diff_editor::view::align::{Filling, LineZone, Maker, added_heights, align, zones};
 use kangentic_ui_diff_editor::view::deleted::{
     DeletedLines, DeletedSize, DrawnDeletedLines, draw_deleted_lines, measure_deleted_lines,
 };
@@ -527,6 +527,82 @@ fn aligns_two_texts_as_monaco_does() {
             "original": found.original.iter().map(read).collect::<Vec<_>>(),
             "modified": found.modified.iter().map(read).collect::<Vec<_>>(),
         }));
+    }
+}
+
+/// The zones of a side in order, as after which line and whose.
+type OwnedZones = Vec<(usize, Maker)>;
+
+/// What is added to a side of two texts, and what is asked of the find widget there.
+#[derive(Default)]
+struct Asked {
+    changes: Vec<Change>,
+    folds: Vec<usize>,
+    finds: [Option<usize>; 2],
+}
+
+impl Asked {
+    fn play(&mut self, step: &[Value]) {
+        let side = step[1].as_u64().map_or(0, |side| usize::try_from(side).unwrap());
+        match step[0].as_str().unwrap() {
+            "open" => self.finds[side] = Some(33),
+            "higher" => self.finds[side] = self.finds[side].map(|height| height + 20),
+            "close" => self.finds[side] = None,
+            "compare" => self.changes = changes_from(serde_json::from_value(step[1].clone()).unwrap()),
+            _ => self.folds = serde_json::from_value(step[1].clone()).unwrap(),
+        }
+    }
+
+    fn zones(&self, texts: &[Text; 2], side_by_side: bool) -> [OwnedZones; 2] {
+        let added = |side: usize| {
+            let find = self.finds[side].map(|height| Zone {
+                id: 0,
+                after: 0,
+                ordinal: 0,
+                height,
+                min_width: 0,
+            });
+            let rows = Rows::new(breaks_of(&texts[side], None, &[]));
+            added_heights(&rows, texts[side].count(), find.as_slice(), ROW_HEIGHT)
+        };
+        let alignments = align(
+            &self.changes,
+            &texts[0],
+            added(0),
+            added(1),
+            ROW_HEIGHT,
+            side_by_side,
+        );
+        let one_row = |_: usize| 1_usize;
+        let rows_of = (!side_by_side).then_some(&one_row as &dyn Fn(usize) -> usize);
+        let found = zones(&alignments, ROW_HEIGHT, rows_of);
+        [(found.original, 0), (found.modified, 1)].map(|(changes, side)| {
+            let folds = self.folds.iter().map(|after| (*after, Maker::Folds));
+            let changes = changes.iter().map(|zone| (zone.after, Maker::Changes));
+            let find = self.finds[side].map(|_| (0, Maker::Find));
+            let mut all: OwnedZones = folds.chain(changes).chain(find).collect();
+            all.sort_by_key(|(after, maker)| (*after, *maker));
+            all
+        })
+    }
+}
+
+#[test]
+fn zones_after_one_line_stand_in_the_order_of_monaco() {
+    for case in load(FOLDER, "ordered-zones") {
+        let texts = [0, 1].map(|index| Text::new(&case.argument::<String>(index)));
+        let mut asked = Asked::default();
+        let steps: Vec<Vec<Value>> = case.argument(3);
+        let answers = steps.iter().map(|step| {
+            asked.play(step);
+            asked.zones(&texts, case.argument(2)).map(|zones| {
+                let named = zones
+                    .iter()
+                    .map(|(after, maker)| json!([after, format!("{maker:?}")]));
+                named.collect::<Vec<_>>()
+            })
+        });
+        case.assert_returns(&answers.collect::<Vec<_>>());
     }
 }
 

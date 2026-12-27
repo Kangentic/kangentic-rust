@@ -1,6 +1,6 @@
 // What monaco-editor draws behind and beside its rows. Its own overlays run here, over rows as wide as their columns.
 import './monaco-languages';
-import { FONT, code, modelOf, rowsOf } from './layout';
+import { FONT, code, modelFor, rowsOf } from './layout';
 import { counter } from './samples';
 // @ts-expect-error monaco has no types for its own modules
 import * as monaco from '../../../node_modules/monaco-editor/esm/vs/editor/editor.main.js';
@@ -44,9 +44,9 @@ const LOOKS: Record<string, Record<string, unknown>> = {
   numbered: { lineNumberClassName: 'picked', marginClassName: 'gutter-insert' },
 };
 
-async function drawOverlays(text: string, column: number | null, hidden: [number, number][], marks: Mark[], scrollWidth: number, views: View[], drawnTo: number | null = null) {
-  const model = modelOf(text);
-  model.deltaDecorations([], marks.map(([startLine, startColumn, endLine, endColumn, look, zIndex]) => ({ range: new Range(startLine, startColumn, endLine, endColumn), options: { description: look, zIndex, ...LOOKS[look] } })));
+async function drawOverlays(text: string, column: number | null, hidden: [number, number][], marks: Mark[], scrollWidth: number, views: View[], drawnTo: number | null = null, others: [number, number, number, number][] = []) {
+  const model = modelFor(text);
+  const marked = model.deltaDecorations([], marks.map(([startLine, startColumn, endLine, endColumn, look, zIndex]) => ({ range: new Range(startLine, startColumn, endLine, endColumn), options: { description: look, zIndex, ...LOOKS[look] } })));
   const rows = rowsOf(model, model.getOptions().tabSize, column);
   rows.setHiddenAreas(hidden.map(([start, end]) => new Range(start, 1, end - 1, 1)));
   const options: Record<number, unknown> = {
@@ -68,7 +68,7 @@ async function drawOverlays(text: string, column: number | null, hidden: [number
     const [left, width] = [(from - 1) * WIDTH, (to - from) * WIDTH];
     return row % 11 === 0 && to - from > 3 ? [new FloatHorizontalRange(left, width / 3), new FloatHorizontalRange(left + width / 2, width / 2)] : [new FloatHorizontalRange(left, width)];
   };
-  return views.map(([first, last, anchorLine, anchorColumn, line, column]) => {
+  const answers = views.map(([first, last, anchorLine, anchorColumn, line, column]) => {
     const lines = Object.assign(Object.create(ViewLines.prototype), {
       _context: context, _typicalHalfwidthCharacterWidth: WIDTH, domNode: {}, _updateLineWidthsSlowIfDomDidLayout() {},
       _lastRenderedData: { getCurrentVisibleRange: () => new Range(first, 1, last, rows.getViewLineMaxColumn(last)) },
@@ -79,8 +79,10 @@ async function drawOverlays(text: string, column: number | null, hidden: [number
     });
     const visibleRange = new Range(first, rows.getViewLineMinColumn(first), last, rows.getViewLineMaxColumn(last));
     inView = decorations.getDecorationsViewportData(visibleRange).decorations;
-    const [anchor, cursor] = [[anchorLine, anchorColumn], [line, column]].map(([lineNumber, place]) => rows.convertModelPositionToViewPosition(lineNumber, place));
-    const selections = [new Selection(anchor.lineNumber, anchor.column, cursor.lineNumber, cursor.column)];
+    const selections = [[anchorLine, anchorColumn, line, column], ...others].map((numbers) => {
+      const [anchor, cursor] = [[numbers[0], numbers[1]], [numbers[2], numbers[3]]].map(([lineNumber, place]) => rows.convertModelPositionToViewPosition(lineNumber, place));
+      return new Selection(anchor.lineNumber, anchor.column, cursor.lineNumber, cursor.column);
+    });
     const drawing = {
       visibleRange, scrollWidth, viewportData: { startLineNumber: first, endLineNumber: last, getViewLineContinuesWithWrappedLine: (row: number) => rows.getViewLineData(row).continuesWithWrappedLine },
       getDecorationsInViewport: () => inView, getLineHeightForLineNumber: () => ROW_HEIGHT,
@@ -93,6 +95,8 @@ async function drawOverlays(text: string, column: number | null, hidden: [number
     const read = (overlays: typeof all) => Array.from({ length: last - first + 1 }, (_, index) => overlays.map((overlay) => overlay.render(first, first + index)).join(''));
     return { content: read(all.slice(0, 5)), margin: read(all.slice(5)) };
   });
+  model.deltaDecorations(marked, []);
+  return answers;
 }
 
 const drawn = Array.from({ length: 48 }, (_, index) => {
@@ -120,11 +124,25 @@ const drawn = Array.from({ length: 48 }, (_, index) => {
   return [lines.join('\n'), column, hidden, marks, index % 5 === 0 ? 20 : 700, views] as const;
 });
 
+// The same rows with more selections, which stand where they are while the first one goes elsewhere.
+const several = drawn.slice(12, 24).map((input, index) => {
+  const next = counter(index + 900);
+  const lines = input[0].split('\n');
+  const others = Array.from({ length: 1 + next(4) }, (): [number, number, number, number] => {
+    const line = 1 + next(lines.length);
+    const [from, to] = [1 + next(lines[line - 1].length + 1), 1 + next(lines[line - 1].length + 1)];
+    const last = Math.min(line + next(3), lines.length);
+    return index % 4 === 0 ? [line, to, line, to] : [line, from, last, Math.min(to, lines[last - 1].length + 1)];
+  });
+  const views = index % 4 === 0 ? input[5].map((view): View => [view[0], view[1], view[4], view[5], view[4], view[5]]) : input[5];
+  return [...input.slice(0, 5), views, null, others] as unknown as Parameters<typeof drawOverlays>;
+});
 const cut = drawn.slice(0, 12).map((input) => [...input, 6] as const);
 // The last line has no text, and is a row of its own.
 const ended = [['a\nb\n', null], ['a\nb', null], ['a long line that wraps here\n', 20]].map(([text, column]) => [text as string, column as number | null, [], [[1, 1, 2, 1, 'numbered', 0]], 700, [[1, 2, 1, 1, 1, 1], [1, 3, 3, 1, 3, 1]].filter(([, last]) => last <= String(text).split('\n').length)] as unknown as Parameters<typeof drawOverlays>);
 
 export default {
   overlays: { call: drawOverlays, inputs: [...drawn, ...cut] },
+  'overlays-of-several': { call: drawOverlays, inputs: several },
   'overlays-on-linux': { call: drawOverlays, inputs: [...drawn.slice(0, 3), ...ended], platform: 'linux' },
 };

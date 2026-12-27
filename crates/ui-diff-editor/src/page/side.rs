@@ -19,13 +19,15 @@ use super::{Error, document, window};
 use crate::ranges::{Position, Range};
 use crate::tokens::Theme;
 use crate::view::align::Filling;
+pub(super) use crate::view::align::Maker;
+use crate::view::cursor::Shown;
 use crate::view::layout::{PlacedZone, VisibleRows, Zone};
 use crate::view::line::Places;
 use crate::view::overlays::RulerColor;
 use crate::view::overlays::{Decoration, Measure};
 use crate::view::pane::{DOWN_BAR, Pane, ROW_HEIGHT};
 use crate::view::ruler::Ruler;
-use crate::view::scroll::{Axis, Reveal, float};
+use crate::view::scroll::{Axis, Reveal, Room, float};
 use crate::view::wrap::as_float;
 
 /// The highest an element is made.
@@ -34,15 +36,6 @@ const HIGHEST: i64 = 1_000_000;
 const LARGE: &str = "16777216px";
 /// Where a zone stands among others after the same line, when nobody says.
 pub(super) const USUAL_ORDER: usize = 10_000;
-
-/// Who put a zone there. After the same line they stand in this order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) enum Maker {
-    Changes,
-    Folds,
-    /// The room for the find widget.
-    Find,
-}
 
 /// What a zone shows, over the text and over the margin.
 pub(super) struct ZoneNodes {
@@ -133,23 +126,22 @@ impl ViewZone {
     }
 }
 
-/// A piece of a row to scroll to once it is drawn.
+/// Pieces of rows to scroll to once they are drawn.
 struct RevealAcross {
-    row: usize,
-    from: usize,
-    to: usize,
+    pieces: Vec<Range>,
     by_mouse: bool,
     /// Scrolling to somewhere else ends it.
     across: i64,
     down: (i64, i64),
 }
 
-const RULER_COLORS: [RulerColor; 5] = [
+const RULER_COLORS: [RulerColor; 6] = [
     RulerColor::Bracket,
     RulerColor::Found,
     RulerColor::Same,
     RulerColor::Word,
     RulerColor::Unusual,
+    RulerColor::Previewed,
 ];
 
 pub(super) struct SideView {
@@ -174,7 +166,10 @@ pub(super) struct SideView {
     pub widgets: Node,
     cursors: Node,
     cursor: Node,
-    cursor_at: Option<(Position, f64, f64)>,
+    /// The cursors beside the main one.
+    others: Vec<Node>,
+    /// Each cursor in view as it was drawn: its place, how far right it is and how far down. The main one is first.
+    cursors_at: Vec<(Position, f64, f64)>,
     pub across: BarView,
     pub down: BarView,
     ruler: Canvas,
@@ -196,6 +191,7 @@ pub(super) struct SideView {
     resting: Node,
     reveal: Option<RevealAcross>,
     pub is_focused: bool,
+    font: FontStyle,
     /// How far it could be scrolled when it was last drawn: across and down.
     scrolls: Option<[(i64, i64); 2]>,
 }
@@ -215,6 +211,28 @@ fn room(side: Side) -> i64 {
         Side::Original => 15,
         Side::Modified => 45,
     }
+}
+
+/// Where a cursor is, in pixels of the drawn rows.
+#[derive(Clone, Copy, Debug)]
+struct DrawnCursor {
+    top: usize,
+    left: f64,
+    padding: f64,
+    width: f64,
+}
+
+fn show_cursor(node: &mut Node, cursor: Option<DrawnCursor>, is_focused: bool) {
+    node.show(cursor.is_some());
+    let Some(cursor) = cursor else {
+        return;
+    };
+    node.pixels("top", cursor.top);
+    node.pixels("left", cursor.left);
+    node.pixels("padding-left", cursor.padding);
+    node.pixels("width", cursor.width);
+    node.pixels("line-height", ROW_HEIGHT);
+    node.style("visibility", if is_focused { "inherit" } else { "hidden" });
 }
 
 /// Puts what a zone shows into the page, out of sight. It goes before what the next zones show, or last.
@@ -366,7 +384,8 @@ impl SideView {
             widgets,
             cursors,
             cursor,
-            cursor_at: None,
+            others: Vec::new(),
+            cursors_at: Vec::new(),
             across,
             down,
             ruler,
@@ -385,6 +404,7 @@ impl SideView {
             resting: Node::new("div", "")?,
             reveal: None,
             is_focused: false,
+            font: font.clone(),
             scrolls: None,
         };
         view.set_theme(theme);
@@ -426,12 +446,17 @@ impl SideView {
             let zones = &self.view_zones;
             zones.binary_search_by_key(&(maker, id), |zone| (zone.maker, zone.id))
         };
-        let mut makers = [Maker::Changes, Maker::Folds, Maker::Find].into_iter();
+        let mut makers = [Maker::Find, Maker::Changes, Maker::Folds].into_iter();
         makers.find_map(|maker| find(maker).ok())
     }
 
     pub(super) fn zone(&self, id: usize) -> Option<&ViewZone> {
         self.view_zones.get(self.zone_index(id)?)
+    }
+
+    /// What a zone shows over the margin.
+    pub(super) fn margin_of(&self, id: usize) -> Option<&Node> {
+        self.zone(id)?.nodes.as_ref()?.margin.as_ref()
     }
 
     pub(super) fn zone_mut(&mut self, id: usize) -> Option<&mut ViewZone> {
@@ -441,8 +466,11 @@ impl SideView {
 
     /// The names of the zones that are neither of the comparison nor of its folds.
     pub(super) fn other_zones(&self) -> Vec<usize> {
-        let own = self.view_zones.partition_point(|zone| zone.maker <= Maker::Folds);
-        self.view_zones[own..].iter().map(|zone| zone.id).collect()
+        let others = self.view_zones.iter();
+        others
+            .take_while(|zone| zone.maker == Maker::Find)
+            .map(|zone| zone.id)
+            .collect()
     }
 
     fn zones_in_view(&self) -> Vec<PlacedZone> {
@@ -512,9 +540,9 @@ impl SideView {
     }
 
     /// Scrolls to a range of the rows. Across it goes once its row is drawn.
-    pub(super) fn reveal(&mut self, range: Range, how: Reveal, by_mouse: bool, goes_across: bool) {
+    pub(super) fn reveal(&mut self, range: Range, how: Reveal, room: Room, goes_across: bool) {
         let before = self.pane.down().position();
-        self.pane.reveal_rows(range, how, by_mouse);
+        self.pane.reveal_rows(range, how, room);
         self.reveal = None;
         if !goes_across {
             return;
@@ -523,12 +551,50 @@ impl SideView {
             self.pane.scroll_across(0);
             return;
         }
+        self.reveal_across(vec![range], room, before);
+    }
+
+    pub(super) fn reveal_main_cursor(&mut self) {
+        let cursor = self.pane.cursor_in_rows();
+        self.reveal(Range::new(cursor, cursor), Reveal::Near, Room::Usual, true);
+    }
+
+    /// Scrolls to all cursors after a key, unless they are too far apart to be seen at once: `revealAllCursors`.
+    pub(super) fn reveal_cursors(&mut self) {
+        let cursors = self.pane.cursors();
+        if !cursors.has_several() {
+            return self.reveal_main_cursor();
+        }
+        let pieces: Vec<Range> = cursors
+            .iter()
+            .map(|cursor| cursor.selection_in_rows().range())
+            .collect();
+        let first = pieces.iter().map(|range| range.start).min();
+        let last = pieces.iter().map(|range| range.end).max();
+        let (Some(first), Some(last)) = (first, last) else {
+            return;
+        };
+        let all = Range::new(first, last);
+        if !self.pane.fits(all) {
+            return;
+        }
+        let before = self.pane.down().position();
+        self.pane.reveal_rows(all, Reveal::Near, Room::Usual);
+        self.reveal_across(pieces, Room::Usual, before);
+    }
+
+    /// Scrolls to the first or the last row of a block of columns.
+    pub(super) fn reveal_end_of_block(&mut self, shown: Shown, room: Room) {
+        let (first, last) = self.pane.cursors().outermost_in_rows();
+        let place = if shown == Shown::First { first } else { last };
+        self.reveal(Range::new(place, place), Reveal::Near, room, true);
+    }
+
+    fn reveal_across(&mut self, pieces: Vec<Range>, room: Room, before: i64) {
         let after = self.pane.down().position();
         self.reveal = Some(RevealAcross {
-            row: range.start.line,
-            from: range.start.column,
-            to: range.end.column,
-            by_mouse,
+            pieces,
+            by_mouse: room == Room::Nothing,
             across: self.pane.across().position(),
             down: (before.min(after), before.max(after)),
         });
@@ -549,7 +615,7 @@ impl SideView {
         self.draw_glyphs(&view, &marks)?;
         self.draw_zones(&view);
         self.draw_bars(&view);
-        self.draw_cursor(&view);
+        self.draw_cursors(&view)?;
         self.draw_ruler(colors);
         self.place(&view)?;
         self.draw_sticky()?;
@@ -610,25 +676,29 @@ impl SideView {
         if across != reveal.across || down < reveal.down.0 || down > reveal.down.1 {
             return;
         }
-        if !(view.first..=view.last).contains(&reveal.row) {
+        let is_in_view = |range: &Range| view.first <= range.start.line && range.end.line <= view.last;
+        if !reveal.pieces.iter().all(is_in_view) {
             self.reveal = Some(reveal);
             return;
         }
-        let pieces = self.reader().pieces(reveal.row, reveal.from, reveal.to);
-        let Some(pieces) = pieces.map(|measured| measured.pieces) else {
-            return;
-        };
-        let left = pieces
-            .iter()
-            .map(|piece| piece.left)
-            .fold(f64::INFINITY, f64::min);
-        let right = pieces
-            .iter()
-            .map(|piece| piece.left + piece.width)
-            .fold(0.0, f64::max);
-        if left.is_finite() {
-            self.pane
-                .reveal_across(left, right, room(self.side), reveal.by_mouse);
+        let (mut left, mut right) = (f64::INFINITY, 0.0_f64);
+        let mut reader = self.reader();
+        for Range { start, end } in &reveal.pieces {
+            if start.line != end.line {
+                return;
+            }
+            let Some(measured) = reader.pieces(start.line, start.column, end.column) else {
+                return;
+            };
+            for piece in &measured.pieces {
+                left = left.min(piece.left.round());
+                right = right.max((piece.left + piece.width).round());
+            }
+        }
+        let room = room(self.side);
+        let is_seen_at_once = reveal.pieces.len() == 1 || self.pane.fits_across(left, right, room);
+        if left.is_finite() && is_seen_at_once {
+            self.pane.reveal_across(left, right, room, reveal.by_mouse);
         }
     }
 
@@ -750,45 +820,91 @@ impl SideView {
         }
     }
 
-    /// The place of the cursor as it was drawn, how far right it is and how far down. Nothing when it is out of view.
-    pub(super) fn cursor_place(&self) -> Option<(Position, f64, f64)> {
-        self.cursor_at
+    pub(super) fn cursor_places(&self) -> &[(Position, f64, f64)] {
+        &self.cursors_at
     }
 
-    fn draw_cursor(&mut self, view: &VisibleRows) {
-        let place = self.pane.cursor_in_rows();
+    /// Has as many cursors in the page as there are: `_onCursorPositionChanged`.
+    fn need_cursors(&mut self) -> Result<(), Error> {
+        let count = self.pane.cursors().count() - 1;
+        for gone in self.others.drain(..self.others.len().saturating_sub(count)) {
+            gone.element.remove();
+        }
+        while self.others.len() < count {
+            // Each new one stands right after the main one.
+            let next = self.others.last();
+            let mut cursor = Node::new("div", "")?;
+            self.font.apply(&mut cursor);
+            cursor.pixels("height", ROW_HEIGHT);
+            self.cursors.add_before(&cursor, next)?;
+            self.others.push(cursor);
+        }
+        let main = if count > 0 { "cursor-primary" } else { "" };
+        self.cursor
+            .class(&format!("cursor {main} monaco-mouse-cursor-text "));
+        Ok(())
+    }
+
+    fn draw_cursors(&mut self, view: &VisibleRows) -> Result<(), Error> {
+        self.need_cursors()?;
         let is_selected = !self.pane.selection().range().is_empty();
         let selected = if is_selected { " has-selection" } else { "" };
         self.cursors
             .class(&format!("cursors-layer{selected} cursor-line-style cursor-solid"));
+        let place = self.pane.cursor_in_rows();
+        let measured = self.measure_cursor(view, place);
+        let note = |place, cursor: DrawnCursor| (place, cursor.left, as_float(cursor.top + view.shift));
+        self.cursors_at.clear();
+        self.cursors_at.extend(measured.map(|cursor| note(place, cursor)));
+        let is_focused = self.is_focused;
+        show_cursor(&mut self.cursor, measured, is_focused);
+        if !self.others.is_empty() {
+            let places: Vec<Position> = self
+                .pane
+                .cursors()
+                .iter()
+                .skip(1)
+                .map(|cursor| cursor.selection_in_rows().cursor)
+                .collect();
+            let measured: Vec<_> = places
+                .iter()
+                .map(|place| self.measure_cursor(view, *place))
+                .collect();
+            let seen = places.iter().zip(&measured);
+            self.cursors_at
+                .extend(seen.filter_map(|(place, cursor)| Some(note(*place, (*cursor)?))));
+            for (cursor, measured) in self.others.iter_mut().zip(measured) {
+                cursor.class("cursor cursor-secondary monaco-mouse-cursor-text ");
+                show_cursor(cursor, measured, is_focused);
+            }
+        }
+        Ok(())
+    }
+
+    /// Where a cursor is to be drawn. Nothing when it is out of view.
+    fn measure_cursor(&self, view: &VisibleRows, place: Position) -> Option<DrawnCursor> {
         let at = place
             .line
             .checked_sub(view.first)
             .and_then(|index| view.tops.get(index));
-        let measured = at.and_then(|top| {
-            let measured = self.reader().pieces(place.line, place.column, place.column)?;
-            let left = measured.pieces.first()?.left;
-            (!measured.is_past_end).then_some((*top, left))
-        });
+        let top = *at?;
+        let measured = self.reader().pieces(place.line, place.column, place.column)?;
+        // On a whole pixel, as the original's `HorizontalPosition` is.
+        let left = measured.pieces.first()?.left.round();
+        if measured.is_past_end {
+            return None;
+        }
         // Two pixels, or as many whole ones of the screen as fit into them: `computeScreenAwareSize`.
         let ratio = window().map_or(1.0, |window| window.device_pixel_ratio());
         let width = (ratio * 2.0).floor().max(1.0) / ratio;
         // It stands a bit between the characters.
-        let has_padding = width >= 2.0 && measured.is_some_and(|(_, left)| left >= 1.0);
-        let padding = if has_padding { 1.0 } else { 0.0 };
-        self.cursor_at = measured.map(|(top, left)| (place, left - padding, as_float(top + view.shift)));
-        let Some((top, left)) = measured else {
-            self.cursor.show(false);
-            return;
-        };
-        self.cursor.show(true);
-        self.cursor.pixels("top", top);
-        self.cursor.pixels("left", left - padding);
-        self.cursor.pixels("padding-left", padding);
-        self.cursor.pixels("width", width);
-        self.cursor.pixels("line-height", ROW_HEIGHT);
-        self.cursor
-            .style("visibility", if self.is_focused { "inherit" } else { "hidden" });
+        let padding = if width >= 2.0 && left >= 1.0 { 1.0 } else { 0.0 };
+        Some(DrawnCursor {
+            top,
+            left: left - padding,
+            padding,
+            width,
+        })
     }
 
     fn draw_ruler(&mut self, colors: &Colors) {
@@ -808,11 +924,18 @@ impl SideView {
             let rows = self.pane.ruler_rows(color);
             if !rows.is_empty() {
                 let marks = ruler.decorations(&rows);
-                self.ruler.fill(name, &marks, 1.0, (width / 2.0).floor());
+                let is_whole = color == RulerColor::Previewed;
+                let width = if is_whole { width } else { (width / 2.0).floor() };
+                self.ruler.fill(name, &marks, 1.0, width);
             }
         }
-        let row = self.pane.cursor_in_rows().line;
-        self.ruler.fill(&colors.cursor, &[ruler.cursor(row)], 1.0, width);
+        let cursors = self.pane.cursors().iter();
+        let marks = ruler.cursors(
+            cursors
+                .map(|cursor| cursor.selection_in_rows().cursor.line)
+                .collect(),
+        );
+        self.ruler.fill(&colors.cursor, &marks, 1.0, width);
         self.ruler.draw_border(&colors.ruler_border);
     }
 

@@ -7,7 +7,8 @@ use kangentic_ui_diff_editor::ranges::{Position, Range};
 use kangentic_ui_diff_editor::tokens::{Known, LanguageId, Theme};
 use kangentic_ui_diff_editor::view::coloring::Coloring;
 use kangentic_ui_diff_editor::view::cursor::Selection;
-use kangentic_ui_diff_editor::view::find::{Change, Find, Flags, Seed, Way, selection_of};
+use kangentic_ui_diff_editor::view::find::{Change, Counted, Find, Flags, Seed, Way, selection_of};
+use kangentic_ui_diff_editor::view::keys::Toggle;
 use kangentic_ui_diff_editor::view::line::SpaceSigns;
 use kangentic_ui_diff_editor::view::overlays::RulerColor;
 use kangentic_ui_diff_editor::view::pane::{Font, Pane, PaneOptions};
@@ -26,6 +27,7 @@ const MOST_MARKS: usize = 60;
 enum Step {
     Select(IgnoredAny, usize, usize, usize, usize),
     Move(IgnoredAny, usize, usize),
+    Selects(IgnoredAny, Vec<[usize; 4]>),
     /// What is typed, or another text.
     With(String, String),
     Other((String,)),
@@ -102,14 +104,35 @@ fn marks(find: &Find, pane: &Pane) -> [Vec<Vec<usize>>; 2] {
 }
 
 /// What was recorded after each step. A `Case` does not hand that out, and one step that differs says more than all.
-fn recorded() -> Vec<Vec<Value>> {
-    let recording: Value =
-        serde_json::from_str(include_str!("../../fixtures/finds.json")).unwrap_or_default();
+fn recorded(recording: &str) -> Vec<Vec<Value>> {
+    let recording: Value = serde_json::from_str(recording).unwrap_or_default();
     let cases = recording["cases"].as_array().cloned().unwrap_or_default();
     let read = cases
         .into_iter()
         .map(|mut case| serde_json::from_value(case["output"].take()));
     read.collect::<serde_json::Result<_>>().unwrap_or_default()
+}
+
+/// What a step for several cursors leads to beside the match that is gone to.
+#[derive(Default)]
+struct Also {
+    shows_flags: bool,
+    told: Option<String>,
+}
+
+fn select_several(find: &mut Find, pane: &mut Pane, name: &str, is_in_text: bool) -> (Option<Range>, Also) {
+    let before = pane.cursors().clone();
+    let found = match name {
+        "addNext" => find.add_next(pane, is_in_text),
+        _ => find.select_same(pane, is_in_text),
+    };
+    pane.select_several(found.selections);
+    find.keep_session(pane);
+    let also = Also {
+        shows_flags: found.shows_flags,
+        told: pane.cursors().added_since(&before),
+    };
+    (found.shown, also)
 }
 
 /// Does one step. Returns the match that is gone to.
@@ -128,6 +151,14 @@ fn take(find: &mut Find, pane: &mut Pane, step: Step) -> Option<Range> {
             find.see_cursor(place(line, column));
             return None;
         }
+        Step::Selects(_, several) => {
+            let selection = |[anchor_line, anchor, line, column]: [usize; 4]| Selection {
+                anchor: place(anchor_line, anchor),
+                cursor: place(line, column),
+            };
+            pane.select_several(several.into_iter().map(selection));
+            return None;
+        }
         Step::With(name, text) => {
             if name == "swap" {
                 let flags = find.flags();
@@ -144,7 +175,6 @@ fn take(find: &mut Find, pane: &mut Pane, step: Step) -> Option<Range> {
         }
         Step::Other((name,)) => name,
     };
-    let mut flags = find.flags();
     match name.as_str() {
         "find" => find.open(pane, Seed::Line),
         "findSelected" => find.open(pane, Seed::Lines),
@@ -157,12 +187,11 @@ fn take(find: &mut Find, pane: &mut Pane, step: Step) -> Option<Range> {
         "pressScope" => return find.press_scope(pane),
         "focus" => return find.see_focus(pane),
         _ => {
-            match name.as_str() {
-                "case" => flags.matching.case = !flags.matching.case,
-                "words" => flags.matching.whole_words = !flags.matching.whole_words,
-                _ => flags.is_pattern = !flags.is_pattern,
-            }
-            let flags = Some(flags);
+            let flags = Some(find.toggled(match name.as_str() {
+                "case" => Toggle::Case,
+                "words" => Toggle::WholeWords,
+                _ => Toggle::Pattern,
+            }));
             let change = Change {
                 flags,
                 ..Change::default()
@@ -177,28 +206,139 @@ fn coloring() -> Coloring {
     Coloring::new(Known::default(), LanguageId::new("typescript"), Theme::Dark)
 }
 
+const FONT: Font = Font {
+    half: 7.0,
+    full: 14.0,
+    space: 7.0,
+    digit: 7.0,
+    is_monospace: true,
+    space_signs: SpaceSigns {
+        dot: 0xB7,
+        half_arrow: true,
+        each_by_itself: false,
+    },
+    is_linux: false,
+};
+
+/// What there is to see after a step, as the recording has it.
+fn answer(find: &Find, pane: &Pane, found: Option<Range>, is_in_text: bool) -> Value {
+    let [marks, others] = marks(find, pane);
+    let Flags { matching, is_pattern } = find.flags();
+    let same = find.same_texts(pane, is_in_text);
+    let mut same_texts = vec![json!(same.len())];
+    same_texts.extend(same.into_iter().take(20).map(|range| json!(numbers(range))));
+    json!({
+        "inText": is_in_text,
+        "same": same_texts,
+        "text": find.text(),
+        "open": find.is_open(),
+        "flags": [matching.case, matching.whole_words, is_pattern],
+        "scope": find.scopes().first().copied().map(numbers),
+        "pressed": find.is_in_selection,
+        "place": find.place(),
+        "current": find.current().map(numbers),
+        "selection": ends(pane.selection()),
+        "revealed": found.map(numbers),
+        "marks": marks,
+        "others": others,
+    })
+}
+
+fn ends(selection: Selection) -> [usize; 4] {
+    let Selection { anchor, cursor } = selection;
+    [anchor.line, anchor.column, cursor.line, cursor.column]
+}
+
+fn say(wrong: &[String]) {
+    let first: Vec<_> = wrong.iter().take(6).cloned().collect();
+    assert!(wrong.is_empty(), "{} differ\n{}", wrong.len(), first.join("\n"));
+}
+
 #[test]
-fn finds_as_monaco_does() {
-    let font = Font {
-        half: 7.0,
-        full: 14.0,
-        space: 7.0,
-        digit: 7.0,
-        is_monospace: true,
-        space_signs: SpaceSigns {
-            dot: 0xB7,
-            half_arrow: true,
-            each_by_itself: false,
-        },
-        is_linux: false,
-    };
+fn tells_how_many_it_found_as_monaco_does() {
+    for case in load(FOLDER, "told-counts") {
+        let text = Text::new(&case.argument::<String>(0));
+        let current = case.argument::<Option<[usize; 4]>>(4);
+        let current = current.map(|[line, column, end_line, end_column]| {
+            Range::new(Position::new(line, column), Position::new(end_line, end_column))
+        });
+        let place = (case.argument(2), case.argument(3));
+        case.assert_returns(&Counted::new(place, &case.argument::<String>(1), current, &text));
+    }
+}
+
+#[test]
+fn finds_with_several_cursors_as_monaco_does() {
     let mut wrong = Vec::new();
-    let cases = load(FOLDER, "finds");
-    let recorded = recorded();
+    let cases = load(FOLDER, "finds-of-several");
+    let recorded = recorded(include_str!("../../fixtures/finds-of-several.json"));
     assert_eq!(cases.len(), recorded.len());
     for (index, (case, recorded)) in cases.into_iter().zip(recorded).enumerate() {
         let text = Text::new(&case.argument::<String>(0));
-        let mut pane = Pane::new(text, coloring(), font, PaneOptions::default());
+        let mut pane = Pane::new(text, coloring(), FONT, PaneOptions::default());
+        pane.set_size(600, case.argument(1));
+        let mut find = Find::new(Flags::default(), compile);
+        let steps: Vec<Step> = case.argument(2);
+        let names: Vec<Value> = case.argument(2);
+        let mut was_in_text = true;
+        for ((step, name), recorded) in steps.into_iter().zip(names).zip(recorded) {
+            let own = name[0].as_str().unwrap_or_default().to_owned();
+            let is_in_text = recorded["inText"] == true;
+            let was_open = find.is_open();
+            let mut also = Also::default();
+            let found = match own.as_str() {
+                "addNext" | "selectSame" => {
+                    let (found, more) = select_several(&mut find, &mut pane, &own, was_in_text);
+                    also = more;
+                    found
+                }
+                "selectMatches" => {
+                    pane.select_several(find.all_matches(&pane));
+                    None
+                }
+                _ => {
+                    let found = take(&mut find, &mut pane, step);
+                    if let Some(found) = found {
+                        pane.select(selection_of(found));
+                    }
+                    also.shows_flags = matches!(own.as_str(), "case" | "words" | "pattern") && !was_open;
+                    found
+                }
+            };
+            find.see_selections(&pane);
+            if was_in_text && !is_in_text {
+                find.end_session(&pane);
+            }
+            was_in_text = is_in_text;
+            let mut answer = answer(&find, &pane, found, is_in_text);
+            let Flags { matching, is_pattern } = find.own_flags();
+            let scopes: Vec<_> = find.scopes().iter().copied().map(numbers).collect();
+            let selections: Vec<_> = pane.cursors().selections().map(ends).collect();
+            answer["scopes"] = json!(scopes);
+            answer["selections"] = json!(selections);
+            answer["own"] = json!([matching.case, matching.whole_words, is_pattern]);
+            answer["lit"] = json!(also.shows_flags);
+            answer["told"] = json!(also.told);
+            if answer != recorded {
+                wrong.push(format!(
+                    "case {index}, {name}:\n  is     {answer}\n  should {recorded}"
+                ));
+                break;
+            }
+        }
+    }
+    say(&wrong);
+}
+
+#[test]
+fn finds_as_monaco_does() {
+    let mut wrong = Vec::new();
+    let cases = load(FOLDER, "finds");
+    let recorded = recorded(include_str!("../../fixtures/finds.json"));
+    assert_eq!(cases.len(), recorded.len());
+    for (index, (case, recorded)) in cases.into_iter().zip(recorded).enumerate() {
+        let text = Text::new(&case.argument::<String>(0));
+        let mut pane = Pane::new(text, coloring(), FONT, PaneOptions::default());
         pane.set_size(600, case.argument(1));
         let mut find = Find::new(Flags::default(), compile);
         let steps: Vec<Step> = case.argument(2);
@@ -208,27 +348,7 @@ fn finds_as_monaco_does() {
             if let Some(found) = found {
                 pane.select(selection_of(found));
             }
-            let [marks, others] = marks(&find, &pane);
-            let Flags { matching, is_pattern } = find.flags();
-            let Selection { anchor, cursor } = pane.selection();
-            let same = find.same_texts(&pane, recorded["inText"] == true);
-            let mut same_texts = vec![json!(same.len())];
-            same_texts.extend(same.into_iter().take(20).map(|range| json!(numbers(range))));
-            let answer = json!({
-                "inText": recorded["inText"],
-                "same": same_texts,
-                "text": find.text(),
-                "open": find.is_open(),
-                "flags": [matching.case, matching.whole_words, is_pattern],
-                "scope": find.scope().map(numbers),
-                "pressed": find.is_in_selection,
-                "place": find.place(),
-                "current": find.current().map(numbers),
-                "selection": [anchor.line, anchor.column, cursor.line, cursor.column],
-                "revealed": found.map(numbers),
-                "marks": marks,
-                "others": others,
-            });
+            let answer = answer(&find, &pane, found, recorded["inText"] == true);
             if answer != recorded {
                 wrong.push(format!(
                     "case {index}, {name}:\n  is     {answer}\n  should {recorded}"
@@ -237,6 +357,5 @@ fn finds_as_monaco_does() {
             }
         }
     }
-    let first: Vec<_> = wrong.iter().take(6).cloned().collect();
-    assert!(wrong.is_empty(), "{} differ\n{}", wrong.len(), first.join("\n"));
+    say(&wrong);
 }

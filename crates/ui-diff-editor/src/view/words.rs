@@ -95,13 +95,28 @@ fn around(line: &[u16], at: usize, next: impl FnOnce(usize, usize) -> Option<u16
     }
 }
 
+/// The end of the line before for a place at the start of one.
+fn over_start(text: &Text, place: Position) -> Position {
+    if place.column == 1 && place.line > 1 {
+        Position::new(place.line - 1, text.last_column(place.line - 1))
+    } else {
+        place
+    }
+}
+
+/// The start of the next line for a place at the end of one.
+fn over_end(text: &Text, place: Position) -> Position {
+    if place.column == text.last_column(place.line) && place.line < text.count() {
+        Position::new(place.line + 1, 1)
+    } else {
+        place
+    }
+}
+
 /// Where the last word before a place starts: `moveWordLeft` with `WordStartFast`.
 #[must_use]
 pub fn word_left(text: &Text, place: Position) -> Position {
-    let mut place = place;
-    if place.column == 1 && place.line > 1 {
-        place = Position::new(place.line - 1, text.last_column(place.line - 1));
-    }
+    let place = over_start(text, place);
     let line = text.line(place.line);
     let mut word = before(line, place.column - 1);
     if let Some(separator) = word.filter(Word::is_skipped) {
@@ -113,10 +128,7 @@ pub fn word_left(text: &Text, place: Position) -> Position {
 /// Where the next word after a place ends: `moveWordRight` with `WordEnd`.
 #[must_use]
 pub fn word_right(text: &Text, place: Position) -> Position {
-    let mut place = place;
-    if place.column == text.last_column(place.line) && place.line < text.count() {
-        place = Position::new(place.line + 1, 1);
-    }
+    let place = over_end(text, place);
     let line = text.line(place.line);
     let mut word = after(line, place.column - 1);
     if let Some(separator) = word.filter(Word::is_skipped) {
@@ -124,6 +136,88 @@ pub fn word_right(text: &Text, place: Position) -> Position {
     }
     let end = word.map_or(line.len(), |word| word.end);
     Position::new(place.line, end + 1)
+}
+
+/// The same as `word_left`, but it stops at a single separator too: `WordStart`.
+#[must_use]
+pub fn word_start_left(text: &Text, place: Position) -> Position {
+    let place = over_start(text, place);
+    let word = before(text.line(place.line), place.column - 1);
+    Position::new(place.line, word.map_or(1, |word| word.start + 1))
+}
+
+/// `moveWordLeft` with `WordEnd`
+fn word_end_left(text: &Text, place: Position) -> Position {
+    let place = over_start(text, place);
+    let line = text.line(place.line);
+    let mut word = before(line, place.column - 1);
+    if let Some(near) = word.filter(|word| place.column <= word.end + 1) {
+        word = before(line, near.start);
+    }
+    Position::new(place.line, word.map_or(1, |word| word.end + 1))
+}
+
+/// `moveWordRight` with `WordStart`
+fn word_start_right(text: &Text, place: Position) -> Position {
+    let from = over_end(text, place);
+    let line = text.line(from.line);
+    let mut word = after(line, from.column - 1);
+    if let Some(near) = word.filter(|word| from.line == place.line && from.column > word.start) {
+        word = after(line, near.end);
+    }
+    Position::new(from.line, word.map_or(line.len(), |word| word.start) + 1)
+}
+
+/// Whether a part of a name starts between two characters. `sign_starts` is for the way to the right, where a sign
+/// between two parts belongs to the second one.
+fn is_between_parts(line: &[u16], offset: usize, sign_starts: bool) -> bool {
+    let ascii = |index: usize| line.get(index).and_then(|unit| u8::try_from(*unit).ok());
+    let (left, right, next) = (ascii(offset - 1), ascii(offset), ascii(offset + 1));
+    let is_sign = |sign: u8| {
+        let (is_left, is_right) = (left == Some(sign), right == Some(sign));
+        if sign_starts {
+            !is_left && is_right
+        } else {
+            is_left && !is_right
+        }
+    };
+    let is_small =
+        |unit: Option<u8>| unit.is_some_and(|unit| unit.is_ascii_lowercase() || unit.is_ascii_digit());
+    let is_large = |unit: Option<u8>| unit.is_some_and(|unit| unit.is_ascii_uppercase());
+    is_sign(b'_')
+        || is_sign(b'-')
+        || (is_small(left) && is_large(right))
+        || (is_large(left) && is_large(right) && is_small(next))
+}
+
+/// Where the last part of a name before a place starts: `moveWordPartLeft`.
+#[must_use]
+pub fn word_part_left(text: &Text, place: Position) -> Position {
+    let part = if place.column == 1 {
+        over_start(text, place)
+    } else {
+        let line = text.line(place.line);
+        let start = (1..place.column - 1)
+            .rev()
+            .find(|offset| is_between_parts(line, *offset, false));
+        Position::new(place.line, start.map_or(1, |offset| offset + 1))
+    };
+    part.max(word_start_left(text, place))
+        .max(word_end_left(text, place))
+}
+
+/// Where the next part of a name after a place starts: `moveWordPartRight`.
+#[must_use]
+pub fn word_part_right(text: &Text, place: Position) -> Position {
+    let line = text.line(place.line);
+    let part = if place.column == text.last_column(place.line) {
+        over_end(text, place)
+    } else {
+        let start = (place.column..line.len()).find(|offset| is_between_parts(line, *offset, true));
+        Position::new(place.line, start.unwrap_or(line.len()) + 1)
+    };
+    part.min(word_start_right(text, place))
+        .min(word_right(text, place))
 }
 
 /// The word at a place, without separators: `getWordAtPosition`.

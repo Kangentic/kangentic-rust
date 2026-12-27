@@ -1,11 +1,15 @@
 //! Finding a text in one side of the comparison: what is looked for, what was found, and which match is the current one.
-//! A port of `findState.js`, `findModel.js`, `findDecorations.js` and `findController.js`, without replacing.
+//! A port of `findState.js`, `findModel.js`, `findDecorations.js` and `findController.js`, without replacing, and of the
+//! keys in `multicursor.js` that put a cursor at the next match or at all of them.
 
 use std::collections::BTreeSet;
 use std::rc::Rc;
 
+use serde::Serialize;
+
 use super::cursor::Selection;
-use super::occurrences::{Matching, places_beside, same_texts, word_at};
+use super::keys::Toggle;
+use super::occurrences::{Matching, are_same_texts, places_beside, word_at};
 use super::overlays::{Decoration, Look, RulerColor};
 use super::pane::Pane;
 use super::scroll::float;
@@ -21,6 +25,56 @@ pub const LIMIT: usize = 19_999;
 const MOST_IN_RULER: usize = 1000;
 /// `SEARCH_STRING_MAX_LENGTH`
 const LONGEST: usize = 524_288;
+
+/// What the widget says of what was found, and what a screen reader is told of it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct Counted {
+    pub shown: String,
+    pub title: String,
+    pub told: String,
+}
+
+impl Counted {
+    /// Of a match and how many there are, as `Find::place` has them: `_updateMatchesCount`.
+    #[must_use]
+    pub fn new(place: (usize, usize), searched: &str, current: Option<Range>, text: &Text) -> Self {
+        let (position, count) = place;
+        let has_all = count < LIMIT;
+        let title = if has_all {
+            String::new()
+        } else {
+            format!(
+                "Only the first {LIMIT} results are highlighted, but all find operations work on the entire text."
+            )
+        };
+        let position = if position == 0 {
+            "?".to_owned()
+        } else {
+            position.to_string()
+        };
+        let shown = if count == 0 {
+            "No results".to_owned()
+        } else {
+            format!("{position} of {count}{}", if has_all { "" } else { "+" })
+        };
+        let told = match current.filter(|_| count > 0) {
+            None if count == 0 && searched.is_empty() => format!("{shown} found"),
+            None => format!("{shown} found for '{searched}'"),
+            Some(Range { start, .. }) => {
+                let told = format!(
+                    "{shown} found for '{searched}', at {}:{}",
+                    start.line, start.column
+                );
+                if (1..=text.count()).contains(&start.line) {
+                    format!("{}, {told}", String::from_utf16_lossy(text.line(start.line)))
+                } else {
+                    told
+                }
+            }
+        };
+        Self { shown, title, told }
+    }
+}
 
 /// How a text is looked for.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -56,14 +110,40 @@ pub enum Way {
 pub struct Change {
     pub text: Option<String>,
     pub flags: Option<Flags>,
-    pub scope: Option<Option<Range>>,
+    /// None in the list is for the whole text.
+    pub scopes: Option<Vec<Range>>,
+    /// Counts a match only as a whole word in the same case until the next change, whatever the flags are.
+    pub is_for_word: bool,
+}
+
+/// A key that adds a match each time it is pressed: `MultiCursorSession`.
+struct Session {
+    text: String,
+    matching: Matching,
+    /// The word at the cursor, which the first press selects.
+    word: Option<Range>,
+    /// It began with nothing selected, so it has flags of its own.
+    is_for_word: bool,
+    /// What it selected itself. Another selection ends it.
+    own: Vec<Selection>,
+}
+
+/// What a key that selects matches does.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Several {
+    /// All that is selected from now on, or none to leave it as it is.
+    pub selections: Vec<Selection>,
+    /// What to scroll to.
+    pub shown: Option<Range>,
+    /// Whether the ways to search are to be shown for a moment.
+    pub shows_flags: bool,
 }
 
 /// The marks of what was found: `FindDecorations`.
 struct Found {
     matches: Vec<Range>,
-    /// Only here is looked.
-    scope: Option<Range>,
+    /// Only here is looked, when there are any.
+    scopes: Vec<Range>,
     /// The match that was the current one last. Another search leaves this as it is, though it takes its look away.
     current: Option<usize>,
     is_current_marked: bool,
@@ -77,7 +157,8 @@ struct Found {
 pub struct Find {
     text: String,
     flags: Flags,
-    scope: Option<Range>,
+    is_for_word: bool,
+    scopes: Vec<Range>,
     is_open: bool,
     /// Whether the button for looking only in the selection is on. It can be so without a scope.
     pub is_in_selection: bool,
@@ -86,7 +167,37 @@ pub struct Find {
     count: usize,
     current: Option<Range>,
     found: Option<Found>,
+    session: Option<Session>,
     compile: Compile,
+}
+
+/// Every match in some ranges, or in the whole text without any: `findMatches`. `most` counts for each range.
+fn matches_in(search: &Search, text: &Text, scopes: &[Range], most: usize) -> Vec<Range> {
+    let mut scopes = scopes.to_vec();
+    scopes.sort_by_key(|scope| scope.start);
+    let mut apart: Vec<Range> = Vec::with_capacity(scopes.len().max(1));
+    for scope in scopes {
+        match apart.last_mut() {
+            Some(last) if scope.start < last.end && last.start < scope.end => {
+                last.end = last.end.max(scope.end);
+            }
+            _ => apart.push(scope),
+        }
+    }
+    if apart.is_empty() {
+        apart.push(Range::new(Position::new(1, 1), text.end()));
+    }
+    let found = apart.into_iter().map(|scope| search.within(text, scope, most));
+    found
+        .reduce(|mut all, more| {
+            all.extend(more);
+            all
+        })
+        .unwrap_or_default()
+}
+
+fn touches(one: Range, other: Range) -> bool {
+    one.start <= other.end && other.start <= one.end
 }
 
 fn starts(range: Range) -> (Position, Position) {
@@ -157,13 +268,15 @@ impl Find {
         Self {
             text: String::new(),
             flags,
-            scope: None,
+            is_for_word: false,
+            scopes: Vec::new(),
             is_open: false,
             is_in_selection: false,
             position: 0,
             count: 0,
             current: None,
             found: None,
+            session: None,
             compile,
         }
     }
@@ -173,14 +286,45 @@ impl Find {
         &self.text
     }
 
+    /// How is looked for now.
     #[must_use]
     pub fn flags(&self) -> Flags {
+        if self.is_for_word {
+            Flags {
+                matching: Matching {
+                    case: true,
+                    whole_words: true,
+                },
+                is_pattern: false,
+            }
+        } else {
+            self.flags
+        }
+    }
+
+    /// What the reader set, also while a key looks for a word in its own way.
+    #[must_use]
+    pub fn own_flags(&self) -> Flags {
         self.flags
     }
 
+    /// What the reader set, with one of them turned from what counts now.
     #[must_use]
-    pub fn scope(&self) -> Option<Range> {
-        self.scope
+    pub fn toggled(&self, toggle: Toggle) -> Flags {
+        let now = self.flags();
+        let mut flags = self.flags;
+        match toggle {
+            Toggle::Case => flags.matching.case = !now.matching.case,
+            Toggle::WholeWords => flags.matching.whole_words = !now.matching.whole_words,
+            Toggle::Pattern => flags.is_pattern = !now.is_pattern,
+            Toggle::Scope | Toggle::PreserveCase => {}
+        }
+        flags
+    }
+
+    #[must_use]
+    pub fn scopes(&self) -> &[Range] {
+        &self.scopes
     }
 
     #[must_use]
@@ -204,7 +348,7 @@ impl Find {
         let Flags {
             matching: Matching { case, whole_words },
             is_pattern,
-        } = self.flags;
+        } = self.flags();
         if !is_pattern {
             return Search::new(&self.text, case, whole_words);
         }
@@ -222,25 +366,34 @@ impl Find {
             self.text = text;
             has_new = true;
         }
-        if let Some(flags) = change.flags.filter(|flags| *flags != self.flags) {
-            self.flags = flags;
-            has_new = true;
-        }
-        // The original means to compare the old and the new one, and takes a new one only when it is the same or when
-        // there was none. Kept.
-        let scope = change.scope.filter(|scope| match (scope, self.scope) {
-            (Some(new), Some(old)) => *new == old,
-            _ => true,
+        has_new |= self.set_flags(change.flags.unwrap_or(self.flags), change.is_for_word);
+        // The original means to compare the old and the new ones, and does not take new ones when each of them differs
+        // from an old one. Kept.
+        let scopes = change.scopes.filter(|scopes| {
+            let differs = |new: &Range| self.scopes.iter().any(|old| old != new);
+            scopes.is_empty() || !scopes.iter().all(differs)
         });
-        if let Some(scope) = scope {
-            self.scope = scope;
-            self.is_in_selection = scope.is_some();
+        if let Some(scopes) = &scopes {
+            self.scopes.clone_from(scopes);
+            self.is_in_selection = !scopes.is_empty();
             has_new = true;
         }
         if self.found.is_none() || !has_new {
             return None;
         }
-        self.look(pane, scope, goes_there)
+        self.look(pane, scopes, goes_there)
+    }
+
+    /// Returns whether it is looked for in another way now. That ends a session.
+    fn set_flags(&mut self, flags: Flags, is_for_word: bool) -> bool {
+        let before = self.flags();
+        self.flags = flags;
+        self.is_for_word = is_for_word;
+        let now = self.flags();
+        if now.matching != before.matching {
+            self.session = None;
+        }
+        now != before
     }
 
     fn set_place(&mut self, position: usize, count: usize) {
@@ -249,30 +402,30 @@ impl Find {
     }
 
     /// Looks again: `research`.
-    fn look(&mut self, pane: &Pane, scope: Option<Option<Range>>, goes_there: bool) -> Option<Range> {
+    fn look(&mut self, pane: &Pane, scopes: Option<Vec<Range>>, goes_there: bool) -> Option<Range> {
         let search = self.search();
         let found = self.found.as_mut()?;
         let text = pane.text();
-        let scope = scope.unwrap_or(found.scope).map(|scope| {
+        let mut scopes = scopes.unwrap_or_else(|| std::mem::take(&mut found.scopes));
+        for scope in &mut scopes {
             if scope.start.line == scope.end.line {
-                return scope;
+                continue;
             }
             // Of several lines, all of each.
             let last = scope.end.line - usize::from(scope.end.column == 1);
-            Range::new(
+            *scope = Range::new(
                 Position::new(scope.start.line, 1),
                 Position::new(last, text.last_column(last)),
-            )
-        });
-        let within = scope.unwrap_or(Range::new(Position::new(1, 1), text.end()));
-        found.matches = search.map_or_else(Vec::new, |search| search.within(text, within, LIMIT));
-        found.scope = scope;
+            );
+        }
+        found.matches = search.map_or_else(Vec::new, |search| matches_in(&search, text, &scopes, LIMIT));
+        found.scopes = scopes;
         found.is_current_marked = false;
         found.current = found.current.filter(|index| *index < found.matches.len());
         found.left.clear();
         let selection = pane.selection().range();
-        let touches = |found: &Range| found.start <= selection.end && selection.start <= found.end;
-        let position = found.matches.iter().position(touches).map_or_else(
+        let is_here = |found: &Range| touches(*found, selection);
+        let position = found.matches.iter().position(is_here).map_or_else(
             || {
                 let is_before = |found: &Range| starts(*found) < starts(selection);
                 found.matches.partition_point(is_before)
@@ -291,7 +444,7 @@ impl Find {
     /// Finds the match after a place or before it, and makes it the current one.
     fn go(&mut self, pane: &Pane, from: Position, way: Way) -> Option<Range> {
         let text = pane.text();
-        let by_lines = self.flags.is_pattern && self.text.contains(['^', '$']);
+        let by_lines = self.flags().is_pattern && self.text.contains(['^', '$']);
         let is_at = |found: &Range, place: Position| found.is_empty() && found.start == place;
         let found = self.found.as_ref()?;
         let target = if found.matches.len() < LIMIT {
@@ -303,7 +456,9 @@ impl Find {
             }
         } else {
             let search = self.search()?;
-            let within = found.scope.unwrap_or(Range::new(Position::new(1, 1), text.end()));
+            // Of several only the first counts. Kept.
+            let first = found.scopes.first().copied();
+            let within = first.unwrap_or(Range::new(Position::new(1, 1), text.end()));
             let look = |from: Position| {
                 let from = match way {
                     Way::Next if within.end < from || from < within.start => within.start,
@@ -371,7 +526,7 @@ impl Find {
     }
 
     fn escaped(&self, text: &str) -> String {
-        if self.flags.is_pattern {
+        if self.flags().is_pattern {
             escape(text)
         } else {
             text.to_owned()
@@ -389,31 +544,33 @@ impl Find {
                 self.escaped(&text)
             };
         }
+        self.set_flags(self.flags, false);
         self.is_in_selection &= self.is_open;
         self.is_open = true;
         self.found = Some(Found {
             matches: Vec::new(),
-            scope: None,
+            scopes: Vec::new(),
             current: None,
             is_current_marked: false,
             left: BTreeSet::new(),
             start: pane.selection().cursor,
         });
-        self.look(pane, Some(self.scope), false);
+        self.look(pane, Some(self.scopes.clone()), false);
     }
 
     pub fn close(&mut self) {
         self.found = None;
+        self.set_flags(self.flags, false);
         self.is_open = false;
-        self.scope = None;
+        self.scopes.clear();
         self.is_in_selection = false;
     }
 
     /// Hears that another text is here. The flags are those that count for all viewers.
     pub fn take_text(&mut self, pane: &Pane, flags: Flags) {
         self.found = None;
-        self.flags = flags;
-        self.scope = None;
+        self.set_flags(flags, false);
+        self.scopes.clear();
         self.is_in_selection = false;
         if self.is_open {
             self.open(pane, Seed::Nothing);
@@ -467,13 +624,14 @@ impl Find {
         if !self.is_in_selection {
             return None;
         }
-        // It means to leave out the start of a last line, and does not. Kept.
-        self.look_in(pane, Some(pane.selection().range()))
+        // It means to leave out the start of a last line and what is empty, and does not. Kept.
+        let selections = pane.cursors().selections();
+        self.look_in(pane, selections.map(|selection| selection.range()).collect())
     }
 
-    fn look_in(&mut self, pane: &Pane, scope: Option<Range>) -> Option<Range> {
+    fn look_in(&mut self, pane: &Pane, scopes: Vec<Range>) -> Option<Range> {
         let change = Change {
-            scope: Some(scope),
+            scopes: Some(scopes),
             ..Change::default()
         };
         self.change(pane, change, true)
@@ -481,18 +639,20 @@ impl Find {
 
     /// Turns looking only in the selection on or off, by its key.
     pub fn toggle_scope(&mut self, pane: &Pane) -> Option<Range> {
-        if self.scope.is_some() {
-            return self.look_in(pane, None);
+        if !self.scopes.is_empty() {
+            return self.look_in(pane, Vec::new());
         }
         self.look_in_selection(pane)
     }
 
     fn look_in_selection(&mut self, pane: &Pane) -> Option<Range> {
-        let selection = without_last_start(pane.text(), pane.selection().range());
-        if selection.is_empty() {
+        let selections = pane.cursors().selections();
+        let scopes = selections.map(|selection| without_last_start(pane.text(), selection.range()));
+        let scopes: Vec<Range> = scopes.filter(|scope| !scope.is_empty()).collect();
+        if scopes.is_empty() {
             return None;
         }
-        self.look_in(pane, Some(selection))
+        self.look_in(pane, scopes)
     }
 
     /// The same by its button, which can also be on without a scope.
@@ -501,7 +661,179 @@ impl Find {
         if self.is_in_selection {
             self.look_in_selection(pane)
         } else {
-            self.look_in(pane, None)
+            self.look_in(pane, Vec::new())
+        }
+    }
+
+    // Several cursors
+
+    /// Whether what is looked for counts and not what is selected, as while the field has the focus.
+    fn is_searched(&self, is_in_text: bool) -> bool {
+        !is_in_text && self.is_open && !self.text.is_empty()
+    }
+
+    /// Starts to add matches for the selection, or for the word at the cursor. Nothing without either.
+    fn start_session(&self, pane: &Pane, is_in_text: bool) -> Option<Session> {
+        let (text, selection) = (pane.text(), pane.selection().range());
+        let mut session = Session {
+            text: self.text.clone(),
+            matching: self.flags().matching,
+            word: None,
+            is_for_word: false,
+            own: Vec::new(),
+        };
+        if self.is_searched(is_in_text) {
+            return Some(session);
+        }
+        if !selection.is_empty() {
+            session.text = text.between(selection, "\n");
+            return Some(session);
+        }
+        let word = word_at(text, pane.coloring(), selection.start)?;
+        session.text = text.between(word, "\n");
+        session.word = Some(word);
+        if !pane.cursors().has_several() {
+            session.is_for_word = true;
+            session.matching = Matching {
+                case: true,
+                whole_words: true,
+            };
+        }
+        Some(session)
+    }
+
+    /// `_beginSessionIfNeeded`. Returns whether there is a session now.
+    fn need_session(&mut self, pane: &Pane, is_in_text: bool) -> bool {
+        if self.session.is_none()
+            && let Some(session) = self.start_session(pane, is_in_text)
+        {
+            let change = Change {
+                text: Some(session.text.clone()),
+                is_for_word: session.is_for_word,
+                ..Change::default()
+            };
+            self.change(pane, change, false);
+            self.session = Some(session);
+        }
+        self.session.is_some()
+    }
+
+    /// Adds a cursor at the next place of what is selected: `addSelectionToNextFindMatch`. Once it is selected,
+    /// [`Find::keep_session`] has to hear of it.
+    pub fn add_next(&mut self, pane: &Pane, is_in_text: bool) -> Several {
+        let selections: Vec<Selection> = pane.cursors().selections().collect();
+        let text = pane.text();
+        if self.session.is_none()
+            && selections.len() > 1
+            && !are_same_texts(text, &selections, self.flags().matching.case)
+        {
+            // The first press selects the words at the cursors.
+            let to_word = |selection: Selection| {
+                let place = selection.range().start;
+                let word = word_at(text, pane.coloring(), place).filter(|_| selection.range().is_empty());
+                word.map_or(selection, selection_of)
+            };
+            return Several {
+                selections: selections.into_iter().map(to_word).collect(),
+                ..Several::default()
+            };
+        }
+        if !self.need_session(pane, is_in_text) {
+            return Several::default();
+        }
+        let Some(session) = &mut self.session else {
+            return Several::default();
+        };
+        let word = session.word.take();
+        let next = word.or_else(|| {
+            let from = selections.last()?.range().end;
+            let Matching { case, whole_words } = session.matching;
+            Search::new(&session.text, case, whole_words)?.next(text, from)
+        });
+        let added = next.map(|next| selections.into_iter().chain([selection_of(next)]).collect());
+        Several {
+            selections: added.unwrap_or_default(),
+            shown: next,
+            shows_flags: word.is_none(),
+        }
+    }
+
+    /// Selects every place of what is selected, or every match of a pattern: `selectAll`.
+    pub fn select_same(&mut self, pane: &Pane, is_in_text: bool) -> Several {
+        let text = pane.text();
+        let is_by_pattern = self.is_open && !self.text.is_empty() && self.flags().is_pattern;
+        let search = if is_by_pattern {
+            self.search()
+        } else {
+            if !self.need_session(pane, is_in_text) {
+                return Several::default();
+            }
+            self.session.as_ref().and_then(|session| {
+                let Matching { case, whole_words } = session.matching;
+                Search::new(&session.text, case, whole_words)
+            })
+        };
+        let found = search.map(|search| matches_in(&search, text, &self.scopes, usize::MAX));
+        let mut found = found.unwrap_or_default();
+        // The main cursor stays where it was.
+        let selection = pane.selection().range();
+        if let Some(own) = found.iter().position(|found| touches(*found, selection)) {
+            found.swap(0, own);
+        }
+        Several {
+            selections: found.into_iter().map(selection_of).collect(),
+            shown: None,
+            shows_flags: !is_by_pattern,
+        }
+    }
+
+    /// Selects every match, also those that are not marked: `selectAllMatches`.
+    #[must_use]
+    pub fn all_matches(&self, pane: &Pane) -> Vec<Selection> {
+        let Some(found) = self.found.as_ref().filter(|_| self.count > 0) else {
+            return Vec::new();
+        };
+        let search = self.search();
+        let matches = search.map(|search| matches_in(&search, pane.text(), &found.scopes, usize::MAX));
+        let mut matches: Vec<Selection> = matches
+            .unwrap_or_default()
+            .into_iter()
+            .map(selection_of)
+            .collect();
+        let own = pane.selection();
+        let is_own = |found: &Selection| found.range() == own.range();
+        if let Some(index) = matches.iter().position(is_own) {
+            matches[index] = own;
+            matches[..=index].rotate_right(1);
+        }
+        matches
+    }
+
+    #[must_use]
+    pub fn has_session(&self) -> bool {
+        self.session.is_some()
+    }
+
+    /// Notes that what is selected now comes from a key of the session.
+    pub fn keep_session(&mut self, pane: &Pane) {
+        if let Some(session) = &mut self.session {
+            session.own = pane.cursors().selections().collect();
+        }
+    }
+
+    /// Hears that something else is selected, which ends the adding of matches unless that did it.
+    pub fn see_selections(&mut self, pane: &Pane) {
+        let selections = pane.cursors().selections();
+        let is_other = |session: &Session| !selections.eq(session.own.iter().copied());
+        if self.session.as_ref().is_some_and(is_other) {
+            self.end_session(pane);
+        }
+    }
+
+    /// Ends the adding of matches: `_endSession`.
+    pub fn end_session(&mut self, pane: &Pane) {
+        if self.session.take().is_some_and(|session| session.is_for_word) {
+            self.change(pane, Change::default(), false);
         }
     }
 
@@ -509,15 +841,26 @@ impl Find {
     /// the original then takes a pattern for a text. Kept.
     #[must_use]
     pub fn same_texts(&self, pane: &Pane, is_in_text: bool) -> Vec<Range> {
-        let Flags { matching, is_pattern } = self.flags;
-        let (text, selection) = (pane.text(), pane.selection());
-        if !is_in_text && self.is_open && !self.text.is_empty() {
-            return if is_pattern {
-                places_beside(text, selection, &self.text, matching)
-            } else {
-                Vec::new()
-            };
+        let Flags { matching, is_pattern } = self.flags();
+        let (text, own) = (pane.text(), pane.selection().range());
+        if own.start.line != own.end.line {
+            return Vec::new();
         }
+        let selections: Vec<Selection> = pane.cursors().selections().collect();
+        let (searched, by) = if let Some(session) = &self.session {
+            if session.word.is_some() {
+                return Vec::new();
+            }
+            (session.text.clone(), session.matching)
+        } else if selections.len() > 1 && !are_same_texts(text, &selections, matching.case) {
+            return Vec::new();
+        } else if self.is_searched(is_in_text) {
+            (self.text.clone(), matching)
+        } else if own.is_empty() {
+            return Vec::new();
+        } else {
+            (text.between(own, "\n"), matching)
+        };
         let in_case = |text: &str| {
             if matching.case {
                 text.to_owned()
@@ -525,12 +868,11 @@ impl Find {
                 text.to_lowercase()
             }
         };
-        let selected = text.between(selection.range(), "\n");
-        if self.is_open && !is_pattern && in_case(&selected) == in_case(&self.text) {
+        if self.is_open && !is_pattern && by == matching && in_case(&searched) == in_case(&self.text) {
             // The matches show it.
             return Vec::new();
         }
-        same_texts(text, selection, matching)
+        places_beside(text, &selections, &searched, by)
     }
 
     /// How what was found is marked in the text.
@@ -598,8 +940,9 @@ impl Find {
             let range = without_last_start(pane.text(), found.matches[index]);
             marks.push(mark(range, &Rc::new(line("rangeHighlight"))));
         }
-        if let Some(scope) = found.scope {
-            marks.push(mark(scope, &Rc::new(line("findScope"))));
+        if !found.scopes.is_empty() {
+            let look = Rc::new(line("findScope"));
+            marks.extend(found.scopes.iter().map(|scope| mark(*scope, &look)));
         }
         marks
     }

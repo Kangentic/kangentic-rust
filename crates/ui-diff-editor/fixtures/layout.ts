@@ -22,6 +22,14 @@ import { DiffEditorViewModel } from '../../../node_modules/monaco-editor/esm/vs/
 // @ts-expect-error the same
 import { DiffEditorViewZones } from '../../../node_modules/monaco-editor/esm/vs/editor/browser/widget/diffEditor/components/diffEditorViewZones/diffEditorViewZones.js';
 // @ts-expect-error the same
+import { applyViewZones } from '../../../node_modules/monaco-editor/esm/vs/editor/browser/widget/diffEditor/utils.js';
+// @ts-expect-error the same
+import { Emitter } from '../../../node_modules/monaco-editor/esm/vs/base/common/event.js';
+// @ts-expect-error the same
+import { FindWidgetViewZone } from '../../../node_modules/monaco-editor/esm/vs/editor/contrib/find/browser/findWidget.js';
+// @ts-expect-error the same
+import { derived } from '../../../node_modules/monaco-editor/esm/vs/base/common/observableInternal/observables/derived.js';
+// @ts-expect-error the same
 import { WhitespaceOverlay } from '../../../node_modules/monaco-editor/esm/vs/editor/browser/viewParts/whitespace/whitespace.js';
 // @ts-expect-error the same
 import { observableValue } from '../../../node_modules/monaco-editor/esm/vs/base/common/observableInternal/observables/observableValue.js';
@@ -37,12 +45,19 @@ const placesOf = (range: PlainRange) => [range.startLineNumber, range.startColum
 
 // Never disposed: the checks of the JSON language would start a worker for each model that goes.
 export const modelOf = (text: string, language = 'plaintext') => monaco.editor.createModel(text, language);
+const models = new Map<string, ReturnType<typeof modelOf>>();
+/** One model for each text, because monaco stops when there are 500. Whoever marks it takes the marks away again. */
+export function modelFor(text: string, language = 'plaintext') {
+  const model = models.get(`${language}:${text}`) ?? modelOf(text, language);
+  models.set(`${language}:${text}`, model);
+  return model;
+}
 const factory = new MonospaceLineBreaksComputerFactory(EditorOptions.wordWrapBreakBeforeCharacters.defaultValue, EditorOptions.wordWrapBreakAfterCharacters.defaultValue);
 export const FONT = { typicalHalfwidthCharacterWidth: HALF, typicalFullwidthCharacterWidth: 2 * HALF, fontSize: 12, isMonospace: true, spaceWidth: HALF, middotWidth: HALF, wsmiddotWidth: 3, canUseHalfwidthRightwardsArrow: true, getMassagedFontFamily: () => '' };
 export const rowsOf = (model: unknown, tabSize: number, column: number | null) => new ViewModelLinesFromProjectedModel(1, model, null, factory, FONT, tabSize, 'simple', column ?? -1, 1, 'normal', false, false);
 
 function readText(text: string, places: [number, number][]) {
-  const model = modelOf(text);
+  const model = modelFor(text);
   const valid = places.map(([lineNumber, column]) => placeOf(model.validatePosition({ lineNumber, column })));
   const ranges = places.map(([line, column], index) => {
     const [otherLine, otherColumn] = places[(index * 7 + 3) % places.length];
@@ -195,7 +210,7 @@ async function fold(original: string, modified: string, context: number, fewest:
 
 /** The guides of rows, and the one each row makes the active one. */
 function guide(text: string, language: string, column: number | null, hidden: [number, number][], windows: [number, number][]) {
-  const model = modelOf(text, language);
+  const model = modelFor(text, language);
   const rows = rowsOf(model, model.getOptions().tabSize, column);
   rows.setHiddenAreas(hidden.map(([start, end]) => new Range(start, 1, end - 1, 1)));
   const count = rows.getViewLineCount();
@@ -259,6 +274,85 @@ function alignTexts(original: string, modified: string, changes: PlainChange[], 
     const answer = { original: orig.map(read), modified: mod.map(read) };
     zones.dispose();
     return answer;
+  } finally {
+    Object.assign(document, { createElement: realElement });
+  }
+}
+
+/** What happens to the zones of the text on a side: the find widget opens, gets another height or closes, or there are other changes or folds. */
+type ZoneStep = ['open' | 'higher' | 'close', 0 | 1] | ['compare', PlainChange[]] | ['fold', number[]];
+
+/** The zones after each step, as after which line and whose. They are put together as `DiffEditorWidget` does. */
+async function orderZones(original: string, modified: string, sideBySide: boolean, steps: ZoneStep[]) {
+  const model = { original: modelFor(original), modified: modelFor(modified) };
+  interface Zone { afterLineNumber: number; heightInPx: number; ordinal?: number; afterColumn?: number }
+  const editorOf = (text: ReturnType<typeof modelOf>) => {
+    const layout = new LinesLayout(text.getLineCount(), ROW_HEIGHT, 0, 0, []);
+    const rows = rowsOf(text, text.getOptions().tabSize, null);
+    const changed = new Emitter();
+    const zones = new Map<string, Zone>();
+    const options: Record<number, unknown> = { 59: FONT, 75: ROW_HEIGHT, 170: { wrappingColumn: -1 }, 169: { decorationsWidth: 10 }, 40: false, 120: 4, 136: 10000, 115: 'boundary', 110: true, 60: '"liga" off, "calt" off', 119: { verticalScrollbarSize: 14 }, 179: 'auto', 147: false };
+    const get = (id: number) => options[id];
+    const event = () => nothing;
+    return {
+      zones, find: undefined as { id: string; zone: Zone } | undefined,
+      getModel: () => text, getOption: get, getOptions: () => ({ get }), _getViewModel: () => ({ coordinatesConverter: rows.createCoordinatesConverter(), createLineBreaksComputer: (context: unknown) => rows.createLineBreaksComputer(context) }),
+      getWhitespaces: () => layout.getWhitespaces(),
+      changeViewZones(change: (accessor: unknown) => void) {
+        const hasChanged = layout.changeWhitespace((accessor: { insertWhitespace(after: number, ordinal: number, height: number, width: number): string; removeWhitespace(id: string): void; changeOneWhitespace(id: string, after: number, height: number): void }) => change({
+          addZone: (zone: Zone) => { const id = accessor.insertWhitespace(zone.afterLineNumber, zone.ordinal ?? zone.afterColumn ?? 10000, zone.heightInPx, 0); zones.set(id, zone); return id; },
+          removeZone: (id: string) => { accessor.removeWhitespace(id); zones.delete(id); },
+          layoutZone: (id: string) => { const zone = zones.get(id); if (zone) accessor.changeOneWhitespace(id, zone.afterLineNumber, zone.heightInPx); },
+        }));
+        if (hasChanged) changed.fire(undefined);
+      },
+      onDidChangeViewZones: changed.event, onDidChangeConfiguration: event, onDidScrollChange: event, onMouseMove: event, getScrollTop: () => 0, setScrollTop() {}, hasTextFocus: () => false,
+    };
+  };
+  const mappingsOf = (changes: PlainChange[]) => ({ mappings: changesFrom(changes).map((lineRangeMapping: unknown) => ({ lineRangeMapping })) });
+  const off = observableValue('off', false);
+  const diff = observableValue('diff', mappingsOf([]));
+  const folds = observableValue('folds', [] as Zone[]);
+  const diffModel = observableValue('model', { model, diff, movedTextToCompare: observableValue('moved', undefined) });
+  const options = { renderSideBySide: observableValue('sideBySide', sideBySide), useTrueInlineDiffRendering: off, shouldRenderOldRevertArrows: off, renderIndicators: observableValue('indicators', true) };
+  const realElement = document.createElement;
+  Object.assign(document, { createElement: () => new Kept() });
+  try {
+    const editors = [editorOf(model.original), editorOf(model.modified)];
+    const ignored = [new Set(), new Set()];
+    let isUpdating = false;
+    const zones = new DiffEditorViewZones(window, { original: editors[0], modified: editors[1] }, diffModel, options, null, () => isUpdating, ...ignored, null, null);
+    const applied = editors.map((editor, side) => applyViewZones(editor, derived((reader: unknown) => {
+      const own = zones.viewZones.read(reader);
+      return (side === 0 ? own.orig : own.mod).concat(folds.read(reader));
+    }), (value: boolean) => { isUpdating = value; }, ignored[side]));
+    const answers = [];
+    for (const step of steps) {
+      if (step[0] === 'compare') diff.set(mappingsOf(step[1]), undefined);
+      else if (step[0] === 'fold') folds.set(step[1].map((afterLineNumber) => ({ afterLineNumber, heightInPx: 24, isFold: true })), undefined);
+      else {
+        const editor = editors[step[1]];
+        editor.changeViewZones((accessor) => {
+          const { addZone, removeZone, layoutZone } = accessor as { addZone(zone: Zone): string; removeZone(id: string): void; layoutZone(id: string): void };
+          if (step[0] === 'open') {
+            const zone = new FindWidgetViewZone(0);
+            editor.find = { id: addZone(zone), zone };
+          } else if (editor.find && step[0] === 'higher') {
+            editor.find.zone.heightInPx += 20;
+            layoutZone(editor.find.id);
+          } else if (editor.find) removeZone(editor.find.id);
+        });
+      }
+      await new Promise((resolve) => { setTimeout(resolve, 5); });
+      answers.push(editors.map((editor) => editor.getWhitespaces().map(({ id, afterLineNumber }: { id: string; afterLineNumber: number }) => {
+        const zone = editor.zones.get(id);
+        const other = zone && 'isFold' in zone ? 'Folds' : 'Changes';
+        return [afterLineNumber, zone instanceof FindWidgetViewZone ? 'Find' : other];
+      })));
+    }
+    applied.forEach((store) => store.dispose());
+    zones.dispose();
+    return answers;
   } finally {
     Object.assign(document, { createElement: realElement });
   }
@@ -346,6 +440,13 @@ const aligned = Array.from({ length: 36 }, (_, index) => {
   return [original, modified, compare(original, modified, false), index % 2 === 0, [null, 34][(index >> 1) % 2], hidden, others] as const;
 });
 
+const added = compare('a\nb\nc\nd', 'new\nb0\na\nb\nc\nd', false);
+const removed = compare('old\na\nb\nc\nd', 'a\nb\nc\nd', false);
+const ordered = [['a\nb\nc\nd', 'new\nb0\na\nb\nc\nd', added], ['old\na\nb\nc\nd', 'a\nb\nc\nd', removed]].flatMap(([original, modified, changes]) => [true, false].flatMap((sideBySide) => ([
+  [['compare', changes], ['open', 0], ['open', 1], ['higher', 0], ['higher', 1], ['fold', [0, 2]], ['close', 1], ['open', 1]],
+  [['fold', [0]], ['open', 1], ['open', 0], ['compare', changes], ['fold', [0, 3]], ['compare', []], ['higher', 1], ['compare', changes]],
+] as ZoneStep[][]).map((steps) => [original, modified, sideBySide, steps] as [string, string, boolean, ZoneStep[]])));
+
 const spaced = ['', ' ', 'a', 'a b  c', '  a\tb ', '\t\ta', '   ', 'a  ', 'a ', '日本  語 ', '    deep   text '].flatMap((text, index) => [false, true].flatMap((goesOn) => [1, 3].filter((first) => first === 1 || text.length > 4).map((first) => {
   const width = index % 2 === 0 ? 6.58984375 : 7;
   return [text, first, goesOn, index % 3 === 0 ? 4 : 10000, width, 18, Array.from(text, (_, offset) => (index === 10 && offset === 6 ? null : Math.round(offset * width)))] as const;
@@ -363,5 +464,6 @@ export default {
   'heights': { call: layOut, inputs: laidOut },
   'folds': { call: fold, inputs: folded },
   'aligned-texts': { call: alignTexts, inputs: aligned },
+  'ordered-zones': { call: orderZones, inputs: ordered },
   'drawn-spaces': { call: drawSpaces, inputs: spaced },
 };

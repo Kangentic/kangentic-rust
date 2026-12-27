@@ -1,0 +1,29 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":["first\n\tif (ready) { value = other(first, second); }\n\n  a < b && c > d  \nlast one",[2,5],null,[[0,0,1],[0,0,7]]],"output":{"isPrevented":true,"written":["\t"]}},
+    {"input":["first\r\n\tif (ready) { value = other(first, second); }\r\n\r\n  a < b && c > d  \r\nlast one",[2,5],null,[[0,0,1],[0,0,7]]],"output":{"isPrevented":true,"written":["\t"]}},
+    {"input":["first\n\tif (ready) { value = other(first, second); }\n\n  a < b && c > d  \nlast one",[2,5],null,[[0,0,0],[1,0,0]]],"output":{"isPrevented":true,"written":["\tif (ready) { value = other(first, second); }\n"]}},
+    {"input":["first\r\n\tif (ready) { value = other(first, second); }\r\n\r\n  a < b && c > d  \r\nlast one",[2,5],null,[[0,0,0],[1,0,0]]],"output":{"isPrevented":true,"written":["\tif (ready) { value = other(first, second); }\r\n"]}},
+    {"input":["first\n\tif (ready) { value = other(first, second); }\n\n  a < b && c > d  \nlast one",[2,5],null,[[0,1,4],[2,0,3]]],"output":{"isPrevented":true,"written":["ready) { value = other(first, second); }\n\n "]}},
+    {"input":["first\r\n\tif (ready) { value = other(first, second); }\r\n\r\n  a < b && c > d  \r\nlast one",[2,5],null,[[0,1,4],[2,0,3]]],"output":{"isPrevented":true,"written":["ready) { value = other(first, second); }\r\n\r\n "]}},
+    {"input":["first\n\tif (ready) { value = other(first, second); }\n\n  a < b && c > d  \nlast one",[2,5],null,[[2,1,2],[0,1,1]]],"output":{"isPrevented":true,"written":["f (ready) { value = other(first, second); }\n\n  a "]}},
+    {"input":["first\r\n\tif (ready) { value = other(first, second); }\r\n\r\n  a < b && c > d  \r\nlast one",[2,5],null,[[2,1,2],[0,1,1]]],"output":{"isPrevented":true,"written":["f (ready) { value = other(first, second); }\r\n\r\n  a "]}},
+    {"input":["first\n\tif (ready) { value = other(first, second); }\n\n  a < b && c > d  \nlast one",[2,5],null,[[0,null,0],[2,null,1]]],"output":{"isPrevented":true,"written":["\tif (ready) { value = other(first, second); }\n\n  a < b && c > d"]}},
+    {"input":["first\r\n\tif (ready) { value = other(first, second); }\r\n\r\n  a < b && c > d  \r\nlast one",[2,5],null,[[0,null,0],[2,null,1]]],"output":{"isPrevented":true,"written":["\tif (ready) { value = other(first, second); }\r\n\r\n  a < b && c > d"]}},
+    {"input":["first\n\tif (ready) { value = other(first, second); }\n\n  a < b && c > d  \nlast one",[2,5],null,[[1,0,0],[2,1,1]]],"output":{"isPrevented":true,"written":["\n  a"]}},
+    {"input":["first\r\n\tif (ready) { value = other(first, second); }\r\n\r\n  a < b && c > d  \r\nlast one",[2,5],null,[[1,0,0],[2,1,1]]],"output":{"isPrevented":true,"written":["\r\n  a"]}},
+    {"input":["first\n\tif (ready) { value = other(first, second); }\n\n  a < b && c > d  \nlast one",[2,5],16,[[0,0,1],[0,0,7]]],"output":{"isPrevented":true,"written":["\t"]}},
+    {"input":["first\r\n\tif (ready) { value = other(first, second); }\r\n\r\n  a < b && c > d  \r\nlast one",[2,5],16,[[0,0,1],[0,0,7]]],"output":{"isPrevented":true,"written":["\t"]}},
+    {"input":["first\n\tif (ready) { value = other(first, second); }\n\n  a < b && c > d  \nlast one",[2,5],16,[[0,0,0],[1,0,0]]],"output":{"isPrevented":true,"written":["\tif (ready) { "]}},
+    {"input":["first\r\n\tif (ready) { value = other(first, second); }\r\n\r\n  a < b && c > d  \r\nlast one",[2,5],16,[[0,0,0],[1,0,0]]],"output":{"isPrevented":true,"written":["\tif (ready) { "]}},
+    {"input":["first\n\tif (ready) { value = other(first, second); }\n\n  a < b && c > d  \nlast one",[2,5],16,[[0,1,4],[2,0,3]]],"output":{"isPrevented":true,"written":["ready) { value = other(fi"]}},
+    {"input":["first\r\n\tif (ready) { value = other(first, second); }\r\n\r\n  a < b && c > d  \r\nlast one",[2,5],16,[[0,1,4],[2,0,3]]],"output":{"isPrevented":true,"written":["ready) { value = other(fi"]}},
+    {"input":["first\n\tif (ready) { value = other(first, second); }\n\n  a < b && c > d  \nlast one",[2,5],16,[[2,0,2],[0,1,1]]],"output":{"isPrevented":true,"written":["f (ready) { value = other(f"]}},
+    {"input":["first\r\n\tif (ready) { value = other(first, second); }\r\n\r\n  a < b && c > d  \r\nlast one",[2,5],16,[[2,0,2],[0,1,1]]],"output":{"isPrevented":true,"written":["f (ready) { value = other(f"]}},
+    {"input":["first\n\tif (ready) { value = other(first, second); }\n\n  a < b && c > d  \nlast one",[2,5],16,[[0,null,0],[2,null,1]]],"output":{"isPrevented":true,"written":["\tif (ready) { value = other(first,"]}},
+    {"input":["first\r\n\tif (ready) { value = other(first, second); }\r\n\r\n  a < b && c > d  \r\nlast one",[2,5],16,[[0,null,0],[2,null,1]]],"output":{"isPrevented":true,"written":["\tif (ready) { value = other(first,"]}},
+    {"input":["first\n\tif (ready) { value = other(first, second); }\n\n  a < b && c > d  \nlast one",[2,5],16,[[1,0,0],[2,0,1]]],"output":{"isPrevented":true,"written":["value = other("]}},
+    {"input":["first\r\n\tif (ready) { value = other(first, second); }\r\n\r\n  a < b && c > d  \r\nlast one",[2,5],16,[[1,0,0],[2,0,1]]],"output":{"isPrevented":true,"written":["value = other("]}}
+  ]
+}

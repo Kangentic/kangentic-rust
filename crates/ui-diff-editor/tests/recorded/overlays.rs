@@ -6,6 +6,7 @@ use kangentic_port_fixtures::load;
 use kangentic_ui_diff_editor::ranges::{LineRange, Position, Range};
 use kangentic_ui_diff_editor::tokens::{Known, LanguageId, Theme};
 use kangentic_ui_diff_editor::view::coloring::Coloring;
+use kangentic_ui_diff_editor::view::cursor::Selection;
 use kangentic_ui_diff_editor::view::line::SpaceSigns;
 use kangentic_ui_diff_editor::view::overlays::{
     Decoration, Frame, Look, Measure, Measured, Piece, RulerColor, SelectionEdges, Widths, marks_in_view,
@@ -99,6 +100,11 @@ fn draws_behind_and_beside_the_rows_as_monaco_does() {
     draws_as_recorded("overlays", false);
 }
 
+#[test]
+fn draws_several_selections_as_monaco_does() {
+    draws_as_recorded("overlays-of-several", false);
+}
+
 /// The number of an empty last line is dimmed there.
 #[test]
 fn draws_behind_and_beside_the_rows_as_monaco_does_on_linux() {
@@ -134,14 +140,23 @@ fn draws_as_recorded(recording: &str, is_linux: bool) {
         marks.sort_by_key(|mark| (mark.range.start, mark.range.end));
         let mut edges = SelectionEdges::default();
         let views: Vec<[usize; 6]> = case.argument(5);
+        let others: Option<Vec<[usize; 4]>> = case.argument(7);
+        let others = others.unwrap_or_default();
         let drawn = views
             .into_iter()
             .map(|[first, last, anchor_line, anchor, line, column]| {
                 let lines: Vec<_> = (first..=last)
                     .map(|row| rows.shown_line(&text, rows.row(row), &[]))
                     .collect();
-                let anchor = rows.to_rows(&text, Position::new(anchor_line, anchor), Side::Either);
-                let cursor = rows.to_rows(&text, Position::new(line, column), Side::Either);
+                let selections = [[anchor_line, anchor, line, column]].into_iter();
+                let selections = selections.chain(others.iter().copied());
+                let on_rows = |line, column| rows.to_rows(&text, Position::new(line, column), Side::Either);
+                let selections: Vec<Selection> = selections
+                    .map(|[anchor_line, anchor, line, column]| Selection {
+                        anchor: on_rows(anchor_line, anchor),
+                        cursor: on_rows(line, column),
+                    })
+                    .collect();
                 let frame = Frame {
                     text: &text,
                     rows: &rows,
@@ -149,9 +164,8 @@ fn draws_as_recorded(recording: &str, is_linux: bool) {
                     first,
                     last,
                     lines: &lines.iter().collect::<Vec<_>>(),
-                    selection: Range::new(anchor, cursor),
-                    cursor,
-                    current_line: rows.row(cursor.line).line,
+                    selections: &selections,
+                    current_line: rows.row(selections[0].cursor.line).line,
                     decorations: &marks_in_view(&marks, &text, &rows, first, last),
                     widths: Widths {
                         half: WIDTH,

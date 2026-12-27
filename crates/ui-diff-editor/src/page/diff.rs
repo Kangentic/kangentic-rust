@@ -10,6 +10,7 @@ use wasm_bindgen_futures::spawn_local;
 use web_sys::{Element, EventTarget, MouseEvent, ResizeObserver, ResizeObserverEntry, WheelEvent};
 
 use super::app::Spot;
+use super::banner::Bannering;
 use super::find::{FindMemory, Finding};
 use super::folds::{Barred, Folding};
 use super::font::{FontStyle, Platform};
@@ -17,9 +18,12 @@ use super::hover::Hovering;
 use super::links::Linking;
 use super::listen::{Listener, Order};
 use super::marks::Marking;
+use super::menu::{MenuView, Sign};
+use super::message::Telling;
 use super::mouse::Mouse;
 use super::node::Node;
 use super::pace::{PIECE, PagePace, breathe, take_turns, while_wanted};
+use super::quick::Quick;
 use super::resize::Resizing;
 use super::ruler::Canvas;
 use super::side::{Maker, SideView, ViewZone, ZoneNodes};
@@ -27,18 +31,20 @@ use super::styles::{self, Colors};
 use super::timer::{Frame, Timer};
 use super::tip::Tip;
 use super::unusual::Boxing;
-use super::{Error, document, now};
+use super::{Error, aria, document, now};
 use crate::compare::{Algorithm, CompareOptions, compare_texts};
 use crate::ranges::{Change, LinesDiff, Position, Range};
 use crate::tokens::{LanguageId, Theme};
 use crate::view::align::{Filling, LineZone, LineZones, added_heights, align, zones};
 use crate::view::coloring::Coloring;
-use crate::view::cursor::{Cursor, Selection};
+use crate::view::cursor::Selection;
+use crate::view::cursors::Cursors;
 use crate::view::deleted::{
     DeletedLines, DeletedSize, DrawnDeletedLines, draw_deleted_lines, measure_deleted_lines,
 };
 use crate::view::folds::{FoldOptions, Folds};
 use crate::view::layout::Zone;
+use crate::view::menu::{SIGN_CLASS, sign_style};
 use crate::view::overlays::{Decoration, Look};
 use crate::view::pane::{Injections, LONGEST_LINE, Owner, Pane, PaneOptions, ROW_HEIGHT, Sizes};
 use crate::view::ruler::Ruler;
@@ -181,17 +187,25 @@ pub(super) struct State {
     pub folding: Option<Folding>,
     pub marking: [Marking; 2],
     pub hovering: [Hovering; 2],
+    pub telling: [Telling; 2],
+    pub bannering: [Bannering; 2],
     pub linking: [Linking; 2],
     pub linking_soon: Option<Timer>,
     pub boxing: Boxing,
     pub finding: [Finding; 2],
+    pub quick: [Quick; 2],
+    pub menu: Option<MenuView>,
+    /// The sign beside the deleted lines the pointer was on last.
+    pub sign: Option<Sign>,
     pub memory: FindMemory,
     /// The hint of a button of a find widget.
     pub tip: Option<Tip>,
     /// The text and the selection whose word was marked last.
     pub marked_word: Option<(Side, Selection)>,
     /// The cursors as they were last looked at.
-    pub cursors: [Cursor; 2],
+    pub cursors: [Cursors; 2],
+    /// Whether the Tab key goes to the next part of the page, as was last told.
+    pub tab_moves_focus: bool,
     /// The zones that align the texts, as they were last made.
     aligned: Option<LineZones>,
     /// The deleted lines stay as they are drawn once the original text has its colors.
@@ -268,6 +282,23 @@ pub(super) fn at(side: Side) -> usize {
 
 pub(super) const BOTH: [Side; 2] = [Side::Original, Side::Modified];
 
+/// How far a wheel was turned.
+pub(super) fn wheel_of(event: &WheelEvent) -> Wheel {
+    let notches = |name: &str, distance: f64| {
+        // Chromium and WebKit also say how far a wheel turned, and monaco goes by that.
+        let turned = js_sys::Reflect::get(event, &name.into()).ok();
+        turned
+            .and_then(|turned| turned.as_f64())
+            .map_or(-distance / 40.0, |turned| turned / 120.0)
+    };
+    Wheel {
+        across: notches("wheelDeltaX", event.delta_x()),
+        down: notches("wheelDeltaY", event.delta_y()),
+        shift: event.shift_key(),
+        alt: event.alt_key(),
+    }
+}
+
 /// How long after a frame another one is likely, in milliseconds.
 const MOVING: f64 = 100.0;
 
@@ -285,6 +316,11 @@ fn room_of(element: &web_sys::Element) -> (f64, f64) {
 }
 
 impl DiffEditor {
+    #[must_use]
+    pub fn is_comparing(&self) -> bool {
+        self.with(|state| state.is_comparing)
+    }
+
     /// Shows two texts in an element, as large as it is. All viewers of an app get the same `memory`.
     pub fn mount(
         parent: &Element,
@@ -295,6 +331,7 @@ impl DiffEditor {
         told: impl Fn(Event) + 'static,
     ) -> Result<Self, Error> {
         styles::install(&document()?, options.theme)?;
+        aria::install()?;
         let mut root = Node::new("div", "")?;
         root.styles(&[("position", "relative"), ("height", "100%")]);
         parent.append_child(&root.element)?;
@@ -346,14 +383,20 @@ impl DiffEditor {
                 folding: None,
                 marking: Default::default(),
                 hovering: Default::default(),
+                telling: Default::default(),
+                bannering: Default::default(),
                 linking: Default::default(),
                 linking_soon: None,
                 boxing: Boxing::default(),
                 finding: BOTH.map(|_| Finding::new(memory)),
+                quick: Default::default(),
+                menu: None,
+                sign: None,
                 memory: memory.clone(),
                 tip: None,
                 marked_word: None,
-                cursors: [Cursor::default(); 2],
+                cursors: Default::default(),
+                tab_moves_focus: false,
                 aligned: None,
                 keeps_deleted: false,
                 deleted_coloring: None,
@@ -441,6 +484,7 @@ impl Drop for DiffEditor {
             // What it took from the page while it was dragged goes back.
             state.stop_splitting().ok();
             state.finding = BOTH.map(|_| Finding::new(&state.memory));
+            state.quick = Default::default();
             state.tip = None;
             state.frame = None;
             state.comparison.set(state.comparison.get() + 1);
@@ -547,6 +591,7 @@ impl State {
         self.listen_to_resizes()?;
         self.listen_to_mouse()?;
         self.listen_to_keys()?;
+        self.listen_to_typing()?;
         self.listen_to_sticky()?;
         for side in &mut self.sides {
             side.pane.set_space_color(&self.colors.space);
@@ -673,12 +718,11 @@ impl State {
             self.side(side).pane.set_sticky_lines(sticky_lines);
             self.turn_sticky(side, sticky_lines > 0)?;
         }
-        self.see_sides_for_unusual();
-        Ok(())
+        self.see_sides_for_unusual()
     }
 
     /// Gives both texts their places and sizes: `_layoutInfo`.
-    fn size_sides(&mut self) -> Result<(), Error> {
+    pub(super) fn size_sides(&mut self) -> Result<(), Error> {
         let (width, height) = self.size;
         let is_side_by_side = self.is_side_by_side;
         let sash_left = self.sash_left();
@@ -691,14 +735,17 @@ impl State {
         };
         let widths = [left, width - left - float(OVERVIEW)];
         for (side, (place, own_width)) in BOTH.into_iter().zip([(0.0, widths[0]), (left, widths[1])]) {
+            let banner = self.bannering[at(side)].height();
             let view = self.side(side);
             view.outer.pixels("left", place);
             view.outer.pixels("width", own_width);
-            view.pane.set_size(whole(own_width).max(0), whole(height).max(0));
+            view.pane
+                .set_size(whole(own_width).max(0), (whole(height) - banner).max(0));
             self.follow_scrolls()?;
             self.side(side).place_zones();
             self.follow_scrolls()?;
             self.fit_find(side)?;
+            self.fit_quick(side)?;
         }
         self.sash.pixels("left", sash_left - 2.0);
         self.sash.pixels("height", height);
@@ -799,6 +846,11 @@ impl State {
         for side in &self.sides {
             side.let_go_of_focus();
         }
+        for side in BOTH {
+            self.forget_quick(side);
+        }
+        self.close_menu()?;
+        self.sign = None;
         let known = self.memory.open(language);
         for (side, text) in self.sides.iter_mut().zip(texts) {
             let coloring = Coloring::new(known, language, self.options.theme);
@@ -809,6 +861,9 @@ impl State {
         for side in BOTH {
             self.stop_hovering(side)?;
             self.hovering[at(side)] = Hovering::default();
+            self.close_message(side)?;
+            self.bannering[at(side)].banner.see_other_text();
+            self.draw_banner(side)?;
             self.linking[at(side)] = Linking::default();
             self.side(side).sticky.forget();
             self.find_blocks(side)?;
@@ -975,11 +1030,15 @@ impl State {
         Some((place, distance, (position, side.pane.layout().height())))
     }
 
-    fn draw_deleted(&self, change: &Change) -> DrawnDeletedLines {
+    pub(super) fn diff(&self) -> Option<&LinesDiff> {
+        self.diff.as_ref()
+    }
+
+    pub(super) fn draw_deleted(&self, change: &Change) -> DrawnDeletedLines {
         self.with_deleted(change, draw_deleted_lines)
     }
 
-    fn measure_deleted(&self, change: &Change) -> DeletedSize {
+    pub(super) fn measure_deleted(&self, change: &Change) -> DeletedSize {
         self.with_deleted(change, measure_deleted_lines)
     }
 
@@ -1057,6 +1116,10 @@ impl State {
                         ));
                     }
                 }
+                signs.push_str(&format!(
+                    "<div class=\"{SIGN_CLASS}\" style=\"{}\"></div>",
+                    sign_style(false, None)
+                ));
                 margin.element.set_inner_html(&signs);
                 ZoneNodes {
                     node: lines,
@@ -1221,6 +1284,9 @@ impl State {
                 break;
             }
         }
+        for side in BOTH {
+            self.place_message(side)?;
+        }
         self.wants_frame = false;
         self.drawn_at = now();
         if self.widths.is_none() && widths_are_open {
@@ -1244,7 +1310,7 @@ impl State {
 
     fn draw_overview(&mut self) {
         let down = self.pane(Side::Modified).down();
-        let bar = Bar::new(down, 0);
+        let bar = Bar::beside(down, whole(self.size.1));
         self.overview.viewport.pixels("top", bar.slider_at);
         self.overview.viewport.pixels("height", bar.slider);
         if !std::mem::take(&mut self.wants_overview) {
@@ -1342,19 +1408,7 @@ impl State {
         if event.default_prevented() {
             return Ok(());
         }
-        let notches = |name: &str, distance: f64| {
-            // Chromium and WebKit also say how far a wheel turned, and monaco goes by that.
-            let turned = js_sys::Reflect::get(event, &name.into()).ok();
-            turned
-                .and_then(|turned| turned.as_f64())
-                .map_or(-distance / 40.0, |turned| turned / 120.0)
-        };
-        let wheel = Wheel {
-            across: notches("wheelDeltaX", event.delta_x()),
-            down: notches("wheelDeltaY", event.delta_y()),
-            shift: event.shift_key(),
-            alt: event.alt_key(),
-        };
+        let wheel = wheel_of(event);
         event.prevent_default();
         event.stop_propagation();
         let (across, down) = wheel.distances(self.platform == Platform::Mac);

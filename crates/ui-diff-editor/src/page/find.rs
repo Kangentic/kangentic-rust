@@ -1,7 +1,7 @@
 //! Finding in one of the texts: the widget, its keys and buttons, and the room it takes above the first line. A port of
 //! what `findController.js`, `findWidget.js` and `findOptionsWidget.js` do.
 //!
-//! Left out: replacing, a cursor at each match (Alt+Enter), what is said to a screen reader, and Alt, which keeps a hint.
+//! Left out: replacing, what is said to a screen reader, and Alt, which keeps a hint.
 
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};
@@ -21,12 +21,12 @@ use super::timer::Timer;
 use super::{Error, window};
 use crate::ranges::Range;
 use crate::tokens::{Known, LanguageId};
-use crate::view::find::{Change, Find, Flags, Seed, Way, selection_of};
+use crate::view::find::{Change, Find, Flags, Seed, Several, Way, selection_of};
 use crate::view::find_history::{History, HistoryPlace};
 use crate::view::keys::{Command, Key, Place, Toggle, command_of};
 use crate::view::overlays::Measure;
 use crate::view::pane::{Owner, Pane};
-use crate::view::scroll::{Reveal, float};
+use crate::view::scroll::{Reveal, Room, float};
 use crate::view::wrap::Side as BreakSide;
 
 /// How high the room above the first line is taken for before there is any.
@@ -61,6 +61,8 @@ struct Memory {
     history: History,
     /// The widest count of matches so far.
     count_width: i64,
+    /// The first character of a text is number 0 where one is asked for by its position.
+    counts_from_zero: bool,
 }
 
 impl Default for Memory {
@@ -70,6 +72,7 @@ impl Default for Memory {
             known: Known::default(),
             history: History::default(),
             count_width: COUNT_WIDTH,
+            counts_from_zero: false,
         }
     }
 }
@@ -79,6 +82,14 @@ impl FindMemory {
     #[must_use]
     pub fn known(&self) -> Known {
         self.0.borrow().known
+    }
+
+    pub(super) fn counts_from_zero(&self) -> bool {
+        self.0.borrow().counts_from_zero
+    }
+
+    pub(super) fn count_from_zero(&self, counts_from_zero: bool) {
+        self.0.borrow_mut().counts_from_zero = counts_from_zero;
     }
 
     /// Notes that a file in this language is opened.
@@ -94,7 +105,7 @@ impl FindMemory {
 struct Seen {
     text: String,
     flags: Flags,
-    scope: Option<Range>,
+    scopes: Vec<Range>,
     is_in_selection: bool,
     is_open: bool,
     place: (usize, usize),
@@ -106,7 +117,7 @@ impl Seen {
         Self {
             text: find.text().to_owned(),
             flags: find.flags(),
-            scope: find.scope(),
+            scopes: find.scopes().to_vec(),
             is_in_selection: find.is_in_selection,
             is_open: find.is_open(),
             place: find.place(),
@@ -213,13 +224,74 @@ impl State {
         if let Some(found) = found {
             self.side(side).pane.select(selection_of(found));
             self.follow_cursors()?;
-            let view = self.side(side);
-            let pane = &view.pane;
-            let row = |place| pane.rows().to_rows(pane.text(), place, BreakSide::Either);
-            let rows = Range::new(row(found.start), row(found.end));
-            view.reveal(rows, Reveal::CenterIfOutside, false, true);
+            self.show_range(side, found);
         }
         Ok(())
+    }
+
+    /// Selects matches: the next one as well, or all of them.
+    fn select_several(&mut self, side: Side, command: Command) -> Result<(), Error> {
+        let view = &self.sides[at(side)];
+        let before = view.pane.cursors().clone();
+        let is_in_text = view.is_focused;
+        let mut found = Several::default();
+        self.search(side, |find, pane| {
+            found = if command == Command::AddNext {
+                find.add_next(pane, is_in_text)
+            } else {
+                find.select_same(pane, is_in_text)
+            };
+            None
+        })?;
+        if found.shows_flags {
+            if self.finding(side).find.is_open() {
+                if let Some(view) = self.find_view(side) {
+                    view.light_toggles()?;
+                }
+            } else {
+                self.show_find_options(side)?;
+            }
+        }
+        let view = &mut self.sides[at(side)];
+        view.pane.select_several(found.selections);
+        self.finding[at(side)].find.keep_session(&view.pane);
+        if let Some(shown) = found.shown {
+            self.follow_cursors()?;
+            self.show_range(side, shown);
+        }
+        self.mark_same_texts(side);
+        self.tell_added(side, &before)
+    }
+
+    /// Puts a cursor at each match, and goes to the text: `selectAllMatches`.
+    fn select_matches(&mut self, side: Side) -> Result<(), Error> {
+        let view = &mut self.sides[at(side)];
+        let matches = self.finding[at(side)].find.all_matches(&view.pane);
+        view.pane.select_several(matches);
+        self.focus(side)
+    }
+
+    fn show_range(&mut self, side: Side, range: Range) {
+        let view = self.side(side);
+        let pane = &view.pane;
+        let row = |place| pane.rows().to_rows(pane.text(), place, BreakSide::Either);
+        let rows = Range::new(row(range.start), row(range.end));
+        view.reveal(rows, Reveal::CenterIfOutside, Room::Usual, true);
+    }
+
+    /// Ends the adding of matches when something else is selected, or when the text loses the focus.
+    pub(super) fn check_find_session(&mut self, side: Side, ends: bool) -> Result<(), Error> {
+        if !self.finding(side).find.has_session() {
+            return Ok(());
+        }
+        self.search(side, |find, pane| {
+            if ends {
+                find.end_session(pane);
+            } else {
+                find.see_selections(pane);
+            }
+            None
+        })
     }
 
     fn mark_found(&mut self, side: Side) {
@@ -290,6 +362,8 @@ impl State {
             Command::Toggle(Toggle::Scope) => self.search(side, Find::toggle_scope)?,
             Command::Toggle(toggle) => self.toggle(side, toggle)?,
             Command::History(way) => self.go_through_history(side, way)?,
+            Command::AddNext | Command::SelectSame => self.select_several(side, command)?,
+            Command::SelectMatches => self.select_matches(side)?,
             _ => return Ok(false),
         }
         Ok(true)
@@ -304,13 +378,7 @@ impl State {
 
     /// Turns one of the ways to search on or off by its key, which goes to no match.
     fn toggle(&mut self, side: Side, toggle: Toggle) -> Result<(), Error> {
-        let mut flags = self.finding(side).find.flags();
-        match toggle {
-            Toggle::Case => flags.matching.case = !flags.matching.case,
-            Toggle::WholeWords => flags.matching.whole_words = !flags.matching.whole_words,
-            Toggle::Pattern => flags.is_pattern = !flags.is_pattern,
-            Toggle::Scope | Toggle::PreserveCase => {}
-        }
+        let flags = self.finding(side).find.toggled(toggle);
         self.search_by(side, flags, false)?;
         if self.finding(side).find.is_open() {
             Ok(())
@@ -392,7 +460,11 @@ impl State {
         let has_selection = has_selection(self.pane(side));
         view.enable(&self.finding(side).find, has_selection)?;
         let mut memory = self.memory.0.borrow_mut();
-        memory.count_width = view.count(&self.finding[at(side)].find, memory.count_width)?;
+        memory.count_width = view.count(
+            &self.finding[at(side)].find,
+            self.sides[at(side)].pane.text(),
+            memory.count_width,
+        )?;
         drop(memory);
         self.finding(side).view = Some(view);
         self.listen_to_find(side)
@@ -411,23 +483,17 @@ impl State {
         }
         if old.flags != now.flags {
             // Another viewer may have changed the others since.
+            let own = self.finding[at(side)].find.own_flags();
             let flags = &mut self.memory.0.borrow_mut().flags;
-            for (kept, old, now) in [
-                (&mut flags.is_pattern, old.flags.is_pattern, now.flags.is_pattern),
-                (
-                    &mut flags.matching.case,
-                    old.flags.matching.case,
-                    now.flags.matching.case,
-                ),
-                (
-                    &mut flags.matching.whole_words,
-                    old.flags.matching.whole_words,
-                    now.flags.matching.whole_words,
-                ),
-            ] {
-                if old != now {
-                    *kept = now;
-                }
+            // Those a key has for itself are not kept.
+            if old.flags.is_pattern != now.flags.is_pattern {
+                flags.is_pattern = own.is_pattern;
+            }
+            if old.flags.matching.case != now.flags.matching.case {
+                flags.matching.case = own.matching.case;
+            }
+            if old.flags.matching.whole_words != now.flags.matching.whole_words {
+                flags.matching.whole_words = own.matching.whole_words;
             }
         }
         if self.finding(side).view.is_none() {
@@ -472,8 +538,8 @@ impl State {
         if old.text != now.text || old.current != now.current {
             self.bring_find_zone(side, None)?;
         }
-        let is_noted =
-            (&old.text, old.flags, old.scope, old.is_open) != (&now.text, now.flags, now.scope, now.is_open);
+        let is_noted = (&old.text, old.flags, &old.scopes, old.is_open)
+            != (&now.text, now.flags, &now.scopes, now.is_open);
         if is_noted {
             let itself = Weak::clone(&self.itself);
             self.finding(side).noting = Some(Timer::after(NOTE_WAIT, move || {
@@ -496,13 +562,13 @@ impl State {
         else {
             return Ok(());
         };
-        if old.scope != now.scope || old.is_in_selection != now.is_in_selection {
+        if old.scopes != now.scopes || old.is_in_selection != now.is_in_selection {
             view.scope.turn(now.is_in_selection)?;
             view.enable_scope(has_selection)?;
         }
         if old.text != now.text || old.place != now.place {
             let mut memory = self.memory.0.borrow_mut();
-            memory.count_width = view.count(find, memory.count_width)?;
+            memory.count_width = view.count(find, self.sides[at(side)].pane.text(), memory.count_width)?;
             view.enable(find, has_selection)?;
         }
         Ok(())
@@ -570,7 +636,7 @@ impl State {
         [selection.start, selection.end].into_iter().any(|place| {
             let row = pane.rows().to_rows(pane.text(), place, BreakSide::Either);
             let measured = own.reader().pieces(row.line, row.column, row.column);
-            let left = measured.and_then(|measured| Some(measured.pieces.first()?.left));
+            let left = measured.and_then(|measured| Some(measured.pieces.first()?.left.round()));
             // The original takes this for a row that is not drawn.
             text + left.unwrap_or(-1.0) > widget
         })

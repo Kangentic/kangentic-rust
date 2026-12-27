@@ -1,0 +1,16 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":["one two\n  two","",0,0,null],"output":{"shown":"No results","title":"","told":"No results found"}},
+    {"input":["one two\n  two","three",0,0,null],"output":{"shown":"No results","title":"","told":"No results found for 'three'"}},
+    {"input":["one two\n  two","three",0,0,[1,5,1,8]],"output":{"shown":"No results","title":"","told":"No results found for 'three'"}},
+    {"input":["one two\n  two","two",0,2,null],"output":{"shown":"? of 2","title":"","told":"? of 2 found for 'two'"}},
+    {"input":["one two\n  two","two",1,2,[1,5,1,8]],"output":{"shown":"1 of 2","title":"","told":"one two, 1 of 2 found for 'two', at 1:5"}},
+    {"input":["one two\n  two","two",2,2,[2,3,2,6]],"output":{"shown":"2 of 2","title":"","told":"  two, 2 of 2 found for 'two', at 2:3"}},
+    {"input":["one two\n  two","two",2,2,[3,3,3,6]],"output":{"shown":"2 of 2","title":"","told":"2 of 2 found for 'two', at 3:3"}},
+    {"input":["a\n","\n",1,1,[1,2,2,1]],"output":{"shown":"1 of 1","title":"","told":"a, 1 of 1 found for '\n', at 1:2"}},
+    {"input":["a","a",1,19998,[1,1,1,2]],"output":{"shown":"1 of 19998","title":"","told":"a, 1 of 19998 found for 'a', at 1:1"}},
+    {"input":["a","a",0,19999,null],"output":{"shown":"? of 19999+","title":"Only the first 19999 results are highlighted, but all find operations work on the entire text.","told":"? of 19999+ found for 'a'"}},
+    {"input":["a","a",19999,19999,[1,1,1,2]],"output":{"shown":"19999 of 19999+","title":"Only the first 19999 results are highlighted, but all find operations work on the entire text.","told":"a, 19999 of 19999+ found for 'a', at 1:1"}}
+  ]
+}

@@ -1,6 +1,8 @@
 //! The deleted lines of an inline view, which stand between the lines of the changed text. A port of `renderLines.js`.
 
-use super::line::{DecorationKind, LineDecoration, LineInput, Places, SpaceSigns, columns_of, draw_line};
+use super::line::{
+    DecorationKind, LineDecoration, LineInput, Place, Places, SpaceSigns, columns_of, draw_line,
+};
 use super::text::Text;
 use super::wrap::{Breaks, ShownPlace};
 use crate::ranges::{LineRange, Position, Range};
@@ -33,12 +35,14 @@ pub struct DeletedRow {
     pub places: Places,
 }
 
-impl DeletedRow {
-    /// The place in the original of an offset in this row.
-    #[must_use]
-    pub fn position(&self, offset: usize) -> Position {
-        Position::new(self.line, self.first_offset + offset + 1)
-    }
+/// Where the browser's own selection starts or ends in the drawn lines.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PagePlace {
+    pub row: usize,
+    /// The piece is the number of the element among its siblings. For a row that is the row.
+    pub place: Place,
+    /// How long the text in that element is.
+    pub length: usize,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -47,6 +51,22 @@ pub struct DrawnDeletedLines {
     pub rows: Vec<DeletedRow>,
     /// How many columns the widest row has.
     pub columns: usize,
+}
+
+impl DrawnDeletedLines {
+    /// `getModelPositionAt`
+    fn position(&self, PagePlace { row, place, length }: PagePlace) -> Option<Position> {
+        let row = self.rows.get(row)?;
+        let offset = row.first_offset + row.places.offset_of(place, length);
+        Some(Position::new(row.line, offset + 1))
+    }
+
+    /// The original text between two places, in any order.
+    #[must_use]
+    pub fn copy(&self, original: &Text, [one, other]: [PagePlace; 2]) -> Option<String> {
+        let range = Range::new(self.position(one)?, self.position(other)?);
+        Some(original.between(original.valid_range(range), original.line_end()))
+    }
 }
 
 /// How much room deleted lines take, which has to be known before any of them is drawn.

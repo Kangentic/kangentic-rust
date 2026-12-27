@@ -19,7 +19,7 @@ use serde::de::IgnoredAny;
 use serde_json::{Value, json};
 
 const FOLDER: &str = env!("CARGO_MANIFEST_DIR");
-const PAGE_ROWS: usize = 5;
+pub const PAGE_ROWS: usize = 5;
 
 /// One step of `fixtures/cursor.ts`: its name, then what it takes.
 #[derive(Deserialize)]
@@ -32,13 +32,13 @@ enum Step {
     Other((String,)),
 }
 
-fn colored(text: &Text, language: &str, theme: Theme) -> Coloring {
+pub fn colored(text: &Text, language: &str, theme: Theme) -> Coloring {
     let mut coloring = Coloring::new(Known { json: true }, LanguageId::new(language), theme);
     while coloring.go_on(text) {}
     coloring
 }
 
-fn rows_of(text: &Text, column: Option<usize>, authored: &[usize]) -> Rows {
+pub fn rows_of(text: &Text, column: Option<usize>, authored: &[usize]) -> Rows {
     let breaks = |line: usize| {
         let author = authored.contains(&line).then(|| Injected {
             offset: 0,
@@ -57,7 +57,7 @@ fn rows_of(text: &Text, column: Option<usize>, authored: &[usize]) -> Rows {
     Rows::new((1..=text.count()).map(breaks).collect())
 }
 
-fn move_of(name: &str) -> Move {
+pub fn move_of(name: &str) -> Move {
     match name {
         "left" => Move::Left,
         "right" => Move::Right,
@@ -76,7 +76,7 @@ fn move_of(name: &str) -> Move {
     }
 }
 
-fn numbers(Selection { anchor, cursor }: Selection) -> [usize; 4] {
+pub fn numbers(Selection { anchor, cursor }: Selection) -> [usize; 4] {
     [anchor.line, anchor.column, cursor.line, cursor.column]
 }
 
@@ -136,6 +136,7 @@ fn moves_the_cursor_as_monaco_does() {
                         Shown::No => Value::Null,
                         Shown::Down => json!(false),
                         Shown::DownAndAcross => json!(true),
+                        Shown::First | Shown::Last => unreachable!("only a block of columns is shown so"),
                     });
                 }
                 Step::Select(_, anchor_line, anchor, line, column) => {
@@ -281,7 +282,7 @@ fn copies_what_monaco_copies() {
                 anchor: Position::new(anchor_line, anchor),
                 cursor: Position::new(line, column),
             };
-            let on = |system| copy(&text, &coloring, selection, (&family, 12, 18), system);
+            let on = |system| copy(&text, &coloring, &[selection], (&family, 12, 18), system);
             let windows = on(System::Windows);
             json!({ "windows": windows.text, "linux": on(System::Linux).text, "html": windows.html })
         });

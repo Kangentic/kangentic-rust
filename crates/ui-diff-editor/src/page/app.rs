@@ -11,7 +11,7 @@ use crate::ranges::{LineRange, Position, Range};
 use crate::view::cursor::Selection;
 use crate::view::overlays::Decoration;
 use crate::view::pane::{Injections, Owner, Pane, ROW_HEIGHT, Sizes};
-use crate::view::scroll::Reveal;
+use crate::view::scroll::{Reveal, Room};
 use crate::view::wrap::{Injected, Side as BreakSide};
 
 /// A text of the app before a line, such as who wrote it.
@@ -43,9 +43,10 @@ pub struct LinePlace {
 }
 
 /// What one text shows: its selection, and its first line in view with how far the view starts below that.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct SavedSide {
-    selection: Selection,
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct SavedSide {
+    /// The main one is first.
+    selections: Vec<Selection>,
     across: i64,
     first: Position,
     distance: i64,
@@ -68,13 +69,13 @@ fn top_of(pane: &Pane, place: Position) -> i64 {
 
 impl SavedSide {
     /// `ViewModel.saveState`
-    fn of(pane: &Pane, shows_find_zone: bool) -> Self {
+    pub(super) fn of(pane: &Pane, shows_find_zone: bool) -> Self {
         let (across, down) = pane.scroll_position();
         let rows = pane.rows();
         let row = pane.layout().row_at(usize::try_from(down).unwrap_or(0));
         let first = rows.to_text(pane.text(), Position::new(row, rows.first_column(row)));
         Self {
-            selection: pane.selection(),
+            selections: pane.cursors().selections().collect(),
             across,
             first,
             distance: down - i64::try_from(pane.layout().top(row)).unwrap_or(0),
@@ -98,21 +99,28 @@ impl State {
     }
 
     fn restore(&mut self, saved: &SavedView) -> Result<(), Error> {
-        for (side, own) in BOTH.into_iter().zip(saved.sides) {
-            self.side(side).pane.select(own.selection);
-            self.follow_cursors()?;
-            if let Some(down) = own.find_zone_at {
-                self.bring_find_zone(side, Some(down))?;
-            }
-            let pane = self.pane(side);
-            let first = pane.text().valid(own.first);
-            let down = top_of(pane, first) + own.distance;
-            self.scroll(side, Some(own.across), Some(down));
-            self.follow_scrolls()?;
+        for (side, own) in BOTH.into_iter().zip(&saved.sides) {
+            self.restore_side(side, own)?;
         }
         if let Some(folds) = &saved.folds {
             self.restore_folds(folds)?;
         }
+        Ok(())
+    }
+
+    pub(super) fn restore_side(&mut self, side: Side, own: &SavedSide) -> Result<(), Error> {
+        self.side(side)
+            .pane
+            .select_several(own.selections.iter().copied());
+        self.follow_cursors()?;
+        if let Some(down) = own.find_zone_at {
+            self.bring_find_zone(side, Some(down))?;
+        }
+        let pane = self.pane(side);
+        let first = pane.text().valid(own.first);
+        let down = top_of(pane, first) + own.distance;
+        self.scroll(side, Some(own.across), Some(down));
+        self.follow_scrolls()?;
         Ok(())
     }
 
@@ -127,6 +135,16 @@ impl DiffEditor {
     #[must_use]
     pub fn element(&self, side: Side) -> HtmlElement {
         self.with(|state| state.sides[at(side)].editor.element.clone())
+    }
+
+    #[must_use]
+    pub fn selection(&self, side: Side) -> Selection {
+        self.with(|state| state.pane(side).selection())
+    }
+
+    #[must_use]
+    pub fn font_family(&self) -> String {
+        self.with(|state| state.options.font_family.clone())
     }
 
     #[must_use]
@@ -229,7 +247,7 @@ impl DiffEditor {
             let place = Position::new(line, 1);
             let pane = &mut state.side(side).pane;
             let place = pane.text().valid(place);
-            pane.reveal(Range::new(place, place), Reveal::Center, false);
+            pane.reveal(Range::new(place, place), Reveal::Center, Room::Usual);
             Ok(())
         });
     }

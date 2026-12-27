@@ -17,7 +17,7 @@ use crate::ranges::{Position, Range};
 use crate::view::cursor::Selection;
 use crate::view::line::{Place, Places};
 use crate::view::pane::{DOWN_BAR, ROW_HEIGHT};
-use crate::view::scroll::Reveal;
+use crate::view::scroll::{Reveal, Room};
 use crate::view::sticky::{Block, StickyLines, blocks_by_indent, nested, sticky_lines};
 use crate::view::wrap::Side as BreakSide;
 
@@ -302,6 +302,13 @@ impl State {
                 state.side(side).sticky.over = None;
                 Ok(())
             })?;
+            // Monaco opens a menu here, and then its text takes the focus back, which closes the menu in the same event.
+            self.listen(
+                &root,
+                "contextmenu",
+                Order::Usual,
+                move |state, _: &MouseEvent| state.focus(side),
+            )?;
             self.listen(&root, "focusin", Order::Usual, move |state, _: &FocusEvent| {
                 state.focus_sticky(side)
             })?;
@@ -412,7 +419,7 @@ impl State {
         let pane = &view.pane;
         let place = pane.text().valid(place);
         let shown = pane.rows().to_rows(pane.text(), place, BreakSide::Either);
-        view.reveal(Range::new(shown, shown), how, false, how == Reveal::Near);
+        view.reveal(Range::new(shown, shown), how, Room::Usual, how == Reveal::Near);
         view.pane.select(Selection::at(place));
         self.wants_frame = true;
         self.focus(side)

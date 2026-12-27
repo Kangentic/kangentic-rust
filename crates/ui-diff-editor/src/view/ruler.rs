@@ -87,6 +87,21 @@ impl Ruler<'_> {
         }
     }
 
+    /// The marks of all cursors. Those that touch are one.
+    #[must_use]
+    pub fn cursors(&self, mut rows: Vec<usize>) -> Vec<Mark> {
+        rows.sort_unstable();
+        let mut marks: Vec<Mark> = Vec::with_capacity(rows.len());
+        for row in rows {
+            let mark = self.cursor(row);
+            match marks.last_mut() {
+                Some(last) if mark.from <= last.to + 1 => last.to = last.to.max(mark.to),
+                _ => marks.push(mark),
+            }
+        }
+        marks
+    }
+
     /// The marks of the changes, each from its first row to the one after its last.
     #[must_use]
     pub fn changes(&self, rows: &[(usize, usize)]) -> Vec<Mark> {

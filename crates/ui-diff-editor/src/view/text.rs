@@ -112,6 +112,27 @@ impl Text {
         if self.has_returns { "\r\n" } else { "\n" }
     }
 
+    /// How many units it has with the ends of its lines: `getValueLength`.
+    #[must_use]
+    pub fn length(&self) -> usize {
+        let units: usize = self.lines.iter().map(Vec::len).sum();
+        units + (self.lines.len() - 1) * self.line_end().len()
+    }
+
+    /// The place after so many units: `getPositionAt`. One in the middle of a line's end counts as a column past it.
+    #[must_use]
+    pub fn place_at(&self, offset: usize) -> Position {
+        let mut rest = offset;
+        for (index, line) in self.lines.iter().enumerate() {
+            let whole = line.len() + self.line_end().len();
+            if rest < whole {
+                return Position::new(index + 1, rest + 1);
+            }
+            rest -= whole;
+        }
+        self.end()
+    }
+
     #[must_use]
     pub fn is_huge(&self) -> bool {
         self.is_huge

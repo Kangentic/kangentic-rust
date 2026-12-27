@@ -1,7 +1,7 @@
 //! The cursor and what is selected. Parts of `oneCursor.js`, `cursorMoveOperations.js`, `cursorMoveCommands.js` and
 //! `viewController.js`.
 //!
-//! There is one cursor. Monaco can have more, and selects a block of columns with them.
+//! This is one cursor. [`super::cursors`] has several of them.
 
 use std::borrow::Cow;
 
@@ -9,7 +9,9 @@ use super::characters::first_not_blank;
 use super::graphemes::{after, before, column_at, visible_column};
 use super::rows::Rows;
 use super::text::Text;
-use super::words::{taken_at, taken_to, word_left, word_right};
+use super::words::{
+    taken_at, taken_to, word_left, word_part_left, word_part_right, word_right, word_start_left,
+};
 use super::wrap::Side;
 use crate::ranges::{Position, Range};
 
@@ -95,6 +97,11 @@ pub enum Move {
     Down(usize),
     WordLeft,
     WordRight,
+    /// Like `WordLeft`, and stops at a single sign too.
+    WordStartLeft,
+    /// By the parts of a name such as `snake_case` or `camelCase`. Keys of a Mac.
+    WordPartLeft,
+    WordPartRight,
     /// The start of the row or line, or of what is written in it.
     Home,
     End,
@@ -127,6 +134,10 @@ pub enum Shown {
     /// Scroll down only.
     Down,
     DownAndAcross,
+    /// The first of all cursors.
+    First,
+    /// The last of all cursors.
+    Last,
 }
 
 /// The text and its rows, which the cursor moves in.
@@ -138,7 +149,7 @@ pub struct Page<'text> {
 
 impl<'text> Page<'text> {
     /// The characters of a row, with what is written into it.
-    fn units(self, row: usize) -> Cow<'text, [u16]> {
+    pub(super) fn units(self, row: usize) -> Cow<'text, [u16]> {
         let row = self.rows.row(row);
         let line = self.text.line(row.line);
         let breaks = self.rows.breaks_of(row.line);
@@ -147,7 +158,7 @@ impl<'text> Page<'text> {
         })
     }
 
-    fn last_column(self, row: usize) -> usize {
+    pub(super) fn last_column(self, row: usize) -> usize {
         self.rows.last_column(self.text, row)
     }
 
@@ -156,12 +167,18 @@ impl<'text> Page<'text> {
         column.min(last).max(self.rows.first_column(row))
     }
 
+    /// The column of a row that is nearest to one with so many columns left of it: `columnFromVisibleColumn`.
+    pub(super) fn column_near(self, row: usize, columns: i64) -> usize {
+        let column = column_at(&self.units(row), columns, self.text.tab_size()) + 1;
+        self.in_row(row, column)
+    }
+
     fn to_rows(self, place: Position) -> Position {
         self.rows.to_rows(self.text, place, Side::Either)
     }
 
     /// `validateViewPosition`: the place in the rows, or where `expected` is shown when it stands for something else.
-    fn valid_in_rows(self, place: Position, expected: Position) -> Position {
+    pub(super) fn valid_in_rows(self, place: Position, expected: Position) -> Position {
         let row = place.line.clamp(1, self.rows.count().max(1));
         let place = Position::new(row, self.in_row(row, place.column));
         if self.rows.to_text(self.text, place) == expected {
@@ -210,10 +227,7 @@ impl<'text> Page<'text> {
         let place = match row.filter(|row| *row >= 1) {
             None => Position::new(1, self.rows.first_column(1)),
             Some(row) if row > count => Position::new(count, self.last_column(count)),
-            Some(row) => {
-                let column = column_at(&self.units(row), wanted, tab_size) + 1;
-                Position::new(row, self.in_row(row, column))
-            }
+            Some(row) => Position::new(row, self.column_near(row, wanted)),
         };
         let goal = if was_at_edge {
             0
@@ -357,6 +371,18 @@ impl Cursor {
         Self::from_text(page, Unit::Character, Ends { first, cursor }, 0)
     }
 
+    /// The same for a selection in rows.
+    pub(super) fn in_rows(page: Page, selection: Selection) -> Self {
+        let Selection { anchor, cursor } = selection;
+        let first = Range::new(anchor, anchor);
+        Self::from_rows(page, Unit::Character, Ends { first, cursor }, 0)
+    }
+
+    /// Where the selection was started and where the cursor is, in rows.
+    pub(super) fn ends_in_rows(&self) -> (Position, Position) {
+        (self.in_rows.first.start, self.in_rows.cursor)
+    }
+
     /// The same places after the rows have changed.
     #[must_use]
     pub fn placed_again(&self, page: Page) -> Self {
@@ -426,11 +452,17 @@ impl Cursor {
                 let (place, goal) = page.down(from, self.goal, count);
                 by_rows(place, goal)
             }
-            Move::WordLeft | Move::WordRight => {
-                let jump = if to == Move::WordLeft {
-                    word_left
-                } else {
-                    word_right
+            Move::WordLeft
+            | Move::WordRight
+            | Move::WordStartLeft
+            | Move::WordPartLeft
+            | Move::WordPartRight => {
+                let jump = match to {
+                    Move::WordLeft => word_left,
+                    Move::WordStartLeft => word_start_left,
+                    Move::WordPartLeft => word_part_left,
+                    Move::WordPartRight => word_part_right,
+                    _ => word_right,
                 };
                 let cursor = jump(page.text, text.cursor);
                 let anchor = if selects { self.selection().anchor } else { cursor };
@@ -525,12 +557,7 @@ impl Cursor {
                 if let Some(selection) = block(in_text) {
                     return (Self::new(page, selection), Shown::No);
                 }
-                let first = taken_at(page.text, in_text);
-                let ends = Ends {
-                    first,
-                    cursor: first.end,
-                };
-                (Self::from_text(page, Unit::Word, ends, 0), Shown::DownAndAcross)
+                (Self::with_word(page, in_text), Shown::DownAndAcross)
             }
             _ => {
                 let moved = self.moved_to(page, in_text, place, press.selects);
@@ -543,6 +570,35 @@ impl Cursor {
             }
         };
         (cursor, shown)
+    }
+
+    fn with_word(page: Page, in_text: Position) -> Self {
+        let first = taken_at(page.text, in_text);
+        let ends = Ends {
+            first,
+            cursor: first.end,
+        };
+        Self::from_text(page, Unit::Word, ends, 0)
+    }
+
+    /// Goes to a place in the rows.
+    pub(super) fn moved_to_place(&self, page: Page, place: Position, selects: bool) -> Self {
+        self.moved_to(page, page.rows.to_text(page.text, place), place, selects)
+    }
+
+    /// Selects the line at a place in the rows, or goes on to it by lines.
+    pub(super) fn with_line_at(&self, page: Page, place: Position, selects: bool) -> Self {
+        self.with_line(page, page.rows.to_text(page.text, place), place, selects)
+    }
+
+    /// Selects the word at a place in the rows, or goes on to it when something is selected.
+    pub(super) fn with_word_at(&self, page: Page, place: Position) -> Self {
+        let in_text = page.rows.to_text(page.text, place);
+        if self.in_text.has_selection() {
+            self.with_words_to(page, in_text)
+        } else {
+            Self::with_word(page, in_text)
+        }
     }
 
     /// Goes to a place. A selection goes on by what it was started with.

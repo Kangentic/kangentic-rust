@@ -172,27 +172,55 @@ pub fn same_texts(text: &Text, selection: Selection, matching: Matching) -> Vec<
     if own.start.line != own.end.line || own.is_empty() {
         return Vec::new();
     }
-    places_beside(text, selection, &content(text, own), matching)
+    places_beside(text, &[selection], &content(text, own), matching)
 }
 
-/// Every place a text stands but the selection, which has to be within a line.
+/// Whether several selections have the same text. All but the first have to have one: `modelRangesContainSameText`.
+pub(super) fn are_same_texts(text: &Text, selections: &[Selection], in_case: bool) -> bool {
+    let read = |selection: &Selection| {
+        let read = text.between(selection.range(), "\n");
+        if in_case { read } else { read.to_lowercase() }
+    };
+    let Some((first, others)) = selections.split_first() else {
+        return true;
+    };
+    let first = read(first);
+    let mut others = others.iter();
+    others.all(|other| !other.range().is_empty() && read(other) == first)
+}
+
+/// Every place a text stands but the selections: `_setState`.
 pub(super) fn places_beside(
     text: &Text,
-    selection: Selection,
+    selections: &[Selection],
     searched: &str,
     matching: Matching,
 ) -> Vec<Range> {
-    let own = selection.range();
     let is_blank_only = searched.encode_utf16().all(is_blank);
     let is_long = searched.encode_utf16().count() > LONGEST_SELECTION;
-    if own.start.line != own.end.line || text.is_huge() || is_blank_only || is_long {
+    if text.is_huge() || is_blank_only || is_long {
         return Vec::new();
     }
     let search = Search::new(searched, matching.case, matching.whole_words);
     let mut found = search.map_or_else(Vec::new, |search| search.all(text, MOST_MATCHES));
+    let mut selected: Vec<Range> = selections.iter().map(|selection| selection.range()).collect();
+    selected.sort_by_key(|range| (range.start, range.end));
+    let mut selected = selected.into_iter().peekable();
     found.retain(|range| {
-        let order = (range.start, range.end).cmp(&(own.start, own.end));
-        order.is_gt() || (order.is_lt() && (own.is_empty() || range.end <= own.start))
+        let place = (range.start, range.end);
+        while let Some(own) = selected.peek().copied() {
+            match place.cmp(&(own.start, own.end)) {
+                std::cmp::Ordering::Less => return own.is_empty() || range.end <= own.start,
+                std::cmp::Ordering::Equal => {
+                    selected.next();
+                    return false;
+                }
+                std::cmp::Ordering::Greater => {
+                    selected.next();
+                }
+            }
+        }
+        true
     });
     found
 }
