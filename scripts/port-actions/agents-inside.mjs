@@ -2,6 +2,7 @@
 //
 //   node scripts/port-actions/agents-inside.mjs <agents or launch> <runs> <folder for what it finds> [switches of the probe]
 import { execFileSync, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,15 +17,46 @@ function run(program, args) {
   if (status !== 0) throw new Error(`${program} ${args[0]} ended with ${error?.message ?? status}`);
 }
 
-// The page was built outside, and the program takes it in when it is compiled.
-const screens = path.join(ROOT, 'crates', 'app', 'screens');
-fs.rmSync(screens, { recursive: true, force: true });
-fs.cpSync('/box/in/screens', screens, { recursive: true });
-run('cargo', ['build', '--release', '--offline', '--locked', ...['kangentic-app', 'kangentic-box-window', 'kangentic-agent-core'].flatMap((name) => ['-p', name])]);
-run(process.execPath, [path.join('scripts', 'build.js')]);
+const PROGRAMS = ['kangentic-app', 'kangentic-box-window', 'kangentic-agent-core'];
+const PAGE = '/box/in/screens';
+
+/** A name for what the programs are built from: the sources of this commit, and the page. */
+function nameOfBuild() {
+  const hash = crypto.createHash('sha256');
+  hash.update(execFileSync('git', ['ls-tree', 'HEAD', 'crates', 'src', 'resources', 'packages', 'Cargo.toml', 'Cargo.lock', '.cargo', 'rust-toolchain.toml'], { cwd: ROOT }));
+  for (const name of fs.readdirSync(PAGE, { recursive: true }).sort()) {
+    const file = path.join(PAGE, name);
+    if (fs.statSync(file).isFile()) hash.update(name).update(fs.readFileSync(file));
+  }
+  return hash.digest('hex').slice(0, 12);
+}
 
 const metadata = execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1', '--offline'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-const executable = path.join(JSON.parse(metadata).target_directory, 'release', 'kangentic-app');
+const target = JSON.parse(metadata).target_directory;
+// Kept, because each run gets its sources anew and cargo would build all of them again. An earlier one can also be
+// measured beside this one: --against <its name>.
+const name = nameOfBuild();
+const kept = path.join(target, `measured-${name}`);
+if (fs.existsSync(kept)) {
+  console.log(`The port's programs are there from an earlier run: ${name}`);
+} else {
+  // The page was built outside, and the program takes it in when it is compiled.
+  const screens = path.join(ROOT, 'crates', 'app', 'screens');
+  fs.rmSync(screens, { recursive: true, force: true });
+  fs.cpSync(PAGE, screens, { recursive: true });
+  run('cargo', ['build', '--release', '--offline', '--locked', ...PROGRAMS.flatMap((program) => ['-p', program])]);
+  const unfinished = `${kept}.new`;
+  fs.rmSync(unfinished, { recursive: true, force: true });
+  fs.cpSync(PAGE, path.join(unfinished, 'screens'), { recursive: true });
+  for (const program of PROGRAMS) fs.copyFileSync(path.join(target, 'release', program), path.join(unfinished, program));
+  fs.renameSync(unfinished, kept);
+  console.log(`The port's programs are built: ${name}`);
+}
+fs.rmSync(path.join(ROOT, 'crates', 'app', 'screens'), { recursive: true, force: true });
+fs.cpSync(PAGE, path.join(ROOT, 'crates', 'app', 'screens'), { recursive: true });
+run(process.execPath, [path.join('scripts', 'build.js')]);
+
+const executable = path.join(kept, 'kangentic-app');
 fs.mkdirSync(output, { recursive: true });
 run('xvfb-run', [
   '-a', '-s', '-screen 0 1920x1200x24', process.execPath, path.join('scripts', 'port-actions', `${probe}.mjs`), executable, runs, output, ...switches,

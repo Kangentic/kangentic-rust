@@ -9,7 +9,8 @@ import { sleep } from '../port-bench/cdp.mjs';
 import { placeOf } from '../port-bench/page-probes.mjs';
 import { buildEnvironment, homeFolders, startProgram } from '../port-bench/programs.mjs';
 
-export const LANES = { agents: 'Planning', ownSession: 'Code Review' };
+/** They are neighbors: a drag to a far column scrolls the board, and the card lands in another one. */
+export const LANES = { agents: 'Planning', ownSession: 'Executing' };
 /** How many tasks of each kind the board has. A measured start takes the next one that nobody used. */
 export const TASKS = { plain: 80, tree: 60 };
 
