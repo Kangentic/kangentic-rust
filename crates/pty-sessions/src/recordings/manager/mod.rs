@@ -731,7 +731,9 @@ fn outputs_of(name: &str) -> Vec<Value> {
 /// news ends the wait.
 fn take_screen_answers(entries: &mut Vec<Value>) -> Vec<f64> {
     let answer = [json!("settled"), json!("awaitAltScreen"), json!(true)];
-    let taken = entries.extract_if(.., |entry| entry.as_array().is_some_and(|entry| entry[1..] == answer));
+    let taken = entries.extract_if(.., |entry| {
+        entry.as_array().is_some_and(|entry| entry[1..] == answer)
+    });
     taken.map(|entry| entry[0].as_f64().unwrap()).collect()
 }
 
@@ -772,11 +774,17 @@ fn assert_plays(label: &str, case: &Case, recorded: &Value, platform: Platform) 
         std::mem::forget(shown);
         with_reports_last(with_numbered_ids(player.fake.log.take()), are_lists)
     });
-    let (came, recorded) = (take_screen_answers(&mut played), take_screen_answers(&mut expected));
+    let (came, recorded) = (
+        take_screen_answers(&mut played),
+        take_screen_answers(&mut expected),
+    );
     assert_eq!(came.len(), recorded.len(), "{label}");
     for (came, recorded) in came.iter().zip(&recorded) {
         let sooner = recorded - came;
-        assert!((0.0..=100.0).contains(&sooner), "{label}: at {came} ms, recorded at {recorded} ms");
+        assert!(
+            (0.0..=100.0).contains(&sooner),
+            "{label}: at {came} ms, recorded at {recorded} ms"
+        );
     }
     for (index, (played, expected)) in played.iter().zip(&expected).enumerate() {
         let difference = first_difference(played, expected, "");
