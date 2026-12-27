@@ -34,7 +34,8 @@ fn project(home: &Path) {
     );
 }
 
-/// The crates that Cargo had to compile.
+/// The crates that Cargo had to compile, by name. It tells of each when it is done, and may begin the upper one before the
+/// lower one is.
 fn build(home: &Path) -> Vec<String> {
     let built = plain(Path::new(env!("CARGO")), home)
         .args(["build", "--offline", "--message-format=json", "-p", "above"])
@@ -52,9 +53,11 @@ fn build(home: &Path) -> Vec<String> {
         .lines()
         .map(|line| serde_json::from_str::<serde_json::Value>(line).unwrap());
     let compiled = messages.filter(|message| message["fresh"] == false);
-    compiled
+    let mut names: Vec<String> = compiled
         .map(|message| message["target"]["name"].as_str().unwrap().to_owned())
-        .collect()
+        .collect();
+    names.sort();
+    names
 }
 
 fn copies(home: &Path, after: Duration, takes: bool) -> Freed {
@@ -74,7 +77,7 @@ fn only_what_cargo_would_compile_again_goes() {
     let home = tempfile::tempdir().unwrap();
     let home = home.path();
     project(home);
-    assert_eq!(build(home), ["below", "above"]);
+    assert_eq!(build(home), ["above", "below"]);
     assert_eq!(copies(home, DAY, true), Freed::default(), "all of it is fresh");
     assert!(build(home).is_empty());
 
@@ -94,13 +97,13 @@ fn only_what_cargo_would_compile_again_goes() {
     assert!(files_of(home, "libbelow-") > 0, "it only looked");
     assert_eq!(copies(home, DAY, true).things, 2);
     assert_eq!((files_of(home, "libbelow-"), files_of(home, "libabove-")), (0, 0));
-    assert_eq!(build(home), ["below", "above"]);
+    assert_eq!(build(home), ["above", "below"]);
 
     // With another crate below it, it has another name, and nobody asks for the old one again.
     let manifest = home.join("crates/above/Cargo.toml");
     let text = fs::read_to_string(&manifest).unwrap();
     fs::write(&manifest, text + "beside = { path = \"../beside\" }\n").unwrap();
-    assert_eq!(build(home), ["beside", "above"]);
+    assert_eq!(build(home), ["above", "beside"]);
     let before = files_of(home, "libabove-");
     assert_eq!(copies(home, DAY, true).things, 1);
     assert!(files_of(home, "libabove-") < before);
