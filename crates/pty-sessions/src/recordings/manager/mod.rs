@@ -727,6 +727,14 @@ fn outputs_of(name: &str) -> Vec<Value> {
     cases.map(|case| case["output"].clone()).collect()
 }
 
+/// Takes out when a wait for the agent's whole screen ended well. The original looks for it every 100 ms, and here the
+/// news ends the wait.
+fn take_screen_answers(entries: &mut Vec<Value>) -> Vec<f64> {
+    let answer = [json!("settled"), json!("awaitAltScreen"), json!(true)];
+    let taken = entries.extract_if(.., |entry| entry.as_array().is_some_and(|entry| entry[1..] == answer));
+    taken.map(|entry| entry[0].as_f64().unwrap()).collect()
+}
+
 fn assert_plays(label: &str, case: &Case, recorded: &Value, platform: Platform) {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_time()
@@ -747,9 +755,9 @@ fn assert_plays(label: &str, case: &Case, recorded: &Value, platform: Platform) 
         .filter(|entry| !is_of_engine(entry))
         .collect();
     let are_lists = label.starts_with("manager-lists");
-    let expected = with_reports_last(expected, are_lists);
+    let mut expected = with_reports_last(expected, are_lists);
     let local = LocalSet::new();
-    let played = local.block_on(&runtime, async {
+    let mut played = local.block_on(&runtime, async {
         let player = Player::new(&story, case.argument(1), platform, trace).await;
         // A failed step shows what came before it.
         let shown = ShownOnPanic(player.fake.log.clone());
@@ -764,6 +772,12 @@ fn assert_plays(label: &str, case: &Case, recorded: &Value, platform: Platform) 
         std::mem::forget(shown);
         with_reports_last(with_numbered_ids(player.fake.log.take()), are_lists)
     });
+    let (came, recorded) = (take_screen_answers(&mut played), take_screen_answers(&mut expected));
+    assert_eq!(came.len(), recorded.len(), "{label}");
+    for (came, recorded) in came.iter().zip(&recorded) {
+        let sooner = recorded - came;
+        assert!((0.0..=100.0).contains(&sooner), "{label}: at {came} ms, recorded at {recorded} ms");
+    }
     for (index, (played, expected)) in played.iter().zip(&expected).enumerate() {
         let difference = first_difference(played, expected, "");
         assert!(

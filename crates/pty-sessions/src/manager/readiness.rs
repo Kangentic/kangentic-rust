@@ -117,7 +117,8 @@ impl SessionManager {
         self.in_alt_screen.borrow().get(session_id) == Some(&true)
     }
 
-    /// `awaitAltScreen(sessionId, timeoutMs, signal)`
+    /// `awaitAltScreen(sessionId, timeoutMs, signal)`. The original looks every 100 ms. Here the news itself ends the
+    /// wait, and the look is for all else that ends it.
     pub fn await_alt_screen(
         self: &Rc<Self>,
         session_id: &str,
@@ -138,6 +139,7 @@ impl SessionManager {
                 tokio::select! {
                     biased;
                     () = signal.cancelled() => return false,
+                    () = manager.alt_screen_entered.notified() => {}
                     () = manager.parts.main.sleep(ALT_SCREEN_POLL) => {}
                 }
                 if manager.has_alt_screen(&id) {

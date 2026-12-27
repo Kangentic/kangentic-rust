@@ -66,6 +66,7 @@ use kangentic_pty_lifecycle::spawn::start_gate::StartGate;
 use kangentic_shared_types::{AppConfig, Number, Session};
 use kangentic_transitions::column_capacity::ColumnHolder;
 use serde_json::Value;
+use tokio::sync::Notify;
 
 use self::anchors::{IdlePosition, OpenTurn};
 use self::grids::RepaintRestore;
@@ -222,6 +223,8 @@ pub struct SessionManager {
     input_in_alternate_screen: RefCell<HashSet<String>>,
     took_prompt: RefCell<HashSet<String>>,
     in_alt_screen: RefCell<HashMap<String, bool>>,
+    /// Wakes who waits for a session to have the whole screen.
+    alt_screen_entered: Notify,
     bracketed_paste: RefCell<HashMap<String, bool>>,
     buffer_cols: RefCell<HashMap<String, u32>>,
     /// How many ask for the output of each session.
@@ -349,6 +352,7 @@ impl SessionManager {
                 input_in_alternate_screen: RefCell::default(),
                 took_prompt: RefCell::default(),
                 in_alt_screen: RefCell::default(),
+                alt_screen_entered: Notify::new(),
                 bracketed_paste: RefCell::default(),
                 buffer_cols: RefCell::default(),
                 data_taps: RefCell::default(),

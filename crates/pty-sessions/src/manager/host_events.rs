@@ -173,6 +173,7 @@ impl SessionManager {
                 self.note_agent_ran(&session, AgentRanBy::AltScreen);
                 self.mark_agent_ready(&session_id);
                 self.reassert_grid_of_booting_program(&session_id, ReassertTrigger::AltScreenEnter, true);
+                self.alt_screen_entered.notify_waiters();
             }
             HostEvent::PasteMode {
                 session_id,
