@@ -140,7 +140,7 @@ mod tests {
         ] {
             let fake = fake_git();
             let refused = || Err(ExecError::Other("fatal: unknown revision".to_owned()));
-            let heads = [Some("feat/x\n"), Some("abc123\n")];
+            let heads = [Some("abc123\nfeat/x\n")];
             for answer in heads.iter().chain(&counts).chain([&log]) {
                 fake.answer(answer.map_or_else(refused, printed));
             }
@@ -157,7 +157,7 @@ mod tests {
             let mut lines = vec!["git rev-list --left-right --count origin/main...HEAD"];
             lines.extend((counts.len() > 1).then_some("git rev-list --left-right --count main...HEAD"));
             lines.push("git log -1 --format=%h%x1f%s%x1f%cI");
-            assert_eq!(fake.lines()[2..], lines);
+            assert_eq!(fake.lines()[1..], lines);
         }
         let missing = fake_git().git.get_branch_summary(&input("/no/such")).await;
         assert_eq!(missing.unwrap(), EMPTY);
@@ -167,8 +167,8 @@ mod tests {
     async fn fails_when_the_other_computer_is_out_of_reach() {
         let folder = tempfile::tempdir().unwrap();
         let folder = folder.path().to_str().unwrap();
-        let answers = ["main", "abc123", "0\t2", "", "", "", ""];
-        for reached in 0..5 {
+        let answers = ["abc123\nmain", "0\t2", "", "", "", ""];
+        for reached in 0..4 {
             let fake = fake_git();
             let remote = FakeRemote::answering_for(&fake.git, "");
             for answer in &answers[..reached] {

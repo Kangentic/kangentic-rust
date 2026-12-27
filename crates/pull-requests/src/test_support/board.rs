@@ -349,6 +349,9 @@ impl BoardWorld {
 
     /// What git does. While it runs, a session may start or the board may change.
     fn git_answer(&self, folder: Option<&str>, line: &str) -> Answer {
+        if line == "git rev-parse HEAD --abbrev-ref HEAD" {
+            return self.commit_and_branch(folder);
+        }
         if line.split(' ').any(|argument| argument == "remote") {
             let Some(remotes) = &self.remotes else {
                 return Answer::failed(128, "no");
@@ -384,6 +387,19 @@ impl BoardWorld {
             stdout: reply["stdout"].as_str().unwrap_or_default().to_owned(),
             stderr: reply["stderr"].as_str().unwrap().to_owned(),
         }
+    }
+
+    /// The port asks for both at once. The recordings have the two questions of the original.
+    fn commit_and_branch(&self, folder: Option<&str>) -> Answer {
+        let mut printed = Vec::new();
+        for line in ["git rev-parse --abbrev-ref HEAD", "git rev-parse HEAD"] {
+            match self.git_answer(folder, line) {
+                Answer::Ends { code: 0, stdout, .. } => printed.push(stdout.trim().to_owned()),
+                failed => return failed,
+            }
+        }
+        printed.reverse();
+        Answer::printed(&printed.join("\n"))
     }
 
     /// What the platform answers, or how it fails.

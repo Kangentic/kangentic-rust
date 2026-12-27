@@ -1,6 +1,5 @@
 //! The port against the recordings of the original.
 
-#[expect(dead_code, reason = "other crates use more of it")]
 #[path = "../../../automations/src/tests/bench.rs"]
 mod bench;
 mod columns;

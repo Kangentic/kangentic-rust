@@ -14,7 +14,7 @@ use kangentic_git_core::git_spawn::GitSpawnOptions;
 use kangentic_git_worktrees::git_queue::{GitLockOptions, GitQueueClearedError, GitWaitProgress};
 use kangentic_git_worktrees::spare_worktree::{SpareClaim, SpareProjectHooks, SpareWorktreePool};
 use kangentic_git_worktrees::worktree_manager::{
-    CreationOptions, EnsureWorktreeResult, WorktreeGitConfig, WorktreeManager, WorktreeSetup,
+    CreationOptions, EnsureWorktreeResult, WorktreeGitConfig, WorktreeManager, WorktreeSetup, WorktreeSkip,
 };
 use kangentic_git_worktrees::{WorktreeError, Worktrees};
 use kangentic_shared_types::Task;
@@ -23,8 +23,8 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 use super::outside::{
-    Creation, EarlyStart, Held, LockRequest, OnProgress, ProjectWorktrees, SpareClaims, SpareRequest,
-    TakenSpare, TaskWorktrees, Told, Work,
+    BranchPlace, Creation, EarlyStart, Held, LockRequest, OnProgress, ProjectWorktrees, SpareClaims,
+    SpareRequest, TakenSpare, TaskWorktrees, Told, Work, place_one_by_one,
 };
 
 /// How long the count of the commits between a branch and its base may take.
@@ -218,6 +218,39 @@ impl TaskWorktrees for Worktrees {
         Box::pin(self.git().fetch_if_stale(project_path, branch, options))
     }
 
+    fn place_of_branch<'a>(
+        &'a self,
+        project_path: &'a str,
+        branch: &'a str,
+    ) -> LocalBoxFuture<'a, BranchPlace> {
+        Box::pin(async move {
+            if self.is_on_host(project_path) {
+                return place_one_by_one(self, project_path, branch).await;
+            }
+            let on_origin = format!("origin/{branch}");
+            let refs = Self::git(self).ref_reader(project_path);
+            refs.read_ahead(vec![branch.to_owned(), on_origin.clone()]).await;
+            if refs.id_of(branch).await.is_some() {
+                BranchPlace::Here
+            } else if refs.id_of(&on_origin).await.is_some() {
+                BranchPlace::OnOrigin
+            } else {
+                BranchPlace::Nowhere
+            }
+        })
+    }
+
+    fn may_follow_origin<'a>(&'a self, project_path: &'a str, branch: &'a str) -> LocalBoxFuture<'a, bool> {
+        Box::pin(async move {
+            let (here, on_origin) = (format!("refs/heads/{branch}"), format!("origin/{branch}"));
+            let refs = Self::git(self).ref_reader(project_path);
+            refs.read_commits(&[&here, &on_origin]).await;
+            // The merge would find nothing to do.
+            let there = refs.peel(&on_origin).await;
+            there.is_some() && there != refs.peel(&here).await
+        })
+    }
+
     fn ref_resolves_locally<'a>(
         &'a self,
         project_path: &'a str,
@@ -264,6 +297,14 @@ impl TaskWorktrees for Worktrees {
 }
 
 impl ProjectWorktrees for WorktreeManager {
+    fn skip_out_of_turn<'a>(
+        &'a self,
+        task: &'a Task,
+        worktrees_enabled: bool,
+    ) -> LocalBoxFuture<'a, Option<WorktreeSkip>> {
+        Box::pin(Self::skip_out_of_turn(self, task, worktrees_enabled))
+    }
+
     fn ensure<'a>(
         &'a self,
         task: &'a Task,

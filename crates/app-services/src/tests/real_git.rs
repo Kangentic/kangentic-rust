@@ -32,14 +32,14 @@ use kangentic_git_worktrees::work_state::{CreatePullRequestAvailability, PullReq
 use kangentic_git_worktrees::worktree_copy::worktree_copy_client::{
     WorktreeCopyClient, worktree_copy_policy_options,
 };
-use kangentic_git_worktrees::worktree_manager::{EnsureWorktreeResult, WorktreeGitConfig};
+use kangentic_git_worktrees::worktree_manager::{EnsureWorktreeResult, WorktreeGitConfig, WorktreeSkip};
 use kangentic_git_worktrees::worktree_removal::WorktreeProcesses;
 use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
-use kangentic_shared_types::{PRState, Task};
+use kangentic_shared_types::{PRState, Task, WorktreeSkipReason};
 use serde_json::{Map, Value};
 
 use super::cases;
-use crate::task_git::outside::{LockRequest, TaskWorktrees, Told};
+use crate::task_git::outside::{BranchPlace, LockRequest, TaskWorktrees, Told, place_one_by_one};
 
 struct FixedClock;
 
@@ -288,4 +288,86 @@ fn a_worktree_tells_its_progress_before_its_answer() {
         told.borrow().last().map(String::as_str),
         Some("creating-worktree")
     );
+}
+
+/// A worktree that is being made holds up nobody who works in the project's folder. A switch of its branch does.
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn a_task_without_a_worktree_passes_other_worktrees_and_waits_for_a_branch_switch() {
+    let (project, task, waits) = (Project::new(), a_task(), Rc::default());
+    run(async {
+        let worktrees = project.worktrees();
+        let manager = worktrees.manager(&project.path).await.unwrap();
+        let disabled = Some(WorktreeSkip::Because(WorktreeSkipReason::Disabled));
+        assert_eq!(manager.skip_out_of_turn(&task, false).await, disabled);
+        assert_eq!(manager.skip_out_of_turn(&task, true).await, None, "it gets one");
+
+        let hold = |label: &str| worktrees.lock(&project.path, request(label, &waits));
+        let making = hold("create-worktree:other").await.unwrap();
+        let waiting = hold("remove-worktree:other");
+        assert_eq!(manager.skip_out_of_turn(&task, false).await, disabled);
+        let switching = hold("checkout-branch:other");
+        assert_eq!(
+            manager.skip_out_of_turn(&task, false).await,
+            None,
+            "a switch waits"
+        );
+        drop((making, waiting));
+        let switching = switching.await.unwrap();
+        assert_eq!(
+            manager.skip_out_of_turn(&task, false).await,
+            None,
+            "a switch runs"
+        );
+        drop(switching);
+
+        let config = WorktreeGitConfig {
+            worktrees_enabled: true,
+            default_base_branch: "main".to_owned(),
+        };
+        let made = manager.ensure(&task, &config, Told::default()).await.unwrap();
+        let EnsureWorktreeResult::Created(created) = made else {
+            panic!("no worktree was made")
+        };
+        let mut placed = task.clone();
+        placed.worktree_path = Some(created.worktree_path);
+        for enabled in [true, false] {
+            let skip = manager.skip_out_of_turn(&placed, enabled).await;
+            assert_eq!(skip, None, "a worktree that is there keeps its turn");
+        }
+    });
+}
+
+/// One question to git, against those the original asks one after another.
+// runs-here: the only process is git, in a temp folder
+#[test]
+fn finds_a_branch_and_what_origin_has_of_it() {
+    let project = Project::new();
+    project.git(&["commit", "-q", "--allow-empty", "-m", "second"]);
+    project.git(&["branch", "level"]);
+    project.git(&["branch", "behind", "HEAD~1"]);
+    project.git(&["branch", "only-here"]);
+    project.git(&["tag", "level", "HEAD~1"]);
+    for branch in ["level", "behind", "only-there", "with/slash"] {
+        project.git(&["update-ref", &format!("refs/remotes/origin/{branch}"), "HEAD"]);
+    }
+    run(async {
+        let worktrees = project.worktrees();
+        for (branch, place, may_follow) in [
+            ("level", BranchPlace::Here, false),
+            ("behind", BranchPlace::Here, true),
+            ("only-here", BranchPlace::Here, false),
+            ("only-there", BranchPlace::OnOrigin, true),
+            ("with/slash", BranchPlace::OnOrigin, true),
+            ("nowhere", BranchPlace::Nowhere, false),
+            ("--all", BranchPlace::Nowhere, false),
+        ] {
+            let found = worktrees.place_of_branch(&project.path, branch).await;
+            assert_eq!(found, place, "{branch}");
+            let as_the_original = place_one_by_one(worktrees, &project.path, branch).await;
+            assert_eq!(found, as_the_original, "{branch}");
+            let follows = worktrees.may_follow_origin(&project.path, branch).await;
+            assert_eq!(follows, may_follow, "{branch}");
+        }
+    });
 }

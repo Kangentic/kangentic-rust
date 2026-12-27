@@ -212,7 +212,7 @@ mod tests {
         }
     }
 
-    /// What a case answers after the two reads of HEAD, how it asks for commits, and the base it reports.
+    /// What a case answers after the read of HEAD, how it asks for commits, and the base it reports.
     type Case<'a> = (&'a [Option<&'a str>], Option<f64>, &'a [&'a str], Option<&'a str>);
 
     #[tokio::test]
@@ -270,7 +270,7 @@ mod tests {
         ];
         for (answers, context, ranges, base_hash) in cases {
             let fake = fake_git();
-            for answer in [Some("task\n"), Some("tip\n")].iter().chain(*answers) {
+            for answer in [Some("tip\ntask\n")].iter().chain(*answers) {
                 let refused = || Err(ExecError::Other("fatal: bad revision".to_owned()));
                 fake.answer(answer.map_or_else(refused, printed));
             }
@@ -299,7 +299,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let folder = folder.path().to_str().unwrap();
         let fake = fake_git();
-        for answer in ["task", "tip", "fork", "base"] {
+        for answer in ["tip\ntask", "fork", "base"] {
             fake.answer(printed(answer));
         }
         let graph = fake.git.get_commit_graph(&input(folder)).await;

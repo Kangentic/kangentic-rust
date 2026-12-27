@@ -14,7 +14,7 @@ use kangentic_git_worktrees::WorktreeError;
 use kangentic_git_worktrees::git_queue::{GitQueuePriority, GitWaitProgress};
 use kangentic_git_worktrees::spare_worktree::{SpareInputs, SpareProjectHooks};
 use kangentic_git_worktrees::worktree_manager::{
-    EnsureWorktreeResult, WorktreeCreateResult, WorktreeGitConfig, WorktreeSetup,
+    EnsureWorktreeResult, WorktreeCreateResult, WorktreeGitConfig, WorktreeSetup, WorktreeSkip,
 };
 use kangentic_shared_types::Task;
 use kangentic_transitions::early_agent::EarlyAgentHandle;
@@ -53,6 +53,30 @@ pub struct LockRequest {
     pub priority: GitQueuePriority,
     pub label: String,
     pub on_wait_progress: Option<OnWaitProgress>,
+}
+
+/// Where git knows a branch, after a fetch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BranchPlace {
+    Here,
+    OnOrigin,
+    Nowhere,
+}
+
+/// Asks for one place after the other, as the original does.
+pub(crate) async fn place_one_by_one(
+    worktrees: &(impl TaskWorktrees + ?Sized),
+    project_path: &str,
+    branch: &str,
+) -> BranchPlace {
+    let on_origin = format!("origin/{branch}");
+    for (name, place) in [(branch, BranchPlace::Here), (&on_origin, BranchPlace::OnOrigin)] {
+        let args = ["rev-parse", "--verify", name];
+        if worktrees.git(project_path, &args).await.is_ok() {
+            return place;
+        }
+    }
+    BranchPlace::Nowhere
 }
 
 /// The worktrees and git, as far as a task's start asks them.
@@ -113,6 +137,23 @@ pub trait TaskWorktrees: StartupWorktrees {
         signal: Option<CancellationToken>,
     ) -> LocalBoxFuture<'a, FetchedBranch>;
 
+    /// Where a branch is.
+    fn place_of_branch<'a>(
+        &'a self,
+        project_path: &'a str,
+        branch: &'a str,
+    ) -> LocalBoxFuture<'a, BranchPlace> {
+        Box::pin(place_one_by_one(self, project_path, branch))
+    }
+
+    /// Origin has the branch, and has it at another commit than here. Without the second look it may be the same.
+    fn may_follow_origin<'a>(&'a self, project_path: &'a str, branch: &'a str) -> LocalBoxFuture<'a, bool> {
+        Box::pin(async move {
+            let on_origin = format!("origin/{branch}");
+            self.ref_resolves_locally(project_path, &on_origin).await
+        })
+    }
+
     /// `refResolvesLocally`
     fn ref_resolves_locally<'a>(
         &'a self,
@@ -142,6 +183,13 @@ pub trait TaskWorktrees: StartupWorktrees {
 
 /// `WorktreeManager`: the worktrees of one project.
 pub trait ProjectWorktrees {
+    /// Why the task gets no worktree, when that is certain without a turn in the project's git queue.
+    fn skip_out_of_turn<'a>(
+        &'a self,
+        task: &'a Task,
+        worktrees_enabled: bool,
+    ) -> LocalBoxFuture<'a, Option<WorktreeSkip>>;
+
     /// `ensureWorktree`
     fn ensure<'a>(
         &'a self,

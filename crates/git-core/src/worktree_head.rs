@@ -114,11 +114,13 @@ impl Git {
 
     async fn worktree_head(&self, worktree_path: &str) -> Result<WorktreeHead, GitError> {
         let client = self.git_at(worktree_path).await?;
-        let branch = client.revparse(&["--abbrev-ref", "HEAD"]).await?;
-        let sha = client.revparse(&["HEAD"]).await?;
+        // The original starts git twice. The first line is the commit, the second the branch.
+        let printed = client.revparse(&["HEAD", "--abbrev-ref", "HEAD"]).await?;
+        let (sha, branch) = printed.split_once('\n').unwrap_or((&printed, ""));
+        let sha = js::trim(sha);
         Ok(WorktreeHead {
-            branch: branch_of(&branch),
-            sha: Some(sha).filter(|sha| !sha.is_empty()),
+            branch: branch_of(branch),
+            sha: (!sha.is_empty()).then(|| sha.to_owned()),
         })
     }
 
@@ -440,23 +442,59 @@ mod tests {
             branch: branch.map(str::to_owned),
             sha: sha.map(str::to_owned),
         };
-        for (answers, expected) in [
+        let detached = format!("{SHA}\nHEAD\n");
+        for (answer, expected) in [
             (
-                vec![Some("  release/v2.0  \n"), Some("  beef1234  \n")],
+                Some("  beef1234  \r\n  release/v2.0  \n"),
                 head(Some("release/v2.0"), Some("beef1234")),
             ),
-            (vec![Some("HEAD\n"), Some(SHA)], head(None, Some(SHA))),
-            (vec![Some("   \n"), Some("\n")], head(None, None)),
-            (vec![Some("main\n"), None], head(None, None)),
+            (Some(detached.as_str()), head(None, Some(SHA))),
+            (Some("   \n"), head(None, None)),
+            (None, head(None, None)),
         ] {
-            let checkout = Checkout::answering(&answers);
+            let checkout = Checkout::answering(&[answer]);
             let read = checkout.fake.git.read_worktree_head(checkout.path()).await;
             assert_eq!(read, expected);
-            assert_eq!(
-                checkout.fake.lines(),
-                ["git rev-parse --abbrev-ref HEAD", "git rev-parse HEAD"]
-            );
+            assert_eq!(checkout.fake.lines(), ["git rev-parse HEAD --abbrev-ref HEAD"]);
         }
+    }
+
+    /// The two questions of the original, which are the measure here.
+    fn asked_one_by_one(checkout: &Repository) -> WorktreeHead {
+        let ask = |args: &[&str]| {
+            let mut git = std::process::Command::new("git");
+            let output = git.arg("rev-parse").args(args).current_dir(checkout.path());
+            let output = output.output().unwrap();
+            let printed = String::from_utf8(output.stdout).unwrap();
+            output.status.success().then(|| printed.trim().to_owned())
+        };
+        let (Some(branch), Some(sha)) = (ask(&["--abbrev-ref", "HEAD"]), ask(&["HEAD"])) else {
+            return WorktreeHead::default();
+        };
+        WorktreeHead {
+            branch: branch_of(&branch),
+            sha: Some(sha),
+        }
+    }
+
+    // runs-here: it starts only git, in a repository of its own.
+    #[tokio::test]
+    async fn one_question_says_what_two_said() {
+        let (git, repository) = (real_git(), Repository::new());
+        let look = async |what: &str, branch: Option<&str>| {
+            let read = git.read_worktree_head(&repository.path()).await;
+            assert_eq!(read, asked_one_by_one(&repository), "{what}");
+            assert_eq!(read.branch.as_deref(), branch, "{what}");
+        };
+        look("no commit yet", None).await;
+        repository.commit_file("first");
+        look("a branch", Some("main")).await;
+        repository.git(&["checkout", "-q", "-b", "with/slash"]);
+        repository.git(&["tag", "with/slash"]);
+        // Git gives a branch that shares its name with a tag as `heads/<name>`, to both.
+        look("a tag of the same name", Some("heads/with/slash")).await;
+        repository.git(&["checkout", "-q", "--detach"]);
+        look("no branch", None).await;
     }
 
     #[tokio::test]
@@ -477,7 +515,8 @@ mod tests {
 
     #[tokio::test]
     async fn waits_for_its_turn_only_where_the_original_does() {
-        let checkout = Checkout::answering(&[Some("main"), Some(SHA)]);
+        let on_main = format!("{SHA}\nmain\n");
+        let checkout = Checkout::answering(&[Some(&on_main)]);
         let git = checkout.fake.git.clone();
         let (hold, held) = tokio::sync::watch::channel(());
         let mut blockers = Vec::new();
@@ -499,7 +538,7 @@ mod tests {
         for _ in 0..20 {
             tokio::task::yield_now().await;
         }
-        assert_eq!(checkout.fake.lines().len(), 2);
+        assert_eq!(checkout.fake.lines().len(), 1);
         hold.send(()).unwrap();
         assert!(queued.await.unwrap());
         for blocker in blockers {

@@ -26,6 +26,23 @@ const BACKGROUND_PRUNE_COOLDOWN_MS: i64 = 10 * 60 * 1000;
 /// `GIT_REMOVAL_TIMEOUT_MS`
 pub(crate) const GIT_REMOVAL_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// The jobs that change no file in the project's own folder, by how their labels begin. They make, prepare and remove
+/// worktrees, which are folders of their own, or bring what origin has. A job that is not here may switch the
+/// project's branch.
+const LEAVES_PROJECT_FOLDER: [&str; 11] = [
+    "create-worktree:",
+    "claim-spare:",
+    "build-spare:",
+    "discard-spare:",
+    "sweep-spare:",
+    "cleanup-worktree:",
+    "remove-worktree:",
+    "project-delete-worktree",
+    "drift-probe:",
+    "auto-fetch",
+    "background-prune",
+];
+
 /// A job that waited when its project closed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("Git queue cleared (project closed)")]
@@ -377,6 +394,19 @@ impl Worktrees {
         drop(queue);
     }
 
+    /// No job that runs or waits can change a file in the project's own folder. An agent may start there beside them.
+    pub(crate) fn queue_leaves_project_folder(&self, project_path: &str) -> bool {
+        let leaves_it = |label: &str| LEAVES_PROJECT_FOLDER.iter().any(|start| label.starts_with(start));
+        let key = queue_key(self.platform(), project_path);
+        let queues = lock(&self.git_queues().0);
+        queues.projects.get(&key).is_none_or(|queue| {
+            // One that runs without a name is of a project that closed and opened again.
+            let running = queue.running.as_ref().map(|running| running.label.as_str());
+            (!queue.is_running || running.is_some_and(leaves_it))
+                && queue.waiting.iter().all(|job| leaves_it(&job.label))
+        })
+    }
+
     /// How many jobs of the project wait.
     #[cfg(test)]
     pub(crate) fn waiting_git_jobs(&self, project_path: &str) -> usize {
@@ -617,6 +647,39 @@ mod tests {
         told.take();
         tokio::time::sleep(Duration::from_secs(20)).await;
         assert!(told.take().is_empty(), "a job that was called off tells nothing");
+    }
+
+    #[tokio::test]
+    async fn knows_whether_a_job_may_change_the_projects_folder() {
+        let worktrees = real_worktrees();
+        let (log, go) = (Log::default(), Arc::new(Notify::new()));
+        let leaves = || worktrees.queue_leaves_project_folder("/dev/one");
+        assert!(leaves(), "nothing runs");
+        let start = |options| worktrees.with_git_lock("/dev/one", options, job(&log, "a job", &go));
+        for (label, leaves_it) in LEAVES_PROJECT_FOLDER.iter().map(|label| (*label, true)).chain([
+            ("checkout-branch:1", false),
+            ("pull-pull-request:1", false),
+            ("git-op", false),
+        ]) {
+            let running = start(GitLockOptions::labeled(label));
+            assert_eq!(leaves(), leaves_it, "{label} runs");
+            let waiting = start(GitLockOptions::background("auto-fetch"));
+            assert_eq!(leaves(), leaves_it, "{label} runs, and a fetch waits");
+            for done in [running, waiting] {
+                settle().await;
+                go.notify_one();
+                done.await.unwrap();
+            }
+            let running = start(GitLockOptions::labeled("auto-fetch"));
+            let waiting = start(GitLockOptions::background(label));
+            assert_eq!(leaves(), leaves_it, "{label} waits");
+            for done in [running, waiting] {
+                settle().await;
+                go.notify_one();
+                done.await.unwrap();
+            }
+        }
+        assert!(leaves(), "all are over");
     }
 
     #[tokio::test]

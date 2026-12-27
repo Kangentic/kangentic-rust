@@ -9,7 +9,7 @@ use kangentic_shared_domain::js;
 use kangentic_shared_types::Task;
 use tokio_util::sync::CancellationToken;
 
-use super::outside::{Held, LockRequest, OnProgress, OnWaitProgress};
+use super::outside::{BranchPlace, Held, LockRequest, OnProgress, OnWaitProgress};
 use super::{FetchOf, TaskGit, filled, throw_if_aborted};
 use crate::directory_occupant::assert_no_other_agent;
 
@@ -121,10 +121,6 @@ impl Checkout<'_> {
         self.git.worktrees.git(self.project_path, args).await
     }
 
-    async fn has_ref(&self, reference: &str) -> bool {
-        self.run_git(&["rev-parse", "--verify", reference]).await.is_ok()
-    }
-
     async fn resolves(&self, reference: &str) -> bool {
         let worktrees = &self.git.worktrees;
         worktrees.ref_resolves_locally(self.project_path, reference).await
@@ -137,7 +133,10 @@ impl Checkout<'_> {
 
     /// Takes over what was fetched. A branch that went its own way stays as it is.
     async fn fast_forward(&self, branch: &str, fetched: &str) {
-        if fetched == format!("origin/{branch}") && self.resolves(fetched).await {
+        let worktrees = &self.git.worktrees;
+        if fetched == format!("origin/{branch}")
+            && worktrees.may_follow_origin(self.project_path, branch).await
+        {
             let _ = self.run_git(&["merge", "--ff-only", fetched]).await;
         }
     }
@@ -145,18 +144,18 @@ impl Checkout<'_> {
     async fn own_branch(&self, branch: &str) -> Result<(), WorktreeError> {
         let _held = self.lock().await?;
         let fetched = self.fetch_alone(branch).await?;
-        let is_here = self.has_ref(branch).await;
-        if !is_here {
-            let on_origin = format!("origin/{branch}");
-            let start_point = if self.has_ref(&on_origin).await {
-                on_origin
-            } else {
-                self.start_point(branch, &fetched).await
-            };
+        let worktrees = &self.git.worktrees;
+        let place = worktrees.place_of_branch(self.project_path, branch).await;
+        let start_point = match place {
+            BranchPlace::Here => None,
+            BranchPlace::OnOrigin => Some(format!("origin/{branch}")),
+            BranchPlace::Nowhere => Some(self.start_point(branch, &fetched).await),
+        };
+        if let Some(start_point) = start_point {
             self.run_git(&["branch", branch, &start_point]).await?;
         }
         self.switch_to(branch).await?;
-        if is_here {
+        if place == BranchPlace::Here {
             self.fast_forward(branch, &fetched).await;
         }
         Ok(())

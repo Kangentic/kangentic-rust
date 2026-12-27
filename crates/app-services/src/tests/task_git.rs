@@ -23,15 +23,16 @@ use kangentic_git_worktrees::worktree_manager::{
     EnsureWorktreeResult, WorktreeCreateResult, WorktreeGitConfig, WorktreeSetup, WorktreeSkip,
 };
 use kangentic_i18n::Locale;
-use kangentic_shared_types::{AppConfig, LaunchStartPath, SpawnWarningKind, Task};
+use kangentic_shared_types::{AppConfig, LaunchStartPath, SpawnWarningKind, Task, WorktreeSkipReason};
 use kangentic_transitions::early_agent::{EarlyAgent, EarlyAgentHandle};
 use kangentic_transitions::spawn_progress::{SpawnPhase, SpawnProgress};
-use kangentic_workflow_core::agent_app::Settings;
+use kangentic_workflow_core::agent_app::{Background, Settings};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use tokio_util::sync::CancellationToken;
 
 use super::bench::{Answer, Bench, Values, replay};
+use super::cases;
 use super::fake_disk::FakeDisk;
 use super::world::{FakeApp, World};
 use crate::app::Failure;
@@ -391,6 +392,12 @@ fn setup_as_recorded(setup: &WorktreeSetup) -> Value {
 }
 
 impl ProjectWorktrees for FakeManager {
+    /// The original takes its turn for every answer, so no recording has this.
+    fn skip_out_of_turn<'a>(&'a self, _: &'a Task, _: bool) -> LocalBoxFuture<'a, Option<WorktreeSkip>> {
+        let reason: Option<WorktreeSkipReason> = self.worktrees.fake.quiet("out-of-turn", "");
+        Box::pin(std::future::ready(reason.map(WorktreeSkip::Because)))
+    }
+
     fn ensure<'a>(
         &'a self,
         task: &'a Task,
@@ -916,4 +923,37 @@ fn replays_how_a_task_gets_its_worktree_and_branch() {
     }
     let on_windows = |bench: &Rc<Bench>, world| app(bench, world, Platform::Windows);
     replay("directory-occupants-windows", on_windows, call);
+}
+
+/// The recorded starts that get no worktree, once with their turn in the queue and once without it.
+#[test]
+fn a_start_that_need_not_wait_does_the_same_without_its_turn() {
+    let mut played = 0;
+    for case in cases("task-worktrees") {
+        let world: Value = case.argument(0);
+        let reason = world["answers"]["ensure"]["reason"].as_str();
+        let Some(reason @ ("disabled" | "not-a-repo" | "nested-worktree")) = reason else {
+            continue;
+        };
+        let start = |waits: bool| {
+            let mut world = world.clone();
+            if !waits {
+                world["answers"]["out-of-turn"] = json!(reason);
+            }
+            let bench = Bench::new();
+            let app = app(&bench, serde_json::from_value(world).unwrap(), Platform::Linux);
+            let Answer::Later(started) = app.ensure(&Values::of(&[json!("/app"), json!({})])) else {
+                unreachable!()
+            };
+            bench.spawn(Box::pin(async move { drop(started.await.unwrap()) }));
+            bench.settle();
+            (bench.events(), app.look())
+        };
+        let ((mut in_turn, left), (at_once, left_at_once)) = (start(true), start(false));
+        in_turn.retain(|event| !["lock", "ensure", "unlock"].contains(&event[0].as_str().unwrap()));
+        assert_eq!(at_once, in_turn, "{reason}");
+        assert_eq!(left_at_once, left, "{reason}");
+        played += 1;
+    }
+    assert!(played >= 3, "{played} recorded starts were played");
 }

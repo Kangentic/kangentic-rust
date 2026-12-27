@@ -323,6 +323,26 @@ impl WorktreeManager {
             .with_git_lock(&self.project_path, options, operation)
     }
 
+    /// Why the task gets no worktree, when it need not wait for the project's git queue to hear that. `None` when
+    /// it has to take its turn.
+    ///
+    /// The original waits behind each worktree that is being made. No job there changes this answer. What the wait
+    /// does keep apart is a start and another task's switch of the project's branch, so that one is still waited for.
+    pub async fn skip_out_of_turn(&self, task: &Task, worktrees_enabled: bool) -> Option<WorktreeSkip> {
+        if self.remote.is_some() {
+            return None;
+        }
+        let worktrees = &self.worktrees;
+        let skip = worktrees
+            .worktree_skip_before_base(task, &self.project_path, worktrees_enabled)
+            .await
+            .filter(|skip| *skip != WorktreeSkip::Reused)?;
+        // Asked last, because the answer above takes a moment.
+        worktrees
+            .queue_leaves_project_folder(&self.project_path)
+            .then_some(skip)
+    }
+
     /// `ensureWorktree(task, gitConfig, options)`: makes the task's worktree, or says why none is made.
     ///
     /// # Errors

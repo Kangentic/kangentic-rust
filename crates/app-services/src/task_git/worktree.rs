@@ -461,6 +461,9 @@ impl WorktreeStart {
         worktrees
             .prepare_stale_worktree(&task, &self.project_path, enabled, on_progress)
             .await;
+        if let Some(skip) = manager.skip_out_of_turn(&task, enabled).await {
+            return Ok(EnsureWorktreeResult::Skipped(skip));
+        }
         let request = LockRequest {
             priority: GitQueuePriority::User,
             label: format!("create-worktree:{}", self.short_id()),
