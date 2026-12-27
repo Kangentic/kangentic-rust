@@ -91,7 +91,7 @@ pub(super) struct Bench {
     ids: Cell<u32>,
     jobs: RefCell<Vec<LocalBoxFuture<'static, ()>>>,
     has_new: Cell<bool>,
-    log: RefCell<Vec<Value>>,
+    pub(super) log: RefCell<Vec<Value>>,
     /// What calls answered, by the number of the call.
     answers: RefCell<BTreeMap<usize, Value>>,
 }

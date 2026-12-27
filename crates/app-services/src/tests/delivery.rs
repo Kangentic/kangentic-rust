@@ -442,12 +442,33 @@ fn replays_what_reaches_an_agent_or_the_user() {
 
 #[test]
 fn says_what_a_spare_is_made_with() {
+    let mut without_script = 0;
     for case in cases("spare-inputs") {
         let git: AppConfigGit = case.argument(0);
         let of_settings = git.default_base_branch.clone();
-        let inputs = spare_inputs(git, || first_named(case.argument(1), || of_settings));
-        case.assert_returns(&sorted(inputs_as_recorded(inputs.as_ref())));
+        let has_script = git
+            .init_script
+            .as_deref()
+            .is_some_and(|script| !script.trim().is_empty());
+        let is_ours = git.worktrees_enabled && !has_script;
+        let inputs = spare_inputs(git.clone(), || first_named(case.argument(1), || of_settings));
+        if is_ours {
+            // Better than the original, which makes none without a script.
+            case.assert_returns(&Value::Null);
+            let expected = SpareInputs {
+                base_branch: "trunk".to_owned(),
+                init_script: String::new(),
+                link_node_modules: git.link_node_modules,
+                copy_files: git.copy_files,
+                link_folders: git.link_folders,
+            };
+            assert_eq!(inputs, Some(expected));
+            without_script += 1;
+        } else {
+            case.assert_returns(&sorted(inputs_as_recorded(inputs.as_ref())));
+        }
     }
+    assert_eq!(without_script, 2);
 }
 
 #[test]

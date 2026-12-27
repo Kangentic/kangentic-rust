@@ -230,6 +230,8 @@ pub struct SpareRequest {
     pub project_path: String,
     pub task_id: String,
     pub task_title: String,
+    /// Where its own worktree would be.
+    pub worktree_path: String,
     pub inputs: SpareInputs,
     /// Says which folders the tasks name.
     pub hooks: Arc<dyn SpareProjectHooks>,

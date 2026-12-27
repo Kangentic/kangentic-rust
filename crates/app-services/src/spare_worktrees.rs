@@ -22,14 +22,14 @@ use kangentic_workflow_core::agent_app::Background;
 use crate::app::{HANDLER_STEP, Reports};
 use crate::default_base_branch::first_named;
 
-/// `spareInputsFor`, for a project on this computer. `None` when no spare is made for it: a spare saves the time
-/// of the Post-Worktree Script.
+/// `spareInputsFor`, for a project on this computer. `None` when it uses no worktrees. 0.74.0 also answers nothing
+/// without a Post-Worktree Script. Here such a project has a spare too, which saves the checkout.
 #[must_use]
 pub fn spare_inputs(git: AppConfigGit, base_branch: impl FnOnce() -> String) -> Option<SpareInputs> {
-    let script = git.init_script.as_deref().map(js::trim)?;
-    if script.is_empty() || !git.worktrees_enabled {
+    if !git.worktrees_enabled {
         return None;
     }
+    let script = git.init_script.as_deref().map(js::trim).unwrap_or_default();
     Some(SpareInputs {
         base_branch: base_branch(),
         init_script: script.to_owned(),

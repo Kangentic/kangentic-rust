@@ -140,6 +140,7 @@ impl Fixture {
             project_path: self.project(),
             task_id: TASK.to_owned(),
             task_title: "Fix the login".to_owned(),
+            worktree_path: self.path_of("7"),
             inputs: inputs(),
             referenced_folders: folders(&[]),
             signal: None,
@@ -470,6 +471,83 @@ async fn a_task_takes_the_spare_where_it_is() {
     assert!(is_held());
     drop(claimed);
     assert!(!is_held());
+}
+
+/// 0.74.0 makes no spare without a script.
+#[tokio::test]
+async fn without_a_script_the_spare_moves_to_the_folder_of_the_task() {
+    let fixture = Fixture::new();
+    let mut plain = inputs();
+    plain.init_script.clear();
+    let hooks = Hooks::with(Some(plain.clone()));
+    let claim = |id: &str| SpareClaim {
+        task_id: id.to_owned(),
+        inputs: plain.clone(),
+        ..fixture.claim_of()
+    };
+    fixture.request(&hooks).await;
+    assert_eq!(fixture.spares().len(), 1);
+    let newest = fixture.repository.commit_file("second");
+    let claimed = fixture.pool.claim(claim(TASK)).await.unwrap().unwrap();
+    let path = fixture.path_of("7");
+    let expected = WorktreeCreateResult {
+        worktree_path: path.clone(),
+        branch_name: BRANCH.to_owned(),
+        worktree_folder: "7".to_owned(),
+        base_branch: Some("main".to_owned()),
+        fork_point_sha: Some(newest.clone()),
+    };
+    assert_eq!(claimed.result, expected);
+    assert_eq!(claimed.build_install_ms, None);
+    assert_eq!(fixture.spares(), ["7"]);
+    assert!(fixture.records().is_empty());
+    assert_eq!(git_in(&path, &["branch", "--show-current"]).trim(), BRANCH);
+    assert_eq!(git_in(&path, &["rev-parse", "HEAD"]).trim(), newest.trim());
+    assert_eq!(git_in(&path, &["status", "--porcelain"]), "");
+    assert_eq!(std::fs::read_to_string(format!("{path}/.env")).unwrap(), "secret");
+    assert_eq!(fixture.worktrees_git_knows(), 2);
+    drop(claimed);
+
+    // What the script took is no reason to stop, because there was none.
+    fixture.request(&hooks).await;
+    let [_, spare] = &fixture.spares()[..] else {
+        panic!("no next spare")
+    };
+    // The folder is taken, so this task keeps the spare's.
+    let claimed = fixture.pool.claim(claim("bbbb2222")).await.unwrap().unwrap();
+    assert_eq!(claimed.result.worktree_folder, *spare);
+    assert_eq!(claimed.result.worktree_path, fixture.path_of(spare));
+    assert_eq!(fixture.spares().len(), 2);
+}
+
+#[tokio::test]
+async fn a_spare_that_git_does_not_move_stays_and_is_the_tasks() {
+    let fixture = Fixture::new();
+    let mut plain = inputs();
+    plain.init_script.clear();
+    let claim = |id: &str| SpareClaim {
+        task_id: id.to_owned(),
+        inputs: plain.clone(),
+        ..fixture.claim_of()
+    };
+    let spare = fixture.build(&plain).await;
+    // Git moves no locked worktree.
+    fixture
+        .repository
+        .git(&["worktree", "lock", &fixture.path_of(&spare)]);
+    let claimed = fixture.pool.claim(claim(TASK)).await.unwrap().unwrap();
+    assert_eq!(claimed.result.worktree_folder, spare);
+    assert_eq!(fixture.spares(), [spare.clone()]);
+    let branch = git_in(&fixture.path_of(&spare), &["branch", "--show-current"]);
+    assert_eq!(branch.trim(), BRANCH);
+
+    // A hook of git installed packages, and pnpm's links name the folder.
+    let installed = fixture.build(&plain).await;
+    let packages = format!("{}/node_modules/left-pad", fixture.path_of(&installed));
+    std::fs::create_dir_all(&packages).unwrap();
+    let claimed = fixture.pool.claim(claim("bbbb2222")).await.unwrap().unwrap();
+    assert_eq!(claimed.result.worktree_folder, installed);
+    assert!(std::fs::exists(&packages).unwrap());
 }
 
 #[tokio::test]

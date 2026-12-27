@@ -29,6 +29,7 @@ impl WorktreeStart {
     pub(super) async fn adopt_spare(
         &self,
         manager: &dyn ProjectWorktrees,
+        worktree_path: &str,
         told: &Told,
     ) -> Result<Option<EarlyStart>, WorktreeError> {
         let Some(spares) = &self.git.spares else {
@@ -45,6 +46,7 @@ impl WorktreeStart {
                 project_path: self.project_path.clone(),
                 task_id: task.id.clone(),
                 task_title: task.title.clone(),
+                worktree_path: worktree_path.to_owned(),
                 inputs,
                 hooks: (spares.hooks)(&self.project_path),
                 told: told.clone(),
@@ -89,7 +91,10 @@ impl WorktreeStart {
     ) -> Result<EarlyStart, WorktreeError> {
         let setup = setup_of(&self.config);
         let path = taken.result.worktree_path.as_str();
-        pool.yield_builds();
+        // Without a script nothing runs here that a build would slow down.
+        if !script.is_empty() {
+            pool.yield_builds();
+        }
         manager
             .copy_files(path, &setup, self.options.signal.clone())
             .await?;
@@ -108,8 +113,10 @@ impl WorktreeStart {
             taken.result.worktree_folder,
             taken.result.branch_name
         );
-        pool.note_catch_up(&self.project_path, script, catch_up_ms, taken.build_install_ms)
-            .await;
+        if !script.is_empty() {
+            pool.note_catch_up(&self.project_path, script, catch_up_ms, taken.build_install_ms)
+                .await;
+        }
         Ok(agent)
     }
 }

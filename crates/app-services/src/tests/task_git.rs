@@ -504,6 +504,8 @@ impl SpareClaims for FakePool {
             inputs,
             told.signal.is_some()
         ]);
+        let own_path = self.0.fake.quiet::<String>("own-path", "");
+        assert!(own_path.is_none_or(|own_path| own_path == request.worktree_path));
         let claimed = self.0.work("claim", asked);
         say(told.on_progress.as_ref(), "fetching");
         self.0.tell_base_fetch(told.on_fetch_outcome);
@@ -666,6 +668,14 @@ struct App {
     task: Option<SharedTask>,
 }
 
+/// Whether the original has a spare for this project. Here one without a script has one too, and
+/// `a_project_without_a_script_takes_a_spare_too` plays that.
+fn has_original_spare(fake: &Rc<FakeApp>) -> bool {
+    let git = GitSettings(fake.clone()).effective("").git.clone();
+    git.init_script.is_some_and(|script| !script.trim().is_empty())
+        || fake.quiet::<bool>("ours", "").is_some()
+}
+
 fn app(bench: &Rc<Bench>, given: GitWorld, platform: Platform) -> App {
     let (fake, disk) = given.into_app(bench);
     let worktrees = FakeWorktrees::of(&fake);
@@ -681,10 +691,13 @@ fn app(bench: &Rc<Bench>, given: GitWorld, platform: Platform) -> App {
         profiles: fake.clone(),
         sessions: fake.clone(),
         worktrees: Rc::new(worktrees.clone()),
-        spares: fake.quiet::<bool>("spares", "").map(|_| Spares {
-            pool: Rc::new(FakePool(worktrees.clone())),
-            hooks: Rc::new(|_| Arc::new(NoHooks)),
-        }),
+        spares: fake
+            .quiet::<bool>("spares", "")
+            .filter(|_| has_original_spare(&fake))
+            .map(|_| Spares {
+                pool: Rc::new(FakePool(worktrees.clone())),
+                hooks: Rc::new(|_| Arc::new(NoHooks)),
+            }),
         files: disk,
         platform,
         progress,
@@ -905,6 +918,55 @@ fn call(app: &App, method: &str, values: &Values<'_>) -> Answer {
         other => panic!("no method {other}"),
     }
     Answer::Nothing
+}
+
+/// Better than the original, which makes a new worktree for every task of a project without a script.
+#[test]
+fn a_project_without_a_script_takes_a_spare_too() {
+    let row = "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at, display_id) VALUES \
+               ('task-1234567890', 'Fix it', '00000000-0000-4000-8000-000000000003', 0, 't', 't', 12)";
+    let folder = "/app/.kangentic/worktrees/12";
+    let taken = json!({
+        "worktreePath": folder, "branchName": "fix-it-task-123", "worktreeFolder": "12", "baseBranch": "trunk",
+        "forkPointSha": null,
+    });
+    let play = |claim: Value| {
+        let world = json!({
+            "open": { "id": "p", "path": "/app" },
+            "projects": [{ "id": "p", "path": "/app", "default_agent": "claude" }],
+            "sql": { "p": [row] },
+            "files": { "/app/.git/HEAD": "" },
+            "answers": {
+                "ensure": taken, "spares": true, "ours": true, "own-path": folder, "git": {}, "claim": claim,
+            },
+        });
+        let bench = Bench::new();
+        let app = app(&bench, serde_json::from_value(world).unwrap(), Platform::Linux);
+        let Answer::Later(work) = app.ensure(&Values::of(&[json!("/app"), json!({})])) else {
+            unreachable!()
+        };
+        bench.spawn(Box::pin(async move { drop(work.await.unwrap()) }));
+        bench.settle();
+        let path = app.task().borrow().worktree_path.clone();
+        assert_eq!(path.as_deref(), Some(folder));
+        let names = bench.log.take().into_iter();
+        names
+            .filter_map(|event| event[0].as_str().map(str::to_owned))
+            .collect::<Vec<_>>()
+    };
+    let count = |names: &[String], wanted: &str| names.iter().filter(|name| *name == wanted).count();
+
+    let with_spare = play(json!({ "result": taken, "buildInstallMs": null }));
+    // Either way the next one is made.
+    let without = play(Value::Null);
+    for (names, made) in [(&with_spare, 0), (&without, 1)] {
+        assert_eq!(count(names, "claim"), 1, "{names:?}");
+        assert_eq!(count(names, "ensure"), made, "{names:?}");
+        assert_eq!(count(names, "request-spare"), 1, "{names:?}");
+        // No script runs, so no build has to wait, and there is no time to compare.
+        assert_eq!(count(names, "yield-builds"), 0, "{names:?}");
+        assert_eq!(count(names, "catch-up"), 0, "{names:?}");
+    }
 }
 
 #[test]

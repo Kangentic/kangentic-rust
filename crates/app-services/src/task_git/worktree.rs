@@ -363,11 +363,11 @@ impl WorktreeStart {
 
     /// Makes the worktree when nothing else happens to its folder, and then has the next spare one made.
     async fn run(self: &Rc<Self>, worktree_path: &str) -> Result<EarlyStart, WorktreeError> {
-        let start = self.clone();
+        let (start, path) = (self.clone(), worktree_path.to_owned());
         let creation = self.git.worktrees.run_creation(
             worktree_path,
             self.options.signal.clone(),
-            Box::new(move |waited| Box::pin(async move { start.create(waited).await })),
+            Box::new(move |waited| Box::pin(async move { start.create(&path, waited).await })),
         );
         let created = creation.await;
         // Whoever still waits for the script to begin learns that it does not.
@@ -383,7 +383,7 @@ impl WorktreeStart {
         created
     }
 
-    async fn create(self: Rc<Self>, waited: bool) -> Result<EarlyStart, WorktreeError> {
+    async fn create(self: Rc<Self>, worktree_path: &str, waited: bool) -> Result<EarlyStart, WorktreeError> {
         let git = &self.git;
         // The original makes it before it takes the folder. Here that has to wait for the disk, so the folder comes
         // first, and no other start gets in between.
@@ -404,7 +404,7 @@ impl WorktreeStart {
         }
         throw_if_aborted(self.options.signal.as_ref())?;
         let told = self.told_with_fetch();
-        if let Some(adopted) = self.adopt_spare(&*manager, &told).await? {
+        if let Some(adopted) = self.adopt_spare(&*manager, worktree_path, &told).await? {
             return Ok(adopted);
         }
         let result = self.ensure(&*manager, told).await?;

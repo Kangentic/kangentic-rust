@@ -379,6 +379,7 @@ impl SpareClaims for SpareWorktreePool {
             project_path: request.project_path,
             task_id: request.task_id,
             task_title: request.task_title,
+            worktree_path: request.worktree_path,
             inputs: request.inputs,
             referenced_folders: Arc::new(move || hooks.referenced_folders()),
             signal: told.signal.clone(),

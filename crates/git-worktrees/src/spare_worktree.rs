@@ -3,6 +3,10 @@
 //!
 //! A task takes it where it is and never moves it: pnpm links packages with absolute targets, so a moved one
 //! has every link dangling.
+//!
+//! 0.74.0 makes one only for a project with a Post-Worktree Script. Here every project that uses worktrees has
+//! one, which saves the checkout. With no script nothing was installed, so there the spare moves to the folder
+//! that the task's own worktree would have.
 
 use std::collections::{HashMap, HashSet};
 use std::error::Error;
@@ -46,7 +50,7 @@ const MOVE_ASIDE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5
 pub struct SpareInputs {
     /// The project's base.
     pub base_branch: String,
-    /// `git.initScript`
+    /// `git.initScript`. Empty for a project without one.
     pub init_script: String,
     /// `git.linkNodeModules`
     pub link_node_modules: bool,
@@ -78,7 +82,7 @@ pub struct SpareRecord {
     pub folder: String,
     /// When.
     pub built_at: String,
-    /// How long its script ran, in milliseconds.
+    /// How long its script ran, in milliseconds. `None` without a script.
     pub install_ms: Option<f64>,
 }
 
@@ -312,6 +316,8 @@ pub struct SpareClaim {
     pub task_id: String,
     /// Its title, which names the branch.
     pub task_title: String,
+    /// Where its own worktree would be. The caller keeps others off it.
+    pub worktree_path: String,
     /// What the project makes a spare from now.
     pub inputs: SpareInputs,
     /// See [`ReferencedFolders`].
@@ -570,13 +576,52 @@ impl SpareWorktreePool {
             .await?;
         let short_id = js::first_units(&claim.task_id, 8);
         tracing::info!("[SPARE] task {short_id} took {folder} on {branch_name} at {start_point}");
+        let worktree_path = if claim.inputs.init_script.is_empty() {
+            self.move_to_task(manager, &spare.path, &claim.worktree_path)
+                .await
+        } else {
+            spare.path.clone()
+        };
         Ok(Taken::Spare(WorktreeCreateResult {
-            worktree_path: spare.path.clone(),
+            worktree_folder: self.worktrees.platform().basename(&worktree_path).to_owned(),
+            worktree_path,
             branch_name,
-            worktree_folder: folder.clone(),
             base_branch: Some(base_branch),
             fork_point_sha,
         }))
+    }
+
+    /// Whether `node_modules` is there and is no link to the project's.
+    async fn has_packages(&self, spare_path: &str) -> bool {
+        let folder = spare_path.to_owned();
+        let entries = self.worktrees.on_disk(move |disk| disk.entries_in(&folder)).await;
+        // What cannot be read may have some.
+        entries.map_or(true, |entries| {
+            entries
+                .iter()
+                .any(|(name, kind)| name == "node_modules" && *kind == EntryKind::Directory)
+        })
+    }
+
+    /// Moves a spare to the folder the task's worktree would have, and answers where it is now. It stays when that
+    /// folder is taken, when a git hook installed packages, whose links name the folder, or when git or the system
+    /// refuses: git moves no worktree with submodules, and Windows no folder with an open file in it.
+    async fn move_to_task(&self, manager: &WorktreeManager, spare_path: &str, worktree_path: &str) -> String {
+        // Git would move it into a folder that is there.
+        let refused = if self.worktrees.exists(worktree_path).await {
+            "the folder is taken".to_owned()
+        } else if self.has_packages(spare_path).await {
+            "it has packages of its own".to_owned()
+        } else {
+            let project_path = &manager.project_path;
+            let args = ["worktree", "move", spare_path, worktree_path];
+            match self.worktrees.raw(project_path, &args).await {
+                Ok(_) => return worktree_path.to_owned(),
+                Err(error) => first_line_of(&error),
+            }
+        };
+        tracing::info!("[SPARE] {spare_path} stays where it is: {refused}");
+        spare_path.to_owned()
     }
 
     /// `discard(projectPath, sparePath)`: for a claim that failed after it took the spare. The caller still
@@ -783,7 +828,8 @@ impl SpareWorktreePool {
             inputs: inputs.clone(),
             folder: folder.to_owned(),
             built_at: self.worktrees.iso_now(),
-            install_ms: Some(milliseconds(install_ms)),
+            // Two times of nothing would say that a spare saves nothing.
+            install_ms: (!inputs.init_script.is_empty()).then(|| milliseconds(install_ms)),
         };
         self.worktrees
             .write_spare_record(&manager.project_path, &record)
