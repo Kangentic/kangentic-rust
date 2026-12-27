@@ -1,5 +1,5 @@
 // What the system does with the port's window on Linux: its title bar, its edges, its menu, files from other programs, a
-// picture of the page, and movement. WebKitWebDriver only speaks to the page, so the hand here is xdotool's, which the
+// picture of the page, the microphone, and movement. WebKitWebDriver only speaks to the page, so the hand here is xdotool's, which the
 // window cannot tell from a person's.
 //
 //   node scripts/port-box/window-system.mjs <the program> <a folder for pictures>
@@ -22,7 +22,6 @@ fs.mkdirSync(path.join(settings, 'gtk-3.0'), { recursive: true });
 fs.mkdirSync(pictures, { recursive: true });
 // A desktop that asks for less movement, which 0.74.0 does not follow.
 fs.writeFileSync(path.join(settings, 'gtk-3.0', 'settings.ini'), '[Settings]\ngtk-enable-animations=0\n');
-const env = { ...process.env, KANGENTIC_DATA_DIR: data, XDG_CONFIG_HOME: settings };
 
 const x = (...words) => execFileSync('xdotool', words.map(String), { encoding: 'utf8' }).trim();
 const placeOf = (window) => Object.fromEntries(x('getwindowgeometry', '--shell', window).split('\n')
@@ -51,6 +50,16 @@ async function pull(from, to, rest = 0) {
 }
 /** What the hand did, for `heardOf`. */
 const sent = [];
+
+/** A sound server with one microphone, which plays a tone. The container has no sound of its own. */
+const TONE = 440;
+const soundServer = path.join(home, 'sound');
+const sound = spawn('pulseaudio', ['-n', '--daemonize=no', '--exit-idle-time=-1', '--disable-shm=yes', '--log-target=stderr',
+  `--load=module-native-protocol-unix auth-anonymous=1 socket=${soundServer}`, `--load=module-sine-source frequency=${TONE}`],
+{ stdio: ['ignore', fs.openSync(path.join(pictures, 'sound.log'), 'w'), fs.openSync(path.join(pictures, 'sound.log'), 'a')] });
+process.once('exit', () => sound.kill());
+await until('the sound server', () => fs.existsSync(soundServer));
+const env = { ...process.env, KANGENTIC_DATA_DIR: data, XDG_CONFIG_HOME: settings, PULSE_SERVER: `unix:${soundServer}` };
 
 const opened = await openWebKitWindow({ executable: program, env });
 const { page } = opened;
@@ -447,8 +456,43 @@ await check('the page reads and writes the clipboard by itself', async () => {
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'from the page é');
 });
 
-await check('a picture of a part of the page', async () => {
-  const taken = await page.evaluate(() => {
+await check('the page hears the microphone', async () => {
+  // As `crates/ui-hooks/src/audio_capture.rs` does it, with the same script on the thread of the sound.
+  const worklet = fs.readFileSync('crates/ui-hooks/src/pcm-worklet.js', 'utf8');
+  const heard = await page.evaluate(async (script) => {
+    if (!navigator.mediaDevices) return { wrong: 'the page has no navigator.mediaDevices' };
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch (error) {
+      return { wrong: `${error.name}: ${error.message}` };
+    }
+    const context = new AudioContext({ sampleRate: 16_000 });
+    const address = URL.createObjectURL(new Blob([script], { type: 'application/javascript' }));
+    await context.audioWorklet.addModule(address);
+    const listens = new AudioWorkletNode(context, 'pcm-downsampler');
+    const frames = [];
+    const isEnough = new Promise((resolve) => {
+      listens.port.onmessage = ({ data: frame }) => { if (frames.push(new Int16Array(frame)) === 100) resolve(); };
+    });
+    context.createMediaStreamSource(stream).connect(listens);
+    listens.connect(context.destination);
+    await Promise.race([isEnough, new Promise((resolve) => { setTimeout(resolve, 10_000); })]);
+    const label = stream.getAudioTracks()[0].label;
+    const state = context.state;
+    stream.getTracks().forEach((track) => track.stop());
+    await context.close();
+    // The first second can hold the silence before the sound begins.
+    const samples = frames.slice(50).flatMap((frame) => [...frame]);
+    const rises = samples.filter((sample, index) => index > 0 && samples[index - 1] < 0 && sample >= 0).length;
+    return { label, state, frames: frames.length, tone: Math.round(rises / (samples.length / 16_000)), loudest: Math.max(...samples.map(Math.abs), 0) };
+  }, worklet);
+  assert.equal(heard.wrong, undefined);
+  assert.ok(heard.frames === 100 && heard.loudest > 1000 && Math.abs(heard.tone - TONE) <= 5, JSON.stringify(heard));
+  return `${heard.tone} Hz from "${heard.label}"`;
+});
+
+await check('a picture of a part of the page', async () => {  const taken = await page.evaluate(() => {
     const { x: left, y: top, width, height } = document.querySelector('[data-swimlane-name="To Do"]').getBoundingClientRect();
     const params = JSON.stringify({ rect: { x: left, y: top, width, height } });
     return window.__TAURI__.core.invoke('core_request', { name: 'window:captureRegion', params }).then((said) => ({ said, width, height }));
@@ -525,6 +569,7 @@ await check('a page that crashed comes back', async () => {
 });
 
 console.log(execFileSync(program, ['stop'], { env, encoding: 'utf8' }).trim());
+sound.kill();
 fs.rmSync(home, { recursive: true, force: true });
 if (failed.length > 0) {
   console.log(`${failed.length} failed: ${failed.join('; ')}`);

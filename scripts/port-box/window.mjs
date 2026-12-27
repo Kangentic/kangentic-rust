@@ -4,7 +4,7 @@
 //   drive   crates/app/drive.mjs: the board, the backlog, seven pages of the rail, and two restarts
 //   panes   crates/app/drive-panes.mjs: a Browser pane and the viewer of saved pages, which are Chromium's. Then once more with
 //           "graphics acceleration" off in the settings
-//   system  window-system.mjs: the title bar, the edges, the menu, files, a picture of the page, and movement
+//   system  window-system.mjs: the title bar, the edges, the menu, files, the microphone, a picture of the page, and movement
 //   secrets window-secrets.mjs: saved sign-ins that Electron and the port read from each other. It opens no window of the port
 //   speed   window-speed.mjs: a key, a drag and 8 busy terminals, beside Electron 0.74.0 and beside the port's page in Chromium
 //   look    window-look.mjs: a picture of each screen beside the one of Electron 0.74.0

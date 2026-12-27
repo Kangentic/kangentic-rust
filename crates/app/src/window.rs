@@ -780,7 +780,10 @@ fn show(
         rest_while_minimized(&window);
         tell_paths(&window)?;
         #[cfg(target_os = "linux")]
-        webkit::remember_presses(&window)?;
+        {
+            webkit::remember_presses(&window)?;
+            webkit::turn_on_microphone(&window)?;
+        }
     }
     #[cfg(windows)]
     if let Some(made) = early.made {

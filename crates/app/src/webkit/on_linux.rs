@@ -15,7 +15,7 @@ use image::codecs::jpeg::JpegEncoder;
 use image::{RgbImage, imageops};
 use tauri::WebviewWindow;
 use tokio::sync::oneshot;
-use webkit2gtk::{SnapshotOptions, SnapshotRegion, WebViewExt as _};
+use webkit2gtk::{SettingsExt as _, SnapshotOptions, SnapshotRegion, WebViewExt};
 
 use super::JPEG_QUALITY;
 use crate::window_messages::Place;
@@ -81,6 +81,16 @@ pub fn variable_of_the_window() -> Option<&'static str> {
 /// `webContents.paste()`. A script of the page may not paste, and the browser around it may.
 pub fn paste(page: &WebviewWindow) -> tauri::Result<()> {
     page.with_webview(|webview| webview.inner().execute_editing_command("Paste"))
+}
+
+/// For dictation. WebKitGTK gives a page no `navigator.mediaDevices` until this is on. Whether the page may listen is
+/// asked on its own, and `pages.rs` answers. Call it before the page is there.
+pub fn turn_on_microphone(window: &WebviewWindow) -> tauri::Result<()> {
+    window.with_webview(|webview| {
+        if let Some(settings) = WebViewExt::settings(&webview.inner()) {
+            settings.set_enable_media_stream(true);
+        }
+    })
 }
 
 thread_local! {
