@@ -3,6 +3,22 @@
  * and why. The two scripts that run in a page take it as text, so it uses nothing from outside itself.
  */
 export function makeFill(shapes, note) {
+  /**
+   * Words a spec wrote that no type of the original has, each with the one its main process sends in that place. Nothing
+   * in `src/renderer` compares with either of the two, so a page of the original draws the same for both.
+   */
+  const SENT_AS = { 'api-key': 'api_key', transcript: 'live' };
+
+  /** A value of a spec as the type has it, where the original's page reads both the same. */
+  function asTyped(value, empty, words, isSwitch) {
+    // The database keeps a switch as 0 or 1, and a spec can seed it so.
+    if (isSwitch && (value === 0 || value === 1)) return value === 1;
+    // Nothing, where the type has a text, a number or a list.
+    if (value === null && typeof empty === 'string') return JSON.parse(empty);
+    if (typeof value === 'string' && words && !words.includes(value) && words.includes(SENT_AS[value])) return SENT_AS[value];
+    return value;
+  }
+
   const isObject = (value) => value !== null && typeof value === 'object';
 
   /** The one shape of a union a value can have, by the members that tell them apart. */
@@ -14,7 +30,7 @@ export function makeFill(shapes, note) {
     if (Array.isArray(value)) return any.find((shape) => shape.list) ?? 0;
     const objects = any.filter((shape) => shape.object !== undefined);
     const fitting = objects.filter(({ object }) => shapes.types[object].every(([name, , , words]) => (
-      !words || canBe(words, value[name])
+      !words || canBe(words, asTyped(value[name], undefined, words, false))
     )));
     // A switch that is on names its shape. The others that fit only do not have it.
     const isNamed = ({ object }) => shapes.types[object].some(([name, , , words]) => words?.[0] === true && value[name] === true);
@@ -29,17 +45,21 @@ export function makeFill(shapes, note) {
     if (!shape || !isObject(value)) return value;
     if (shape.any) return filled(value, shapeInUnion(shape.any, value));
     if (shape.list) return each(value, shape.list);
-    if (shape.values) return Array.isArray(value) ? value : each(value, shape.values);
+    if (shape.values) {
+      // An empty `Set` in the place of a `Map` has the same `size` and the same answer to `has`.
+      if (value instanceof Set && value.size === 0) return new Map();
+      return Array.isArray(value) ? value : each(value, shape.values);
+    }
     if (Array.isArray(value) || value instanceof Map || value instanceof Set) return value;
     let made = null;
-    for (const [name, inner, empty] of shapes.types[shape.object]) {
+    for (const [name, inner, empty, words, isSwitch] of shapes.types[shape.object]) {
       const before = value[name];
       let after = before;
       if (before === undefined) {
         if (empty === null) note('no-empty-value', name);
         else if (typeof empty === 'string') after = JSON.parse(empty);
       } else {
-        after = filled(before, inner);
+        after = filled(asTyped(before, empty, words, isSwitch), inner);
       }
       if (after !== before) {
         made = made ?? { ...value };

@@ -37,9 +37,13 @@ export function buildSettings(environment = process.env) {
     .map((name) => `${name}=${environment[name]}\n`).join('');
 }
 
+export function isDevelopmentPage(environment = process.env) {
+  return environment.CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS === 'true';
+}
+
 /** The app's tools for developers are a feature of their own, and a development page has them. */
 export function buildFeatures(environment = process.env) {
-  return environment.CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS === 'true' ? ['--features', 'devtools'] : [];
+  return isDevelopmentPage(environment) ? ['--features', 'devtools'] : [];
 }
 
 /** True when nothing the page is made of changed after its build began, and it was built with the settings of now. */

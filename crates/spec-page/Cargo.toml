@@ -33,11 +33,16 @@ thiserror.workspace = true
 [target.'cfg(target_family = "wasm")'.dependencies]
 base64.workspace = true
 dioxus = { workspace = true, features = ["launch", "web"] }
+indexmap.workspace = true
 js-sys.workspace = true
+kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-app = { path = "../app", features = ["spec-page"] }
 kangentic-ui-app = { path = "../ui-app" }
+kangentic-ui-changes = { path = "../ui-changes", features = ["spec-page"] }
 kangentic-ui-common = { path = "../ui-common" }
+kangentic-ui-diff-editor = { path = "../ui-diff-editor" }
 kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
+kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
 kangentic-ui-kit.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true

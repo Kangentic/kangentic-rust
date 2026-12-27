@@ -10,7 +10,7 @@ use std::rc::Rc;
 use js_sys::{Array, Function, JSON, Map as JsMap, Object, Promise, Proxy, Reflect, Set as JsSet};
 use kangentic_devtools_screens::renderer::store_state::StateValue;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
+use kangentic_ui_app::app_window::AppStores;
 use kangentic_ui_stores_board::screen::Screens;
 use serde_json::{Map, Value};
 use wasm_bindgen::prelude::*;
@@ -18,7 +18,11 @@ use wasm_bindgen::prelude::*;
 use crate::page_stores::{PageStores, is_absent_in_original};
 use crate::store_view::{Answer, Arguments, FUNCTION, RigError, SpecFunction, StoreView};
 
+mod editor;
+mod sign_in;
 mod test_modules;
+
+pub use test_modules::attach_webgl_renderer;
 
 /// What zustand gives a listener back, and what the page keeps for as long as it lives.
 fn forever<T: ?Sized + wasm_bindgen::closure::WasmClosure>(closure: Closure<T>) -> JsValue {
@@ -373,7 +377,7 @@ fn store_object(page: &Rc<Page>) -> Object {
 }
 
 /// Shows the stores on the window, and `modules` with the ones of `test_modules.rs`. Call it once, where the screens run.
-pub fn show(stores: &PageStores, modules: &Object, failures: &Rc<RendererFailures>) {
+pub fn show(stores: &PageStores, modules: &Object, page: &AppStores) {
     let screens = Screens::here();
     let all = Object::new();
     for view in stores.views() {
@@ -393,6 +397,7 @@ pub fn show(stores: &PageStores, modules: &Object, failures: &Rc<RendererFailure
     }
     if let Some(window) = web_sys::window() {
         put(&window, "__zustandStores", &all);
-        test_modules::show(&window, modules, failures);
+        test_modules::show(&window, modules, page);
+        editor::show(&window, &screens);
     }
 }

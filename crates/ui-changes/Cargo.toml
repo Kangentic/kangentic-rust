@@ -26,10 +26,13 @@ sources = [
     "src/renderer/components/dialogs/task-detail/changes/pixel-diff.worker.ts",
     "src/renderer/components/dialogs/task-detail/changes/useLineComments.tsx",
 ]
-open = [{ name = "reportCaughtRenderError", from = "src/renderer/error-reporting.ts" }]
 
 [lints]
 workspace = true
+
+[features]
+# Keeps a list of the viewers that show, for `crates/spec-page` and the original's tests. Never on in a build of the app.
+spec-page = []
 
 [dependencies]
 dioxus.workspace = true

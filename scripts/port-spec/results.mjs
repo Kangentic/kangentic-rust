@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /** What the rig puts around the port's page. The original's page brings its own mock, and the rig adds nothing. */
-const PLAYED_WITH = ['playwright-shim.ts', 'serve.mjs', 'page-core.mjs', 'page-fill.mjs', 'shapes.mjs', 'table.mjs'];
+const PLAYED_WITH = ['playwright-shim.ts', 'serve.mjs', 'page-core.mjs', 'page-editor.mjs', 'page-fill.mjs', 'shapes.mjs', 'table.mjs'];
 
 /** Says whether two runs played the same thing: the built page, and what the rig puts around it. */
 export function buildKey(root, folder, isOriginal) {

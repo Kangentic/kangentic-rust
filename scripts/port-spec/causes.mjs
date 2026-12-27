@@ -20,7 +20,7 @@ export const CAUSES = {
 /** What serde says about a value of another type. `LinkError` is the name `Core::request` gives it. */
 const REFUSED = /LinkError|missing field `|unknown variant `|unknown field `|invalid type: |invalid value: |invalid length \d/;
 /** What only the original's build has on its window, and React's own tree. */
-const ORIGINAL_ONLY = /__kangenticTestModules|__monaco\b|__kangenticTerminalTrace|no React fiber/;
+const ORIGINAL_ONLY = /__kangenticTestModules|__kangenticTerminalTrace|no React fiber/;
 const NAME_WAIT = /waiting for (locator\('text=Kangentic'\)|getByText\('Kangentic')/;
 
 /** The spec's own line, which `reporter.mjs` adds. */

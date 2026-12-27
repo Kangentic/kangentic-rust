@@ -56,7 +56,7 @@ mod page {
         let terminals = use_page_terminals();
         use_hook(|| {
             let modules = test_modules(terminals, page.configs.project_cache().clone());
-            on_window::show(&stores(&page), &modules, &page.window.parts.failures);
+            on_window::show(&stores(&page), &modules, &page);
         });
         rsx! {}
     }
@@ -84,6 +84,7 @@ mod page {
             let webgl = webgl.clone();
             Closure::<dyn Fn() -> JsValue>::new(move || told(&webgl.report())).into_js_value()
         };
+        let attach = on_window::attach_webgl_renderer(webgl.clone());
         let reserve = Closure::<dyn Fn(String) -> JsValue>::new(move |key: String| {
             let reserved = webgl.reserve_context(&key);
             Closure::once_into_js(move || drop(reserved))
@@ -108,6 +109,7 @@ mod page {
             (
                 "terminalWebgl",
                 object([
+                    ("attachWebglRenderer", attach),
                     ("getTerminalRendererReport", report),
                     ("reserveWebglContext", reserve),
                 ])

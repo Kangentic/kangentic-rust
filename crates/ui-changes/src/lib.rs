@@ -14,6 +14,8 @@ pub mod diff_viewer_snapshot;
 pub mod image_diff_view;
 pub mod line_comment_field;
 pub mod line_pick;
+#[cfg(feature = "spec-page")]
+pub mod live_viewers;
 pub mod markdown_preview_highlight;
 pub mod open_file_window;
 pub mod pixel_diff_canvas;

@@ -24,6 +24,8 @@ use crate::changes_pick_diff::PickLineChange;
 use crate::diff_viewer_snapshot::{
     DiffViewerSnapshot, DiffViewerSnapshotState, read_viewer, snapshot_diff_viewer,
 };
+#[cfg(feature = "spec-page")]
+use crate::live_viewers::{Told, live_viewers};
 use crate::use_line_comments::{CommentEvents, EditorSlot};
 
 /// How the reader searches, and for what. The original has it in the storage of monaco, for all viewers.
@@ -258,6 +260,8 @@ impl Viewing {
                 return;
             }
         };
+        #[cfg(feature = "spec-page")]
+        live_viewers().add(&editor);
         self.slot.replace(Some(editor));
         self.veil();
         self.applied.replace(Some(texts));
@@ -306,6 +310,10 @@ impl Viewing {
                     self.put_in_place();
                 }
                 comments.compared();
+                #[cfg(feature = "spec-page")]
+                if let Some(editor) = self.editor() {
+                    live_viewers().tell(&editor, Told::Compared);
+                }
             }
             Event::Scrolled(side) => {
                 if side == Side::Modified {
@@ -679,6 +687,8 @@ impl Viewing {
         self.show_laid_out(false);
         let text = &next.content.text;
         editor.replace(&text.original, &text.modified, LanguageId::new(&text.language));
+        #[cfg(feature = "spec-page")]
+        live_viewers().tell(&editor, Told::Replaced);
         self.swaps_now.set(false);
         self.applied.replace(Some(next));
         if let Some(kept) = kept {

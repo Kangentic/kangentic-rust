@@ -3,15 +3,16 @@
  *
  * Usage: node scripts/port-spec/serve.mjs --port <port> --folder <built page> [--core] [--before <script>]...
  *
- * `--core` puts the core of `page-core.mjs` in the page, ahead of its own scripts. A spec adds its mock with
- * `addInitScript`, which runs before both. To look at a page by hand, `--before` puts a script there instead,
- * such as `tests/ui/mock-electron-api.js` and then one that seeds it.
+ * `--core` puts the core of `page-core.mjs` and the `window.__monaco` of `page-editor.mjs` in the page, ahead of its
+ * own scripts. A spec adds its mock with `addInitScript`, which runs before both. To look at a page by hand,
+ * `--before` puts a script there instead, such as `tests/ui/mock-electron-api.js` and then one that seeds it.
  */
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { coreScript } from './page-core.mjs';
+import { editorScript } from './page-editor.mjs';
 import { readShapes } from './shapes.mjs';
 import { readTable } from './table.mjs';
 
@@ -47,6 +48,7 @@ export function startServer({ folder, port = 0, core = false, before = [] }) {
   if (core) {
     const table = readTable(ROOT);
     scripts.push(coreScript(table, readShapes(ROOT, table)));
+    scripts.push(editorScript());
   }
   // Read once: a full run asks for the same few files thousands of times.
   const files = new Map();

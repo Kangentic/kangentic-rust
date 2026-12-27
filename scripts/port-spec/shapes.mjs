@@ -12,7 +12,8 @@
  *
  * An object of `types` lists its members as `[name, shape, empty]`. `empty` is there for a required member only, and
  * is the JSON to put in. `null` in its place says that no empty value reads as `undefined` does. A member with a
- * fixed value has a fourth place, the list of what it can be: that tells the members of a union apart.
+ * fixed value has a fourth place, the list of what it can be: that tells the members of a union apart. The fifth is
+ * `true` for a switch.
  */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -40,6 +41,8 @@ const MISSING_WORDS = {
   plan_approval: 'manual',
   session_target: 'main',
   session_spawn_strategy: 'create_or_resume',
+  // `ShortcutsTab.tsx`: a shortcut that is not `local` is the team's.
+  source: 'team',
 };
 
 /**
@@ -144,6 +147,12 @@ function makeReader(ts, checker) {
         const line = [member.name, shapeOf(memberType)];
         if (empty !== undefined || isMark) line.push(empty === undefined ? 0 : empty);
         if (isMark) line.push(isSwitch ? [checker.typeToString(literals[0]) === 'true'] : literals.map((one) => one.value));
+        if (literals.length > 0 && literals.every((one) => has(one, ts.TypeFlags.BooleanLike))) {
+          // Kept as JSON, where a hole would be `null`, which has a meaning in the third place.
+          line[2] ??= 0;
+          line[3] ??= null;
+          line[4] = true;
+        }
         return line;
       });
     }
