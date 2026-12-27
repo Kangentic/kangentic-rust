@@ -5,6 +5,7 @@
 //! parts with threads of their own use is `Send` and `Sync`.
 
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::error::Error;
 use std::path::Path;
 use std::rc::Rc;
@@ -63,6 +64,8 @@ use super::outside::{Log, LogUntilQuit, NoReports};
 use super::phones::PhonesLater;
 use super::pop_outs;
 use super::pushes::Pushes;
+use super::stretches;
+use super::thread::named;
 use super::tools::StartTried;
 use super::window_link::WindowLink;
 use super::window_place::keep_the_place;
@@ -154,6 +157,11 @@ pub struct AppProjects {
 
 pub type Found<T> = std::result::Result<T, WorkflowError>;
 
+thread_local! {
+    /// The folders that passed the check in this turn of the thread.
+    static ACCEPTED: RefCell<(u64, HashSet<String>)> = RefCell::default();
+}
+
 impl AppProjects {
     pub fn new(desk: &Desk) -> Self {
         Self {
@@ -194,12 +202,29 @@ impl AppProjects {
     }
 
     /// Refuses a folder outside the test projects.
+    ///
+    /// The disk is asked once in each turn of the core's thread. One command asks for the same project for every card of a
+    /// board, and all of that is one turn.
     pub fn check_folder(&self, folder: &str) -> Found<()> {
+        let turn = stretches::turn_now();
+        let is_known = |turn| ACCEPTED.with_borrow(|(of, folders)| *of == turn && folders.contains(folder));
+        if turn.is_some_and(is_known) {
+            return Ok(());
+        }
         let paths = self.databases.paths();
         paths
             .check_project(Path::new(folder))
-            .map(drop)
-            .map_err(|refused| WorkflowError::App(refused.into()))
+            .map_err(|refused| WorkflowError::App(refused.into()))?;
+        if let Some(turn) = turn {
+            ACCEPTED.with_borrow_mut(|(of, folders)| {
+                if *of != turn {
+                    folders.clear();
+                    *of = turn;
+                }
+                folders.insert(folder.to_owned());
+            });
+        }
+        Ok(())
     }
 }
 
@@ -403,7 +428,7 @@ impl Background for OnTheDesk {
     fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
         #[cfg(test)]
         BEGUN.with(|begun| begun.set(begun.get() + 1));
-        tokio::task::spawn_local(work);
+        tokio::task::spawn_local(named("background work", work));
     }
 }
 

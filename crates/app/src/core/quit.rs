@@ -6,6 +6,7 @@ use std::cell::{Cell, OnceCell};
 use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
+use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::Timers;
@@ -156,6 +157,9 @@ pub struct EndingRuns {
     pub programs: Arc<CliRuns>,
 }
 
+/// How long the end waits for the last change of a board's files. The original writes it before it answers.
+const BOARD_FILES_END: Duration = Duration::from_secs(2);
+
 /// The steps of the clean-up that the core has a part for.
 struct CoreParts {
     settings: ConfigManager,
@@ -181,7 +185,14 @@ impl CleanUpApp for CoreParts {
             }
             CleanUpStep::StopUpdaterTimers => self.news.updater.stop_timers(),
             CleanUpStep::StopAnnouncementTimers => self.news.announcements.stop_timers(),
-            CleanUpStep::DetachBoardConfig => self.board.detach(),
+            CleanUpStep::DetachBoardConfig => {
+                if !self.board.finish_later_work(BOARD_FILES_END) {
+                    tracing::warn!(
+                        "[BOARD_CONFIG] The last change of a board's files may be lost: the disk is too slow"
+                    );
+                }
+                self.board.detach();
+            }
             CleanUpStep::CancelTerminalSubmits => {
                 if let Some(typing) = &self.typing {
                     typing.cancel_all();

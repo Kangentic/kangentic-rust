@@ -17,9 +17,9 @@ use kangentic_app_config::config::{
     PriorityLevelLookup, SettingsOutside, WriteFailureNotices, app_config, platform_name,
 };
 use kangentic_app_config::databases::{Databases, OpenError, ProjectAccess, SoftDatabase};
-use kangentic_app_config::disk::LocalDisk;
+use kangentic_app_config::disk::{Disk, LocalDisk};
 use kangentic_app_config::platform::StayAwake;
-use kangentic_app_core::files::{JsonFiles, LocalJsonDisk, LocalReads, OpenReads};
+use kangentic_app_core::files::{JsonDisk, JsonFiles, LocalJsonDisk, LocalReads, OpenReads};
 use kangentic_app_core::quit::ShutdownFlag;
 use kangentic_app_core::start::BootSettle;
 use kangentic_app_core::updater::AutoUpdateSetting;
@@ -98,6 +98,22 @@ impl From<DeskError> for Failure {
 
 pub type Result<T> = std::result::Result<T, DeskError>;
 
+/// The disk under the settings, the board's files and the databases' folders. A test puts a slow one there.
+#[derive(Clone)]
+pub struct Disks {
+    pub files: Arc<dyn Disk>,
+    pub json: Arc<dyn JsonDisk>,
+}
+
+impl Default for Disks {
+    fn default() -> Self {
+        Self {
+            files: Arc::new(LocalDisk),
+            json: Arc::new(LocalJsonDisk),
+        }
+    }
+}
+
 /// What the thread holds.
 pub struct Desk {
     pub databases: Arc<Databases>,
@@ -159,11 +175,17 @@ pub fn app_paths(guard: &RunGuard) -> std::result::Result<AppPaths, RunRefused> 
 
 impl Desk {
     /// Has to be called inside the `LocalSet` of the thread.
+    #[cfg(test)]
     pub fn new(guard: &RunGuard, runtime: Handle, timers: Rc<Timers>) -> Result<Self> {
+        Self::on_disks(guard, runtime, timers, Disks::default())
+    }
+
+    /// Has to be called inside the `LocalSet` of the thread.
+    pub fn on_disks(guard: &RunGuard, runtime: Handle, timers: Rc<Timers>, disks: Disks) -> Result<Self> {
         let paths = app_paths(guard)?;
         let databases = Arc::new(Databases::new(
             paths.clone(),
-            Arc::new(LocalDisk),
+            Arc::clone(&disks.files),
             Arc::new(SystemStamps),
             ProjectAccess::Owner,
         ));
@@ -172,12 +194,12 @@ impl Desk {
         let notices = Arc::new(WriteFailureNotices::new(Arc::new(Log)));
         let telling = pushes.clone();
         notices.set_notifier(Arc::new(move |message| telling.write_failed(message)));
-        let writer = Arc::new(JsonFiles::new(Arc::new(LocalJsonDisk), Arc::clone(&notices)));
+        let writer = Arc::new(JsonFiles::new(disks.json, Arc::clone(&notices)));
         let open_reads = Arc::new(OpenReads::new(Platform::current(), Arc::new(LocalReads)));
         let configs = ConfigManager::new(
             paths,
             SettingsOutside {
-                disk: Arc::new(LocalDisk),
+                disk: Arc::clone(&disks.files),
                 writer: writer.clone(),
                 open_reads: open_reads.clone(),
                 notices: Arc::clone(&notices),
@@ -212,7 +234,7 @@ impl Desk {
         let named = |names: &[&str]| names.iter().find_map(|name| std::env::var(name).ok());
         let board_files = BoardConfigManager::new(BoardConfigOutside {
             databases: Arc::clone(&databases),
-            disk: Arc::new(LocalDisk),
+            disk: disks.files,
             log: Arc::new(Log),
             reports: Arc::new(Log),
             hosts: Arc::new(hosts.clone()),

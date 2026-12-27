@@ -47,7 +47,7 @@ use super::app_program::{
     AgentsOfProgram, AppProgram, ProgramFrom, carries_on, facts, keep_the_first_version,
 };
 use super::awake::Awake;
-use super::desk::{Desk, DeskError, Result};
+use super::desk::{Desk, DeskError, Disks, Result};
 use super::desktop::PageNumbers;
 use super::first_board;
 use super::live::LiveAgents;
@@ -64,6 +64,7 @@ use super::quit::{EndingRuns, LastNumbers, Quit};
 use super::services::{OPEN_PROJECT, PROGRAM, TOOL_SERVER};
 use super::shared::{OnTheDesk, Shared};
 use super::starting::Starting;
+use super::stretches;
 use super::tools::ServerLater;
 #[cfg(windows)]
 use super::waiting_window::WaitingWindow;
@@ -80,7 +81,8 @@ type Rest = Option<LocalBoxFuture<'static, ()>>;
 type Begin = Box<dyn FnOnce(&Rc<Desk>, &Handlers) -> Rest + Send>;
 
 enum Job {
-    Begin(Begin),
+    /// The name is for the watch over the thread.
+    Begin(&'static str, Begin),
     /// Closes the databases, says so and ends the thread.
     End(oneshot::Sender<()>),
 }
@@ -228,6 +230,11 @@ impl DeskThread {
 
     /// Opens the databases before it returns. When that fails, [`Pushes`] says why to every window.
     pub fn start_with(guard: &RunGuard, runtime: Handle, records: &Records) -> io::Result<Self> {
+        Self::start_on(guard, runtime, records, Disks::default())
+    }
+
+    /// [`DeskThread::start_with`] over these disks.
+    pub fn start_on(guard: &RunGuard, runtime: Handle, records: &Records, disks: Disks) -> io::Result<Self> {
         let (jobs, waiting) = mpsc::unbounded_channel::<Job>();
         let (ready, is_ready) = std::sync::mpsc::channel::<Ready>();
         let guard = guard.clone();
@@ -238,6 +245,7 @@ impl DeskThread {
             numbers,
             stop: Arc::clone(&stop),
             records: records.clone(),
+            disks,
         };
         thread::Builder::new()
             .name("desk".to_owned())
@@ -289,7 +297,7 @@ impl DeskThread {
         // It gets no number of a page. A connection without one is taken for the main window from its first question on.
         let thread = self.clone();
         services.answer(move |_, SecondStart {}| {
-            thread.begin(|_, handlers| {
+            thread.begin(SecondStart::NAME, |_, handlers| {
                 let is_shown = handlers.second_start.as_ref().is_some_and(|show| show());
                 Some(Box::pin(std::future::ready(Ok(is_shown))))
             })
@@ -354,7 +362,7 @@ impl DeskThread {
         page: SenderPage,
         asked: R,
     ) -> impl Future<Output = std::result::Result<R::Answer, Failure>> + Send + use<R> {
-        self.begin(move |desk, handlers| {
+        self.begin(R::NAME, move |desk, handlers| {
             let allowed = Allowed {
                 paths: desk.databases.paths(),
                 has_hosts: desk.hosts.get().is_some(),
@@ -372,7 +380,7 @@ impl DeskThread {
     /// The names of the messages that a part of the core answers.
     #[cfg(test)]
     pub async fn answered(&self) -> Vec<&'static str> {
-        let names = self.begin(|_, handlers| {
+        let names = self.begin("a test", |_, handlers| {
             let names = handlers.by_name.keys().copied().collect();
             Some(Box::pin(std::future::ready(Ok(names))))
         });
@@ -386,7 +394,7 @@ impl DeskThread {
         page: SenderPage,
         asked: R,
     ) -> impl Future<Output = std::result::Result<R::Answer, Failure>> + Send + use<R> {
-        self.begin(move |desk, _| {
+        self.begin(R::NAME, move |desk, _| {
             let mut registry = Registry::default();
             desk.developer.answer_as_a_preview(&mut registry);
             let answering = registry.handlers.ask(page, asked)?;
@@ -399,7 +407,7 @@ impl DeskThread {
     /// Starts a service of the core. The second time there is nothing to start.
     pub fn start_service(&self, name: &'static str) {
         // Nobody waits for it.
-        drop(self.begin(move |_, handlers| {
+        drop(self.begin(name, move |_, handlers| {
             let start = handlers.services.borrow_mut().remove(name);
             if let Some(start) = start {
                 start();
@@ -415,7 +423,7 @@ impl DeskThread {
         window: WindowId,
     ) -> impl Future<Output = std::result::Result<FirstBoard, Failure>> + Send + use<> {
         let page = self.page_of(window);
-        self.begin(move |desk, handlers| {
+        self.begin("the first board", move |desk, handlers| {
             // First, so that a change after it shows.
             let pushes = desk.pushes.count();
             let reading = first_board::questions(desk.open_now.id(), &AskHere { handlers, page });
@@ -457,7 +465,7 @@ impl DeskThread {
         };
         drop(pages);
         // Nobody waits for the answer.
-        drop(self.begin(move |_, handlers| {
+        drop(self.begin("a page that left", move |_, handlers| {
             for left in &handlers.page_left {
                 left(page);
             }
@@ -466,7 +474,11 @@ impl DeskThread {
     }
 
     /// The work is in the queue when this returns, so two calls are begun in their order.
-    fn begin<T, W>(&self, work: W) -> impl Future<Output = std::result::Result<T, Failure>> + Send + use<T, W>
+    fn begin<T, W>(
+        &self,
+        name: &'static str,
+        work: W,
+    ) -> impl Future<Output = std::result::Result<T, Failure>> + Send + use<T, W>
     where
         T: Send + 'static,
         W: FnOnce(&Rc<Desk>, &Handlers) -> Option<LocalBoxFuture<'static, std::result::Result<T, Failure>>>
@@ -474,7 +486,7 @@ impl DeskThread {
             + 'static,
     {
         let (answer, answered) = oneshot::channel();
-        let queued = self.jobs.send(Job::Begin(Box::new(move |desk, handlers| {
+        let begin: Begin = Box::new(move |desk, handlers| {
             // One request that panics is one failed request, as an error in a handler of the original is.
             let begun = catch_unwind(AssertUnwindSafe(|| work(desk, handlers)));
             let answering = match begun {
@@ -489,7 +501,8 @@ impl DeskThread {
                 let done = answering.await;
                 let _ = answer.send(done.unwrap_or_else(|_| Err(DeskError::Broken.into())));
             }))
-        })));
+        });
+        let queued = self.jobs.send(Job::Begin(name, begin));
         async move {
             queued.map_err(|_| Failure::from(DeskError::Stopped))?;
             answered.await.map_err(|_| Failure::from(DeskError::Stopped))?
@@ -506,7 +519,7 @@ impl DeskThread {
         T: Send + 'static,
         W: FnOnce(&Desk) -> Result<T> + Send + 'static,
     {
-        self.begin(move |desk, _| {
+        self.begin("a test", move |desk, _| {
             let done = work(desk).map_err(Failure::from);
             Some(Box::pin(std::future::ready(done)))
         })
@@ -540,6 +553,7 @@ struct OfCore {
     numbers: PageNumbers,
     stop: Arc<Notify>,
     records: Records,
+    disks: Disks,
 }
 
 /// The body of the thread.
@@ -629,9 +643,10 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         numbers,
         stop,
         records,
+        disks,
     } = of_core;
     let settings_existed = guard.data_dir().join(SETTINGS_FILE).exists();
-    let desk = Rc::new(Desk::new(guard, link, Rc::clone(timers))?);
+    let desk = Rc::new(Desk::on_disks(guard, link, Rc::clone(timers), disks)?);
     records.follow(&desk);
     desk.developer.begin(&desk, &records, &stop);
     desk.pushes.write_down(Arc::clone(&records.diagnostics));
@@ -827,14 +842,15 @@ async fn serve(
     mut waiting: mpsc::UnboundedReceiver<Job>,
 ) -> Option<oneshot::Sender<()>> {
     while let Some(job) = waiting.recv().await {
-        let begin = match job {
-            Job::Begin(begin) => begin,
+        let (name, begin) = match job {
+            Job::Begin(name, begin) => (name, begin),
             Job::End(closed) => return Some(closed),
         };
-        if let Some(mut rest) = begin(desk, handlers)
-            && poll_once(&mut rest).await.is_pending()
-        {
-            tokio::task::spawn_local(rest);
+        if let Some(rest) = stretches::part(name, || begin(desk, handlers)) {
+            let mut rest = Box::pin(named(name, rest));
+            if poll_once(&mut rest).await.is_pending() {
+                tokio::task::spawn_local(rest);
+            }
         }
         // What it left for later goes before the next message, as a `setImmediate` of the original does. Else a page that
         // asks at once gets the columns that a new project's board file is about to replace.
@@ -843,8 +859,13 @@ async fn serve(
     None
 }
 
-async fn poll_once(work: &mut LocalBoxFuture<'static, ()>) -> Poll<()> {
+async fn poll_once(work: &mut Pin<Box<impl Future<Output = ()>>>) -> Poll<()> {
     poll_fn(|context| Poll::Ready(work.as_mut().poll(context))).await
+}
+
+/// Work whose steps the watch over the thread knows by this name.
+pub(super) fn named(name: &'static str, mut work: LocalBoxFuture<'static, ()>) -> impl Future<Output = ()> {
+    poll_fn(move |context| stretches::part(name, || work.as_mut().poll(context)))
 }
 
 /// Runs `work` and the set, and each timer when its time has come. A timer is set by something that runs here, so it is
@@ -859,12 +880,15 @@ pub(super) async fn with_timers<T>(
     let mut alarm = pin!(tokio::time::sleep(std::time::Duration::ZERO));
     poll_fn(|context| {
         loop {
-            {
-                let _local = local.enter();
-                // The panic has written its message to the log. The other timers go on.
-                while catch_unwind(AssertUnwindSafe(|| timers.run_due())).is_err() {}
-            }
-            if let Poll::Ready(done) = work.as_mut().poll(context) {
+            let polled = stretches::turn(|| {
+                stretches::part("a timer", || {
+                    let _local = local.enter();
+                    // The panic has written its message to the log. The other timers go on.
+                    while catch_unwind(AssertUnwindSafe(|| timers.run_due())).is_err() {}
+                });
+                work.as_mut().poll(context)
+            });
+            if let Poll::Ready(done) = polled {
                 return Poll::Ready(done);
             }
             let Some(next) = timers.next_deadline() else {

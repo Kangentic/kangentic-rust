@@ -80,6 +80,7 @@ mod spawns;
 mod start;
 mod starting;
 mod steering;
+mod stretches;
 mod system;
 #[cfg(windows)]
 mod system_events;
