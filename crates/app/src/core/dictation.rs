@@ -159,7 +159,7 @@ fn launcher(starting: &Starting) -> io::Result<Arc<dyn WorkerLauncher>> {
     Ok(Arc::new(kangentic_dictation::client::WorkerProgram {
         program: std::env::current_exe()?,
         arguments: vec![crate::command::DICTATION_WORKER.into()],
-        kills: starting.in_box.is_some(),
+        kills: starting.may_start.is_some(),
     }))
 }
 
@@ -215,8 +215,8 @@ impl SpanLabels for NoSteps {
     fn set_sync_span_label_sink(&self, _sink: Option<SpanLabelSink>) {}
 }
 
-/// `execFileAsync`, with no window. Outside the test container the core starts Git alone, so there the name of the
-/// graphics card is not known.
+/// `execFileAsync`, with no window. Outside the test container the core may not start the program that knows the name of the
+/// graphics card, so there it is not known.
 fn run_with(off_main: Arc<OffMain>) -> RunProgram {
     Arc::new(move |program, arguments, limit| {
         let off_main = Arc::clone(&off_main);
