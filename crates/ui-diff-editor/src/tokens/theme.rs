@@ -8,8 +8,8 @@ use serde::Deserialize;
 
 use super::Token;
 
-/// The two themes of monaco the app asks for. Where the system forces its own colors, monaco takes one of high contrast
-/// in their place, which the port does not have.
+/// The two themes of monaco the app asks for, under forced colors too. When the system's contrast is switched while a
+/// diff is open, monaco takes one of high contrast until the next diff, which the port does not have.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Theme {
     /// `vs`
