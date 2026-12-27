@@ -7,37 +7,13 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_ui_common::page::{self, ElementRef};
-use kangentic_ui_common::portal::Draw;
-use web_sys::{Comment, Element as WebElement};
-
-/// An element that was moved, and the mark in the place it came from.
-struct Placed {
-    element: WebElement,
-    mark: Comment,
-}
-
-impl Placed {
-    fn new(element: WebElement, host: &WebElement) -> Option<Self> {
-        let mark = page::document()?.create_comment("placed");
-        element.replace_with_with_node_1(&mark).ok()?;
-        host.append_child(&element).ok()?;
-        Some(Self { element, mark })
-    }
-}
-
-impl Drop for Placed {
-    /// Back to its place, so that it goes with the elements around it.
-    fn drop(&mut self) {
-        // Fails only for a place that is gone, and then the element went with it.
-        let _ = self.mark.replace_with_with_node_1(&self.element);
-    }
-}
+use kangentic_ui_common::portal::{Draw, Moved};
 
 /// Draws one element at the end of `host`, which has to be on the page already. The caller puts the attributes it
 /// is given on the element, last.
 #[component]
 pub(crate) fn PlacedIn(host: ElementRef, #[props(into)] draw: Draw) -> Element {
-    let placed = use_hook(|| Rc::new(RefCell::new(None::<Placed>)));
+    let placed = use_hook(|| Rc::new(RefCell::new(None::<Moved>)));
     use_drop({
         let placed = Rc::clone(&placed);
         move || drop(placed.take())
@@ -46,7 +22,7 @@ pub(crate) fn PlacedIn(host: ElementRef, #[props(into)] draw: Draw) -> Element {
         if placed.borrow().is_none()
             && let (Some(element), Some(host)) = (page::mounted(&event), host.get())
         {
-            placed.replace(Placed::new(element, &host));
+            placed.replace(Moved::into_end_of(&host, &element));
         }
     };
     let element = draw.with(vec![

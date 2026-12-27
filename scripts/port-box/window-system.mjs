@@ -332,6 +332,30 @@ await check('the arrow keys mark the row they reach, also after the mouse', asyn
   x('key', 'Escape');
   assert.deepEqual([first.isMarked, next.isMarked], [false, true]);
 });
+await check('a new task made with Enter while a menu is open leaves the page alive', async () => {
+  const model = '[data-testid="task-model-override"]';
+  const press = async (selector) => {
+    await onScreen(selector);
+    await page.evaluate((wanted) => document.querySelector(wanted).click(), selector);
+  };
+  await until('the button for a task', () => page.evaluate(() => {
+    const button = [...document.querySelectorAll('[data-swimlane-name="To Do"] button')].find((one) => one.textContent.includes('Add task'));
+    button?.click();
+    return Boolean(button);
+  }));
+  const title = await onScreen('input[placeholder="Task title"]');
+  x('mousemove', title.x, title.y, 'click', 1);
+  x('type', '--delay', '30', 'Made with Enter');
+  await press('[data-testid="task-advanced-toggle"]');
+  const field = await onScreen(model);
+  x('mousemove', field.x, field.y, 'click', 1);
+  x('type', '--delay', '30', 'opus');
+  await onScreen('[data-testid="task-model-override-menu"]');
+  x('key', 'Return');
+  await until('the card on the board', () => page.evaluate(() => !document.querySelector('[data-testid="new-task-dialog"]')
+    && !document.querySelector('[data-testid="task-model-override-menu"]')
+    && document.querySelector('[data-swimlane-name="To Do"]').textContent.includes('Made with Enter')));
+});
 await check('a pull on an edge selects no text, and neither does a button', withHeard(async () => {
   const handle = '[data-testid="sidebar-resize-handle"]';
   await onScreen(handle);
@@ -522,19 +546,24 @@ await check('the page hears the microphone', async () => {
     context.createMediaStreamSource(stream).connect(listens);
     listens.connect(context.destination);
   });
-  const heard = await step('100 frames', async () => {
+  const heard = await step('two seconds of sound', async () => {
     const { context, frames } = window.hearing;
-    for (let turn = 0; turn < 100 && frames.length < 100; turn += 1) await new Promise((resolve) => { setTimeout(resolve, 100); });
-    // The first second can hold the silence before the sound begins.
-    const samples = frames.slice(50, 100).flatMap((frame) => [...frame]);
+    const isLoud = (frame) => frame.some((sample) => Math.abs(sample) > 1000);
+    // Silence comes first, until the sound server has the first piece ready.
+    const isWhole = () => frames.some(isLoud) && frames.length >= frames.findIndex(isLoud) + 101;
+    for (let turn = 0; turn < 150 && !isWhole(); turn += 1) await new Promise((resolve) => { setTimeout(resolve, 100); });
+    const silent = frames.findIndex(isLoud);
+    const sound = silent < 0 ? [] : frames.slice(silent + 1, silent + 101);
+    const samples = sound.flatMap((frame) => [...frame]);
     const rises = samples.filter((sample, index) => index > 0 && samples[index - 1] < 0 && sample >= 0).length;
-    return { state: context.state, frames: frames.length, tone: Math.round(rises / (samples.length / 16_000)), loudest: Math.max(...samples.map(Math.abs), 0) };
+    return { state: context.state, silentBefore: silent, frames: sound.length, tone: Math.round(rises / (samples.length / 16_000)),
+      gaps: sound.map((frame, index) => (isLoud(frame) ? -1 : index)).filter((index) => index >= 0) };
   });
   await step('stop', () => {
     window.hearing.stream.getTracks().forEach((track) => track.stop());
     return window.hearing.context.close();
   });
-  assert.ok(heard.frames >= 100 && heard.loudest > 1000 && Math.abs(heard.tone - TONE) <= 5, JSON.stringify(heard));
+  assert.ok(heard.frames === 100 && Math.abs(heard.tone - TONE) <= 5, JSON.stringify(heard));
   return `${heard.tone} Hz from "${label}"`;
 });
 

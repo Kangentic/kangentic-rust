@@ -88,7 +88,7 @@ objc2-io-kit = { version = "0.3", default-features = false, features = ["std", "
 
 [target.'cfg(target_os = "linux")'.dependencies]
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
-zbus = { version = "6", default-features = false, features = ["tokio"] }
+zbus = { version = "6", default-features = false, features = ["proxy", "tokio"] }
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

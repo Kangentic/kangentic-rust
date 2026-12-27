@@ -5,12 +5,13 @@ use std::rc::Rc;
 
 use dioxus::prelude::*;
 use kangentic_ui_common::page::{self, ElementRef, SizeWatch, use_element_ref};
+use kangentic_ui_common::portal::Moved;
 use kangentic_ui_hooks::reactive::{use_memo_with, use_store};
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::board::BoardView;
 use kangentic_ui_stores_board::screen::use_effect_after_children;
 use kangentic_ui_task_detail::BoardTaskDetailHost;
-use web_sys::{Comment, Element as WebElement};
+use web_sys::Element as WebElement;
 
 use super::footprint_resizer::{FootprintEdge, FootprintPlace, FootprintResizer};
 use super::snap_preview::SnapPreview;
@@ -59,31 +60,6 @@ pub fn portal_host(host_id: &str) -> Option<WebElement> {
     // A click in here is never one beside the windows.
     host.set_attribute("data-window-layer-root", "").ok()?;
     Some(host)
-}
-
-/// The overlay, moved into its host, and the mark in the place it came from.
-struct Hosted {
-    overlay: WebElement,
-    mark: Comment,
-}
-
-impl Hosted {
-    fn new(overlay: &WebElement, host: &WebElement) -> Option<Self> {
-        let mark = page::document()?.create_comment("window layer");
-        overlay.replace_with_with_node_1(&mark).ok()?;
-        host.append_child(overlay).ok()?;
-        Some(Self {
-            overlay: overlay.clone(),
-            mark,
-        })
-    }
-}
-
-impl Drop for Hosted {
-    /// Back to its place, so that it goes with the elements around it.
-    fn drop(&mut self) {
-        let _ = self.mark.replace_with_with_node_1(&self.overlay);
-    }
 }
 
 fn size_of(overlay: &WebElement) -> ContainerSize {
@@ -146,7 +122,7 @@ fn WindowManagerSurface(
     let (manager, layer) = (context.manager, context.layer);
     let overlay = use_element_ref();
     let mut container = use_signal(ContainerSize::default);
-    let hosted = use_hook(|| Rc::new(RefCell::new(None::<(Option<SizeWatch>, Option<Hosted>)>)));
+    let hosted = use_hook(|| Rc::new(RefCell::new(None::<(Option<SizeWatch>, Option<Moved>)>)));
     use_drop({
         let hosted = Rc::clone(&hosted);
         move || drop(hosted.take())
@@ -220,7 +196,7 @@ fn WindowManagerSurface(
                 Some(host) => host.get(),
                 None => self::portal_host(portal_host_id),
             };
-            let moved = host.and_then(|host| Hosted::new(&element, &host));
+            let moved = host.and_then(|host| Moved::into_end_of(&host, &element));
             let mut measure = {
                 let element = element.clone();
                 move || {

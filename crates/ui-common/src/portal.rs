@@ -50,10 +50,33 @@ impl<Given, Shown> Draw<Given, Shown> {
     }
 }
 
-/// An element that was moved, and the mark in the place it came from.
-struct Moved {
+/// An element that was moved to the end of another one, and the mark in the place it came from. Both leave the page
+/// with this.
+///
+/// It takes them away itself, because Dioxus only takes away the outermost element of what goes. Never put the element
+/// back at its mark for that: WebKit's page crashes when a menu with buttons comes back into a form that closes.
+pub struct Moved {
     element: WebElement,
     mark: Comment,
+}
+
+impl Moved {
+    pub fn into_end_of(host: &WebElement, element: &WebElement) -> Option<Self> {
+        let mark = page::document()?.create_comment("portal");
+        element.replace_with_with_node_1(&mark).ok()?;
+        host.append_child(element).ok()?;
+        Some(Self {
+            element: element.clone(),
+            mark,
+        })
+    }
+}
+
+impl Drop for Moved {
+    fn drop(&mut self) {
+        self.element.remove();
+        self.mark.remove();
+    }
 }
 
 /// Draws one element at the end of the page.
@@ -70,12 +93,7 @@ pub fn Portal(
     let moved = use_hook(|| Rc::new(RefCell::new(None::<Moved>)));
     use_drop({
         let moved = Rc::clone(&moved);
-        // Back to its place, so it goes when an element around it does. Dioxus takes only that one away.
-        move || {
-            if let Some(Moved { element, mark }) = moved.borrow_mut().take() {
-                let _ = mark.replace_with_with_node_1(&element);
-            }
-        }
+        move || drop(moved.take())
     });
     let place = move |event: MountedEvent| {
         let Some(element) = page::mounted(&event) else {
@@ -104,13 +122,6 @@ pub fn Portal(
 }
 
 fn move_to_end(element: &WebElement) -> Option<Moved> {
-    let document = page::document()?;
-    let root = document.query_selector("[data-dioxus-id='0']").ok()??;
-    let mark = document.create_comment("portal");
-    element.replace_with_with_node_1(&mark).ok()?;
-    root.append_child(element).ok()?;
-    Some(Moved {
-        element: element.clone(),
-        mark,
-    })
+    let root = page::document()?.query_selector("[data-dioxus-id='0']").ok()??;
+    Moved::into_end_of(&root, element)
 }

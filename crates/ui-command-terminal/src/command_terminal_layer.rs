@@ -956,8 +956,8 @@ pub fn CommandTerminalLayer(onhide: Callback<()>, #[props(default)] host: Comman
     let starting_reason = terminals_starting.then(|| t!("Wait for the terminals to start."));
     let is_empty = is_ready && terminal_count == 0 && !is_prompt_waiting;
     rsx! {
-        // Before the panel they show in. Dioxus takes these away in this order, and the panel moves on the page as it
-        // goes. A name field with the focus would lose it there and save what was typed so far.
+        // Before the panel they show in. Dioxus takes these away in this order, and the panel leaves the page as
+        // soon as it is dropped. A name field with the focus would lose it there and save what was typed so far.
         if let Some(area) = shown_area {
             WindowManagerLayer {
                 manager,
