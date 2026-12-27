@@ -49,8 +49,15 @@ async function pull(from, to, rest = 0) {
     x('mousemove', Math.round(from.x + (to.x - from.x) * step / 10), Math.round(from.y + (to.y - from.y) * step / 10));
     await sleep(30);
   }
-  // What is dragged from another program is asked about first.
-  await sleep(rest);
+  // What is dragged from another program is asked about first, and the page hears of it at the next movement. A hand never
+  // holds quite still.
+  if (rest > 0) {
+    await sleep(rest);
+    for (const step of [1, 2, 0]) {
+      x('mousemove', to.x + step, to.y);
+      await sleep(100);
+    }
+  }
   sent.push([Date.now(), 'release', to.x]);
   x('mouseup', 1);
 }
@@ -502,10 +509,16 @@ await check('a dropped file has its bytes and its path', async () => {
     });
     await sleep(300);
     const other = placeOf(x('search', '--name', 'drag source'));
-    await pull({ x: other.x + 60, y: other.y + 60 }, await onScreen('[data-board-lanes]', 0.4), 600);
-    await until('the drop', () => page.evaluate(() => window.given.length > 0));
-    assert.deepEqual(await page.evaluate(() => window.given.splice(0)), [{ kind: 'drop', ...GIVEN }]);
-    assert.ok((await page.evaluate(() => window.hovered)).includes('Files'), 'the page knows that files are over it');
+    for (const time of ['first', 'second', 'third']) {
+      await page.evaluate(() => { window.hovered = null; });
+      await pull({ x: other.x + 60, y: other.y + 60 }, await onScreen('[data-board-lanes]', 0.4), 600);
+      await until(`the ${time} drop`, () => page.evaluate(() => window.given.length > 0)).catch(async (error) => {
+        execFileSync('import', ['-window', 'root', path.join(pictures, 'drop.png')]);
+        throw new Error(`${error.message}, and over the page it saw ${JSON.stringify(await page.evaluate(() => window.hovered))}`, { cause: error });
+      });
+      assert.deepEqual(await page.evaluate(() => window.given.splice(0)), [{ kind: 'drop', ...GIVEN }]);
+      assert.ok((await page.evaluate(() => window.hovered)).includes('Files'), 'the page knows that files are over it');
+    }
   } finally {
     source.kill();
   }
