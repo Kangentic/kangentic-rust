@@ -5,8 +5,6 @@
  *
  *   node scripts/port-box.mjs window agent
  *
- * That command and `scripts/port-bench/webdriver.mjs` come with #114. Until it has landed this does not start.
- *
  * The window of the specs (`crates/box-window`) opens no page, so these cases of `tests/e2e/browser-send-roundtrip`,
  * `browser-evidence-retry`, `browser-page-self-close`, `browser-parked-capture` and `local-artifacts-view` cannot play
  * there. The original plays the first list of steps through

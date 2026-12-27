@@ -663,7 +663,8 @@ await check('the page hears the microphone', async () => {
     window.hearing.stream.getTracks().forEach((track) => track.stop());
     return window.hearing.context.close();
   });
-  assert.ok(heard.frames === 100 && Math.abs(heard.tone - TONE) <= 5, JSON.stringify(heard));
+  // The made-up sound has a clock of its own, which was 1.4% fast on a busy computer. A wrong sample rate is 8% off at least.
+  assert.ok(heard.frames === 100 && heard.gaps.length === 0 && Math.abs(heard.tone - TONE) <= TONE * 0.03, JSON.stringify(heard));
   return `${heard.tone} Hz from "${label}"`;
 });
 

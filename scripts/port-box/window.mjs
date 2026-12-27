@@ -4,6 +4,7 @@
 //   drive   crates/app/drive.mjs: the board, the backlog, seven pages of the rail, and two restarts
 //   panes   crates/app/drive-panes.mjs: a Browser pane and the viewer of saved pages, which are Chromium's. Then once more with
 //           "graphics acceleration" off in the settings
+//   agent   crates/app/drive-agent-page.mjs: a mock agent that runs beside a real page, and what is sent to it from there
 //   system  window-system.mjs: the title bar, the edges, the menu, files, the microphone, a picture of the page, and movement
 //   secrets window-secrets.mjs: saved sign-ins that Electron and the port read from each other. It opens no window of the port
 //   speed   window-speed.mjs: a key, a drag and 8 busy terminals, beside Electron 0.74.0 and beside the port's page in Chromium
@@ -20,7 +21,7 @@ import { isTestBox } from '../port-spec/box.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = '/box/out/window';
 
-export const WINDOW_PARTS = ['drive', 'panes', 'system', 'secrets', 'speed', 'look'];
+export const WINDOW_PARTS = ['drive', 'panes', 'agent', 'system', 'secrets', 'speed', 'look'];
 /** These measure, so they take a build that a person would get. */
 export const OPTIMIZED_PARTS = ['speed'];
 
@@ -40,6 +41,7 @@ const parts = {
     const play = (...words) => run(process.execPath, ['crates/app/drive-panes.mjs', programIn('debug'), ...words]);
     return await play() || play('--without-graphics-card');
   },
+  agent: () => run(process.execPath, ['crates/app/drive-agent-page.mjs', programIn('debug'), path.join(OUT, 'agent')]),
   system: () => run(process.execPath, ['scripts/port-box/window-system.mjs', programIn('debug'), path.join(OUT, 'system')]),
   secrets: () => run(process.execPath, ['scripts/port-box/window-secrets.mjs', path.join(ROOT, 'target', 'debug', 'examples', 'secret_round_trip')]),
   speed: () => run(process.execPath, ['scripts/port-box/window-speed.mjs', programIn('release'), path.join(OUT, 'speed')]),
