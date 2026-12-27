@@ -146,16 +146,40 @@ try {
     say('it draws without a process for graphics');
   }
   if (isInstallBox()) {
-    // A page that is shut in has a number of its own beside the one of the system. The usual container has no sandbox.
-    const shutIn = await until('a page that is shut in', () => fs.readdirSync('/proc').filter((pid) => /^\d+$/.test(pid)).filter((pid) => {
-      try {
-        return fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').includes('--type=renderer')
-          && /^NSpid:\t\d+\t\d+/m.test(fs.readFileSync(`/proc/${pid}/status`, 'utf8'));
-      } catch {
-        return false;
-      }
-    }).length);
-    say(`the sandbox shuts in ${shutIn} processes of pages`);
+    // Chromium shuts a page in twice: its processes are numbered on their own, and the kernel filters what they may ask of
+    // it. The usual container has no sandbox. What starts the pages is shut in with them, and can still have its old name.
+    const about = (pid) => {
+      const status = fs.readFileSync(`/proc/${pid}/status`, 'utf8');
+      const given = fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').replaceAll('\0', ' ');
+      return {
+        pid,
+        isBrowser: given.includes('kangentic-chromium'),
+        type: /--type=([\w-]+)/.exec(given)?.[1] ?? 'browser',
+        numbers: /^NSpid:(.*)/m.exec(status)[1].trim().split(/\s+/).length,
+        filters: Number(/^Seccomp_filters:\s*(\d+)/m.exec(status)?.[1] ?? 0),
+      };
+    };
+    const own = about('self');
+    let browser = [];
+    const isShutIn = ({ numbers, filters }) => numbers > own.numbers && filters > own.filters;
+    try {
+      await until('a page that is shut in', () => {
+        browser = fs.readdirSync('/proc').filter((pid) => /^\d+$/.test(pid)).flatMap((pid) => {
+          try {
+            return [about(pid)];
+          } catch {
+            return [];
+          }
+        }).filter(({ isBrowser }) => isBrowser);
+        return browser.some(isShutIn);
+      });
+    } catch (error) {
+      console.table([{ ...own, type: 'this script' }, ...browser]);
+      throw error;
+    }
+    const outside = browser.filter((one) => one.type === 'renderer' && !isShutIn(one));
+    assert.deepEqual(outside, [], 'no page is outside the sandbox');
+    say(`the sandbox shuts in ${browser.filter(isShutIn).map(({ type }) => type).join(', ')}`);
   }
 
   const picture = await ask('pane.capture', { key });
