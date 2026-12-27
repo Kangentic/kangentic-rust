@@ -525,7 +525,7 @@ fn open_and_stay(
         // The window a person opened, as `is_alone` of `open` says. A preview ends with its window.
         let has_core = matches!(shows, Shows::Inside | Shows::Server(_));
         let stays = has_core && preview.is_none() && !unfocused && !is_test();
-        app.run_return(move |app, event| crate::mac_app::hear(app, &event, stays))
+        app.run_return(move |app, event| crate::mac_app::live_in_dock(app, &event, stays))
     };
     #[cfg(not(target_os = "macos"))]
     let code = app.run_return(|_, _| {});
