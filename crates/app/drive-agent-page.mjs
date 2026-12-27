@@ -124,6 +124,16 @@ async function openTask(agent, { isShown = true } = {}) {
     fs.appendFileSync(path.join(files, 'events.jsonl'), `${JSON.stringify({ ts: Date.now(), type: 'session_start' })}\n`);
     await until('the program to read the start', async () => (await api('sessions.getEvents', session.id)).some(({ type }) => type === 'session_start'));
     await again();
+    // Whether the page of the app holds a page ready for the window in front, each time it says so.
+    await page.evaluate(() => {
+      const { core } = window.__TAURI__;
+      window.expectedPages = [];
+      const invoke = (name, given, ...others) => {
+        if (given?.name === 'pane.expect') window.expectedPages.push(JSON.parse(given.params).isExpected);
+        return core.invoke(name, given, ...others);
+      };
+      window.__TAURI__.core = { ...core, invoke };
+    });
     const showTask = () => press(`[data-task-id="${task.id}"]`);
     if (isShown) {
       await showTask();
@@ -145,7 +155,10 @@ async function keepPicture(page, name) {
 /** Opens the Browser pane of the task on a page, by hand, and waits until the page is there. */
 async function openPane({ page, api, press, task }, address) {
   await api('browser.setTaskUrl', task.id, address);
+  const expected = () => page.evaluate(() => window.expectedPages.join());
+  await until('a page held ready for the window in front', async () => await expected() === 'true');
   await press('[data-testid="browser-toggle"]');
+  await until('the window to let go of it', async () => await expected() === 'true,false');
   await until('the page', () => page.evaluate(() => {
     const pane = document.querySelector('[data-testid="browser-pane"] [data-testid="browser-webview"]');
     return pane?.executeJavaScript('document.readyState + document.querySelectorAll("h1").length').then((said) => said === 'complete1');
