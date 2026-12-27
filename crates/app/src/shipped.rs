@@ -396,6 +396,20 @@ mod tests {
         assert_eq!(settings.matches("installer/sandbox-of-chromium.sh").count(), 2);
     }
 
+    /// The deb owns its folders itself. The rpm owns only the first one, so a script takes the others away.
+    #[test]
+    fn the_rpm_takes_its_own_folders_away() {
+        let script = include_str!("../installer/folders-of-the-rpm.sh");
+        let place = folder(Path::new("/usr/bin/kangentic-app"), "linux");
+        let place = place.display().to_string().replace('\\', "/");
+        assert!(script.contains(&format!("folder={place}\n")), "{place}");
+        let settings: serde_json::Value = serde_json::from_str(include_str!("../tauri.linux.conf.json")).unwrap();
+        assert_eq!(
+            settings["bundle"]["linux"]["rpm"]["postRemoveScript"],
+            "installer/folders-of-the-rpm.sh"
+        );
+    }
+
     #[test]
     fn the_files_of_the_checkout_are_there() {
         let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");

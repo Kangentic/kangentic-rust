@@ -53,7 +53,8 @@
           "libpango-1.0.so.0()(64bit)",
           "libudev.so.1()(64bit)"
         ],
-        "postInstallScript": "installer/sandbox-of-chromium.sh"
+        "postInstallScript": "installer/sandbox-of-chromium.sh",
+        "postRemoveScript": "installer/folders-of-the-rpm.sh"
       }
     }
   }
