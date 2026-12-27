@@ -248,7 +248,7 @@ try {
   assert.equal(tookKeyboard, false, 'no page took the keyboard');
   say('closed the window, and the pages went with it');
 
-  // Elsewhere the panes have a browser of their own, and `window-crash.mjs` crashes the one of the window.
+  // Elsewhere the panes have a browser of their own, and `window-system.mjs` ends the page of the window.
   if (!isLinux) {
     app = await open();
     const beside = await boardOf(app);
