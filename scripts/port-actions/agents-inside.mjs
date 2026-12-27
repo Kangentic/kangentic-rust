@@ -17,7 +17,8 @@ function run(program, args) {
   if (status !== 0) throw new Error(`${program} ${args[0]} ended with ${error?.message ?? status}`);
 }
 
-const PROGRAMS = ['kangentic-app', 'kangentic-box-window', 'kangentic-agent-core'];
+/** The crate, and what its program is called. */
+const PROGRAMS = { 'kangentic-app': 'kangentic-app', 'kangentic-box-window': 'kangentic-box-window', 'kangentic-agent-core': 'agent-hook' };
 const PAGE = '/box/in/screens';
 
 /** A name for what the programs are built from: the sources of this commit, and the page. */
@@ -44,11 +45,11 @@ if (fs.existsSync(kept)) {
   const screens = path.join(ROOT, 'crates', 'app', 'screens');
   fs.rmSync(screens, { recursive: true, force: true });
   fs.cpSync(PAGE, screens, { recursive: true });
-  run('cargo', ['build', '--release', '--offline', '--locked', ...PROGRAMS.flatMap((program) => ['-p', program])]);
+  run('cargo', ['build', '--release', '--offline', '--locked', ...Object.keys(PROGRAMS).flatMap((name) => ['-p', name])]);
   const unfinished = `${kept}.new`;
   fs.rmSync(unfinished, { recursive: true, force: true });
   fs.cpSync(PAGE, path.join(unfinished, 'screens'), { recursive: true });
-  for (const program of PROGRAMS) fs.copyFileSync(path.join(target, 'release', program), path.join(unfinished, program));
+  for (const program of Object.values(PROGRAMS)) fs.copyFileSync(path.join(target, 'release', program), path.join(unfinished, program));
   fs.renameSync(unfinished, kept);
   console.log(`The port's programs are built: ${name}`);
 }
