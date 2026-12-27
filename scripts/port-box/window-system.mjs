@@ -311,6 +311,28 @@ await check('the font of the terminal is one of this computer', inSettings('Term
   assert.deepEqual(names.filter((name) => ['Monospace', 'Sans', 'Serif'].includes(name)), []);
 }));
 
+await check('a number field shows its arrows only under the mouse', inSettings('Terminal', async () => {
+  const field = '[data-testid="settings-panel"] input[type="number"]';
+  const brightest = async (name) => {
+    const said = await page.evaluate((wanted) => {
+      const { x: left, y: top, width, height } = document.querySelector(wanted).getBoundingClientRect();
+      const params = JSON.stringify({ rect: { x: left + width / 2, y: top + 4, width: width / 2 - 4, height: height - 8 } });
+      return window.__TAURI__.core.invoke('core_request', { name: 'window:captureRegion', params });
+    }, field);
+    const file = path.join(pictures, `number-${name}.jpg`);
+    fs.writeFileSync(file, Buffer.from(/base64,([\w+/=]+)/.exec(said)[1], 'base64'));
+    return Number(execFileSync('identify', ['-format', '%[fx:maxima]', file], { encoding: 'utf8' }));
+  };
+  const at = await onScreen(field);
+  x('mousemove', at.x, at.y - 200);
+  await sleep(300);
+  const away = await brightest('away');
+  x('mousemove', at.x, at.y);
+  await sleep(300);
+  const under = await brightest('under');
+  assert.ok(away < 0.5 && under > 0.7, JSON.stringify({ away, under }));
+}));
+
 await check('a menu under a field is as wide as the field', inSettings('Git', async () => {
   const field = await onScreen('[data-testid="branch-picker-input"]');
   x('mousemove', field.x, field.y, 'click', 1);

@@ -30,6 +30,19 @@
   -webkit-user-select: none;
 }
 
+/* The two arrows of a number field show under the mouse and while the field has the keyboard, as Chromium's own rule has
+   it. WebKitGTK always shows them, in white. */
+@layer base {
+  input::-webkit-inner-spin-button {
+    opacity: 0;
+    pointer-events: none;
+  }
+  input:enabled:read-write:is(:focus, :hover)::-webkit-inner-spin-button {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
 /* What has the keyboard gets a ring in Chromium's own orange in Electron. WebView2 gives it Edge's black and white.
    The original names no color where it leaves the ring to the browser. The Mac draws both in the system's color. */
 @supports not (font: -apple-system-body) {
