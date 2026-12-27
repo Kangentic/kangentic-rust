@@ -6,7 +6,8 @@
  *   node scripts/port-box.mjs window agent
  *
  * The window of the specs (`crates/box-window`) opens no page, so these cases of `tests/e2e/browser-send-roundtrip`,
- * `browser-evidence-retry` and `browser-page-self-close` cannot play there. The original plays the same steps through
+ * `browser-evidence-retry`, `browser-page-self-close`, `browser-parked-capture` and `local-artifacts-view` cannot play
+ * there. The original plays the first list of steps through
  * `port/e2e/session-page-tools.spec.ts`. It starts agents, so it runs in the test container only.
  */
 import assert from 'node:assert/strict';
@@ -48,8 +49,8 @@ async function until(what, find, timeoutMs = 20_000) {
   throw new Error(`waited for ${what}`, { cause: last });
 }
 
-/** The window on a project whose one task has a mock agent that runs, with that task open. */
-async function openTask(agent) {
+/** The window on a project whose one task has a mock agent that runs, with that task open or not. */
+async function openTask(agent, { isShown = true } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-page-'));
   const data = path.join(home, 'data');
   const board = path.join(data, 'test-projects', agent);
@@ -123,9 +124,12 @@ async function openTask(agent) {
     fs.appendFileSync(path.join(files, 'events.jsonl'), `${JSON.stringify({ ts: Date.now(), type: 'session_start' })}\n`);
     await until('the program to read the start', async () => (await api('sessions.getEvents', session.id)).some(({ type }) => type === 'session_start'));
     await again();
-    await press(`[data-task-id="${task.id}"]`);
-    await page.waitFor(() => document.querySelector('[data-testid="task-detail-dialog"] .xterm'), undefined, { what: 'the task with its terminal' });
-    return { page, api, press, placeOf, board, task, session, files, close };
+    const showTask = () => press(`[data-task-id="${task.id}"]`);
+    if (isShown) {
+      await showTask();
+      await page.waitFor(() => document.querySelector('[data-testid="task-detail-dialog"] .xterm'), undefined, { what: 'the task with its terminal' });
+    }
+    return { page, api, press, placeOf, showTask, board, task, session, files, close };
   } catch (error) {
     await keepPicture(page, `${agent}-start`);
     close();
@@ -167,10 +171,10 @@ const typedInto = ({ api, session }, words) => until(`${words} in the terminal`,
 
 const failed = [];
 /** One start of the program with one mock, and the checks in it. */
-async function play(name, agent, work) {
+async function play(name, agent, work, how) {
   let opened;
   try {
-    opened = await openTask(agent);
+    opened = await openTask(agent, how);
     await work(opened);
     console.log(`passed  ${name}`);
   } catch (error) {
@@ -238,6 +242,80 @@ await play('Send names a question that is open in the terminal, and presses Ente
   await send(opened);
   assert.match(await errorOf(opened), /Resolve it in the terminal/);
   assert.equal(fs.readFileSync(path.join(opened.files, 'bracketed-paste-off.cr-count.txt'), 'utf8').trim(), '1');
+});
+
+/** Calls a tool as the task's agent, and gives back what it says. */
+const ask = async (client, tool, given = {}) => {
+  const { content, isError } = await client.callTool({ name: `kangentic_${tool}`, arguments: given });
+  const text = content.map((part) => part.text ?? '').join('\n');
+  assert.ok(!isError, `${tool}: ${text}`);
+  return { text, hasPicture: content.some(({ type }) => type === 'image' || type === 'resource_link') };
+};
+
+await play('an agent takes a picture of a page nobody looks at, and of the same page once it shows', 'mock-claude', async ({ page, showTask, board, session, task }) => {
+  const client = await connectAsAgent(board, session.id);
+  const isHidden = () => page.evaluate(() => {
+    const shown = document.querySelector('[data-testid="task-detail-dialog"]');
+    return shown !== null && shown.closest('[aria-hidden="true"]') !== null;
+  });
+  const stands = async (wanted) => until(`the pane to be ${wanted}`, async () => {
+    const { panes } = JSON.parse((await ask(client, 'browser_list_panes')).text);
+    return panes.find(({ taskId }) => taskId === task.id)?.visibility === wanted;
+  });
+  try {
+    await ask(client, 'browser_open_pane', { url: `${site.origin}/`, purpose: 'for-user', reason: 'checking a parked capture' });
+    await stands('parked');
+    assert.equal(await isHidden(), true);
+    assert.ok((await ask(client, 'browser_screenshot')).hasPicture);
+    await showTask();
+    await stands('showing');
+    assert.equal(await isHidden(), false);
+    assert.ok((await ask(client, 'browser_screenshot')).hasPicture);
+  } finally {
+    await client.close();
+  }
+}, { isShown: false });
+
+await play('a canvas that an agent saves shows in the open Artifacts view, and a note brings the next', 'mock-claude', async (opened) => {
+  const { page, press, board, session, task } = opened;
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'agent-page-canvas-'));
+  fs.mkdirSync(path.join(folder, 'boards'));
+  fs.writeFileSync(path.join(folder, 'canvas.json'), JSON.stringify({ boards: [{ file: 'boards/pricing.html', title: 'Pricing', width: 800 }] }));
+  const draw = (heading) => fs.writeFileSync(path.join(folder, 'boards', 'pricing.html'), `<!doctype html><html><body style="margin:0"><h1>${heading}</h1><div style="height:1600px"></div></body></html>`);
+  /** The version whose board the viewer has on the screen, with the height the board asked for. */
+  const drawn = (version) => until(`the board of ${version}`, () => page.evaluate((wanted) => document.querySelector('[data-testid="artifact-viewer-webview"]')?.executeJavaScript(`(() => {
+    const frame = document.querySelector('.board:not([data-leaving]) iframe');
+    return Boolean(frame) && new URL(frame.src).pathname.split('/')[3].split('.')[0] === '${wanted}' && parseFloat(frame.style.height) >= 1600;
+  })()`), version), 30_000);
+  await press('[data-testid="task-detail-maximize"]');
+  await press('[data-testid="artifacts-view-toggle"]');
+  await page.waitFor(() => document.querySelector('[data-testid="artifacts-view-empty"]'), undefined, { what: 'the empty view' });
+  const client = await connectAsAgent(board, session.id);
+  try {
+    draw('First draft');
+    const { text } = await ask(client, 'artifact_save', { path: folder, name: 'Pricing canvas' });
+    const artifactId = /artifact ([A-Za-z0-9_-]+)\)/.exec(text)?.[1];
+    assert.ok(artifactId, text);
+    await page.waitFor(() => document.querySelector('[data-testid="artifacts-view-name"]')?.textContent.includes('Pricing canvas')
+      && document.querySelector('[data-testid="artifact-version-chip"]')?.textContent.includes('v1'), undefined, { what: 'the first version' });
+    await press('[data-testid="artifacts-intro-dismiss"]');
+    await drawn('v1');
+
+    await press('[data-testid="artifact-notes-input"]');
+    await page.insertText('Make the header blue');
+    await press('[data-testid="artifact-notes-send"]');
+    const record = path.join(board, '.kangentic', 'artifacts', task.id, artifactId, 'artifact.json');
+    await until('the note to be kept', () => fs.readFileSync(record, 'utf8').includes('Make the header blue'));
+    await typedInto(opened, 'Make the header blue');
+
+    draw('Second draft');
+    await ask(client, 'artifact_save', { path: folder, artifactId });
+    await drawn('v2');
+    assert.equal(await page.evaluate(() => document.querySelector('[data-testid="artifact-viewer-failure"]')), null);
+  } finally {
+    await client.close();
+    fs.rmSync(folder, { recursive: true, force: true });
+  }
 });
 
 await site.close();
