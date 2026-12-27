@@ -14,6 +14,7 @@ export const MARKS = { shell: [[0, 90, 255]], agent: [[255, 140, 0]], picture: [
 export function installLaunchClock({ marks, refreshMs, holdMs }) {
   if (window.__portLaunch) return;
   const nativeFrame = window.requestAnimationFrame.bind(window);
+  const nativeCancel = window.cancelAnimationFrame.bind(window);
   const clock = { signs: {}, waitsFor: null, pressedAt: null, seen: {}, turn: 0 };
   window.__portLaunch = clock;
 
@@ -39,23 +40,48 @@ export function installLaunchClock({ marks, refreshMs, holdMs }) {
     if (canvas.width === 0 || canvas.height === 0) return false;
     const pixels = readEdge(canvas);
     if (!pixels) return false;
-    let count = 0;
-    for (let index = 0; index < pixels.length; index += 4) {
-      if (colors.some((color) => color.every((part, at) => Math.abs(pixels[index + at] - part) < 12))) count += 1;
+    // Plain loops: this runs in the frames it measures.
+    for (const [red, green, blue] of colors) {
+      let count = 0;
+      for (let index = 0; index < pixels.length; index += 4) {
+        if (Math.abs(pixels[index] - red) < 12 && Math.abs(pixels[index + 1] - green) < 12 && Math.abs(pixels[index + 2] - blue) < 12) count += 1;
+        if (count > 200) return true;
+      }
     }
-    return count > 200;
+    return false;
   });
   const left = (kind) => Object.entries(clock.signs).filter(([name, sign]) => clock.seen[name] === undefined && Boolean(sign.mark) === (kind === 'mark'));
 
-  // After each callback that may have drawn, and so before the browser takes the picture.
-  window.requestAnimationFrame = (callback) => nativeFrame((now) => {
-    callback(now);
+  // Once in a frame: after the last callback that may have drawn, and so before the browser takes the picture.
+  // Reading the pixels after each callback took up to 100 ms of one opening of the Command Terminal.
+  let asked = new Set();
+  let inFrame = new Set();
+  let frameAt = null;
+  const lookForMarks = (now) => {
     if (clock.pressedAt === null) return;
     for (const [name, { mark, within }] of left('mark')) {
       const drawnAt = performance.now();
       if (hasMark(within, marks[mark])) clock.seen[name] = now + Math.max(1, Math.ceil((drawnAt - now) / refreshMs)) * refreshMs;
     }
-  });
+  };
+  window.requestAnimationFrame = (callback) => {
+    const id = nativeFrame((now) => {
+      if (now !== frameAt) [frameAt, inFrame, asked] = [now, asked, new Set()];
+      inFrame.delete(id);
+      try {
+        callback(now);
+      } finally {
+        if (inFrame.size === 0) lookForMarks(now);
+      }
+    });
+    asked.add(id);
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => {
+    asked.delete(id);
+    inFrame.delete(id);
+    nativeCancel(id);
+  };
 
   clock.arm = ({ event, signs }) => {
     clock.turn += 1;

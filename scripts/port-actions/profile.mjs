@@ -28,8 +28,8 @@ function readCalls() {
   return window.__portActionsCalls ?? [];
 }
 
-function nameOf({ callFrame: { functionName, url } }) {
-  return `${functionName || '(no name)'}${url ? ` ${url.split('/').at(-1).slice(0, 40)}` : ''}`;
+function nameOf({ callFrame: { functionName, url, lineNumber } }) {
+  return `${functionName || `(no name, line ${lineNumber + 1})`}${url ? ` ${url.split('/').at(-1).slice(0, 40)}` : ''}`;
 }
 
 /** Add up the samples inside one span of page time by the names `namesOf` gives for each, the largest first. */
@@ -44,9 +44,16 @@ function addUp(profile, fromMicros, toMicros, limit, namesOf) {
   return [...times].sort((left, right) => right[1] - left[1]).slice(0, limit).map(([name, milliseconds]) => ({ name, milliseconds: Number(milliseconds.toFixed(1)) }));
 }
 
-/** The names of the profile's functions with their own time, the largest first, inside one span of page time. */
+/** The names of the profile's functions with their own time, the largest first, inside one span of page time. A function of
+ *  the browser itself comes with the function of the port that called it. */
 export function busiest(profile, fromMicros, toMicros, limit = 15) {
-  const names = new Map(profile.nodes.map((node) => [node.id, [nameOf(node)]]));
+  const nodes = new Map(profile.nodes.map((node) => [node.id, node]));
+  const callers = new Map(profile.nodes.flatMap((node) => (node.children ?? []).map((child) => [child, node.id])));
+  const names = new Map(profile.nodes.map((node) => {
+    let caller = node.callFrame.url ? undefined : callers.get(node.id);
+    while (caller !== undefined && !nodes.get(caller).callFrame.functionName.includes('kangentic_')) caller = callers.get(caller);
+    return [node.id, [`${nameOf(node)}${caller === undefined ? '' : ` < ${nodes.get(caller).callFrame.functionName}`}`]];
+  }));
   return addUp(profile, fromMicros, toMicros, limit, (sample) => names.get(sample));
 }
 
@@ -81,7 +88,7 @@ export function busyStretches(profile, fromMicros, toMicros) {
   });
   return stretches.filter(({ from, to }) => to - from >= 4000).map(({ from, to }) => ({
     from: (from - fromMicros) / 1000, for: (to - from) / 1000,
-    own: busiest(profile, from, to, 4), whole: busiestWithCallees(profile, from, to, 40),
+    own: busiest(profile, from, to, 10), whole: busiestWithCallees(profile, from, to, 40),
   }));
 }
 
