@@ -108,6 +108,10 @@ fn hold_together(
     // A preview that ends by itself says so too, so a new one waits for it.
     say_stopping(files);
     let core = end_core(&data);
+    #[cfg_attr(
+        unix,
+        expect(clippy::drop_non_drop, reason = "only Windows has a job to let go of")
+    )]
     drop(together);
     if let Err(error) = files.write_record(exit_code) {
         log.say(&format!("cannot write how it ended: {error}"));

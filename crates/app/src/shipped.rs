@@ -403,7 +403,8 @@ mod tests {
         let place = folder(Path::new("/usr/bin/kangentic-app"), "linux");
         let place = place.display().to_string().replace('\\', "/");
         assert!(script.contains(&format!("folder={place}\n")), "{place}");
-        let settings: serde_json::Value = serde_json::from_str(include_str!("../tauri.linux.conf.json")).unwrap();
+        let settings: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.linux.conf.json")).unwrap();
         assert_eq!(
             settings["bundle"]["linux"]["rpm"]["postRemoveScript"],
             "installer/folders-of-the-rpm.sh"
