@@ -630,6 +630,8 @@ impl ProgramApp for CoreApp {
             Step::InstallDevtools => self.developer.install(program)?,
             Step::QuitDevtools => self.developer.quit(),
             Step::StopDescriptorTableProbe => drop(self.descriptor_probe.take()),
+            // Here and not in `at_the_end`, or a phone still steers agents while the quit waits for their terminals.
+            Step::DisposeMobileBridge => self.phones.dispose(),
             // Only a build for developers asks for it. It watches this thread.
             Step::StartEventLoopLagMonitor => LagMonitor::global().start(),
             // The core did it as it started, or the window's program did it.
@@ -676,7 +678,6 @@ impl ProgramApp for CoreApp {
             | Step::DisposeTranscription
             | Step::CloseToolServer
             | Step::CloseArtifactServer
-            | Step::DisposeMobileBridge
             | Step::DisposeDesktopNotifier
             | Step::DisposeAppBadge
             // `CoreLog::end` writes them after everything else.

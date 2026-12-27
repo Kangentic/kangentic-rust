@@ -41,7 +41,7 @@ use kangentic_app_services::app::Failure;
 use kangentic_app_services::program_update_sessions::{AppWork, ProgramUpdateSessions};
 use kangentic_artifact_viewer::bridge::messages::ssh;
 use kangentic_automations::ChokepointReports;
-use kangentic_boards_github_linear::outside::{Http, HttpRequest, SystemHttp};
+use kangentic_boards_github_linear::outside::{Http, HttpRequest};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{DevPortRepository, RepositoryError, SessionRepository};
 use kangentic_git_core::remote_git::RemoteGitResolver;
@@ -249,14 +249,6 @@ impl HostsLater {
     pub fn worktrees(&self) -> RemoteWorktreeResolver {
         worktrees::resolver(self.clone())
     }
-
-    fn place_in(&self, project: &Path) -> Result<Option<HostTeamFile>> {
-        let remote = self.remote_of(&project.to_string_lossy())?;
-        Ok(remote.map(|remote| HostTeamFile {
-            file: host_team_file_path(&remote.path),
-            host_id: remote.host_id,
-        }))
-    }
 }
 
 fn read_projects(
@@ -272,11 +264,13 @@ fn read_projects(
 
 /// `kangentic.json` of a project on a host.
 impl HostTeamFiles for HostsLater {
-    fn place_of(&self, project: &Path) -> Option<HostTeamFile> {
-        self.place_in(project).unwrap_or_else(|error| {
-            tracing::error!("[remote] the projects cannot be read: {error}");
-            None
-        })
+    fn place_of(&self, project: &Path) -> std::result::Result<Option<HostTeamFile>, Box<CaughtError>> {
+        let remote = self.remote_of(&project.to_string_lossy());
+        let remote = remote.map_err(|error| Box::new(caught(&error)))?;
+        Ok(remote.map(|remote| HostTeamFile {
+            file: host_team_file_path(&remote.path),
+            host_id: remote.host_id,
+        }))
     }
 
     fn read(&self, place: &HostTeamFile) -> BoardLater<HostTeamRead> {
@@ -514,6 +508,8 @@ pub struct HostsFrom<'a> {
     pub agents: &'a AgentList,
     pub transcripts: &'a Arc<HostTranscripts>,
     pub worktrees: &'a Worktrees,
+    /// The app's one, because making another reads the certificates of the computer again.
+    pub http: &'a Arc<dyn Http>,
     pub reports: &'a Rc<ChokepointReports>,
 }
 
@@ -543,12 +539,11 @@ impl HostSide {
         let sessions = from.live.afar.clone();
         let projects = AppProjects::new(desk);
         let rows = Arc::new(HostTable(projects.clone()));
-        let http = SystemHttp::new().map_err(std::io::Error::other)?;
         let programs = HostPrograms::new(
             Arc::clone(&disk),
             platform,
             Some(platform.join(&[&config_directory, "host-assets"])),
-            download(Arc::new(http)),
+            download(Arc::clone(from.http)),
         );
         let folder = programs_folder();
         let (of_hosts, of_projects, updates) = (MadeLater::new(), MadeLater::new(), MadeLater::new());
@@ -626,7 +621,9 @@ impl HostSide {
                 user_name: system_user_name(),
                 config_directory,
                 temporary_directory,
-                home_directory: home_folder(platform),
+                // As `os.homedir()`: the variable, and without one what the system knows of the user.
+                home_directory: std::env::home_dir()
+                    .map_or_else(String::new, |home| home.to_string_lossy().into_owned()),
                 platform,
             },
             rename_folder: Arc::new(|from, to| {
@@ -772,15 +769,6 @@ impl HostSide {
             answer.map_err(Failure::from)
         })
     }
-}
-
-fn home_folder(platform: Platform) -> String {
-    let name = if platform.is_windows() {
-        "USERPROFILE"
-    } else {
-        "HOME"
-    };
-    std::env::var(name).unwrap_or_default()
 }
 
 /// `devPortRepository.listAll`

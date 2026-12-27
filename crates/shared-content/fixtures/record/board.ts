@@ -42,6 +42,9 @@ const STARTERS = PROMPT_STARTER_IDS.map((starterId) => starterPromptId(starterId
 const shippedMessages = new Map<string, string>(PROMPT_STARTERS.map(({ id, message }) => [id, englishText(message)]));
 
 const older = (id: unknown, name: unknown, body: unknown, icon?: unknown) => ({ id, name, body, ...(icon === undefined ? {} : { icon }) });
+/** The text of the old built-in, which a library that changed only its name still has. */
+const [olderBuiltIn] = legacyLibraryToEntries({ builtIn: { name: 'Any' } }) ?? [];
+const olderBody = olderBuiltIn && 'message' in olderBuiltIn ? olderBuiltIn.message : '';
 const own = (id: string, name = `Prompt ${id}`, message = `Body ${id}`): OwnPromptEntry => ({
   id,
   name,
@@ -287,6 +290,9 @@ export const board = {
       { builtIn: { name: 5, icon: 5, body: 5 } },
       { builtIn: { name: '\u0007', icon: 'x y', body: ' Kept as it is \n' }, extra: 1 },
       { builtIn: { icon: 'rocket' }, order: ['built-in-plan-workflow', 'built-in-plan-workflow'] },
+      { builtIn: { body: olderBody } },
+      { builtIn: { name: ' Plan work ', body: olderBody } },
+      { custom: [older('a', '  ', 'No name'), older('a', 'A', 'Body')] },
     ]),
   },
   'is-board-prompt-change': {

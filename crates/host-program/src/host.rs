@@ -20,9 +20,6 @@ use tokio::runtime::{Builder, Handle};
 
 use crate::exit_steps::write_exit_steps;
 
-/// What the original ends with after an error nobody caught.
-const UNCAUGHT_CODE: i32 = 70;
-
 /// The value of the parameter is the proof of where this is.
 pub fn run(_: TestBox) -> ExitCode {
     let runtime = match Builder::new_multi_thread().enable_all().worker_threads(2).build() {
@@ -70,14 +67,18 @@ fn options(home: &str) -> HelperServerOptions {
     HelperServerOptions::new(home, environment(), std::process::id(), system_clock(), outside)
 }
 
+/// The original has no such failure of its own. One would be uncaught there, and [`HostProgram`] writes down a panic as
+/// that, in `last-exit.json` and the log. The daemon's error output goes nowhere.
+#[expect(
+    clippy::panic,
+    reason = "a daemon without terminals ends, with the record of its end"
+)]
 fn core(tell: CoreEvents, home: String) -> Arc<dyn PtyCore> {
     let screens = move || ScreenParts {
         new_grid: Box::new(ScreenGrid::new),
         drafts: Box::<PromptDraftLedger>::default(),
         agent_of: agents_of_host(Machine::system(home)),
     };
-    core_on_a_host(tell, Duration::from_millis(COALESCE_MS), screens).unwrap_or_else(|error| {
-        eprintln!("The terminals cannot start: {error}");
-        exit(UNCAUGHT_CODE)
-    })
+    core_on_a_host(tell, Duration::from_millis(COALESCE_MS), screens)
+        .unwrap_or_else(|error| panic!("the terminals cannot start: {error}"))
 }

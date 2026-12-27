@@ -1,9 +1,9 @@
 //! The link to the paired phones, for the whole core: only in the test container, as the agents that a phone steers.
 //!
 //! [`PhonesLater`] is there from the start, for the parts that tell a phone something. The link itself is made after the
-//! board, because it loads the certificates of the computer, and what a page asks waits for it. `quit.rs` ends it.
+//! board, because it loads the certificates of the computer, and what a page asks waits for it. The quit ends it.
 
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
@@ -62,9 +62,19 @@ struct Later {
     wanted: RefCell<Option<WantedMobileBridge>>,
     /// The parts with threads of their own ask for it.
     uploads: Arc<OnceLock<UploadStore>>,
+    /// The app quits, so no link is made any more.
+    is_disposed: Cell<bool>,
 }
 
 impl PhonesLater {
+    /// `mobileBridgeService.dispose()`. The quit calls it before it waits for the terminals. A second call does nothing.
+    pub fn dispose(&self) {
+        self.0.is_disposed.set(true);
+        if let Some(link) = self.link() {
+            link.dispose();
+        }
+    }
+
     fn link(&self) -> Option<&Rc<MobileBridge>> {
         self.0.link.get()
     }
@@ -218,6 +228,7 @@ impl PhoneSide {
         let (messages, heard) = (Rc::clone(&self.messages), Rc::clone(&self.heard));
         let context = self.context.take();
         move || {
+            let context = context.filter(|_| !later.0.is_disposed.get());
             match context.map(|context| outside.link(context)) {
                 Some(Ok(link)) => {
                     heard.replace(Some(
@@ -236,14 +247,12 @@ impl PhoneSide {
         }
     }
 
-    /// `mobileBridgeService.dispose()`
+    /// For a core that ends without a quit.
     pub fn ending(&self) -> impl FnOnce() + use<> {
         let (later, heard) = (self.later.clone(), Rc::clone(&self.heard));
         move || {
             drop(heard.take());
-            if let Some(link) = later.link() {
-                link.dispose();
-            }
+            later.dispose();
         }
     }
 }

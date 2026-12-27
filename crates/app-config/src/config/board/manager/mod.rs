@@ -368,15 +368,21 @@ impl Turn<'_> {
             _watches: Vec::new(),
         });
         let mut watches = Vec::from_iter(self.watch(project, BoardFile::Local, number));
-        let is_team_local = match self.host_file(project) {
-            Some(file) => {
+        let is_team_local = match self.find_host_file(project) {
+            Ok(Some(file)) => {
                 file.is_applied = false;
                 self.poll_host_file(project, number);
                 false
             }
-            None => {
+            Ok(None) => {
                 watches.extend(self.watch(project, BoardFile::Team, number));
                 true
+            }
+            // The original throws here, and has then settled nothing. A project taken for one of this computer would stay
+            // one for as long as it is open.
+            Err(error) => {
+                tracing::error!("[BOARD_CONFIG] The projects cannot be read: {}", error.message);
+                false
             }
         };
         if let Some(active) = &mut self.state.active {

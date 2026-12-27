@@ -53,7 +53,10 @@ pub enum HostTeamWrite {
 /// The team's files on the hosts. A call answers at once, and the work is in the future.
 pub trait HostTeamFiles: Send + Sync {
     /// Where a project's file is, or None for a project on this computer.
-    fn place_of(&self, project: &Path) -> Option<HostTeamFile>;
+    ///
+    /// # Errors
+    /// When the projects cannot be read, which says nothing of where this one is.
+    fn place_of(&self, project: &Path) -> Result<Option<HostTeamFile>, Box<CaughtError>>;
 
     fn read(&self, place: &HostTeamFile) -> Later<HostTeamRead>;
 

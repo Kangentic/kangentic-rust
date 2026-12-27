@@ -125,6 +125,7 @@ pub fn mover(
                 settings: shared.settings.clone(),
                 workflows: shared.workflows.clone(),
                 gitlab,
+                hosts: desk.hosts.clone(),
             }),
             repos: shared.repos(),
             hosts: desk.hosts.project_hosts(),

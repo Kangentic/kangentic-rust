@@ -25,14 +25,22 @@ struct OnHost(HostWorktrees);
 struct UnknownPlace(HostError);
 
 /// The original's errors are told apart by their names.
-fn failure(error: HostError, signal: Option<&CancellationToken>) -> WorktreeError {
-    if signal.is_some_and(CancellationToken::is_cancelled) {
-        return WorktreeError::Aborted(AbortError);
+fn failure(error: HostError) -> WorktreeError {
+    match error.name() {
+        ABORTED => WorktreeError::Aborted(AbortError),
+        host::WORKTREE_NOT_OURS_ERROR_NAME => {
+            WorktreeError::NotOurs(WorktreeNotOursError::new(error.message()))
+        }
+        _ => WorktreeError::Outside(Arc::new(error)),
     }
-    if error.name() == host::WORKTREE_NOT_OURS_ERROR_NAME {
-        return WorktreeError::NotOurs(WorktreeNotOursError::new(error.message()));
-    }
-    WorktreeError::Outside(Arc::new(error))
+}
+
+/// The name of the error that `throwIfAborted` throws. What else fails after the signal keeps its own.
+const ABORTED: &str = "AbortError";
+
+fn stopped_by(signal: Option<&CancellationToken>) -> Option<HostError> {
+    let is_stopped = signal.is_some_and(CancellationToken::is_cancelled);
+    is_stopped.then(|| HostError::named(ABORTED, "The operation was aborted"))
 }
 
 fn owner_there(owner: &WorktreeOwner) -> host::WorktreeOwner {
@@ -87,15 +95,12 @@ impl RemoteWorktreeBackend for OnHost {
                 default_base_branch: &git_config.default_base_branch,
             };
             let signal = options.signal;
-            let is_stopped = move || {
-                let is_stopped = signal.is_some_and(CancellationToken::is_cancelled);
-                is_stopped.then(|| HostError::new("The operation was aborted"))
-            };
+            let stop = move || stopped_by(signal);
             let made = self
                 .0
-                .ensure_worktree(task, config, options.on_progress, Some(&is_stopped))
+                .ensure_worktree(task, config, options.on_progress, Some(&stop))
                 .await;
-            made.map(ensured).map_err(|error| failure(error, signal))
+            made.map(ensured).map_err(failure)
         })
     }
 
@@ -118,7 +123,7 @@ impl RemoteWorktreeBackend for OnHost {
         Box::pin(async move {
             let owner = owner_there(owner);
             let whose = self.0.worktree_ownership(worktree_path, &owner).await;
-            whose.map(ownership).map_err(|error| failure(error, None))
+            whose.map(ownership).map_err(failure)
         })
     }
 
@@ -130,7 +135,7 @@ impl RemoteWorktreeBackend for OnHost {
         Box::pin(async move {
             let owner = owner.map(owner_there);
             let changes = self.0.pending_changes(worktree_path, owner.as_ref()).await;
-            let changes = changes.map_err(|error| failure(error, None))?;
+            let changes = changes.map_err(failure)?;
             Ok(RemotePendingChanges {
                 uncommitted_file_count: changes.uncommitted_file_count,
                 current_branch: changes.current_branch,
@@ -141,7 +146,7 @@ impl RemoteWorktreeBackend for OnHost {
 
 impl UnknownPlace {
     fn refuse<T: Send + 'static>(&self) -> RemoteWorktreeAnswer<'static, T> {
-        Box::pin(ready(Err(failure(self.0.clone(), None))))
+        Box::pin(ready(Err(failure(self.0.clone()))))
     }
 }
 
@@ -196,4 +201,25 @@ pub fn resolver(hosts: HostsLater) -> RemoteWorktreeResolver {
             Err(error) => Some(Arc::new(UnknownPlace(error))),
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_signals_own_error_is_an_abort() {
+        let signal = CancellationToken::new();
+        assert!(stopped_by(None).is_none() && stopped_by(Some(&signal)).is_none());
+        signal.cancel();
+        let stopped = failure(stopped_by(Some(&signal)).unwrap());
+        assert!(matches!(stopped, WorktreeError::Aborted(_)));
+
+        let not_ours = HostError::named(host::WORKTREE_NOT_OURS_ERROR_NAME, "another task's");
+        assert!(matches!(failure(not_ours), WorktreeError::NotOurs(_)));
+        assert!(matches!(
+            failure(HostError::new("no answer")),
+            WorktreeError::Outside(_)
+        ));
+    }
 }

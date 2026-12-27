@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use tokio::sync::watch;
 use tokio::time::{Instant, MissedTickBehavior};
 
@@ -127,24 +128,36 @@ struct Seen {
 }
 
 impl Turn<'_> {
-    /// The project's file, when the project is on a host.
+    /// The project's file, when the project is on a host. While nobody can say, the next question asks again.
     pub(super) fn host_file(&mut self, project: &Path) -> Option<&mut HostFile> {
+        self.find_host_file(project).unwrap_or_else(|error| {
+            tracing::error!("[BOARD_CONFIG] The projects cannot be read: {}", error.message);
+            None
+        })
+    }
+
+    pub(super) fn find_host_file(
+        &mut self,
+        project: &Path,
+    ) -> Result<Option<&mut HostFile>, Box<CaughtError>> {
         let outside = &self.inner.outside;
         if outside.is_ephemeral {
-            return None;
+            return Ok(None);
         }
         if !self.state.host_files.contains_key(project) {
             // Settled when the project was opened, so it is not asked for again.
             let active = self.state.active.as_ref();
             if active.is_some_and(|active| active.is_team_local && active.project == project) {
-                return None;
+                return Ok(None);
             }
-            let place = outside.hosts.place_of(project)?;
+            let Some(place) = outside.hosts.place_of(project)? else {
+                return Ok(None);
+            };
             self.state
                 .host_files
                 .insert(project.to_path_buf(), HostFile::new(place));
         }
-        self.state.host_files.get_mut(project)
+        Ok(self.state.host_files.get_mut(project))
     }
 
     pub(super) fn mark_host_file_applied(&mut self, project: &Path) {

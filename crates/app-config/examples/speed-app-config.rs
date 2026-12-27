@@ -77,8 +77,8 @@ impl FileWatching for Silent {
 }
 
 impl HostTeamFiles for Silent {
-    fn place_of(&self, _: &Path) -> Option<HostTeamFile> {
-        None
+    fn place_of(&self, _: &Path) -> Result<Option<HostTeamFile>, Box<CaughtError>> {
+        Ok(None)
     }
     fn read(&self, _: &HostTeamFile) -> Later<HostTeamRead> {
         Box::pin(async { HostTeamRead::Unreachable(None) })

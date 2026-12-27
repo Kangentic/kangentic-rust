@@ -175,11 +175,16 @@ fn link_is_down() -> Option<CaughtError> {
 }
 
 impl HostTeamFiles for Host {
-    fn place_of(&self, project: &Path) -> Option<HostTeamFile> {
-        (self.project.as_deref() == Some(project)).then(|| HostTeamFile {
+    fn place_of(&self, project: &Path) -> Result<Option<HostTeamFile>, Box<CaughtError>> {
+        if self.state.lock().answers == "no projects" {
+            return Err(Box::new(caught_error(&io::Error::other(
+                "the database is locked",
+            ))));
+        }
+        Ok((self.project.as_deref() == Some(project)).then(|| HostTeamFile {
             host_id: "host".to_owned(),
             file: "/home/dev/app/kangentic.json".to_owned(),
-        })
+        }))
     }
 
     fn read(&self, place: &HostTeamFile) -> Later<HostTeamRead> {
@@ -603,6 +608,28 @@ async fn a_deleted_column_leaves_the_profiles_in_the_file() {
     let expected = json!([{ "id": "fast", "columns": { "build": { "later": 1 } } }]);
     let written: Value = serde_json::from_str(&setup.read_both()[0].take().unwrap()).unwrap();
     assert_eq!(written["profiles"], expected);
+}
+
+/// The original throws out of `attach`, so its recording has nothing after it.
+#[tokio::test(start_paused = true)]
+async fn a_project_nobody_could_look_up_is_not_taken_for_a_local_one() {
+    let setup = Setup::new(true, false);
+    setup.host.lock().answers = "no projects".to_owned();
+    let manager = &setup.manager;
+    manager.attach(PROJECT, &setup.project, Arc::new(setup.events.clone()));
+    let watched = setup
+        .watches
+        .0
+        .lock()
+        .iter()
+        .map(|(file, _)| file.clone())
+        .collect::<Vec<_>>();
+    assert_eq!(watched, [setup.file("local")]);
+
+    setup.host.lock().answers.clear();
+    manager.remember_host_team_file(&setup.project, Some(r#"{ "stopScript": "there" }"#.to_owned()));
+    let stop_script = manager.stop_script_for_path(&setup.project);
+    assert_eq!(stop_script.as_deref(), Some("there"));
 }
 
 /// The original applies once and has no such moment, so its recording cannot say this.

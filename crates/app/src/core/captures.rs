@@ -7,11 +7,21 @@ use kangentic_app_messages::browser_payload::CaptureRules;
 use kangentic_app_services::app::Failure;
 use kangentic_app_services::session_captures::{path_for_agent, session_capture_dir};
 use kangentic_automations::turn_app::CommentHost;
+use kangentic_git_core::remote_git::RemoteGitResolver;
 use kangentic_mobile_protocol::crypto::random::{SystemRandom, random_array};
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 
-/// See the module. No project is on another computer here, and no agent of 0.74.0 tells whether it took a paste.
-pub struct Captures;
+/// See the module. No agent of 0.74.0 tells whether it took a paste.
+pub struct Captures {
+    /// `remoteGitRunnerFor`. A project that cannot be looked up has a runner, whose every call fails.
+    git_there: RemoteGitResolver,
+}
+
+impl Captures {
+    pub fn new(git_there: RemoteGitResolver) -> Self {
+        Self { git_there }
+    }
+}
 
 fn write(file: &str, text: &str) -> Result<(), Failure> {
     SystemFiles.create_directories(&Platform::current().dirname(file))?;
@@ -19,8 +29,8 @@ fn write(file: &str, text: &str) -> Result<(), Failure> {
 }
 
 impl CommentHost for Captures {
-    fn is_remote_project(&self, _project_path: &str) -> bool {
-        false
+    fn is_remote_project(&self, project_path: &str) -> bool {
+        (self.git_there)(project_path).is_some()
     }
 
     fn paste_verifier(&self, _agent_name: &str) -> Option<CommandVerifier> {
@@ -55,6 +65,8 @@ impl CommentHost for Captures {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
     use super::*;
 
     #[tokio::test]
@@ -62,19 +74,20 @@ mod tests {
         let project = tempfile::tempdir().unwrap();
         let root = project.path().display().to_string();
         let session = "11111111-2222-4333-8444-555555555555";
-        let folder = Captures.capture_folder(&root, session).unwrap();
+        let captures = Captures::new(Arc::new(|_| None));
+        let folder = captures.capture_folder(&root, session).unwrap();
         let platform = Platform::current();
-        let file = platform.join(&[&folder, &format!("{}.diff", Captures.random_suffix())]);
-        Captures.write_capture(&file, "+one\n").await.unwrap();
+        let file = platform.join(&[&folder, &format!("{}.diff", captures.random_suffix())]);
+        captures.write_capture(&file, "+one\n").await.unwrap();
 
-        let named = Captures.path_for_agent(&root, &file);
+        let named = captures.path_for_agent(&root, &file);
         assert_eq!(
             std::fs::read_to_string(project.path().join(&named)).unwrap(),
             "+one\n"
         );
         assert!(named.starts_with(".kangentic"), "{named}");
-        Captures.remove_capture(&file).await;
+        captures.remove_capture(&file).await;
         assert!(!project.path().join(named).exists());
-        assert!(Captures.capture_folder(&root, "../elsewhere").is_err());
+        assert!(captures.capture_folder(&root, "../elsewhere").is_err());
     }
 }
