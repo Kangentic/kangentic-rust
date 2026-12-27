@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   GIGABYTE, KEEP_FREE, LINES, STEADY_FOR, TO_START, TRY_MORE_AFTER, archiveRecord, asDefines, buildSettings, checkContainer, commandsFor, compareFiles, expectedSettings, freeOf,
-  mayGiveBack, mayTryMore, nextStep, readArguments, readSettings, steadySince, wrongSettings, youngestAge,
+  mayGiveBack, mayTryMore, nextStep, nextTime, readArguments, readSettings, steadySince, wrongSettings, youngestAge,
 } from '../../scripts/port-chromium/plan.mjs';
 import { FILES, mediaArguments } from '../../scripts/port-chromium/media.mjs';
 
@@ -71,6 +71,13 @@ describe('a build that runs beside others', () => {
 });
 
 describe('the start of a build', () => {
+  it('waits for a time of the day, also over midnight', () => {
+    const at = (day: number, hours: number, minutes: number) => new Date(2026, 11, day, hours, minutes).getTime();
+    expect(nextTime('23:30', at(26, 19, 40))).toBe(at(26, 23, 30));
+    expect(nextTime('0:15', at(26, 23, 30))).toBe(at(27, 0, 15));
+    for (const clock of ['24:00', '23.30', 'late']) expect(() => readArguments(['build', '--not-before', clock])).toThrow('23:30');
+  });
+
   const free = TO_START;
 
   it('counts the smaller one of what Windows can promise and the free chips', () => {
@@ -119,7 +126,7 @@ describe('the command line', () => {
     for (const option of ['--jobs', '--most', '--processors']) expect(() => readArguments(['compile', option, '17'], { processors: 32 })).toThrow('1 to 16');
   });
 
-  it.each([[[]], [['build']], [['fetch', '--line']], [['fetch', 'line', '156']], [['fetch', '--command', 'x']], [['fetch', '--line', '1']], [['commands', '--system', 'bsd']], [['compile', '--jobs', 'many']]])(
+  it.each([[[]], [['link']], [['fetch', '--line']], [['fetch', 'line', '156']], [['fetch', '--command', 'x']], [['fetch', '--line', '1']], [['commands', '--system', 'bsd']], [['compile', '--jobs', 'many']]])(
     'refuses %j', (words: string[]) => { expect(() => readArguments(words)).toThrow('port-chromium'); },
   );
 });
