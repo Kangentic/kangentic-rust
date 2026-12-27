@@ -13,9 +13,6 @@ use super::agents::home_folder;
 use super::preview_programs::PreviewGate;
 use crate::preview::{PreviewAgents, mock_agent};
 
-/// Whether a preview may do it at all.
-const PREVIEWS_ARE_OPEN: bool = false;
-
 /// See the module. A copy is the same one.
 #[derive(Debug, Clone, Copy)]
 pub enum MayStart {
@@ -28,9 +25,8 @@ impl MayStart {
     /// When this is neither of the two places.
     pub fn here(guard: &RunGuard) -> Result<Self, NotTheTestBox> {
         TestBox::here().map(Self::InTestBox).or_else(|refused| {
-            let job = PREVIEWS_ARE_OPEN.then(|| PreviewJob::here(guard).ok()).flatten();
-            job.map(|job| Self::InPreview(job, PreviewAgents::here()))
-                .ok_or(refused)
+            let job = PreviewJob::here(guard).map_err(|_| refused)?;
+            Ok(Self::InPreview(job, PreviewAgents::here()))
         })
     }
 
