@@ -110,7 +110,7 @@ pub use self::app_program::{CARRIES_ON, is_test};
 pub use self::paths::plain as plain_path;
 pub use self::start::{COPY, CoreProgram, build_of, copy_of, find_core, stop_core, write_failure};
 #[cfg(windows)]
-pub use self::waiting_window::{OPEN, SHOWN, SHOWS_WITHIN};
+pub use self::waiting_window::{ENDS_WITHIN, LOCK_IS_FREE_WITHIN, OPEN, SHOWN, SHOWS_WITHIN};
 pub use self::workers::{become_embed_worker, become_search_worker};
 
 use self::log::Records;

@@ -251,8 +251,8 @@ pub fn open(
     // The original takes no lock in its tests and its previews. Here a script starts more than one window.
     let is_alone =
         matches!(shows, Shows::Inside | Shows::Server(_)) && (like_a_person || !unfocused) && !is_test();
-    // Live updates change the page and the program while one would wait.
-    let keeps_one_ready = cfg!(windows) && is_alone && matches!(shows, Shows::Inside);
+    // Live updates change the page and the program while one would wait. One that waited is never minimized.
+    let keeps_one_ready = cfg!(windows) && is_alone && !minimized && matches!(shows, Shows::Inside);
     let waiting = keeps_one_ready.then(|| {
         original_program()
             .and_then(|program| build_of(&program))

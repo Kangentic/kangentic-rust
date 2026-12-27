@@ -10,6 +10,7 @@ pub const EMBED_WORKER: &str = "embed-worker";
 /// The word for the window that waits for the next start.
 pub const WAITING_WINDOW: &str = "waiting-window";
 pub const UNFOCUSED: &str = "--unfocused";
+pub const LIKE_A_PERSON: &str = "--like-a-person";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
@@ -105,7 +106,7 @@ impl Command {
         while let Some(argument) = arguments.next() {
             match (argument.as_str(), named.as_deref()) {
                 (UNFOCUSED, None | Some("live" | WAITING_WINDOW)) => unfocused = true,
-                ("--like-a-person", None) => like_a_person = true,
+                (LIKE_A_PERSON, None) => like_a_person = true,
                 // For a look through the tools for developers, as the original's preview in the background.
                 ("--minimized", None) if IS_DEV => minimized = true,
                 ("--small", Some("screens")) => screens = Screens::Small,
@@ -192,6 +193,12 @@ mod tests {
         assert_eq!(parse("").unwrap(), window(false, false));
         assert_eq!(parse("--unfocused").unwrap(), window(true, false));
         assert_eq!(parse("--minimized").ok(), IS_DEV.then(|| window(true, true)));
+        let like_a_person = Command::Open {
+            unfocused: true,
+            minimized: false,
+            like_a_person: true,
+        };
+        assert_eq!(parse("--like-a-person --unfocused").unwrap(), like_a_person);
         assert_eq!(parse("screens").unwrap(), Command::Screens(Screens::Quick));
         assert_eq!(
             parse("screens --small").unwrap(),

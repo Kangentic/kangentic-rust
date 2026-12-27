@@ -36,6 +36,12 @@ pub fn cards_to_draw(count: usize) -> usize {
     LIMIT().map_or(count, |limit| limit.min(count))
 }
 
+/// Whether no card is held back. Whoever calls it is drawn again with each piece, so ask in a memo.
+#[must_use]
+pub fn all_are_drawn() -> bool {
+    LIMIT().is_none()
+}
+
 /// How many cards fill a column of a window this high.
 fn that_fit(height: f64) -> usize {
     #[expect(

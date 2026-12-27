@@ -30,7 +30,7 @@ use tokio::sync::oneshot;
 #[cfg(all(windows, feature = "devtools"))]
 pub use self::system::{end_menu, is_in_front};
 
-use crate::command::WAITING_WINDOW;
+use crate::command::{LIKE_A_PERSON, WAITING_WINDOW};
 use crate::core::stop_core;
 use crate::displays::{desks, place_of_window, put_at};
 use crate::pages::{Pages, color};
@@ -344,14 +344,17 @@ impl WindowCalls {
         if let Err(error) = stop_core(&self.pages.main.guard).await {
             eprintln!("kangentic-app: {error}");
         }
-        // A window that has waited runs from the core's program and has a word of its own.
+        // A window that has waited runs from the core's program and has a word of its own. Only one that was opened as a
+        // person does it leaves another one waiting, and for a person that word changes nothing.
         let started = original_program().and_then(|program| {
             let mut again = Command::new(program);
-            again.args(
-                std::env::args_os()
-                    .skip(1)
-                    .filter(|argument| argument != WAITING_WINDOW),
-            );
+            again.args(std::env::args_os().skip(1).map(|argument| {
+                if argument == WAITING_WINDOW {
+                    LIKE_A_PERSON.into()
+                } else {
+                    argument
+                }
+            }));
             again.spawn()
         });
         if let Err(error) = started {

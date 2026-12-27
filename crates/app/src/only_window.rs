@@ -89,6 +89,8 @@ pub async fn start(guard: &RunGuard, waiting: Option<&OpenWaiting>) -> io::Resul
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::window_messages::OpenKind;
+    use kangentic_core_link::{Failure, Services};
 
     #[test]
     fn one_program_holds_the_window_until_it_ends() {
@@ -100,6 +102,31 @@ mod tests {
         assert!(claim(&data_dir).unwrap().is_none());
         drop(first);
         assert!(claim(&data_dir).unwrap().is_some());
+    }
+
+    #[tokio::test]
+    async fn a_start_opens_a_window_unless_the_core_shows_the_one_that_waits() {
+        for is_shown in [true, false] {
+            let folder = tempfile::tempdir().unwrap();
+            let guard = RunGuard::new(folder.path()).unwrap();
+            let mut services = Services::new();
+            services
+                .answer(move |_, _: OpenWaiting| async move { Ok::<_, Failure>(is_shown) })
+                .unwrap();
+            let core = kangentic_core_link::claim(&guard, Role::Core).unwrap();
+            tokio::spawn(core.serve(services, std::future::pending()));
+            let asked = OpenWaiting {
+                build: "1".to_owned(),
+                kind: OpenKind {
+                    unfocused: false,
+                    names_folder: false,
+                },
+            };
+            let started = start(&guard, Some(&asked)).await.unwrap();
+            assert_eq!(matches!(started, Start::IsOpen), is_shown);
+            // The window that waited takes it now.
+            assert_eq!(claim(guard.data_dir()).unwrap().is_some(), is_shown);
+        }
     }
 
     #[tokio::test]

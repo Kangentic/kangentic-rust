@@ -17,6 +17,7 @@ use web_sys::{DomRect, Element as WebElement};
 
 use crate::board_page::use_board_page;
 use crate::browser_page::escape_selector;
+use crate::first_cards::all_are_drawn;
 use crate::motion::motion_reduced;
 use crate::open::BoardOthers;
 use crate::workflow_links_geometry::{
@@ -397,7 +398,9 @@ pub fn WorkflowLinksOverlay(board: ElementRef, dragging: bool) -> Element {
             }
         }
     });
-    use_effect_on(drawn_relations.clone(), move |_| measure.call(()));
+    // A linked card can be one that a large board draws later.
+    let is_whole = use_memo(all_are_drawn)();
+    use_effect_on((drawn_relations.clone(), is_whole), move |_| measure.call(()));
     // The first drawing is clear, and reading a size makes the page take it, so that the next one fades in.
     use_effect_on(phase, {
         let board = board.clone();
@@ -417,9 +420,9 @@ pub fn WorkflowLinksOverlay(board: ElementRef, dragging: bool) -> Element {
         }
     });
 
-    use_effect_on(drawn_relations.clone(), {
+    use_effect_on((drawn_relations.clone(), is_whole), {
         let (page, board) = (page.clone(), board.clone());
-        move |relations| {
+        move |(relations, _)| {
             let board = board.get().filter(|_| relations.is_some())?;
             let window = page::window()?;
             let schedule = OncePerFrame::new(move || measure.call(()));

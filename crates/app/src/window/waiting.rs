@@ -6,7 +6,7 @@ use std::io::{self, BufRead as _, Write as _};
 use std::process;
 use std::sync::mpsc;
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use kangentic_app_core::windows::{saved_window_bounds, window_background_color};
 use kangentic_run_guard::RunGuard;
@@ -14,7 +14,7 @@ use tauri::{Manager as _, Theme, WebviewWindow};
 use tokio::sync::watch;
 
 use super::{AnswersTheCore, settings_of};
-use crate::core::{OPEN, SHOWN, SHOWS_WITHIN};
+use crate::core::{ENDS_WITHIN, LOCK_IS_FREE_WITHIN, OPEN, SHOWN, SHOWS_WITHIN};
 use crate::displays::{as_displays, desks, place, put_at};
 use crate::marks::mark;
 use crate::only_window;
@@ -26,9 +26,6 @@ use crate::window_rest::set_rest;
 
 /// By then the page's program is compiled, and the browser can give back what that took.
 const UNTIL_IT_RESTS: Duration = Duration::from_secs(5);
-
-/// The start that asked for this window holds the lock until it hears that it shows.
-const LOCK_IS_FREE_WITHIN: Duration = Duration::from_secs(3);
 
 /// The window, once it is made.
 pub struct Ready {
@@ -54,7 +51,7 @@ pub fn hear_the_core() -> mpsc::Sender<Ready> {
         }
         if let Err(why) = open(&is_made) {
             eprintln!("kangentic-app: the window that waited was not shown: {why}");
-            // The start that asked opens one of its own.
+            // Another start has a window of its own, or opens one now.
             process::exit(1);
         }
     });
@@ -62,6 +59,8 @@ pub fn hear_the_core() -> mpsc::Sender<Ready> {
 }
 
 fn open(is_made: &mpsc::Receiver<Ready>) -> Result<(), Box<dyn std::error::Error>> {
+    // One limit for all of it, because the core counts from here too.
+    let begins_until = Instant::now() + SHOWS_WITHIN;
     let Ready {
         window,
         guard,
@@ -74,26 +73,46 @@ fn open(is_made: &mpsc::Receiver<Ready>) -> Result<(), Box<dyn std::error::Error
     let (done, is_done) = mpsc::channel();
     let shown = window.clone();
     window.run_on_main_thread(move || {
+        if Instant::now() >= begins_until {
+            // The start opens one of its own. `done` goes with this, and the program ends.
+            return;
+        }
         let shows = show(&shown, &guard, unfocused);
         // Nobody waits for it any more when it took too long.
         let _ = done.send(shows);
         // Last, so the core never hears how the window stood while it waited.
         answer(&shown);
     })?;
-    is_done.recv_timeout(SHOWS_WITHIN)??;
+    let is_heard_until = begins_until + ENDS_WITHIN;
+    is_done.recv_timeout(is_heard_until.saturating_duration_since(Instant::now()))??;
     let mut output = io::stdout().lock();
     writeln!(output, "{SHOWN}")?;
     output.flush()?;
-    let looks_until = std::time::Instant::now() + LOCK_IS_FREE_WITHIN;
-    while std::time::Instant::now() < looks_until {
-        if let Some(only) = only_window::claim(&data_dir)? {
-            // For as long as this program runs.
-            std::mem::forget(only);
-            break;
-        }
-        thread::sleep(Duration::from_millis(10));
+    if may_stay(|| only_window::claim(&data_dir), LOCK_IS_FREE_WITHIN) {
+        Ok(())
+    } else {
+        Err("another window is open".into())
     }
-    Ok(())
+}
+
+/// Takes the lock for as long as this program runs. It fails only when another window has opened, which holds it.
+fn may_stay<Lock>(mut claim: impl FnMut() -> io::Result<Option<Lock>>, within: Duration) -> bool {
+    let looks_until = Instant::now() + within;
+    loop {
+        match claim() {
+            Ok(Some(lock)) => {
+                std::mem::forget(lock);
+                return true;
+            }
+            Ok(None) if Instant::now() >= looks_until => return false,
+            Ok(None) => thread::sleep(Duration::from_millis(10)),
+            // It says nothing about another window, and the start that asked has ended.
+            Err(error) => {
+                eprintln!("kangentic-app: cannot tell whether a window is open: {error}");
+                return true;
+            }
+        }
+    }
 }
 
 /// Gives back the memory that loading the page took, and ends the program when its page ends.
@@ -130,18 +149,42 @@ fn show(window: &WebviewWindow, guard: &RunGuard, unfocused: bool) -> tauri::Res
         put_at(window, place(saved.bounds))?;
     }
     let maximize = saved.is_none_or(|saved| saved.maximized) && !unfocused;
-    // The page draws while the window comes. It has its size by now, which says how many cards it draws first.
+    // The page begins once the window has its size, which says how many cards it draws first. A hidden one is maximized
+    // only as it shows.
     if unfocused {
-        window.eval(OPEN_PAGE)?;
         show_without_focus(window, maximize, false)?;
+        window.eval(OPEN_PAGE)?;
     } else {
         if maximize {
             window.maximize()?;
         }
-        window.eval(OPEN_PAGE)?;
         window.show()?;
+        window.eval(OPEN_PAGE)?;
         window.set_focus()?;
     }
     mark("window-opens");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_window_that_shows_stays_unless_another_one_has_the_lock() {
+        let mut looks = 0;
+        let later = || {
+            looks += 1;
+            Ok((looks == 3).then_some(()))
+        };
+        assert!(
+            may_stay(later, Duration::from_secs(30)),
+            "the start lets go of it"
+        );
+        assert_eq!(looks, 3);
+        let is_held = || Ok(None::<()>);
+        assert!(!may_stay(is_held, Duration::from_millis(30)));
+        let is_broken = || Err::<Option<()>, _>(io::ErrorKind::PermissionDenied.into());
+        assert!(may_stay(is_broken, Duration::ZERO));
+    }
 }

@@ -26,8 +26,11 @@ const FIRST_SECONDS_MS = 10_000;
 const BETWEEN_CLICKS_MS = 250;
 const ESCAPE = { key: 'Escape', code: 'Escape', keyCode: 27 };
 const STOP_TIMEOUT_MS = 20_000;
-/** The core starts the next window 3 s after the last one closed, and that one gives its memory back 5 s later. */
-const NEXT_WINDOW_MS = 12_000;
+/**
+ * The core starts the next window 3 s after the last one closed, and that one gives its memory back 5 s later. The run
+ * waits for it right after the start, so that no start of another entry has that work beside it.
+ */
+export const NEXT_WINDOW_MS = 12_000;
 
 const ADD_TASK = '[data-swimlane-name="To Do"] [data-testid="swimlane-add-task"]';
 const NEW_TASK_DIALOG = '[data-testid="new-task-dialog"]';
@@ -172,7 +175,6 @@ async function forNextWindow(entry, home, warmUp) {
     entry.next = { port: await freePort(), marksFile: path.join(home, 'marks-ready.txt') };
     return { port: entry.next.port };
   }
-  await sleep(NEXT_WINDOW_MS);
   const waiting = findWaitingWindow(entry.program, entry.next.core);
   if (!waiting) throw new Error(`${entry.label}: no window waits for this start`);
   return { port: entry.next.port, waiting };
@@ -220,6 +222,9 @@ export async function measureStart(entry, home, { count, round, warmUp, logFile,
     // A core that died, or a debug build, whose core has another name and is ended with its window.
     if (entry.case.id === 'running' && !warmUp && marks['core-runs'] !== undefined) {
       throw new Error(`${entry.label}: this start made a new core. Measure a release build.`);
+    }
+    if (isReady && !warmUp && marks['window-opens'] === undefined) {
+      throw new Error(`${entry.label}: the start opened a window of its own`);
     }
     const steps = startSteps({
       spawnedAt: running.spawnedAt, marks, page: await page.evaluate(readPageSteps), shown,

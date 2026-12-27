@@ -23,8 +23,7 @@ use tokio::io::{
 };
 use tokio::process::Command;
 use tokio::runtime::Handle;
-use tokio::task::AbortHandle;
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout};
 
 use crate::command::{UNFOCUSED, WAITING_WINDOW};
 use crate::place::DATA_DIR;
@@ -38,11 +37,15 @@ pub const SHOWN: &str = "shown";
 /// After the window has gone. Its browser ends first, and a start at once is served by a new window.
 const AFTER_THE_WINDOW: Duration = Duration::from_secs(3);
 
-/// It takes some hundredths of a second. One that needs longer than this is stuck.
+/// It takes some hundredths of a second. One that needs longer than this is stuck, and does not begin to show any more.
 pub const SHOWS_WITHIN: Duration = Duration::from_millis(1500);
 
-/// The next window needs the browser's folder, and may have other options for the browser.
-const ENDS_WITHIN: Duration = Duration::from_millis(500);
+/// How long one that began in time may take to show, and one that is not wanted to end. The next window needs the
+/// browser's folder, and may have other options for the browser.
+pub const ENDS_WITHIN: Duration = Duration::from_millis(500);
+
+/// The start that asked holds the lock until it hears that the window shows, and the window takes it then.
+pub const LOCK_IS_FREE_WITHIN: Duration = Duration::from_secs(3);
 
 /// What a window cannot change once its browser runs and its page is loaded.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,22 +65,21 @@ impl Line {
     async fn open(self, may_show: bool) -> bool {
         let Self { mut to, from } = self;
         let mut from = BufReader::new(from);
-        if may_show {
-            let shows = async {
-                to.write_all(format!("{OPEN}\n").as_bytes()).await?;
-                to.flush().await?;
-                let mut word = String::new();
-                from.read_line(&mut word).await?;
-                Ok::<_, io::Error>(word.trim_end() == SHOWN)
-            };
-            if matches!(timeout(SHOWS_WITHIN, shows).await, Ok(Ok(true))) {
-                return true;
-            }
+        if !may_show {
+            drop(to);
+            // Its output closes when it ends. What is left in it says nothing.
+            let _ = timeout(ENDS_WITHIN, from.read_to_end(&mut Vec::new())).await;
+            return false;
         }
-        drop(to);
-        // Its output closes when it ends. What is left in it says nothing.
-        let _ = timeout(ENDS_WITHIN, from.read_to_end(&mut Vec::new())).await;
-        false
+        let shows = async {
+            to.write_all(format!("{OPEN}\n").as_bytes()).await?;
+            to.flush().await?;
+            let mut word = String::new();
+            from.read_line(&mut word).await?;
+            Ok::<_, io::Error>(word.trim_end() == SHOWN)
+        };
+        // One that began to show just in time is still heard. After this its answer finds no reader, and it ends.
+        matches!(timeout(SHOWS_WITHIN + ENDS_WITHIN, shows).await, Ok(Ok(true)))
     }
 }
 
@@ -91,8 +93,11 @@ struct Waits {
 struct Inner {
     /// Whose window asked for it, and how that one was opened.
     wanted: Option<(WindowId, OpenKind)>,
-    starting: Option<AbortHandle>,
     waits: Option<Waits>,
+    /// Counts the windows that opened or are about to. One that was started for an earlier number is not kept.
+    turn: u64,
+    /// When the last one showed, until its page says that it is there.
+    shown: Option<Instant>,
 }
 
 /// Starts one, and reads how it would look now.
@@ -144,9 +149,8 @@ impl WaitingWindow {
     fn wanted_by(&self, window: WindowId, kind: OpenKind) {
         let mut inner = self.shared.inner();
         inner.wanted = Some((window, kind));
-        if let Some(starting) = inner.starting.take() {
-            starting.abort();
-        }
+        inner.turn += 1;
+        inner.shown = None;
         // It would only hold memory beside the window that is open.
         inner.waits = None;
     }
@@ -157,24 +161,45 @@ impl WaitingWindow {
         let Some((_, kind)) = inner.wanted.take_if(|(wanted, _)| *wanted == window) else {
             return;
         };
+        let turn = inner.turn;
         let shared = Arc::clone(&self.shared);
-        let starting = self.runtime.spawn(async move {
+        self.runtime.spawn(async move {
             tokio::time::sleep(AFTER_THE_WINDOW).await;
-            shared.start(kind);
+            // Windows can take long to start a program.
+            tokio::task::spawn_blocking(move || shared.start(kind, turn));
         });
-        inner.starting = Some(starting.abort_handle());
     }
 
     /// Lets the one that waits show itself, and says whether it does. One of another build ends, and so does one that was
     /// opened in another way or looks as the settings no longer say.
     async fn open(&self, asked: &OpenWaiting) -> bool {
-        let waits = self.shared.inner().waits.take();
+        let (waits, turn) = {
+            let mut inner = self.shared.inner();
+            // A start that came just after another one can get the lock before the window that shows already.
+            if inner
+                .shown
+                .is_some_and(|shown| shown.elapsed() < LOCK_IS_FREE_WITHIN)
+            {
+                return true;
+            }
+            // Whoever asks has a window soon, so none is started beside it.
+            inner.turn += 1;
+            (inner.waits.take(), inner.turn)
+        };
         let Some(Waits { line, kind, look }) = waits else {
             return false;
         };
-        let fits =
-            asked.build == self.shared.build && asked.kind == kind && look == self.shared.outside.look();
-        line.open(fits).await
+        let shared = Arc::clone(&self.shared);
+        let now = tokio::task::spawn_blocking(move || shared.outside.look()).await;
+        let is_as_set = now.is_ok_and(|now| now == look);
+        let fits = asked.build == self.shared.build && asked.kind == kind && is_as_set;
+        let shows = line.open(fits).await;
+        let mut inner = self.shared.inner();
+        // Its page can have been there first.
+        if shows && inner.turn == turn {
+            inner.shown = Some(Instant::now());
+        }
+        shows
     }
 }
 
@@ -184,13 +209,21 @@ impl Shared {
         self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn start(&self, kind: OpenKind) {
+    /// Not under the lock, because it reads files and starts a program.
+    fn start(&self, kind: OpenKind, turn: u64) {
+        if self.inner().turn != turn {
+            return;
+        }
         // Read first: a change after this is seen when it is opened.
         let look = self.outside.look();
-        let mut inner = self.inner();
-        inner.starting = None;
         match self.outside.start(kind) {
-            Ok(line) => inner.waits = Some(Waits { line, kind, look }),
+            Ok(line) => {
+                let mut inner = self.inner();
+                // Else a window has come meanwhile, and this one ends as its line goes.
+                if inner.turn == turn {
+                    inner.waits = Some(Waits { line, kind, look });
+                }
+            }
             // The next start opens a window as the first one did.
             Err(error) => tracing::warn!("[window] none waits for the next start: {error}"),
         }
@@ -241,7 +274,6 @@ mod tests {
     use kangentic_core_link::{Role, Window, claim};
     use tokio::io::{DuplexStream, duplex, split};
     use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
-    use tokio::time::Instant;
 
     /// And its other end.
     fn line() -> (Line, DuplexStream) {
@@ -363,7 +395,27 @@ mod tests {
         };
         let (opened, ()) = tokio::join!(core.open("1", PERSON), shows);
         assert!(opened);
+        assert!(
+            core.open("1", PERSON).await,
+            "another start opens none while this one takes the lock"
+        );
+        // It says that it is there, as each window does. From then on the lock keeps others out.
+        let window = core.window().await;
+        window.request(&KeepOneReady { kind: PERSON }).await.unwrap();
         assert!(!core.open("1", PERSON).await, "it is open now");
+    }
+
+    #[tokio::test]
+    async fn a_start_before_the_next_window_is_there_leaves_none_beside_it() {
+        let mut core = core();
+        let window = core.window().await;
+        window.request(&KeepOneReady { kind: PERSON }).await.unwrap();
+        drop(window);
+        // The core hears of it a moment later.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        assert!(!core.open("1", PERSON).await);
+        let waited = timeout(AFTER_THE_WINDOW + Duration::from_millis(500), core.started.recv());
+        assert!(waited.await.is_err());
     }
 
     #[tokio::test]
@@ -388,6 +440,19 @@ mod tests {
         let (to_stuck, _stuck) = line();
         assert!(!to_stuck.open(true).await);
         assert_eq!(begins.elapsed(), SHOWS_WITHIN + ENDS_WITHIN);
+
+        // It stays when it says so late, so no other one may open beside it.
+        let (to_late, mut late) = line();
+        let says = async {
+            tokio::time::sleep(SHOWS_WITHIN + ENDS_WITHIN / 2).await;
+            late.write_all(b"shown\n").await.unwrap();
+        };
+        assert!(tokio::join!(to_late.open(true), says).0);
+
+        // Later than that it hears that nobody listens, and ends.
+        let (to_later, mut later) = line();
+        assert!(!to_later.open(true).await);
+        later.write_all(b"shown\n").await.unwrap_err();
 
         let begins = Instant::now();
         let (to_gone, gone) = line();
