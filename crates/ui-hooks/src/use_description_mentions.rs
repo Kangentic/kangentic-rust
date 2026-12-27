@@ -1,10 +1,11 @@
 //! The menu of files and folders that opens at an `@` in a description field.
 
-use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::cell::RefCell;
+use std::rc::{Rc, Weak};
 
 use dioxus::core::{queue_effect, use_hook};
 use kangentic_i18n::{Message, msg};
+use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{ProjectSearchEntriesInput, ProjectSearchEntriesResult, ProjectSearchEntry};
 use kangentic_ui_helpers_board::description_mentions::{
     DescriptionMentionTrigger, detect_description_mention_trigger,
@@ -13,13 +14,16 @@ use kangentic_ui_helpers_board::description_mentions::{
 use kangentic_ui_helpers_board::keybindings::ComboEvent;
 use kangentic_ui_helpers_board::page::Spawn;
 use kangentic_ui_helpers_text::page::{Frames, Timers};
-use kangentic_ui_stores::{Rows, Shared, Subscription, rows};
+use kangentic_ui_stores::{Rows, Shared, rows};
 
 use crate::input::{InputKind, InputPage, InputTarget};
 use crate::reactive::{Effect, Live, Whole, use_live};
+use crate::search_as_typed::SearchAsTyped;
 use crate::window::Answer;
 
-/// How long the typing has to rest before the files are searched.
+type Entries = Result<ProjectSearchEntriesResult, CaughtError>;
+
+/// How long the typing rests at most before the files are searched. 0.74.0 always waits for it.
 const SEARCH_DELAY_MS: f64 = 120.0;
 const SEARCH_LIMIT: u32 = 80;
 
@@ -98,7 +102,7 @@ struct Inner {
     state: Live<Mentions>,
     inputs: RefCell<MentionInputs>,
     page: MentionPage,
-    searching: Effect<Option<Search>>,
+    searching: SearchAsTyped<Search, Entries>,
     escape: Effect<Option<DescriptionMentionTrigger>>,
 }
 
@@ -116,11 +120,11 @@ pub fn use_description_mentions(page: &MentionPage, inputs: MentionInputs) -> De
 impl DescriptionMentions {
     #[must_use]
     pub fn new(page: MentionPage, inputs: MentionInputs) -> Self {
-        Self(Rc::new(Inner {
+        Self(Rc::new_cyclic(|inner| Inner {
             state: Live::default(),
             inputs: RefCell::new(inputs),
+            searching: Self::searching(&page, inner.clone()),
             page,
-            searching: Effect::default(),
             escape: Effect::default(),
         }))
     }
@@ -137,9 +141,7 @@ impl DescriptionMentions {
     /// Searches, or hears Escape, for what the menu shows now. Every action ends with it.
     pub fn follow_up(&self) {
         let inner = &self.0;
-        inner
-            .searching
-            .update(self.search(), |search| Some(self.start_search(search.clone()?)));
+        inner.searching.want(self.search());
         let shown = self.state().trigger.filter(|_| !inner.inputs.borrow().disabled);
         inner.escape.update(shown, |shown| {
             let (shown, mentions) = (shown.clone()?, Rc::downgrade(inner));
@@ -187,43 +189,35 @@ impl DescriptionMentions {
         (!query.is_empty()).then_some(Search { cwd, query })
     }
 
-    fn start_search(&self, search: Search) -> Subscription {
-        let is_over = Rc::new(Cell::new(false));
-        let (mentions, ends) = (Rc::downgrade(&self.0), Rc::clone(&is_over));
-        let timers = Rc::clone(&self.0.page.timers);
-        let timer = timers.set_timeout(
+    fn searching(page: &MentionPage, inner: Weak<Inner>) -> SearchAsTyped<Search, Entries> {
+        let search = Rc::clone(&page.search);
+        SearchAsTyped::new(
             SEARCH_DELAY_MS,
-            Box::new(move || {
-                let Some(inner) = mentions.upgrade() else {
+            Rc::clone(&page.timers),
+            Rc::clone(&page.spawn),
+            Box::new(move |asked: &Search| {
+                search(ProjectSearchEntriesInput {
+                    cwd: asked.cwd.clone(),
+                    query: asked.query.clone(),
+                    limit: SEARCH_LIMIT.into(),
+                })
+            }),
+            Box::new(move |search, answer| {
+                let Some(inner) = inner.upgrade() else {
                     return;
                 };
-                let answer = (inner.page.search)(ProjectSearchEntriesInput {
-                    cwd: search.cwd.clone(),
-                    query: search.query.clone(),
-                    limit: SEARCH_LIMIT.into(),
-                });
-                inner.page.spawn.spawn(Box::pin(async move {
-                    let answer = answer.await;
-                    let Some(inner) = mentions.upgrade().filter(|_| !is_over.get()) else {
-                        return;
-                    };
-                    let has_failed = answer.is_err();
-                    let entries = answer.map(|answer| answer.entries).unwrap_or_default();
-                    Self(inner).act(|state| {
-                        state.active_index = 0;
-                        state.found = Some(Found {
-                            search,
-                            entries: Shared::new(rows(entries)),
-                            has_failed,
-                        });
+                let has_failed = answer.is_err();
+                let entries = answer.map(|answer| answer.entries).unwrap_or_default();
+                Self(inner).act(|state| {
+                    state.active_index = 0;
+                    state.found = Some(Found {
+                        search,
+                        entries: Shared::new(rows(entries)),
+                        has_failed,
                     });
-                }));
+                });
             }),
-        );
-        Subscription::new(move || {
-            ends.set(true);
-            timers.clear_timeout(timer);
-        })
+        )
     }
 
     #[must_use]

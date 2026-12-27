@@ -16,7 +16,7 @@ use crate::reactive::use_effect_with;
 use crate::session_update_coalescer::{ReloadKey, SessionUpdates};
 use crate::window::HooksWindow;
 
-/// An agent can make fifty tasks at once, and the board loads once for all that come within this time.
+/// How long the pushes have to rest before the lists are loaded once more. An agent can make fifty tasks in a row.
 const RELOAD_DELAY_MS: f64 = 250.0;
 
 /// What changed. Each is one message of the main process.
@@ -78,45 +78,65 @@ pub struct AgentPushPage {
     pub projects: ProjectCache,
 }
 
-struct Following {
-    page: AgentPushPage,
-    board: Cell<Option<TimerId>>,
-    backlog: Cell<Option<TimerId>>,
+/// One list that is loaded again.
+struct Reload {
+    key: ReloadKey,
+    load: fn(&dyn AgentPushWindow),
+    /// Runs from each push until the pushes have rested.
+    rest: Cell<Option<TimerId>>,
+    /// Whether a push came while `rest` ran.
+    is_owed: Cell<bool>,
 }
 
-impl Following {
-    fn cancel(&self, timer: &Cell<Option<TimerId>>) {
-        if let Some(timer) = timer.take() {
-            self.page.timers.clear_timeout(timer);
+impl Reload {
+    fn new(key: ReloadKey, load: fn(&dyn AgentPushWindow)) -> Self {
+        Self {
+            key,
+            load,
+            rest: Cell::new(None),
+            is_owed: Cell::new(false),
         }
     }
 
-    fn reload_board_soon(self: &Rc<Self>) {
-        self.cancel(&self.board);
-        let this = Rc::clone(self);
-        let run = Box::new(move || {
-            this.board.set(None);
-            let window = Rc::clone(&this.page.window);
-            this.page
-                .updates
-                .enqueue_reload(ReloadKey::Board, move || window.load_board());
-        });
-        self.board
-            .set(Some(self.page.timers.set_timeout(RELOAD_DELAY_MS, run)));
+    fn run(&self, page: &AgentPushPage) {
+        let (window, load) = (Rc::clone(&page.window), self.load);
+        page.updates.enqueue_reload(self.key, move || load(&*window));
     }
 
-    fn reload_backlog_soon(self: &Rc<Self>) {
-        self.cancel(&self.backlog);
+    fn cancel(&self, page: &AgentPushPage) {
+        if let Some(timer) = self.rest.take() {
+            page.timers.clear_timeout(timer);
+        }
+    }
+}
+
+struct Following {
+    page: AgentPushPage,
+    board: Reload,
+    backlog: Reload,
+}
+
+impl Following {
+    /// Loads at once, and once more when the pushes that follow have rested. 0.74.0 only does the second, so one
+    /// change of an agent shows a quarter of a second later there. A burst of any length costs two loads.
+    fn reload(self: &Rc<Self>, of: fn(&Self) -> &Reload) {
+        let reload = of(self);
+        if reload.rest.get().is_some() {
+            reload.is_owed.set(true);
+            reload.cancel(&self.page);
+        } else {
+            reload.run(&self.page);
+        }
         let this = Rc::clone(self);
-        let run = Box::new(move || {
-            this.backlog.set(None);
-            let window = Rc::clone(&this.page.window);
-            this.page
-                .updates
-                .enqueue_reload(ReloadKey::Backlog, move || window.load_backlog());
+        let rested = Box::new(move || {
+            let reload = of(&this);
+            reload.rest.set(None);
+            if reload.is_owed.replace(false) {
+                reload.run(&this.page);
+            }
         });
-        self.backlog
-            .set(Some(self.page.timers.set_timeout(RELOAD_DELAY_MS, run)));
+        let timer = self.page.timers.set_timeout(RELOAD_DELAY_MS, rested);
+        reload.rest.set(Some(timer));
     }
 
     fn hear(self: &Rc<Self>, push: AgentPush) {
@@ -139,7 +159,7 @@ impl Following {
             Some(other_project) => page.projects.invalidate(other_project),
             None => {
                 if push.change != AgentChange::BacklogChanged {
-                    self.reload_board_soon();
+                    self.reload(|this| &this.board);
                 }
                 if matches!(
                     push.change,
@@ -147,7 +167,7 @@ impl Following {
                         | AgentChange::ChangedInOtherWindow
                         | AgentChange::BacklogChanged
                 ) {
-                    self.reload_backlog_soon();
+                    self.reload(|this| &this.backlog);
                 }
             }
         }
@@ -211,8 +231,8 @@ impl Following {
 pub fn follow_agent_pushes(page: AgentPushPage) -> Subscription {
     let following = Rc::new(Following {
         page,
-        board: Cell::default(),
-        backlog: Cell::default(),
+        board: Reload::new(ReloadKey::Board, |window| window.load_board()),
+        backlog: Reload::new(ReloadKey::Backlog, |window| window.load_backlog()),
     });
     let hears = Rc::clone(&following);
     let messages = following
@@ -220,8 +240,8 @@ pub fn follow_agent_pushes(page: AgentPushPage) -> Subscription {
         .window
         .on_agent_push(Rc::new(move |push| hears.hear(push)));
     Subscription::new(move || {
-        following.cancel(&following.board);
-        following.cancel(&following.backlog);
+        following.board.cancel(&following.page);
+        following.backlog.cancel(&following.page);
         drop(messages);
     })
 }

@@ -5,6 +5,7 @@
     reason = "a recording that does not read as expected fails its test"
 )]
 
+mod at_once;
 mod branches;
 mod data;
 mod dictation;

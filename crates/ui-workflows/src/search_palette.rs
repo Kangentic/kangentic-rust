@@ -19,9 +19,11 @@ use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::overlay_entry::use_register_open_overlay;
 use kangentic_ui_common::overlay_phase::{OverlayVariant, use_overlay_phase};
 use kangentic_ui_common::page::{self, Timeout, WebEvent, use_element_ref};
+use kangentic_ui_common::tab_focus::PageTimers;
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_hooks::ipc_error::as_sentence;
 use kangentic_ui_hooks::reactive::use_store;
+use kangentic_ui_hooks::search_as_typed::use_search_as_typed;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
     ARCHIVE, BRAIN, CORNER_DOWN_LEFT, HISTORY, LOADER_CIRCLE, MESSAGE_SQUARE, SEARCH, SPARKLES, TERMINAL, X,
@@ -36,7 +38,8 @@ use kangentic_ui_stores_board::window::ToastVariant;
 use crate::app::{WorkflowsApp, use_workflows_app};
 use crate::workflow_text::count;
 
-const SEARCH_DEBOUNCE_MS: i32 = 200;
+/// How long the typing rests at most before it is searched. 0.74.0 always waits for it, and a failure is told no sooner.
+const SEARCH_REST_MS: i32 = 200;
 
 /// The groups, in the order they show in.
 const KIND_ORDER: [SearchHitKind; 5] = [
@@ -240,46 +243,53 @@ fn tell_search_failed(app: &WorkflowsApp, error: &CaughtError) {
 }
 
 /// The hits of the last answer, and whether another one is on its way.
-fn use_search(key: Option<SearchKey>, mut selected: Signal<usize>) -> (Shared<Grouped>, bool) {
+fn use_search(key: Option<SearchKey>, selected: Signal<usize>) -> (Shared<Grouped>, bool) {
     let app = use_workflows_app();
     let nothing = use_hook(Shared::<Grouped>::default);
-    let mut answered = use_signal(|| None::<Answered>);
-    let newest = use_hook(|| Rc::new(Cell::new(0_u32)));
-    let life = use_life();
-    use_effect_on(key.clone(), move |key| {
-        let Some(key) = key.clone() else { return };
-        let turn = newest.get() + 1;
-        newest.set(turn);
-        let searching = app.board.ask(Everything {
-            input: SearchRequest {
-                query: key.query.clone(),
-                scope: key.scope,
-                current_project_id: key.project_id.clone(),
-                mode: Some(SearchRequestMode::Keyword),
-            },
-        });
-        let (app, newest, life) = (app.clone(), Rc::clone(&newest), life.clone());
-        Screens::here().spawn(async move {
-            let hits = searching.await;
-            if newest.get() != turn {
-                return;
+    let answered = use_signal(|| None::<Answered>);
+    let failed = use_signal(|| None::<(SearchKey, CaughtError)>);
+    use_search_as_typed(
+        key.clone(),
+        SEARCH_REST_MS.into(),
+        || Rc::new(PageTimers::default()),
+        {
+            let app = app.clone();
+            move |key: &SearchKey| {
+                Box::pin(app.board.ask(Everything {
+                    input: SearchRequest {
+                        query: key.query.clone(),
+                        scope: key.scope,
+                        current_project_id: key.project_id.clone(),
+                        mode: Some(SearchRequestMode::Keyword),
+                    },
+                }))
             }
-            let (hits, has_failed) = match hits {
-                Ok(hits) => (hits, false),
+        },
+        move |key: SearchKey, hits: Result<Vec<SearchHit>, CaughtError>| {
+            let (mut selected, mut answered, mut failed) = (selected, answered, failed);
+            let hits = match hits {
+                Ok(hits) => {
+                    selected.set(0);
+                    hits
+                }
                 Err(error) => {
-                    tell_search_failed(&app, &error);
-                    (Vec::new(), true)
+                    failed.set(Some((key.clone(), error)));
+                    Vec::new()
                 }
             };
-            if life.is_over() {
-                return;
-            }
             let hits = Shared::new(Grouped::new(hits));
             answered.set(Some(Answered { key, hits }));
-            if !has_failed {
-                selected.set(0);
-            }
-        });
+        },
+    );
+    // Each key asks, so a failure is told once the typing rests, and not once for each key.
+    let failure = failed().filter(|(asked, _)| key.as_ref() == Some(asked));
+    let screens = use_hook(Screens::here);
+    use_effect_on(failure, move |failure| {
+        let (_, error) = failure.clone()?;
+        Timeout::new(SEARCH_REST_MS, move || {
+            let _screens = screens.enter();
+            tell_search_failed(&app, &error);
+        })
     });
     if key.is_none() {
         return (nothing, false);
@@ -287,22 +297,6 @@ fn use_search(key: Option<SearchKey>, mut selected: Signal<usize>) -> (Shared<Gr
     let answered = answered();
     let is_searching = answered.as_ref().map(|answered| &answered.key) != key.as_ref();
     (answered.map_or(nothing, |answered| answered.hits), is_searching)
-}
-
-/// The text a moment after the last key.
-fn use_debounced(text: Signal<String>) -> String {
-    let mut debounced = use_signal(String::new);
-    let screens = use_hook(Screens::here);
-    use_effect_on(text(), move |text| {
-        let (text, screens) = (text.clone(), screens.clone());
-        Timeout::new(SEARCH_DEBOUNCE_MS, move || {
-            let _screens = screens.enter();
-            if *debounced.peek() != text {
-                debounced.set(text);
-            }
-        })
-    });
-    debounced()
 }
 
 #[component]
@@ -329,13 +323,12 @@ pub fn SearchPalette(onclose: EventHandler<()>) -> Element {
         }
     });
 
-    let debounced = use_debounced(query);
-    let debounced = js::trim(&debounced);
+    let question = js::trim(&query.read()).to_owned();
     let key = project_id
         .clone()
-        .filter(|project_id| !debounced.is_empty() && !project_id.is_empty())
+        .filter(|project_id| !question.is_empty() && !project_id.is_empty())
         .map(|project_id| SearchKey {
-            query: debounced.to_owned(),
+            query: question.clone(),
             scope: scope(),
             project_id,
         });
@@ -355,7 +348,6 @@ pub fn SearchPalette(onclose: EventHandler<()>) -> Element {
         }
     });
 
-    let question = js::trim(&query.read()).to_owned();
     let has_query = !question.is_empty();
     let ask_row = grouped.flat.len();
     let row_count = ask_row + usize::from(has_query);
@@ -421,7 +413,6 @@ pub fn SearchPalette(onclose: EventHandler<()>) -> Element {
         }
     });
 
-    let is_waiting = is_searching || (has_query && question != debounced);
     let has_results = !grouped.flat.is_empty();
     let backdrop = use_element_ref();
     let is_backdrop = {
@@ -476,7 +467,7 @@ pub fn SearchPalette(onclose: EventHandler<()>) -> Element {
                             class: "flex-1 min-w-0 bg-transparent text-sm text-fg placeholder-fg-muted outline-none",
                         }
                         // Only beside results that are already here. With none, the list says it.
-                        if is_waiting && has_results {
+                        if is_searching && has_results {
                             Icon { icon: LOADER_CIRCLE, size: 14.0, class: "text-fg-muted animate-spin flex-shrink-0" }
                         }
                         ScopeToggle { scope: scope(), onchange: move |next| scope.set(next) }
@@ -508,7 +499,7 @@ pub fn SearchPalette(onclose: EventHandler<()>) -> Element {
                                     }
                                 }
                             }
-                        } else if is_waiting {
+                        } else if is_searching {
                             div {
                                 class: "flex items-center justify-center gap-2 px-4 py-6 text-sm text-fg-muted",
                                 "data-testid": "search-searching",

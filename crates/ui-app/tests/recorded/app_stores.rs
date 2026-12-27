@@ -620,7 +620,8 @@ pub fn compare(fixture: &str, act: impl Fn(&Scene, &str, &[Value]) -> bool) {
     }
 }
 
-fn lines_of(case: &Case, act: impl Fn(&Scene, &str, &[Value]) -> bool) -> Vec<Vec<Value>> {
+/// What each step of a case does on the real stores.
+pub fn lines_of(case: &Case, act: impl Fn(&Scene, &str, &[Value]) -> bool) -> Vec<Vec<Value>> {
     let scene = Scene::new();
     let steps: Vec<Vec<Value>> = case.argument(0);
     let with_looks = steps.into_iter().flat_map(|step| [step, vec![json!("see")]]);

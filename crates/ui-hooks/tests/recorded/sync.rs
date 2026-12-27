@@ -169,6 +169,7 @@ fn agent_push(values: &[Value]) -> AgentPush {
     }
 }
 
+/// Right after another change, the lists wait as they always do in the original.
 #[test]
 fn an_agents_changes_load_the_board_again() {
     check("agent-pushes", |case| {
@@ -186,6 +187,13 @@ fn an_agents_changes_load_the_board_again() {
             updates: updates.clone(),
             projects: projects.clone(),
         })));
+        let before = AgentPush {
+            change: AgentChange::ChangedInOtherWindow,
+            project_id: None,
+        };
+        let hear = hears.borrow().clone();
+        hear.unwrap()(before);
+        assert_eq!(window.take_lines(), [json!(["board"]), json!(["backlog"])]);
         let steps: Vec<Vec<Value>> = case.argument(1);
         play(&window, &steps, |name, values| match name {
             "push" => {
@@ -207,6 +215,36 @@ fn an_agents_changes_load_the_board_again() {
             other => panic!("no step {other}"),
         })
     });
+}
+
+#[test]
+fn a_burst_of_changes_loads_at_once_and_when_it_is_over() {
+    let window = Rc::new(FakeWindow::default());
+    window.project.replace(Some("a".into()));
+    let hears = Rc::default();
+    let _following = follow_agent_pushes(AgentPushPage {
+        window: Rc::new(PushWindow {
+            window: Rc::clone(&window),
+            hears: Rc::clone(&hears),
+        }),
+        timers: Rc::clone(&window) as _,
+        updates: updates_of(&window),
+        projects: warm_projects(&["a"]),
+    });
+    let mut steps: Vec<Vec<Value>> = vec![vec![json!("push")]; 50];
+    steps.extend([249, 1, 1000].map(|time| vec![json!("wait"), json!(time)]));
+    steps.push(vec![json!("push")]);
+    let lines = play(&window, &steps, |_, _| {
+        let hear: HearsPush = hears.borrow().clone().unwrap();
+        hear(AgentPush {
+            change: AgentChange::MovedByAutomation,
+            project_id: Some("a".into()),
+        });
+    });
+    let loads: Vec<usize> = lines.iter().map(Vec::len).collect();
+    let mut expected = [vec![1], vec![0; 49]].concat();
+    expected.extend([0, 1, 0, 1]);
+    assert_eq!(loads, expected);
 }
 
 /// A pane with the mark of an agent that works in it.

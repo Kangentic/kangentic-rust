@@ -11,18 +11,19 @@ use kangentic_shared_types::{
 use kangentic_ui_common::dialogs::base_dialog::BaseDialog;
 use kangentic_ui_common::field::{FIELD_CONTROL_CLASS, Field};
 use kangentic_ui_common::outside::{SuggestionMenuOptions, use_outside};
-use kangentic_ui_common::page::{self, Timeout, use_element_ref};
+use kangentic_ui_common::page::{self, use_element_ref};
 use kangentic_ui_common::pill::{Pill, PillSize};
 use kangentic_ui_common::suggestion_menu::{SuggestionMenu, SuggestionOption};
+use kangentic_ui_common::tab_focus::PageTimers;
 use kangentic_ui_hooks::ipc_error::describe_ipc_error;
 use kangentic_ui_hooks::reactive::use_store;
+use kangentic_ui_hooks::search_as_typed::use_search_as_typed;
 use kangentic_ui_hooks::use_add_project::use_add_project;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
     CHEVRON_RIGHT, CIRCLE_EXCLAMATION_POINT, FOLDER, LAPTOP, LOADER_CIRCLE, SERVER,
 };
 use kangentic_ui_stores::ssh::{AddProjectDialog, SshState};
-use kangentic_ui_stores_board::screen::use_effect_on;
 
 use crate::app::{use_dialog_pieces, use_dialogs_app};
 use crate::remote_directory::{
@@ -32,8 +33,8 @@ use crate::remote_directory::{
 
 const SUGGESTIONS_ID: &str = "add-remote-project-suggestions";
 
-/// How long the typing rests before the host is asked for folders.
-const SUGGESTIONS_DELAY_MS: i32 = 200;
+/// How long the typing rests at most before the host is asked for folders. 0.74.0 always waits for it.
+const SUGGESTIONS_DELAY_MS: f64 = 200.0;
 
 /// The name a project gets from its folder.
 fn last_path_segment(folder_path: &str) -> &str {
@@ -173,6 +174,26 @@ pub struct RemoteFolders {
     pub is_loading: bool,
     /// The home folder there, once it was listed.
     pub home: Option<String>,
+}
+
+impl RemoteFolders {
+    fn take_answer(&mut self, directory: String, answer: Result<SshDirectoryListing, CaughtError>) {
+        match answer {
+            Ok(listing) => {
+                if directory == HOME_DIRECTORY && listing.inside_home {
+                    self.home = Some(listing.path.clone());
+                }
+                self.listing = Some(Rc::new(listing));
+                self.error = None;
+            }
+            Err(error) => {
+                self.listing = None;
+                self.error = Some(RemoteFailure::Refused(error));
+            }
+        }
+        self.listed_for = Some(directory);
+        self.is_loading = false;
+    }
 }
 
 /// Where the folder of a project on a host is looked for.
@@ -317,20 +338,16 @@ impl RemoteProjectDraft {
     }
 }
 
-/// Asks the host for the folders in one, and keeps the answer in a part of the draft. Only the answer to the last
-/// question counts. `useDirectoryListing` in the original.
-fn use_folders(
-    host_id: &str,
-    mut draft: Signal<RemoteProjectDraft>,
-    part: fn(&mut RemoteProjectDraft) -> &mut RemoteFolders,
-) -> Callback<String> {
+/// Asks the host for the folders in the one that is opened in Browse. Only the answer to the last question counts.
+/// `useDirectoryListing` in the original, which the typed folder has too.
+fn use_browsed_folders(host_id: &str, mut draft: Signal<RemoteProjectDraft>) -> Callback<String> {
     let app = use_dialogs_app();
     let latest = use_hook(|| Rc::new(Cell::new(0_u32)));
     let host_id = host_id.to_owned();
     use_callback(move |directory: String| {
         let request = latest.get() + 1;
         latest.set(request);
-        part(&mut draft.write()).is_loading = true;
+        draft.write().browser.is_loading = true;
         let answer = app.hosts.list_directories(&host_id, &directory);
         let latest = Rc::clone(&latest);
         spawn(async move {
@@ -338,25 +355,35 @@ fn use_folders(
             if latest.get() != request {
                 return;
             }
-            let mut draft = draft.write();
-            let folders = part(&mut draft);
-            match answer {
-                Ok(listing) => {
-                    if directory == HOME_DIRECTORY && listing.inside_home {
-                        folders.home = Some(listing.path.clone());
-                    }
-                    folders.listing = Some(Rc::new(listing));
-                    folders.error = None;
-                }
-                Err(error) => {
-                    folders.listing = None;
-                    folders.error = Some(RemoteFailure::Refused(error));
-                }
-            }
-            folders.listed_for = Some(directory);
-            folders.is_loading = false;
+            draft.write().browser.take_answer(directory, answer);
         });
     })
+}
+
+/// Asks the host for the folders in the typed one, while it is typed.
+fn use_suggested_folders(
+    host_id: &str,
+    draft: Signal<RemoteProjectDraft>,
+    host_state: Option<SshHostConnectionState>,
+) {
+    let app = use_dialogs_app();
+    let host_id = host_id.to_owned();
+    let parent = draft.read().typed().parent;
+    use_search_as_typed(
+        // Also asked again when the connection changes, so a host that came back gets its suggestions.
+        Some((parent, host_state)),
+        SUGGESTIONS_DELAY_MS,
+        || Rc::new(PageTimers::default()),
+        move |(parent, _)| {
+            let mut draft = draft;
+            draft.write().suggestions.is_loading = true;
+            Box::pin(app.hosts.list_directories(&host_id, parent))
+        },
+        move |(parent, _), answer| {
+            let mut draft = draft;
+            draft.write().suggestions.take_answer(parent, answer);
+        },
+    );
 }
 
 /// The form of a project on a host. `start` is what stands in it at first.
@@ -372,15 +399,10 @@ pub fn AddRemoteProjectForm(host_id: String, #[props(default)] start: RemoteProj
     let host_state = host.as_ref().map(|status| status.state);
     let host_name = host.map(|status| status.host.name).unwrap_or_default();
     let mut draft = use_signal(|| start);
-    let load_suggestions = use_folders(&host_id, draft, |draft| &mut draft.suggestions);
-    let load_browser = use_folders(&host_id, draft, |draft| &mut draft.browser);
+    use_suggested_folders(&host_id, draft, host_state);
+    let load_browser = use_browsed_folders(&host_id, draft);
     let now = draft();
     let parent = now.typed().parent;
-    // Also asked again when the connection changes, so a host that came back gets its suggestions.
-    use_effect_on((parent.clone(), host_state), move |(parent, _)| {
-        let parent = parent.clone();
-        Timeout::new(SUGGESTIONS_DELAY_MS, move || load_suggestions.call(parent))
-    });
 
     let matches = Rc::new(now.matches());
     let shows_suggestions = now.wants_suggestions && !matches.is_empty();

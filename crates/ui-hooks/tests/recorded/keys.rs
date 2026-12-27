@@ -312,6 +312,7 @@ fn mention_page(window: &Rc<FakeWindow>) -> MentionPage {
     }
 }
 
+/// With a question that never gets an answer, the menu waits as the original always does.
 #[test]
 fn the_menu_of_files() {
     check("mentions", |case| {
@@ -349,6 +350,10 @@ fn the_menu_of_files() {
                         .value
                         .replace(values[0]["value"].as_str().unwrap().to_owned());
                     mounted.replace(Some(DescriptionMentions::new(page.clone(), inputs())));
+                    menu().on_selection("@held", 5, 5);
+                    menu().reset();
+                    window.forget_calls();
+                    window.take_lines();
                     draw();
                 }
                 "draw" => {

@@ -273,6 +273,11 @@ impl FakeWindow {
         }))
     }
 
+    /// Leaves every question so far without an answer.
+    pub fn forget_calls(&self) {
+        self.calls.take();
+    }
+
     fn settle_call(&self, name: &str, outcome: Result<Value, CaughtError>) {
         let mut calls = self.calls.borrow_mut();
         let place = calls.iter().position(|(waits, _)| waits == name).unwrap();
