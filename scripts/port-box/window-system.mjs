@@ -18,6 +18,8 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), 'window-system-'));
 const data = path.join(home, 'data');
 const settings = path.join(home, 'settings');
 fs.mkdirSync(data);
+// A form shows its model only for an agent that is there. The mock says its version and its help, and nothing starts it here.
+fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ agent: { cliPaths: { claude: path.resolve('tests/fixtures/mock-claude.js') } } }));
 fs.mkdirSync(path.join(settings, 'gtk-3.0'), { recursive: true });
 fs.mkdirSync(pictures, { recursive: true });
 // A desktop that asks for less movement, which 0.74.0 does not follow.
@@ -54,12 +56,19 @@ const sent = [];
 /**
  * A sound server with one microphone, which plays a tone. The container has no sound of its own. As on every desktop it
  * has an output too, and be it one that nobody hears: an `AudioContext` plays into one, and WebKit waits for it without a limit.
+ * The tone goes through an output, whose sound the microphone takes. `module-sine-source` is no stand-in for a real one: it gives
+ * two seconds at once, whatever a program asks for, and a program has room for 0.4 s.
  */
 const TONE = 440;
 const soundServer = path.join(home, 'sound');
+fs.writeFileSync(path.join(home, 'sound.pa'), [
+  `load-module module-native-protocol-unix auth-anonymous=1 socket=${soundServer}`,
+  'load-module module-null-sink sink_name=quiet', 'set-default-sink quiet',
+  'load-module module-null-sink sink_name=voice', `load-module module-sine sink=voice frequency=${TONE}`,
+  'load-module module-remap-source source_name=microphone master=voice.monitor', 'set-default-source microphone', '',
+].join('\n'));
 const sound = spawn('pulseaudio', ['-n', '--daemonize=no', '--exit-idle-time=-1', '--disable-shm=yes', '--log-target=stderr',
-  `--load=module-native-protocol-unix auth-anonymous=1 socket=${soundServer}`, `--load=module-sine-source frequency=${TONE}`,
-  '--load=module-always-sink'],
+  `--file=${path.join(home, 'sound.pa')}`],
 { stdio: ['ignore', fs.openSync(path.join(pictures, 'sound.log'), 'w'), fs.openSync(path.join(pictures, 'sound.log'), 'a')] });
 process.once('exit', () => sound.kill());
 await until('the sound server', () => fs.existsSync(soundServer));
@@ -512,6 +521,12 @@ await check('the page makes a picture smaller, and says what kind it wrote', asy
 
 await check('a video in a board plays', async () => {
   const [, clip] = fs.readFileSync(path.join('tests', 'ui', 'artifact-viewer-page.spec.ts'), 'utf8').match(/^const WEBM_CLIP = '(.+)';$/m);
+  // The clip of that test has three zero bytes too many in an empty part, so all after it is out of place. Chromium finds its way.
+  const [broken, whole] = ['AQAAAAAAAFkAAAAA', 'AQAAAAAAAFkA'].map((text) => Buffer.from(text, 'base64'));
+  const bytesOf = Buffer.from(clip, 'base64');
+  const place = bytesOf.indexOf(broken);
+  assert.ok(place > 0, 'the clip is the one this check knows');
+  const mended = Buffer.concat([bytesOf.subarray(0, place), whole, bytesOf.subarray(place + broken.length)]).toString('base64');
   const seen = await page.evaluate(async (bytes) => {
     const video = Object.assign(document.createElement('video'), { muted: true, loop: true, src: `data:video/webm;base64,${bytes}` });
     document.body.append(video);
@@ -520,7 +535,7 @@ await check('a video in a board plays', async () => {
     const said = { at: video.currentTime, error: video.error?.code ?? 0, mp4: video.canPlayType('video/mp4; codecs="avc1.42E01E"') };
     video.remove();
     return said;
-  }, clip);
+  }, mended);
   assert.ok(seen.at > 0 && seen.error === 0, JSON.stringify(seen));
   return `and H.264, by its own word: ${seen.mp4 || 'no'}`;
 });
