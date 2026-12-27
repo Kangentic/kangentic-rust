@@ -379,6 +379,39 @@ impl Request for SecondStart {
     type Answer = bool;
 }
 
+/// How a window was opened. One that waits stands in only for a start of its own kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpenKind {
+    /// Whether it leaves the keyboard where it is.
+    pub unfocused: bool,
+    /// Whether whoever opened it named the data folder. What the window starts gets that name too.
+    pub names_folder: bool,
+}
+
+/// The window that a person opened wants the next one ready, once it is gone itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KeepOneReady {
+    pub kind: OpenKind,
+}
+
+impl Request for KeepOneReady {
+    const NAME: &'static str = "window.keepOneReady";
+    type Answer = ();
+}
+
+/// Somebody starts the app, and no window is open. The core shows the one that waits, and says whether it did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpenWaiting {
+    /// Of the program that was started.
+    pub build: String,
+    pub kind: OpenKind,
+}
+
+impl Request for OpenWaiting {
+    const NAME: &'static str = "window.openWaiting";
+    type Answer = bool;
+}
+
 /// What the Browser panes answer and tell. The answer to it is what the core decides, by the number of the question.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(transparent)]

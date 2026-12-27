@@ -11,6 +11,8 @@ use std::io;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::pin::{Pin, pin};
 use std::rc::Rc;
+#[cfg(windows)]
+use std::sync::OnceLock;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::Poll;
@@ -63,6 +65,8 @@ use super::services::{OPEN_PROJECT, PROGRAM, TOOL_SERVER};
 use super::shared::{OnTheDesk, Shared};
 use super::starting::Starting;
 use super::tools::ServerLater;
+#[cfg(windows)]
+use super::waiting_window::WaitingWindow;
 use super::window_link::WindowLink;
 use crate::messages::{FirstBoard, PageHears};
 use crate::page_logged::PageLogged;
@@ -186,6 +190,9 @@ pub struct DeskThread {
     records: Records,
     pages: Arc<Mutex<Pages>>,
     registering: Arc<Mutex<Vec<Registering>>>,
+    /// The next window. The core of a test has none.
+    #[cfg(windows)]
+    waiting: Arc<OnceLock<WaitingWindow>>,
 }
 
 /// The handlers, as the first board's message asks them.
@@ -249,7 +256,16 @@ impl DeskThread {
             records: records.clone(),
             pages: Arc::new(Mutex::new(pages)),
             registering: Arc::new(Mutex::new(begun.registering)),
+            #[cfg(windows)]
+            waiting: Arc::default(),
         })
+    }
+
+    /// From now on a window can leave one behind that waits for the next start. Call it before [`Self::register`].
+    #[cfg(windows)]
+    pub fn keep_one_ready(&self, waiting: WaitingWindow) {
+        // There is one core in a process, so this is the first time.
+        let _ = self.waiting.set(waiting);
     }
 
     /// Puts the messages that the app's parts answer into `services`. Only the first call has any.
@@ -278,6 +294,10 @@ impl DeskThread {
                 Some(Box::pin(std::future::ready(Ok(is_shown))))
             })
         })?;
+        #[cfg(windows)]
+        if let Some(waiting) = self.waiting.get() {
+            waiting.register(services)?;
+        }
         let mirror = Arc::clone(&self.records.diagnostics);
         services.answer(move |_, line: PageLogged| {
             mirror.mirror.write_renderer(&line.level, &line.text);
@@ -292,6 +312,10 @@ impl DeskThread {
         let thread = self.clone();
         services.on_window_gone(move |window| {
             thread.window.connection_ended(window);
+            #[cfg(windows)]
+            if let Some(waiting) = thread.waiting.get() {
+                waiting.window_gone(window);
+            }
             thread.window_left(window);
         });
         Ok(())

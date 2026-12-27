@@ -8,11 +8,11 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { sleep } from './cdp.mjs';
+import { freePort, sleep } from './cdp.mjs';
 import {
   isThere, placeOf, readAllCardsAt, readClickAnswer, readClicks, readPageSteps, waitForFirstPaint, watchClicks, watchFirstClick,
 } from './page-probes.mjs';
-import { buildEnvironment, homeFolders, startProgram } from './programs.mjs';
+import { buildEnvironment, coreOf, findWaitingWindow, homeFolders, startProgram } from './programs.mjs';
 import { startSteps } from './numbers.mjs';
 import { startWindow } from './system.mjs';
 
@@ -26,12 +26,18 @@ const FIRST_SECONDS_MS = 10_000;
 const BETWEEN_CLICKS_MS = 250;
 const ESCAPE = { key: 'Escape', code: 'Escape', keyCode: 27 };
 const STOP_TIMEOUT_MS = 20_000;
+/** The core starts the next window 3 s after the last one closed, and that one gives its memory back 5 s later. */
+const NEXT_WINDOW_MS = 12_000;
 
 const ADD_TASK = '[data-swimlane-name="To Do"] [data-testid="swimlane-add-task"]';
 const NEW_TASK_DIALOG = '[data-testid="new-task-dialog"]';
 
-/** The kinds of start. `needsCore` is one only a program with a core of its own has. */
+/**
+ * The kinds of start. `needsCore` is one only a program with a core of its own has. One that is `onRequest` runs only when
+ * `--cases` names it, because an older build does not know the word for it.
+ */
 export const START_CASES = [
+  { id: 'ready', name: 'the next window waits', needsCore: true, onRequest: true },
   { id: 'running', name: 'the core runs', needsCore: true },
   { id: 'later', name: 'later start' },
   { id: 'first', name: 'first start of a build' },
@@ -43,14 +49,16 @@ export const START_STEPS = [
   { id: 'core-runs', name: 'A new core runs' },
   { id: 'core-databases-open', name: 'The core has its databases open' },
   { id: 'core-found', name: 'The window has its core' },
+  { id: 'browser-asked', name: 'The browser is asked for' },
   { id: 'tauri-asked', name: 'The window begins to set itself up' },
   { id: 'tauri-ready', name: 'The window is about to show' },
-  { id: 'browser-asked', name: 'The browser has its settings' },
+  { id: 'browser-runs', name: 'The browser has its settings' },
   { id: 'window', name: 'The window is on the screen' },
   { id: 'browser-ready', name: 'The browser is ready' },
   { id: 'page', name: 'The page starts to load' },
   { id: 'loaded', name: 'The page\'s program is loaded' },
   { id: 'program', name: 'The page\'s program is compiled and runs' },
+  { id: 'opens', name: 'The page that waited begins' },
   { id: 'paint', name: 'First paint' },
   { id: 'board-read', name: 'The board\'s data is there' },
   { id: 'board', name: 'The board shows' },
@@ -82,7 +90,7 @@ export function partOfStart(steps, { from, to }) {
 
 /** What is measured: each program in each of its cases, and an empty page in the port's window as the floor. */
 export function startEntries(programs, caseIds) {
-  const cases = START_CASES.filter((one) => !caseIds || caseIds.includes(one.id));
+  const cases = START_CASES.filter((one) => (caseIds ? caseIds.includes(one.id) : !one.onRequest));
   const firstPort = programs.find((program) => program.kind === 'port');
   return programs.flatMap((program) => {
     const isPort = program.kind === 'port';
@@ -127,13 +135,13 @@ function freshCopy(program, home, round) {
   return { ...program, executable, coreExecutable: executable };
 }
 
-/** The first time of each step. The core of a later window can note one again. */
-export function readMarks(file) {
+/** The first time of each step from `since` on. The core of a later window can note one again. */
+export function readMarks(file, since = 0) {
   if (!fs.existsSync(file)) return {};
   const marks = {};
   for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
     const [step, at] = line.split(' ');
-    if (at !== undefined) marks[step] ??= Number(at);
+    if (at !== undefined && Number(at) >= since) marks[step] ??= Number(at);
   }
   return marks;
 }
@@ -155,6 +163,21 @@ async function clickOn(page) {
   return page.evaluate(readClicks);
 }
 
+/**
+ * What a start needs that finds a window waiting. That window has the environment of the core, which has that of the first
+ * start. So all starts of the home share one port and one file for the steps.
+ */
+async function forNextWindow(entry, home, warmUp) {
+  if (warmUp) {
+    entry.next = { port: await freePort(), marksFile: path.join(home, 'marks-ready.txt') };
+    return { port: entry.next.port };
+  }
+  await sleep(NEXT_WINDOW_MS);
+  const waiting = findWaitingWindow(entry.program, entry.next.core);
+  if (!waiting) throw new Error(`${entry.label}: no window waits for this start`);
+  return { port: entry.next.port, waiting };
+}
+
 /** One start of one entry. `entry.now` keeps the program that ran last, whose core may still be there. */
 export async function measureStart(entry, home, { count, round, warmUp, logFile, firstSeconds = false }) {
   const { program, isEmpty } = entry;
@@ -167,12 +190,15 @@ export async function measureStart(entry, home, { count, round, warmUp, logFile,
     stopCore(program, home);
   }
   entry.now = starts;
-  const marksFile = path.join(home, `marks-${round}.txt`);
+  const isReady = entry.case.id === 'ready';
+  const next = isReady ? await forNextWindow(entry, home, warmUp) : {};
+  if (isReady) starts = { ...starts, argumentsFor: () => ['--like-a-person'] };
+  const marksFile = isReady ? entry.next.marksFile : path.join(home, `marks-${round}.txt`);
 
   let running = null;
   const end = startWindow(() => running?.root ?? null, { agentHosts: [], coreExecutable: null });
   running = await startProgram(starts, home, {
-    logFile, environment: { KANGENTIC_START_MARKS: marksFile }, lookForPageMs: LOOK_FOR_PAGE_MS,
+    logFile, environment: { KANGENTIC_START_MARKS: marksFile }, lookForPageMs: LOOK_FOR_PAGE_MS, ...next,
   });
   try {
     const { page } = running;
@@ -189,7 +215,8 @@ export async function measureStart(entry, home, { count, round, warmUp, logFile,
     }
     shown.window = running.windowShownAt;
     const { outsidePercent } = end();
-    const marks = readMarks(marksFile);
+    if (isReady && warmUp) entry.next.core = coreOf(running);
+    const marks = readMarks(marksFile, running.spawnedAt);
     // A core that died, or a debug build, whose core has another name and is ended with its window.
     if (entry.case.id === 'running' && !warmUp && marks['core-runs'] !== undefined) {
       throw new Error(`${entry.label}: this start made a new core. Measure a release build.`);
@@ -197,11 +224,13 @@ export async function measureStart(entry, home, { count, round, warmUp, logFile,
     const steps = startSteps({
       spawnedAt: running.spawnedAt, marks, page: await page.evaluate(readPageSteps), shown,
     });
+    // What the window did while it waited is no part of this start.
+    for (const step of Object.keys(steps)) if (steps[step] < 0) delete steps[step];
     const tookForeground = running.tookForeground();
     running.sendToBack();
     const clicks = firstSeconds && !isEmpty && !warmUp ? await clickOn(page) : null;
     await sleep(warmUp ? WARM_UP_MS : STAY_OPEN_MS);
-    return { steps, outsidePercent, tookForeground, clicks };
+    return { steps, outsidePercent, tookForeground, clicks, waited: next.waiting && { megabytes: next.waiting.megabytes, askedMegabytes: next.waiting.askedMegabytes } };
   } finally {
     await running.stop({ keepCore: true, closes: !isEmpty });
   }

@@ -29,6 +29,7 @@ pub mod context_menu_placement;
 pub mod context_usage_footer;
 pub mod delete_task_dialog;
 pub mod done_swimlane;
+pub mod first_cards;
 pub mod host_degraded_strip;
 pub mod kanban_board;
 pub mod lane_widths;

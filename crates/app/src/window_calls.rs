@@ -30,9 +30,12 @@ use tokio::sync::oneshot;
 #[cfg(all(windows, feature = "devtools"))]
 pub use self::system::{end_menu, is_in_front};
 
+use crate::command::WAITING_WINDOW;
 use crate::core::stop_core;
 use crate::displays::{desks, place_of_window, put_at};
 use crate::pages::{Pages, color};
+use crate::place::original_program;
+use crate::window_messages::KeepOneReady;
 use crate::window_messages::{
     OpenAsks, PickPath, ShownMessage, Standing, WindowAct, WindowAnswer, WindowAsk, WindowAsks, WindowCall,
 };
@@ -111,15 +114,23 @@ struct WindowCalls {
     seen: Mutex<Seen>,
     /// Whose notices they are.
     app_id: &'static str,
+    /// Asks each core for the next window.
+    next: Option<KeepOneReady>,
 }
 
 /// Starts to answer the core, for as long as this program runs.
-pub fn answer_the_core(window: &WebviewWindow, pages: &Arc<Pages>, app_id: &'static str) {
+pub fn answer_the_core(
+    window: &WebviewWindow,
+    pages: &Arc<Pages>,
+    app_id: &'static str,
+    next: Option<KeepOneReady>,
+) {
     let calls = Arc::new(WindowCalls {
         app: window.app_handle().clone(),
         pages: Arc::clone(pages),
         seen: Mutex::default(),
         app_id,
+        next,
     });
     let (of_events, own) = (Arc::clone(pages), window.clone());
     window.on_window_event(move |event| of_events.say_event(None, &own, event));
@@ -152,6 +163,9 @@ impl WindowCalls {
                 }
                 if let Ok(window) = self.window(None) {
                     self.pages.say_how_it_stands(None, &window);
+                }
+                if let Some(next) = &self.next {
+                    self.pages.say(next);
                 }
                 for ask in state.waiting {
                     self.take_up(ask);
@@ -330,9 +344,14 @@ impl WindowCalls {
         if let Err(error) = stop_core(&self.pages.main.guard).await {
             eprintln!("kangentic-app: {error}");
         }
-        let started = std::env::current_exe().and_then(|program| {
+        // A window that has waited runs from the core's program and has a word of its own.
+        let started = original_program().and_then(|program| {
             let mut again = Command::new(program);
-            again.args(std::env::args_os().skip(1));
+            again.args(
+                std::env::args_os()
+                    .skip(1)
+                    .filter(|argument| argument != WAITING_WINDOW),
+            );
             again.spawn()
         });
         if let Err(error) = started {

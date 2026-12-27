@@ -44,6 +44,24 @@ pub fn watch(window: &WebviewWindow, page: Option<u32>, pages: &Arc<Pages>) -> t
     })
 }
 
+/// Ends the program with its page, for as long as the window waits. Nobody sees it then, and the next start opens another.
+#[cfg(windows)]
+pub fn end_with_the_page(
+    window: &WebviewWindow,
+    is_open: tokio::sync::watch::Receiver<bool>,
+) -> tauri::Result<()> {
+    window.with_webview(move |webview| {
+        let hear = move |failed: on_windows::Failed| {
+            if !*is_open.borrow() && matches!(failed.process, on_windows::Process::Page) {
+                std::process::exit(1);
+            }
+        };
+        if let Err(error) = on_windows::hear_failures(&webview.controller(), hear) {
+            eprintln!("kangentic-app: nobody hears when the page crashes: {error}");
+        }
+    })
+}
+
 /// WebKit tells of a page alone, and has no graphics process of its own there.
 #[cfg(target_os = "linux")]
 pub fn watch(window: &WebviewWindow, page: Option<u32>, pages: &Arc<Pages>) -> tauri::Result<()> {

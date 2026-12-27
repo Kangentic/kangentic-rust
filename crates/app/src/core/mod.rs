@@ -89,6 +89,8 @@ mod tools;
 mod tools_here;
 mod turn_ends;
 mod upkeep;
+#[cfg(windows)]
+mod waiting_window;
 mod window_link;
 mod window_place;
 mod workers;
@@ -107,11 +109,15 @@ use tokio::runtime::Handle;
 pub use self::app_program::{CARRIES_ON, is_test};
 pub use self::paths::plain as plain_path;
 pub use self::start::{COPY, CoreProgram, build_of, copy_of, find_core, stop_core, write_failure};
+#[cfg(windows)]
+pub use self::waiting_window::{OPEN, SHOWN, SHOWS_WITHIN};
 pub use self::workers::{become_embed_worker, become_search_worker};
 
 use self::log::Records;
 use self::services::{AfterTheBoard, SERVICES};
 use self::thread::DeskThread;
+#[cfg(windows)]
+use self::waiting_window::WaitingWindow;
 use crate::error::AppError;
 use crate::marks::mark;
 use crate::messages::{AskBuild, AskFirstBoard, BoardCanBeUsed, StopCore};
@@ -134,6 +140,8 @@ pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, App
         let desk = DeskThread::start_with(guard, Handle::current(), &records)
             .map_err(AppError::io("the core cannot open its data folder"))?;
         mark("core-databases-open");
+        #[cfg(windows)]
+        desk.keep_one_ready(WaitingWindow::new(guard, build.clone(), Handle::current()));
         let served = serve(claim, &desk, build).await;
         records.end();
         served?;

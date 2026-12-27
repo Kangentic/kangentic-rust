@@ -7,6 +7,8 @@
 use kangentic_agents_antigravity_qwen::pop_out::{Display, Rect};
 use tauri::{AppHandle, Manager as _, PhysicalPosition, PhysicalSize, WebviewWindow};
 
+#[cfg(windows)]
+use crate::first_look::Border;
 use crate::window_messages::{Desks, DisplayPlace, Place};
 
 /// A place on the glass.
@@ -77,7 +79,7 @@ fn place_of(screens: &[Screen], on_glass: Glass) -> Option<Place> {
     Some(most_on(screens, holds)?.place(on_glass))
 }
 
-fn glass_of(screens: &[Screen], place: Place) -> Option<Glass> {
+fn screen_of(screens: &[Screen], place: Place) -> Option<&Screen> {
     let holds = |screen: &Screen| {
         let whole = screen.place(screen.whole);
         (
@@ -85,7 +87,78 @@ fn glass_of(screens: &[Screen], place: Place) -> Option<Glass> {
             common(place.y, place.height, whole.y, whole.height),
         )
     };
-    Some(most_on(screens, holds)?.glass(place))
+    most_on(screens, holds)
+}
+
+fn glass_of(screens: &[Screen], place: Place) -> Option<Glass> {
+    Some(screen_of(screens, place)?.glass(place))
+}
+
+/// The corner that the window library takes for a window whose page has to lie at `place`. It takes one display's pixels
+/// at scale 1 and looks for the display itself, so there is none when it would take another display or none.
+#[cfg(windows)]
+fn corner(screens: &[Screen], place: Place, border: impl Fn(f64) -> Border) -> Option<(f64, f64)> {
+    let screen = screen_of(screens, place)?;
+    let (to, border) = (screen.glass(place), border(screen.scale));
+    let x = to.x.round() - f64::from(border.left);
+    // Above the display it would take none. The line that is missing there comes with `put_at`.
+    let y = (to.y.round() - f64::from(border.top)).max(screen.whole.y);
+    let corner = (x / screen.scale, y / screen.scale);
+    // As the library looks: the display whose own corner is nearest, of those that hold it.
+    let far = |other: &Screen| {
+        let whole = other.whole;
+        let at = ((corner.0 * other.scale).round(), (corner.1 * other.scale).round());
+        let holds = whole.x <= at.0 + f64::from(border.left)
+            && at.0 <= whole.x + whole.width
+            && whole.y <= at.1
+            && at.1 <= whole.y + whole.height;
+        holds.then(|| (at.0 - whole.x).hypot(at.1 - whole.y))
+    };
+    let own = far(screen)?;
+    let others = screens.iter().filter(|other| other.whole != screen.whole);
+    let is_nearest = others.filter_map(far).all(|other| own < other);
+    is_nearest.then_some(corner)
+}
+
+/// See [`corner`].
+#[cfg(windows)]
+pub fn corner_for(app: &AppHandle, place: Place) -> tauri::Result<Option<(f64, f64)>> {
+    Ok(corner(&screens(app)?, place, crate::first_look::border))
+}
+
+/// Tells a maximized window where it goes back to, so that its page lies at `place` then.
+#[cfg(windows)]
+pub fn restore_at(window: &WebviewWindow, place: Place) -> tauri::Result<()> {
+    use windows::Win32::Foundation::{HWND, RECT};
+
+    let screens = screens(window.app_handle())?;
+    let Some(screen) = screen_of(&screens, place) else {
+        return Ok(());
+    };
+    let (to, border) = (screen.glass(place), crate::first_look::border(screen.scale));
+    // Windows counts this place from the corner beside the taskbar.
+    let (x, y) = (
+        to.x - (screen.work.x - screen.whole.x),
+        to.y - (screen.work.y - screen.whole.y),
+    );
+    #[expect(clippy::cast_possible_truncation, reason = "a display has far fewer pixels")]
+    let around = RECT {
+        left: x.round() as i32 - border.left,
+        top: y.round() as i32 - border.top,
+        right: (x + to.width).round() as i32 + border.left,
+        bottom: (y + to.height).round() as i32 + border.left,
+    };
+    if let Err(error) = crate::first_look::restore_to(HWND(window.hwnd()?.0), around) {
+        eprintln!("kangentic-app: a maximized window does not know its old place: {error}");
+    }
+    Ok(())
+}
+
+/// All of the display that holds a place, without the taskbar.
+#[cfg(windows)]
+pub fn work_area_of(app: &AppHandle, place: Place) -> tauri::Result<Option<Place>> {
+    let screens = screens(app)?;
+    Ok(screen_of(&screens, place).map(|screen| screen.place(screen.work)))
 }
 
 fn glass(position: PhysicalPosition<i32>, size: PhysicalSize<u32>) -> Glass {
@@ -275,6 +348,43 @@ mod tests {
                 assert_eq!(whole(place_of(&screens, there).unwrap()), said, "{scale}");
             }
         }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_window_is_made_where_it_will_be_or_waits_when_that_is_not_sure() {
+        let border = |scale: f64| Border {
+            left: (8.0 * scale) as i32,
+            top: scale.round() as i32,
+        };
+        let at = |x, y| Place {
+            x,
+            y,
+            width: 900.0,
+            height: 600.0,
+        };
+        let one = [screen(0.0, 1920.0, 1080.0, 1.0)];
+        assert_eq!(corner(&one, at(100.0, 60.0), border), Some((92.0, 59.0)));
+        // At the edge the border is outside, and at the top there is no room for its line.
+        assert_eq!(corner(&one, at(0.0, 0.0), border), Some((-8.0, 0.0)));
+        // Too far outside, the library would put the window anywhere.
+        assert_eq!(corner(&one, at(-300.0, 60.0), border), None);
+
+        let large = [screen(0.0, 3840.0, 2160.0, 2.0)];
+        assert_eq!(corner(&large, at(100.0, 60.0), border), Some((92.0, 59.0)));
+
+        // The same corner lies on both of these, and is nearer to that of the second.
+        let two = [
+            screen(0.0, 3840.0, 2160.0, 2.0),
+            screen(3840.0, 1920.0, 1080.0, 1.0),
+        ];
+        assert_eq!(corner(&two, at(3900.0, 60.0), border), Some((3892.0, 59.0)));
+        let turned = [
+            screen(0.0, 1920.0, 1080.0, 1.0),
+            screen(1920.0, 3840.0, 2160.0, 2.0),
+        ];
+        assert_eq!(corner(&turned, at(1000.0, 60.0), border), None);
+        assert_eq!(corner(&turned, at(200.0, 60.0), border), Some((192.0, 59.0)));
     }
 
     #[test]

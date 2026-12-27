@@ -1,11 +1,15 @@
 //! When the first board can be used, as the page knows it.
 
 use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use kangentic_ui_board::board_page::BoardPage;
+use kangentic_ui_board::first_cards::{draw_a_small_board_whole, draw_the_rest, draw_the_screen_first};
 use kangentic_ui_common::page::{Listener, Timeout, next_frame, window};
 use kangentic_ui_stores_board::Subscription;
+use kangentic_ui_stores_board::board::BoardState;
+use kangentic_ui_stores_board::screen::Screens;
 
 use crate::first_link::{FirstBoardGate, open_late};
 
@@ -29,9 +33,21 @@ pub fn say_why_there_is_none(why: String) {
     tracing::warn!(why, "the first board did not come in one message");
 }
 
+/// How many tasks the longest column has.
+fn longest_column(board: &BoardState) -> usize {
+    let mut counts = HashMap::new();
+    for task in board.tasks.iter() {
+        *counts.entry(task.swimlane_id.as_str()).or_insert(0) += 1;
+    }
+    counts.into_values().max().unwrap_or_default()
+}
+
 /// Opens the gate once the first board is on the screen, or no project is open, or a person does something, or it takes
 /// too long. A board that could not be read counts as one. It lasts as long as what comes back is kept.
+///
+/// That first board has the cards that fit on the screen, and the others follow. Call it in the page's root.
 pub fn open_when_used(page: &BoardPage, gate: FirstBoardGate) -> [Subscription; 2] {
+    draw_the_screen_first();
     let ends = Rc::new(RefCell::new(Ends::default()));
     let open = {
         let ends = Rc::clone(&ends);
@@ -71,9 +87,12 @@ pub fn open_when_used(page: &BoardPage, gate: FirstBoardGate) -> [Subscription; 
         };
         next_frame(move || next_frame(move || drop(open())));
     });
+    let (screens, board) = (Screens::here(), page.board.clone());
+    let of_board = screens.clone();
     let drawn = Cell::new(Some(move || {
         mark("board");
         drop(open());
+        draw_the_rest(screens, move || longest_column(&board.get()));
     }));
     let board = page.board.store().subscribe(move |state, _| {
         if !state.hydrated {
@@ -81,6 +100,7 @@ pub fn open_when_used(page: &BoardPage, gate: FirstBoardGate) -> [Subscription; 
         }
         let Some(drawn) = drawn.take() else { return };
         mark("board-read");
+        draw_a_small_board_whole(&of_board, state.tasks.iter().count());
         // The first frame draws what changed, and the second comes once it is on the screen.
         next_frame(move || next_frame(drawn));
     });

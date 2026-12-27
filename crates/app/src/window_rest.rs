@@ -37,7 +37,7 @@ pub fn rest_while_minimized(window: &WebviewWindow) {
 }
 
 /// Call it on the thread of the web view.
-fn set_rest(controller: &ICoreWebView2Controller, rests: bool) -> Result<()> {
+pub fn set_rest(controller: &ICoreWebView2Controller, rests: bool) -> Result<()> {
     let level = if rests {
         COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW
     } else {

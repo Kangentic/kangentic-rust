@@ -15,6 +15,7 @@ use kangentic_ui_stores_board::{Rows, Shared};
 use crate::board_page::{lane_role, use_board_page};
 use crate::column_automations::{ColumnHeaderTip, column_header_tip, use_column_automation_sentence};
 use crate::column_header_menu::ColumnHeaderMenu;
+use crate::first_cards::cards_to_draw;
 use crate::task_card::TaskCard;
 
 #[component]
@@ -71,7 +72,7 @@ pub fn Swimlane(
                             ..list.node(),
                             div { "data-drop-slot": "true", "aria-hidden": "true", class: "drop-slot" }
                             SortableList { items, direction: Direction::Vertical,
-                                for task in tasks.iter() {
+                                for task in tasks.iter().take(cards_to_draw(tasks.len())) {
                                     TaskCard { key: "{task.id}", task: task.clone() }
                                 }
                             }

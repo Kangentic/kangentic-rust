@@ -8,12 +8,12 @@ use std::io;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use kangentic_core_link::{Role, Window};
+use kangentic_core_link::{Request, Role, Window};
 use kangentic_run_guard::RunGuard;
 
 use crate::held_file::HeldFile;
 use crate::window_calls::let_another_program_come_to_the_front;
-use crate::window_messages::SecondStart;
+use crate::window_messages::{OpenWaiting, SecondStart};
 
 const LOCK_FILE: &str = "window.lock";
 
@@ -25,6 +25,9 @@ const LOOKS_AGAIN: Duration = Duration::from_millis(100);
 /// How long the core may take to answer.
 const ANSWERS_WITHIN: Duration = Duration::from_secs(2);
 
+/// The core gives the window that waits less than this. After it the start opens a window of its own.
+const SHOWS_WITHIN: Duration = Duration::from_secs(3);
+
 /// Held for as long as the window's program runs.
 #[derive(Debug)]
 pub struct OnlyWindow {
@@ -32,7 +35,7 @@ pub struct OnlyWindow {
 }
 
 /// None when another program holds it.
-fn claim(data_dir: &Path) -> io::Result<Option<OnlyWindow>> {
+pub fn claim(data_dir: &Path) -> io::Result<Option<OnlyWindow>> {
     fs::create_dir_all(data_dir)?;
     let held = HeldFile::if_free(&data_dir.join(LOCK_FILE))?;
     Ok(held.map(|file| OnlyWindow { _file: file }))
@@ -40,11 +43,15 @@ fn claim(data_dir: &Path) -> io::Result<Option<OnlyWindow>> {
 
 /// Asks the core to show the window that is open. It starts no core, and never takes the place of one.
 async fn show_the_other(guard: &RunGuard) -> bool {
+    ask(guard, &SecondStart {}, ANSWERS_WITHIN).await
+}
+
+async fn ask(guard: &RunGuard, message: &impl Request<Answer = bool>, within: Duration) -> bool {
     let asked = async {
         let core = Window::connect(guard, Role::Core).await?;
-        core.request(&SecondStart {}).await
+        core.request(message).await
     };
-    let answer = tokio::time::timeout(ANSWERS_WITHIN, asked).await;
+    let answer = tokio::time::timeout(within, asked).await;
     matches!(answer, Ok(Ok(true)))
 }
 
@@ -54,13 +61,21 @@ pub enum Start {
     IsOpen,
 }
 
+/// `waiting` asks for the window that the core may have ready. It takes the lock from this program, which ends then.
+///
 /// # Errors
 /// When the file cannot be used, which says nothing about another window.
-pub async fn start(guard: &RunGuard) -> io::Result<Start> {
+pub async fn start(guard: &RunGuard, waiting: Option<&OpenWaiting>) -> io::Result<Start> {
     let began = Instant::now();
     loop {
         // Again each time: the other one may have ended, as it does when the app starts itself again.
         if let Some(only) = claim(guard.data_dir())? {
+            if let Some(asked) = waiting {
+                let_another_program_come_to_the_front();
+                if ask(guard, asked, SHOWS_WITHIN).await {
+                    return Ok(Start::IsOpen);
+                }
+            }
             return Ok(Start::Opens(only));
         }
         let_another_program_come_to_the_front();
@@ -94,7 +109,7 @@ mod tests {
         let first = claim(guard.data_dir()).unwrap();
         let second = tokio::spawn({
             let guard = guard.clone();
-            async move { start(&guard).await }
+            async move { start(&guard, None).await }
         });
         // No core runs there, so nobody can show the first window.
         tokio::time::sleep(LOOKS_AGAIN * 3).await;

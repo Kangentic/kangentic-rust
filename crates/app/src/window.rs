@@ -25,15 +25,21 @@ use tauri::webview::PageLoadEvent;
 use tauri::{
     App, Manager, State, Theme, Url, UserAttentionType, WebviewUrl, WebviewWindow, Window, WindowEvent,
 };
+use tokio::sync::watch;
 
 use crate::bridge::{Bridge, Heard, TRIES};
-use crate::core::{CoreProgram, find_core, is_test, stop_core};
+use crate::core::{CoreProgram, build_of, find_core, is_test, stop_core};
 use crate::displays::{as_displays, desks, place, put_at};
+#[cfg(windows)]
+use crate::displays::{corner_for, restore_at, work_area_of};
 use crate::error::AppError;
+#[cfg(windows)]
+use crate::first_look::prefers_dark;
 use crate::last_word::{self, wait_for_last_word};
 use crate::marks::mark;
 use crate::messages::AskFirstBoard;
 use crate::only_window::{self, Start};
+use crate::opened_later::{OPEN_PAGE, WAITS_ARGUMENT};
 #[cfg(windows)]
 use crate::pages::browser_arguments;
 use crate::pages::{ALL_BESIDE, Behind, MAIN, Opening, Pages, color};
@@ -42,15 +48,18 @@ use crate::preview::{self, PreviewWindow};
 use crate::unpacked::unpack_early;
 use crate::window_arguments::locale_argument;
 use crate::window_calls::{KeptClipboard, answer_the_core, show_without_focus};
+use crate::window_crashes;
 #[cfg(target_os = "macos")]
 use crate::window_crashes::page_ended;
-use crate::window_crashes::watch;
 use crate::window_files::tell_paths;
 use crate::window_menu;
-use crate::window_messages::Happened;
+use crate::window_messages::{Happened, KeepOneReady, OpenKind, OpenWaiting};
 use crate::window_panes::{self, BROWSER_FOLDER, WindowPanes};
 #[cfg(windows)]
 use crate::window_rest::rest_while_minimized;
+
+#[cfg(windows)]
+mod waiting;
 
 /// `productName` in `tauri.conf.json` has no space, because it names the installed app's folder.
 const TITLE: &str = "Kangentic Port";
@@ -230,14 +239,32 @@ fn start_threads() -> io::Result<()> {
 }
 
 /// Opens the window and stays until it is closed. The core goes on after that. One that is `minimized` never shows.
-pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool, minimized: bool) -> Result<ExitCode, AppError> {
+pub fn open(
+    guard: &RunGuard,
+    shows: &Shows,
+    (unfocused, minimized): (bool, bool),
+    like_a_person: bool,
+) -> Result<ExitCode, AppError> {
     start_threads().map_err(AppError::io("the window cannot start its threads"))?;
     // A script that names the data folder shares the screen with a person at the keyboard.
     let unfocused = unfocused || minimized || named_data_dir().is_some();
     // The original takes no lock in its tests and its previews. Here a script starts more than one window.
-    let is_alone = matches!(shows, Shows::Inside | Shows::Server(_)) && !unfocused && !is_test();
+    let is_alone =
+        matches!(shows, Shows::Inside | Shows::Server(_)) && (like_a_person || !unfocused) && !is_test();
+    // Live updates change the page and the program while one would wait.
+    let keeps_one_ready = cfg!(windows) && is_alone && matches!(shows, Shows::Inside);
+    let waiting = keeps_one_ready.then(|| {
+        original_program()
+            .and_then(|program| build_of(&program))
+            .map(|build| OpenWaiting {
+                build,
+                kind: kind_of(unfocused),
+            })
+    });
+    // Without its build it opens a window of its own.
+    let waiting = waiting.and_then(Result::ok);
     let _only = if is_alone {
-        match tauri::async_runtime::block_on(only_window::start(guard)) {
+        match tauri::async_runtime::block_on(only_window::start(guard, waiting.as_ref())) {
             Ok(Start::Opens(only)) => Some(only),
             Ok(Start::IsOpen) => return Ok(ExitCode::SUCCESS),
             Err(error) => {
@@ -248,7 +275,58 @@ pub fn open(guard: &RunGuard, shows: &Shows, unfocused: bool, minimized: bool) -
     } else {
         None
     };
-    open_and_stay(guard, shows, (unfocused, minimized), None)
+    let how = How {
+        unfocused,
+        minimized,
+        is_preview: false,
+        keeps_one_ready,
+        waits: false,
+    };
+    open_and_stay(guard, shows, how, None)
+}
+
+/// Makes the window and its page, and shows nothing until the core says so. It ends when the core does.
+#[cfg(windows)]
+pub fn wait_to_open(guard: &RunGuard, unfocused: bool) -> Result<ExitCode, AppError> {
+    start_threads().map_err(AppError::io("the window cannot start its threads"))?;
+    let how = How {
+        unfocused,
+        minimized: false,
+        is_preview: false,
+        keeps_one_ready: true,
+        waits: true,
+    };
+    open_and_stay(guard, &Shows::Inside, how, None)
+}
+
+/// The core never starts one there.
+#[cfg(not(windows))]
+pub fn wait_to_open(_: &RunGuard, _: bool) -> Result<ExitCode, AppError> {
+    Err(AppError::UnknownArgument {
+        argument: crate::command::WAITING_WINDOW.to_owned(),
+    })
+}
+
+/// How the main window opens.
+#[derive(Debug, Clone, Copy)]
+struct How {
+    unfocused: bool,
+    minimized: bool,
+    is_preview: bool,
+    /// The core has the next one ready, once this one is closed.
+    keeps_one_ready: bool,
+    /// It opens when the core says so.
+    waits: bool,
+}
+
+/// Lets a window do what the core asks, and say how it stands. The second time it changes nothing.
+type AnswersTheCore = Arc<dyn Fn(&WebviewWindow) + Send + Sync>;
+
+fn kind_of(unfocused: bool) -> OpenKind {
+    OpenKind {
+        unfocused,
+        names_folder: named_data_dir().is_some(),
+    }
 }
 
 /// The same for a preview. Its core ends with the window, because nothing would ask it again.
@@ -257,7 +335,14 @@ pub fn open_preview(guard: &RunGuard, preview: &PreviewWindow) -> Result<ExitCod
     let shows = Shows::Server(preview.server);
     // Behind everything else is the taskbar.
     let in_background = preview.opens_in_background();
-    let closed = open_and_stay(guard, &shows, (in_background, in_background), Some(preview));
+    let how = How {
+        unfocused: in_background,
+        minimized: in_background,
+        is_preview: true,
+        keeps_one_ready: false,
+        waits: false,
+    };
+    let closed = open_and_stay(guard, &shows, how, Some(preview));
     // How the window ended is what counts. The supervisor asks a core that still runs once more.
     if let Err(error) = tauri::async_runtime::block_on(stop_core(guard)) {
         eprintln!("kangentic-app: the core may still run: {error}");
@@ -268,12 +353,21 @@ pub fn open_preview(guard: &RunGuard, preview: &PreviewWindow) -> Result<ExitCod
 fn open_and_stay(
     guard: &RunGuard,
     shows: &Shows,
-    (unfocused, minimized): (bool, bool),
+    how: How,
     preview: Option<&PreviewWindow>,
 ) -> Result<ExitCode, AppError> {
+    // First, so that nothing after it can keep a window behind whose core has gone.
+    #[cfg(windows)]
+    let made = how.waits.then(waiting::hear_the_core);
     let mut context = tauri::generate_context!();
     if matches!(shows, Shows::Inside) {
         unpack_early(&mut context);
+    }
+    #[cfg_attr(not(windows), expect(unused_mut, reason = "no window waits there"))]
+    let mut early = Early::begin(guard, settings_of(guard))?;
+    #[cfg(windows)]
+    {
+        early.made = made;
     }
     let core = match shows {
         Shows::Pages(_) | Shows::Nothing => None,
@@ -289,10 +383,16 @@ fn open_and_stay(
     let core = Arc::new(core);
     let runtime = tauri::async_runtime::handle();
     let look_in = guard.clone();
+    // A window that waits has no way to the core, so for the core none is open.
+    let (opens, is_open) = watch::channel(!how.waits);
     // The window opens while the core starts.
     let find = move |replace| {
-        let (guard, core) = (look_in.clone(), Arc::clone(&core));
+        let (guard, core, mut is_open) = (look_in.clone(), Arc::clone(&core), is_open.clone());
         async move {
+            if is_open.wait_for(|is_open| *is_open).await.is_err() {
+                // The program ends, and must not start a core once more.
+                std::future::pending::<()>().await;
+            }
             let (of_guard, of_core) = (guard.clone(), Arc::clone(&core));
             // A newer program is copied first, which is 200 MB.
             let program = tauri::async_runtime::spawn_blocking(move || {
@@ -332,6 +432,7 @@ fn open_and_stay(
         window_menu::system_menu,
         last_word::window_left
     ];
+    mark("tauri-asked");
     let builder = tauri::Builder::default();
     #[cfg(target_os = "macos")]
     let builder = builder.on_web_content_process_terminate(move |webview| page_ended(webview, &of_crashes));
@@ -347,14 +448,7 @@ fn open_and_stay(
         })
         .build(context)?;
     mark("tauri-ready");
-    show(
-        &app,
-        &pages,
-        guard,
-        shows,
-        (unfocused, minimized),
-        preview.is_some(),
-    )?;
+    show(&app, &pages, guard, shows, early, how, opens)?;
     mark("browser-ready");
     let code = app.run_return(|_, _| {});
     if preview.is_some() {
@@ -364,14 +458,75 @@ fn open_and_stay(
     Ok(u8::try_from(code).map_or(ExitCode::FAILURE, ExitCode::from))
 }
 
+/// What is known before Tauri runs.
+struct Early {
+    settings: Option<String>,
+    /// The browser's folder.
+    folder: PathBuf,
+    /// Where a window that waits is handed over.
+    #[cfg(windows)]
+    made: Option<std::sync::mpsc::Sender<waiting::Ready>>,
+}
+
+impl Early {
+    fn begin(guard: &RunGuard, settings: Option<String>) -> Result<Self, AppError> {
+        let folder =
+            folder_in(guard, BROWSER_FOLDER).map_err(AppError::io("cannot use the browser's folder"))?;
+        Ok(Self {
+            settings,
+            folder,
+            #[cfg(windows)]
+            made: None,
+        })
+    }
+}
+
+/// Where the window library puts a window whose place is known, so that it shows before its browser is there.
+#[cfg_attr(
+    not(windows),
+    expect(dead_code, reason = "only the library of Windows has the window first")
+)]
+struct AtOnce {
+    corner: (f64, f64),
+    size: (f64, f64),
+}
+
+/// None where the window has to wait until it can be put in its place.
+#[cfg(windows)]
+fn at_once(app: &App, saved: crate::window_messages::Place, maximize: bool) -> tauri::Result<Option<AtOnce>> {
+    // A window that grows from its old place would be seen doing it. So it begins as large as it will be.
+    let first = if maximize {
+        work_area_of(app.handle(), saved)?.unwrap_or(saved)
+    } else {
+        saved
+    };
+    Ok(corner_for(app.handle(), first)?.map(|corner| AtOnce {
+        corner,
+        size: (first.width, first.height),
+    }))
+}
+
+#[cfg(not(windows))]
+#[expect(clippy::unnecessary_wraps, reason = "the one of Windows asks the system")]
+fn at_once(_: &App, _: crate::window_messages::Place, _: bool) -> tauri::Result<Option<AtOnce>> {
+    Ok(None)
+}
+
 fn show(
     app: &App,
     pages: &Arc<Pages>,
     guard: &RunGuard,
     shows: &Shows,
-    (unfocused, minimized): (bool, bool),
-    is_preview: bool,
+    early: Early,
+    how: How,
+    opens: watch::Sender<bool>,
 ) -> Result<(), AppError> {
+    let How {
+        unfocused,
+        minimized,
+        is_preview,
+        ..
+    } = how;
     let may_ask = CapabilityBuilder::new("screens")
         .window(MAIN)
         .window(ALL_BESIDE)
@@ -398,8 +553,6 @@ fn show(
         }
     };
     app.add_capability(may_ask)?;
-    let browser =
-        folder_in(guard, BROWSER_FOLDER).map_err(AppError::io("cannot use the browser's folder"))?;
     let app_id = if Place::find()?.checkout.is_some() {
         DEV_PROCESS_APP_ID
     } else {
@@ -410,19 +563,19 @@ fn show(
         eprintln!("kangentic-app: the taskbar does not know the program by its name: {error}");
     }
     let has_core = matches!(shows, Shows::Inside | Shows::Server(_));
-    // Read here, because the window opens before there is a core.
-    let settings = fs::read_to_string(guard.data_dir().join("config.json")).ok();
-    let settings = settings.as_deref();
+    let settings = early.settings.as_deref();
     #[cfg(windows)]
     let app_browser = {
+        mark("browser-asked");
         let arguments = browser_arguments(draws_without_graphics_card(settings));
-        AppBrowser::start(&browser, &arguments).map_err(|error| {
+        AppBrowser::start(&early.folder, &arguments).map_err(|error| {
             AppError::io("cannot start the browser that draws the app")(io::Error::other(error))
         })?
     };
+    mark("browser-runs");
     let opening = pages.open_like(Opening {
         address,
-        browser,
+        browser: early.folder,
         #[cfg(windows)]
         app_browser,
         unfocused,
@@ -434,17 +587,43 @@ fn show(
         window_background_color(settings, true),
         window_background_color(settings, false),
     );
+    #[cfg(windows)]
+    let is_dark = prefers_dark();
+    // Only a window can tell there.
+    #[cfg(not(windows))]
+    let is_dark = true;
+    let first_color = if is_dark { dark } else { light };
+    // A script's window stays small, as the original's is in its tests. Never saved, it opens maximized.
+    let maximize = saved.as_ref().is_none_or(|saved| saved.maximized) && !unfocused && !is_test();
+    let at_once = match &saved {
+        Some(saved) if !minimized && !how.waits => at_once(app, place(saved.bounds), maximize)?,
+        _ => None,
+    };
+    let is_in_place = (saved.is_none() || at_once.is_some()) && !how.waits;
     let mut arguments = vec![locale_argument(guard)];
     if is_preview {
         arguments.push(preview::EPHEMERAL_ARGUMENT.to_owned());
     }
-    let answers = Once::new();
+    if how.waits {
+        arguments.push(WAITS_ARGUMENT.to_owned());
+    }
+    let is_open = opens.subscribe();
+    let answers = Arc::new(Once::new());
+    let (once, of_core) = (Arc::clone(&answers), Arc::clone(pages));
+    let next = how.keeps_one_ready.then(|| KeepOneReady {
+        kind: kind_of(unfocused),
+    });
+    let answer: AnswersTheCore = Arc::new(move |window| {
+        once.call_once(|| answer_the_core(window, &of_core, app_id, next.clone()));
+    });
+    #[cfg(windows)]
+    let answer_later = Arc::clone(&answer);
     let of_loads = Arc::clone(pages);
     let window = opening
         .window(app, MAIN, &arguments)
         .map_err(|error| AppError::io("cannot open the window")(io::Error::other(error)))?
         .title(TITLE)
-        .background_color(color(dark))
+        .background_color(color(first_color))
         .on_page_load(move |window, page| match page.event() {
             PageLoadEvent::Started => {
                 of_loads.main.forget_page();
@@ -454,26 +633,43 @@ fn show(
                 }
             }
             // The core can ask before that too, and is answered now. So the page starts with nothing beside it.
-            PageLoadEvent::Finished if has_core => {
-                answers.call_once(|| answer_the_core(&window, &of_loads, app_id));
+            PageLoadEvent::Finished if has_core && *is_open.borrow() => {
+                if how.waits {
+                    // It opened while the page was loading, or the page is loaded again.
+                    let _ = window.eval(OPEN_PAGE);
+                }
+                answer(&window);
             }
             PageLoadEvent::Finished => {}
         })
-        .inner_size(1400.0, 900.0)
         .min_inner_size(964.0, 600.0)
-        .focused(!unfocused)
-        // A script's window stays small, as the original's is in its tests. Never saved, it opens maximized.
-        .maximized(!unfocused && !is_test() && saved.is_none())
-        .visible(saved.is_none() && !minimized)
-        .build()?;
-    if light != dark && window.theme()? == Theme::Light {
-        window.set_background_color(Some(color(light)))?;
+        .focused(!unfocused && !how.waits)
+        .maximized(maximize && is_in_place)
+        .visible(is_in_place && !minimized);
+    let window = match &at_once {
+        Some(AtOnce { corner, size }) => window.position(corner.0, corner.1).inner_size(size.0, size.1),
+        None => window.inner_size(1400.0, 900.0),
+    };
+    let window = window.build()?;
+    let its_color = if window.theme()? == Theme::Light {
+        light
+    } else {
+        dark
+    };
+    if its_color != first_color {
+        window.set_background_color(Some(color(its_color)))?;
     }
-    if let Some(saved) = saved {
+    #[cfg(windows)]
+    if maximize
+        && at_once.is_some()
+        && let Some(saved) = &saved
+    {
+        restore_at(&window, place(saved.bounds))?;
+    }
+    if let Some(saved) = saved.filter(|_| !(how.waits || maximize && at_once.is_some())) {
         put_at(&window, place(saved.bounds))?;
-        let maximize = saved.maximized && !unfocused && !is_test();
-        if minimized {
-            // Shown below.
+        if minimized || at_once.is_some() {
+            // Shown below, or already.
         } else if unfocused {
             show_without_focus(&window, maximize, false)?;
         } else {
@@ -504,10 +700,22 @@ fn show(
         let _ = pages.panes.set(WindowPanes::new(app.handle(), pages, opening));
         #[cfg(windows)]
         remove_deleted_profiles(&opening.app_browser);
-        watch(&window, None, pages)?;
+        window_crashes::watch(&window, None, pages)?;
         #[cfg(windows)]
         rest_while_minimized(&window);
         tell_paths(&window)?;
+    }
+    #[cfg(windows)]
+    if let Some(made) = early.made {
+        waiting::rest(&window, opens.subscribe())?;
+        // Last, because the window can open from here on. It fails only when the program ends.
+        let _ = made.send(waiting::Ready {
+            window,
+            guard: guard.clone(),
+            opens,
+            answer: answer_later,
+            unfocused,
+        });
     }
     Ok(())
 }
@@ -572,6 +780,17 @@ fn remove_deleted_profiles(browser: &AppBrowser) {
             );
         }
     });
+}
+
+/// What the browser would be started with now.
+#[cfg(windows)]
+pub fn browser_arguments_now(guard: &RunGuard) -> String {
+    browser_arguments(draws_without_graphics_card(settings_of(guard).as_deref()))
+}
+
+/// Read here, because the window opens before there is a core.
+fn settings_of(guard: &RunGuard) -> Option<String> {
+    fs::read_to_string(guard.data_dir().join("config.json")).ok()
 }
 
 /// `resolveGraphicsMode()`, as far as the settings say it. A graphics process that crashes ends the window at most, and

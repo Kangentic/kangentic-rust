@@ -277,7 +277,7 @@ export function readPageSteps() {
   if (program) steps.loaded = program.responseEnd;
   const paint = performance.getEntriesByName('first-contentful-paint')[0];
   if (paint) steps.paint = paint.startTime;
-  for (const name of ['program', 'board-read', 'board']) {
+  for (const name of ['program', 'opens', 'board-read', 'board']) {
     const mark = performance.getEntriesByName(name, 'mark')[0];
     if (mark) steps[name] = mark.startTime;
   }

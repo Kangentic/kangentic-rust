@@ -1,6 +1,6 @@
 /**
  * Drives the app's real window: ten tasks, one through every column, the backlog, seven pages of the rail, a change
- * of project, and two restarts. It does not open Find and Terminal. A terminal needs a session, and those run only in
+ * of project, two restarts, and a board of 300 tasks before all of its cards are drawn. It does not open Find and Terminal. A terminal needs a session, and those run only in
  * the test container: `node scripts/port-box.mjs specs check-agents` draws one there and types into it.
  *
  *   cargo run -p kangentic-app -- screens
@@ -74,8 +74,24 @@ function watchPresses() {
   }).observe(document, { subtree: true, childList: true });
 }
 
+/**
+ * Runs in the page from its first moment. A large board draws the cards that fit first, and a press outside of a column
+ * is answered before the others follow (`first_cards.rs` of `ui-board`). So a press in every frame keeps it half drawn.
+ * A timer would not do: on a busy computer it rings later than the pause after a press.
+ */
+function holdTheRest() {
+  if (window.holding !== undefined) return;
+  window.holding = true;
+  const pressAgain = () => {
+    if (!window.holding) return;
+    document.body?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    requestAnimationFrame(pressAgain);
+  };
+  pressAgain();
+}
+
 /** Opens the window. One that shows no page is ended here, because nothing else knows of it. */
-async function open() {
+async function open({ early = watchPresses } = {}) {
   const port = await freePort();
   const started = performance.now();
   const window = spawn(program, [], {
@@ -107,8 +123,8 @@ async function open() {
   await page.send('Runtime.enable');
   // The page that is there now can still be the empty one before the app's.
   await page.send('Page.enable');
-  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${watchPresses})()` });
-  await page.evaluate(watchPresses);
+  await page.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${early})()` });
+  await page.evaluate(early);
   await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
   // The browser can drop a press that comes before it has drawn the page once, and the elements are there earlier.
   await page.waitFor(() => performance.getEntriesByName('first-contentful-paint').length, undefined, { timeoutMs: 60_000, what: 'the first paint' });
@@ -303,6 +319,58 @@ function addProject(name) {
   return { first: first.id, second: project.id };
 }
 
+/** Writes tasks into a project, as copies of its one task, and tells their ids for each column. The core has to be stopped. */
+function fillProject(id, counts) {
+  const database = new DatabaseSync(path.join(data, 'projects', `${id}.db`));
+  const [first] = database.prepare('SELECT * FROM tasks').all();
+  const lanes = Object.fromEntries(database.prepare('SELECT id, name FROM swimlanes').all().map((lane) => [lane.name, lane.id]));
+  const columns = Object.keys(first);
+  const insert = database.prepare(`INSERT INTO tasks (${columns}) VALUES (${columns.map(() => '?')})`);
+  let number = first.display_id;
+  database.exec('BEGIN');
+  database.prepare('DELETE FROM tasks').run();
+  const ids = Object.fromEntries(Object.entries(counts).map(([column, count]) => [column, Array.from({ length: count }, (_, position) => {
+    const task = { ...first, id: randomUUID(), title: `${column} card ${position + 1}`, swimlane_id: lanes[column], position, display_id: number };
+    number += 1;
+    insert.run(...Object.values(task));
+    return task.id;
+  })]));
+  database.exec('COMMIT');
+  database.close();
+  return ids;
+}
+
+/** The ids of the cards of each column that has some, in their order. */
+const cardIds = (page) => page.evaluate(() => Object.fromEntries(
+  [...document.querySelectorAll('[data-swimlane-name]')]
+    .map((column) => [column.dataset.swimlaneName, [...column.querySelectorAll('[data-task-id]')].map((card) => card.dataset.taskId)])
+    .filter(([, ids]) => ids.length > 0),
+));
+const allCards = (page, count) => page.waitFor((wanted) => document.querySelectorAll('[data-task-id]').length === wanted, count, { what: `${count} cards` });
+/** The columns as they are drawn, without the numbers that count up in each drawing. */
+const markup = (page) => page.evaluate(() => document.querySelector('[data-board-lanes]').outerHTML.replace(/(id|describedby|controls)="[^"]*"/g, '$1=""'));
+
+/** Opens the large board and keeps it half drawn. */
+async function openHalfDrawn(expected) {
+  const { page } = await open({ early: holdTheRest });
+  // The first cards after the first drawing can come before the first press that is heard.
+  await sleep(500);
+  const shown = await cardIds(page);
+  await sleep(500);
+  assert.deepEqual(await cardIds(page), shown, 'no card follows while presses go on');
+  for (const [column, ids] of Object.entries(expected)) {
+    assert.ok(shown[column].length < ids.length, `${column} is not whole yet`);
+    assert.deepEqual(shown[column], ids.slice(0, shown[column].length), `the first cards of ${column}`);
+    const says = await page.evaluate((name) => {
+      const list = document.querySelector(`[data-swimlane-name="${name}"] [data-swimlane-task-list]`);
+      return { header: list.parentElement.querySelector('[data-testid="swimlane-header"]').innerText, isFull: list.scrollHeight > list.clientHeight };
+    }, column);
+    assert.match(says.header, new RegExp(`\\b${ids.length}\\b`), `${column} says how many it has`);
+    assert.ok(says.isFull, `no empty place shows in ${column}`);
+  }
+  return page;
+}
+
 async function openProject(page, id) {
   await press(page, `[data-testid="project-row-${id}"]`);
   await page.waitFor((wanted) => document.querySelector(`[data-testid="project-row-${wanted}"]`)?.dataset.active === 'true', id, { what: 'the other project' });
@@ -461,6 +529,54 @@ try {
   await idOf(page, 'Task of the second project');
   say('changed to another project and back: each has its own board');
   await close(app);
+  stopCore();
+
+  const large = fillProject(projects.second, { 'To Do': 200, Merge: 100 });
+  const LIST = '[data-swimlane-name="To Do"] [data-swimlane-task-list]';
+  page = await openHalfDrawn(large);
+  const { x, y } = await center(page, LIST);
+  await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: 300 });
+  await allCards(page, 300);
+  assert.deepEqual(await cardIds(page), large, 'every card in its order');
+  const last = await page.evaluate((selector) => {
+    const list = document.querySelector(selector);
+    list.scrollTo({ top: list.scrollHeight, behavior: 'instant' });
+    const card = [...list.querySelectorAll('[data-task-id]')].at(-1);
+    return { id: card.dataset.taskId, isInView: card.getBoundingClientRect().bottom <= list.getBoundingClientRect().bottom };
+  }, LIST);
+  assert.deepEqual(last, { id: large['To Do'].at(-1), isInView: true }, 'the end of the column');
+  await close(app);
+  say('scrolled a half drawn board of 300 tasks: every card was there at once');
+
+  page = await openHalfDrawn(large);
+  await press(page, 'input[placeholder="Search board..."]');
+  await write(page, 'To Do card 200');
+  await page.waitFor((wanted) => document.querySelector(`[data-task-id="${wanted}"]`)?.getBoundingClientRect().height > 0, large['To Do'].at(-1), { what: 'the last card to be found' });
+  assert.deepEqual(await cardIds(page), { 'To Do': [large['To Do'].at(-1)] }, 'the one card that was searched for');
+  await page.evaluate(() => document.activeElement.select());
+  await page.press(KEYS.Backspace);
+  await page.evaluate(() => { window.holding = false; });
+  await allCards(page, 300);
+  assert.deepEqual(await cardIds(page), large, 'every card in its order');
+  await sleep(500);
+  const filled = await markup(page);
+  await showView(page, 'backlog');
+  await gone(page, '[data-task-id]');
+  await showView(page, 'board');
+  await allCards(page, 300);
+  await sleep(500);
+  assert.equal(await markup(page), filled, 'a board that filled is the same as one drawn whole');
+  await close(app);
+  say('found a card on it that was not drawn yet, and let it fill: the same as a board drawn whole');
+
+  page = await openHalfDrawn(large);
+  const [moved, ...left] = large['To Do'];
+  // Merge is too far away to be in the window with To Do.
+  await dragTo(page, moved, 'Planning');
+  await allCards(page, 300);
+  assert.deepEqual(await cardIds(page), { ...large, 'To Do': left, Planning: [moved] }, 'every card in its order after the drop');
+  await close(app);
+  say('dragged a card on it to another column');
   passed = true;
 } catch (error) {
   if (app) {

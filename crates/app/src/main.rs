@@ -16,6 +16,8 @@
 //! With `--features devtools` each of them has the tools for developers, `package` left out.
 //!
 //! `--unfocused` opens the window without taking the keyboard from the program in front.
+//! `--like-a-person` is for a script that names a data folder and still wants one window at a time, and one that waits
+//! for the next start.
 //! `--minimized` opens it minimized. Only a build with the tools for developers knows that one.
 
 // A release window opens no terminal beside it.
@@ -24,6 +26,7 @@
 mod dev;
 mod menu_click;
 mod messages;
+mod opened_later;
 mod page_logged;
 // As in `lib.rs`. The app is never built with the feature, but a check of it together with `crates/spec-page` turns it on.
 #[cfg_attr(
@@ -54,7 +57,10 @@ fn main() {
     page_log::install();
     first_board::mark("program");
     kangentic_ui_kit::make_room_for_patches();
-    root::launch(root::Root);
+    opened_later::when_open(&window_arguments::window_arguments(), || {
+        first_board::mark("opens");
+        root::launch(root::Root);
+    });
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -71,6 +77,8 @@ mod core;
 mod displays;
 #[cfg(not(target_family = "wasm"))]
 mod error;
+#[cfg(windows)]
+mod first_look;
 #[cfg(not(target_family = "wasm"))]
 mod held_file;
 #[cfg(not(target_family = "wasm"))]
@@ -148,13 +156,23 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
     let place = place::Place::find()?;
     let guard = kangentic_run_guard::RunGuard::new(&place.data_dir)?;
     match command {
-        Command::Open { unfocused, minimized } => {
+        Command::Open {
+            unfocused,
+            minimized,
+            like_a_person,
+        } => {
             marks::mark("window-runs");
-            window::open(&guard, &window::Shows::Inside, unfocused, minimized)
+            window::open(
+                &guard,
+                &window::Shows::Inside,
+                (unfocused, minimized),
+                like_a_person,
+            )
         }
+        Command::WaitingWindow { unfocused } => window::wait_to_open(&guard, unfocused),
         Command::Empty => {
             marks::mark("window-runs");
-            window::open(&guard, &window::Shows::Nothing, true, false)
+            window::open(&guard, &window::Shows::Nothing, (true, false), false)
         }
         Command::Preview(asked) => preview::run(asked),
         Command::PreviewServer { port, fresh } => preview::supervise(port, fresh),

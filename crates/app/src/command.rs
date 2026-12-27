@@ -7,11 +7,21 @@ use crate::preview::{self, PreviewWindow, is_launch_argument};
 /// The words the core starts its workers with.
 pub const SEARCH_WORKER: &str = "search-worker";
 pub const EMBED_WORKER: &str = "embed-worker";
+/// The word for the window that waits for the next start.
+pub const WAITING_WINDOW: &str = "waiting-window";
+pub const UNFOCUSED: &str = "--unfocused";
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
     /// The window, with the screens inside the program.
-    Open { unfocused: bool, minimized: bool },
+    Open {
+        unfocused: bool,
+        minimized: bool,
+        /// For a script that starts the app as a person does: one window at a time, and one that waits for the next start.
+        like_a_person: bool,
+    },
+    /// The next window, which shows nothing until the core says so. The core starts it.
+    WaitingWindow { unfocused: bool },
     /// The window with live updates, or the example pages of one crate.
     Live { pages: Option<String>, unfocused: bool },
     /// Opens a preview of this worktree, stops it, or watches it.
@@ -71,6 +81,7 @@ impl Command {
             "terminals",
             SEARCH_WORKER,
             EMBED_WORKER,
+            WAITING_WINDOW,
         ];
         let named = arguments.next_if(|argument| known.contains(&argument.as_str()));
         match named.as_deref() {
@@ -90,10 +101,11 @@ impl Command {
         }
         let (mut pages, mut unfocused, mut minimized) = (None, false, false);
         let (mut without_runtime, mut dry_run, mut only_here) = (false, false, false);
-        let mut screens = Screens::Quick;
+        let (mut screens, mut like_a_person) = (Screens::Quick, false);
         while let Some(argument) = arguments.next() {
             match (argument.as_str(), named.as_deref()) {
-                ("--unfocused", None | Some("live")) => unfocused = true,
+                (UNFOCUSED, None | Some("live" | WAITING_WINDOW)) => unfocused = true,
+                ("--like-a-person", None) => like_a_person = true,
                 // For a look through the tools for developers, as the original's preview in the background.
                 ("--minimized", None) if IS_DEV => minimized = true,
                 ("--small", Some("screens")) => screens = Screens::Small,
@@ -120,10 +132,12 @@ impl Command {
             Some("terminals") => Self::Terminals,
             Some(SEARCH_WORKER) => Self::SearchWorker,
             Some(EMBED_WORKER) => Self::EmbedWorker,
+            Some(WAITING_WINDOW) => Self::WaitingWindow { unfocused },
             Some(_) => Self::Screens(screens),
             None => Self::Open {
                 unfocused: unfocused || minimized,
                 minimized,
+                like_a_person,
             },
         })
     }
@@ -170,7 +184,11 @@ mod tests {
 
     #[test]
     fn knows_its_commands() {
-        let window = |unfocused, minimized| Command::Open { unfocused, minimized };
+        let window = |unfocused, minimized| Command::Open {
+            unfocused,
+            minimized,
+            like_a_person: false,
+        };
         assert_eq!(parse("").unwrap(), window(false, false));
         assert_eq!(parse("--unfocused").unwrap(), window(true, false));
         assert_eq!(parse("--minimized").ok(), IS_DEV.then(|| window(true, true)));
@@ -196,6 +214,9 @@ mod tests {
         assert_eq!(parse("terminals").unwrap(), Command::Terminals);
         assert_eq!(parse("search-worker").unwrap(), Command::SearchWorker);
         assert_eq!(parse("embed-worker").unwrap(), Command::EmbedWorker);
+        for (line, unfocused) in [("waiting-window", false), ("waiting-window --unfocused", true)] {
+            assert_eq!(parse(line).unwrap(), Command::WaitingWindow { unfocused });
+        }
         let build = "1f-2e".to_owned();
         for line in ["core 1f-2e", "core 1f-2e --ephemeral --cwd=/a --carries-on"] {
             let build = build.clone();
@@ -231,6 +252,7 @@ mod tests {
             "stop --unfocused",
             "terminals --unfocused",
             "embed-worker --unfocused",
+            "waiting-window --like-a-person",
             "live --small",
             "core",
             "core --help",
