@@ -441,8 +441,9 @@ pub fn browser(to: &mut impl Answers, part: &impl Has<BrowserMessages>) {
     later(to, part, |part, _, _: ClearStorage| async move {
         part.clear_storage().await
     });
-    later(to, part, |part, _, asked: EnsureJar| async move {
-        part.ensure_jar(&asked.task_id, asked.project_id.as_deref()).await;
+    later(to, part, |part, page, asked: EnsureJar| async move {
+        part.ensure_jar(page, &asked.task_id, asked.project_id.as_deref())
+            .await;
         Ok(())
     });
     browser_panes(to, part);

@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_app_config::config::{ConfigManager, Values};
+use kangentic_app_services::task_write_announce::SenderPage;
 use kangentic_browser_pane::{PaneSystem, ProfileName};
 use kangentic_browser_sessions::agent_input::AgentInputSignal;
 use kangentic_browser_sessions::annotation_drafts::AnnotationDrafts;
@@ -186,8 +187,14 @@ pub trait BrowserStores {
     /// Empties a jar: what its sites keep, its cache and its sign-ins. It begins with this call.
     fn empty_partition(&self, partition: &str) -> LocalBoxFuture<'static, Result<(), Failure>>;
 
-    /// `syncJarFromIdentity`. It begins with this call.
-    fn sync_jar(&self, partition: &str, project_id: &str) -> LocalBoxFuture<'static, ()>;
+    /// `syncJarFromIdentity`, for a page of the app that shows a browser page of this jar next. It begins with this call.
+    fn sync_jar(&self, page: SenderPage, partition: &str, project_id: &str) -> LocalBoxFuture<'static, ()>;
+}
+
+/// Opens browser pages before the page of the app asks for them.
+pub trait PagesAhead: Send + Sync {
+    /// This page of the app asked for the sign-ins of a jar, and shows a browser page of the jar once it has them.
+    fn open_ahead(&self, page: SenderPage, partition: &str);
 }
 
 /// The browser of the app: the real [`BrowserSurfaces`] and [`BrowserStores`].
@@ -211,6 +218,7 @@ pub struct AppBrowser {
     pub jars: Arc<PaneCookieJars>,
     pub seeder: Arc<JarSeeder>,
     pub panes: Arc<dyn PaneSystem>,
+    pub ahead: Arc<dyn PagesAhead>,
 }
 
 impl BrowserSurfaces for AppBrowser {
@@ -364,7 +372,9 @@ impl BrowserStores for AppBrowser {
         })
     }
 
-    fn sync_jar(&self, partition: &str, project_id: &str) -> LocalBoxFuture<'static, ()> {
+    fn sync_jar(&self, page: SenderPage, partition: &str, project_id: &str) -> LocalBoxFuture<'static, ()> {
+        // First, so that the jar is asked through that page.
+        self.ahead.open_ahead(page, partition);
         Box::pin(self.seeder.sync_from_identity(partition, Some(project_id)))
     }
 }

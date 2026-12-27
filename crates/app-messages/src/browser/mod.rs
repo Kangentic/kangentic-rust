@@ -20,6 +20,7 @@ use futures_util::future::join_all;
 use indexmap::IndexMap;
 use kangentic_agent_common::Platform;
 use kangentic_app_services::project_repos::ProjectRepos;
+use kangentic_app_services::task_write_announce::SenderPage;
 use kangentic_automations::app::PasteErrors;
 use kangentic_automations::turn_app::TerminalPaste;
 use kangentic_browser_sessions::guest_stores::{GuestId, ViewportMechanism, ViewportOverride, ViewportSize};
@@ -46,7 +47,7 @@ use serde_json::{Value, json};
 
 pub use self::capture::{CaptureFiles, DiskCaptures};
 pub use self::parts::{
-    AppBrowser, BrowserSettings, BrowserStores, BrowserSurfaces, PaneSessions, ServedBuilds,
+    AppBrowser, BrowserSettings, BrowserStores, BrowserSurfaces, PagesAhead, PaneSessions, ServedBuilds,
 };
 use crate::app::{AppState, Failure, HANDLER_STEP, MainWindow, Reports, Windows};
 use crate::browser_payload::is_valid_session_id;
@@ -273,12 +274,12 @@ impl BrowserMessages {
     }
 
     /// `BROWSER_JAR_ENSURE`: brings the project's sign-ins to a task's jar before its page opens. A pane without a
-    /// project has the shared jar, which needs none.
-    pub async fn ensure_jar(&self, task_id: &str, project_id: Option<&str>) {
+    /// project has the shared jar, which needs none. `page` is the page of the app that asks.
+    pub async fn ensure_jar(&self, page: SenderPage, task_id: &str, project_id: Option<&str>) {
         let project_id = project_id.filter(|id| !id.is_empty() && !task_id.is_empty());
         if let Some(project_id) = project_id {
             let partition = browser_partition_for_owner(Some(project_id), Some(task_id));
-            self.parts.stores.sync_jar(&partition, project_id).await;
+            self.parts.stores.sync_jar(page, &partition, project_id).await;
         }
     }
 

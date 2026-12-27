@@ -15,6 +15,7 @@ use kangentic_browser_pane::{
 };
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
+use tokio::sync::watch;
 use tokio::task::JoinSet;
 
 use crate::downloads::DownloadWindow;
@@ -50,7 +51,15 @@ pub struct PanePages {
     policy: Arc<GuestPolicy>,
     runtime: Handle,
     open: Mutex<Vec<(ProfileName, Weak<PanePage>)>>,
+    /// The jars whose page is on its way. Each ends when its [`PageOnItsWay`] goes.
+    on_their_way: Mutex<HashMap<ProfileName, watch::Receiver<()>>>,
 }
+
+/// Says that a jar is about to have a page, until it is dropped. Its cookies are asked of that page then, and no hidden
+/// page is opened for them.
+pub struct PageOnItsWay(
+    #[expect(dead_code, reason = "it ends the waiting when it is dropped")] watch::Sender<()>,
+);
 
 impl PanePages {
     #[must_use]
@@ -60,6 +69,30 @@ impl PanePages {
             policy,
             runtime,
             open: Mutex::default(),
+            on_their_way: Mutex::default(),
+        }
+    }
+
+    /// Call it before the page of this jar is opened, and drop the answer when the page can be used.
+    ///
+    /// # Errors
+    /// When the jar's name is unknown.
+    pub fn page_is_coming(&self, jar: &str) -> Result<PageOnItsWay, CommandError> {
+        let profile = profile_of(jar)?;
+        let (over, waits) = watch::channel(());
+        let mut on_their_way = lock(&self.on_their_way);
+        // One whose sender is gone has come.
+        on_their_way.retain(|_, waits| waits.has_changed().is_ok());
+        on_their_way.insert(profile, waits);
+        Ok(PageOnItsWay(over))
+    }
+
+    /// Until no page of this jar is on its way.
+    pub(crate) async fn page_has_come(&self, profile: &ProfileName) {
+        let waits = lock(&self.on_their_way).get(profile).cloned();
+        if let Some(mut waits) = waits {
+            // It only ever ends.
+            let _ = waits.changed().await;
         }
     }
 

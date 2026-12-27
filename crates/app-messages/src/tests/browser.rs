@@ -11,6 +11,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agents_opencode_goose::task_detail::{DetailOwnerRegistry, OwnedDetail};
 use kangentic_app_config::config::Values as FileValues;
 use kangentic_app_services::paste_error_message::{PasteFailure, translate_paste_submit_error};
+use kangentic_app_services::task_write_announce::SenderPage;
 use kangentic_automations::app::PasteErrors;
 use kangentic_automations::turn_app::{PasteOptions, TerminalPaste};
 use kangentic_browser_sessions::guest_stores::{GuestId, ViewportMechanism, ViewportOverride, ViewportSize};
@@ -267,7 +268,7 @@ impl BrowserStores for FakeApp {
         Box::pin(async move { emptied.await.map(drop) })
     }
 
-    fn sync_jar(&self, partition: &str, project_id: &str) -> LocalBoxFuture<'static, ()> {
+    fn sync_jar(&self, _page: SenderPage, partition: &str, project_id: &str) -> LocalBoxFuture<'static, ()> {
         let synced = self.later("sync-jar", json!([partition, project_id]));
         Box::pin(async move { drop(synced.await.unwrap()) })
     }
@@ -487,7 +488,11 @@ fn message(messages: &Rc<BrowserMessages>, values: &Values<'_>) -> Answer {
         ipc::BROWSER_JAR_ENSURE => {
             let (task, project) = (first(), second());
             soon(async move {
-                app.ensure_jar(&task, project.as_deref()).await;
+                let page = SenderPage {
+                    id: 1,
+                    is_destroyed: false,
+                };
+                app.ensure_jar(page, &task, project.as_deref()).await;
                 Ok(())
             })
         }

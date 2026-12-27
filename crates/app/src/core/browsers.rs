@@ -66,7 +66,7 @@ use super::outside::Log;
 use super::panes::messages::{PaneMessages, answer};
 use super::panes::outside::{BrowserFiles, Downloads, HiddenInMain, OwnersOfJars};
 use super::panes::popups::Popups;
-use super::panes::shown::{NewsOfGuests, ShownPanes, ViewersInWindows};
+use super::panes::shown::{NewsOfGuests, PanesAhead, ShownPanes, ViewersInWindows};
 use super::panes::windows::{Places, WindowsOfBrowser};
 use super::shared::{OnTheDesk, Shared};
 use super::thread::Registry;
@@ -82,6 +82,7 @@ pub struct PartsOfPanes {
     pub passkeys: Arc<PasskeyGuard>,
     pub classes: Arc<RendererClassification>,
     pub seeder: Arc<JarSeeder>,
+    pub jars: Arc<PaneCookieJars>,
     pub reasons: Arc<PaneReasons>,
     pub lanes: OnceLock<Arc<LaneManager>>,
     pub opener: OnceLock<Arc<PaneOpener>>,
@@ -227,6 +228,7 @@ impl BrowserSide {
             passkeys: Arc::clone(&passkeys),
             classes,
             seeder: Arc::clone(&seeder),
+            jars: Arc::clone(&jars),
             reasons: Arc::clone(&reasons),
             lanes: OnceLock::new(),
             opener: OnceLock::new(),
@@ -312,6 +314,10 @@ impl BrowserSide {
             jars,
             seeder,
             panes,
+            ahead: Arc::new(PanesAhead {
+                panes: Arc::clone(&shown),
+                numbers: shared.desktop.numbers.clone(),
+            }),
         };
         let closes = Arc::clone(&opener);
         let idle = Arc::new(IdleBrowserSweep::new(IdleSweepParts {
