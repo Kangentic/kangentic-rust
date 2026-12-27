@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   GIGABYTE, KEEP_FREE, LINES, STEADY_FOR, TO_START, TRY_MORE_AFTER, archiveRecord, asDefines, buildSettings, checkContainer, commandsFor, compareFiles, expectedSettings, freeOf,
-  mayGiveBack, mayTryMore, nextStep, nextTime, readArguments, readSettings, steadySince, withMoreRoom, wrongSettings, youngestAge,
+  mayGiveBack, mayTryMore, nextStep, nextTime, readArguments, readSettings, shortagesOf, steadySince, withMoreRoom, wrongSettings, youngestAge,
 } from '../../scripts/port-chromium/plan.mjs';
 import { FILES, mediaArguments } from '../../scripts/port-chromium/media.mjs';
 
@@ -63,6 +63,12 @@ describe('a build that runs beside others', () => {
     for (const pausedFor of [undefined, after(1)]) expect(nextStep({ free: 8 * GIGABYTE - 1, pausedFor })).toBe('end');
   });
 
+  it('counts its ends for want of memory over new starts of the script, and no other end', () => {
+    const kept = [['compile', 'short'], ['compile', 'more'], ['pack', 'short'], ['compile', true], ['compile', 'short'], ['compile']].map(([step, stopped]) => JSON.stringify({ step, stopped }));
+    expect(shortagesOf(`${kept.join('\n')}\n`, 'compile')).toBe(2);
+    expect(shortagesOf('', 'compile')).toBe(0);
+  });
+
   it('gets a job more only after five minutes with room for one, and never more than it may', () => {
     const run = { lowest: 16 * GIGABYTE, runFor: TRY_MORE_AFTER, jobs: 2, most: 6 };
     expect(mayTryMore(run)).toBe(true);
@@ -96,7 +102,7 @@ describe('the start of a build', () => {
     for (const line of ['', '85169764', 'Get-CimInstance : no']) expect(freeOf(line)).toBeUndefined();
   });
 
-  it('waits for two minutes without a break', () => {
+  it('waits for five minutes without a break', () => {
     const since = steadySince({ free, youngest: undefined, since: undefined, now: 1000 });
     expect(since).toBe(1000);
     expect(steadySince({ free, youngest: undefined, since, now: 1000 + STEADY_FOR })).toBe(1000);
