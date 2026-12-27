@@ -84,12 +84,27 @@ pub fn handle_of(window: &WebviewWindow) -> Option<WindowHandle> {
     Some(WindowHandle(handle))
 }
 
+/// GTK gives a window no handle before it is shown, and a window beside the main one is made hidden. Its pane would have
+/// nowhere to go. [`handle_of`] is asked on the same thread after this, so it finds one.
+#[cfg(target_os = "linux")]
+fn give_handle(window: &WebviewWindow) {
+    let own = window.clone();
+    // It fails once the program ends.
+    let _ = window.run_on_main_thread(move || {
+        if let Ok(window) = own.gtk_window() {
+            gtk::prelude::WidgetExt::realize(&window);
+        }
+    });
+}
+
 /// The windows by the numbers of their pages. The main one is under none.
 #[derive(Clone, Default)]
 pub struct WindowHandles(Arc<Mutex<HashMap<isize, WindowHandle>>>);
 
 impl WindowHandles {
     pub fn keep(&self, page: Option<u32>, window: &WebviewWindow) {
+        #[cfg(target_os = "linux")]
+        give_handle(window);
         if let Some(handle) = handle_of(window) {
             held(&self.0).insert(window_of_page(page).0, handle);
         }

@@ -193,7 +193,8 @@ notify-rust = "4.19"
 tokio = { workspace = true, features = ["signal"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-# The version of Tauri. It tells that a page has crashed.
+# The versions of Tauri. They tell that a page has crashed, and give a hidden window its handle.
+gtk = "0.19"
 webkit2gtk = { version = "3", features = ["v2_38"] }
 
 # A build script runs on the computer that builds, so this is no part of the wasm program.

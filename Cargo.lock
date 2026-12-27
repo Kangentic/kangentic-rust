@@ -4453,6 +4453,7 @@ dependencies = [
  "futures-channel",
  "futures-util",
  "global-hotkey",
+ "gtk",
  "image",
  "indexmap",
  "jiff",
