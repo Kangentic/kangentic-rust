@@ -237,7 +237,7 @@ struct CoreApp {
     /// The two timers that look for news have begun, with the first window.
     follows_updates: Cell<bool>,
     follows_announcements: Cell<bool>,
-    uptime: RunUptime,
+    uptime: Arc<RunUptime>,
     started_at: Timestamp,
     crash_notices: Arc<CrashNoticeHolder>,
     crashes: Arc<CrashCapture>,
@@ -603,7 +603,11 @@ impl ProgramApp for CoreApp {
                     report_abandoned_launches(&SystemFiles, &file, &agents.launches)?;
                 }
             }
-            Step::CheckpointRunUptime => self.uptime.checkpoint(self.now()),
+            Step::CheckpointRunUptime => {
+                // The end waits for it, so the last word is the one that says how the run ended.
+                let (uptime, now) = (Arc::clone(&self.uptime), self.now());
+                tokio::task::spawn_blocking(move || uptime.checkpoint(now));
+            }
             Step::NoteWake => self.browsers.note_wake(self.now()),
             Step::CheckForUpdatesAfterWake => {
                 OnTheDesk.spawn(self.news.updater.request_check(CheckReason::Wake));
@@ -1074,11 +1078,11 @@ impl AppProgram {
         let desk = from.desk;
         let folder = desk.databases.paths().config_dir().to_owned();
         let quit_by = Arc::clone(&from.quit_cause);
-        let uptime = RunUptime::new(
+        let uptime = Arc::new(RunUptime::new(
             Arc::new(analytics::SystemFiles),
             Box::new(|path, value| atomic_write_json(&LocalDisk, path, value).map_err(|error| error.source)),
             Box::new(move || quit_by.noted()),
-        );
+        ));
         let webgl = Webgl::new();
         let facts = facts();
         let app = Rc::new(CoreApp {
