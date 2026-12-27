@@ -35,6 +35,7 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), 'drive-panes-'));
 const env = { ...process.env, KANGENTIC_DATA_DIR: path.join(home, 'data') };
 fs.mkdirSync(env.KANGENTIC_DATA_DIR);
 if (withoutCard) fs.writeFileSync(path.join(env.KANGENTIC_DATA_DIR, 'config.json'), JSON.stringify({ graphicsAccelerationEnabled: false }));
+let passed = false;
 const say = (text) => console.log(text);
 
 const site = http.createServer((request, response) => {
@@ -55,7 +56,7 @@ async function openWebView2() {
     stdio: 'inherit',
   });
   const watching = setInterval(() => { tookKeyboard ||= foregroundPid() === app.pid; }, 20);
-  const ended = new Promise((resolve) => { app.once('exit', resolve); });
+  const ended = new Promise((resolve) => { app.once('exit', (code) => { clearInterval(watching); resolve(code); }); });
   const kill = () => {
     clearInterval(watching);
     if (app.exitCode === null) app.kill();
@@ -74,15 +75,25 @@ async function openWebView2() {
   }
 }
 
+const open = () => (isLinux ? openWebKitWindow({ executable: program, args: ['--unfocused'], env }) : openWebView2());
+/** The page of the window, once its board is there. */
+const boardOf = async ({ page }) => {
+  await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
+  return page;
+};
+const endOf = (started) => Promise.race([started.ended(), sleep(15_000).then(() => 'still there')]);
+/** WebKit closes no window for a script. The cross asks the core, and this is what the core asks. */
+const close = (page) => page.evaluate(() => { setTimeout(() => (window.chrome?.webview ? window.close() : window.__TAURI__.core.invoke('window_close')), 0); });
+
 /** Only on Windows, where the window is opened behind the others. The driver of Linux needs the keyboard. */
 let tookKeyboard = false;
-const app = isLinux ? await openWebKitWindow({ executable: program, args: ['--unfocused'], env }) : await openWebView2();
+let app = null;
 // A page is never told that it is hidden, so only its window says it.
 const shownPages = (size) => (isLinux ? shownOfSize(size) : shownInside(app.pid, 'AppBrowserPane'));
 
 try {
-  const { page } = app;
-  await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
+  app = await open();
+  const page = await boardOf(app);
   const ask = async (name, params = {}) => JSON.parse(await page.evaluate(
     ([asked, given]) => window.__TAURI__.core.invoke('core_request', { name: asked, params: JSON.stringify(given) }),
     [name, params],
@@ -232,38 +243,36 @@ try {
   await until('the page to come back', () => shownPages(pixels) === 1);
   say('it went away under a dialog, with a picture in its place, and came back');
 
-  // WebKit closes no window for a script. The cross asks the core, and this is what the core asks.
-  await page.evaluate(() => { setTimeout(() => (window.chrome?.webview ? window.close() : window.__TAURI__.core.invoke('window_close')), 0); });
-  assert.equal(await Promise.race([app.ended(), sleep(15_000).then(() => 'still there')]), 0, 'the program ends with its window');
+  await close(page);
+  assert.equal(await endOf(app), 0, 'the program ends with its window');
   assert.equal(tookKeyboard, false, 'no page took the keyboard');
   say('closed the window, and the pages went with it');
 
-  const crashing = await freePort();
-  app = startApp(crashing);
-  const beside = await boardOf(app, crashing);
-  const other = await beside.evaluate(
-    ([name, params]) => window.__TAURI__.core.invoke('core_request', { name, params: JSON.stringify(params) }),
-    ['pane.open', { key: 8, src: address('crash'), partition: 'persist:kng-drive', allowsPopups: false, hearsFrames: false }],
-  );
-  assert.ok(JSON.parse(other).guest > 0, 'a page in the same browser');
-  const crashed = endOf(app);
-  // The connection goes with the browser, so nothing answers.
-  beside.send('Browser.crash').catch(() => {});
-  assert.equal(await crashed, 1, 'no empty window stays behind');
-  say('the browser crashed, and the window went with it');
+  // Elsewhere the panes have a browser of their own, and `window-crash.mjs` crashes the one of the window.
+  if (!isLinux) {
+    app = await open();
+    const beside = await boardOf(app);
+    const other = await beside.evaluate(
+      ([name, params]) => window.__TAURI__.core.invoke('core_request', { name, params: JSON.stringify(params) }),
+      ['pane.open', { key: 8, src: address('crash'), partition: 'persist:kng-drive', allowsPopups: false, hearsFrames: false }],
+    );
+    assert.ok(JSON.parse(other).guest > 0, 'a page in the same browser');
+    // The connection goes with the browser, so nothing answers.
+    beside.send('Browser.crash').catch(() => {});
+    assert.equal(await endOf(app), 1, 'no empty window stays behind');
+    say('the browser crashed, and the window went with it');
+  }
 
-  const again = await freePort();
-  app = startApp(again);
-  const last = await boardOf(app, again);
+  app = await open();
+  const last = await boardOf(app);
   assert.ok(await last.evaluate(() => !!document.querySelector('[data-task-id]')), 'the task is still there');
-  const over = endOf(app);
-  await last.evaluate(() => { setTimeout(() => window.close(), 0); });
-  assert.equal(await over, 0);
+  await close(last);
+  assert.equal(await endOf(app), 0);
   say('the next start shows the board and its task');
   passed = true;
 } finally {
   site.close();
-  app.kill();
+  app?.kill();
   say(execFileSync(program, ['stop'], { env, encoding: 'utf8' }).trim());
   // The core runs from a copy of the program, of some 200 MB. The rest is of use only after a failure.
   // What Windows still holds must not hide why the drive failed.

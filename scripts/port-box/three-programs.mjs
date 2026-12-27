@@ -137,7 +137,7 @@ export async function openPrograms({ root: ROOT, executable, output, cards: CARD
   fs.writeFileSync(agent, `#!/bin/sh\nexec '${process.execPath}' '${path.join(ROOT, 'scripts', 'port-bench', 'mock-terminal-agent.js')}' "$@"\n`, { mode: 0o755 });
 
   const template = path.join(work, 'template');
-  makeHome(template, agent);
+  makeHome(template, { agent });
   withoutNews(template, VERSIONS.electron);
   const log = fs.openSync(path.join(output, 'seed.log'), 'a');
   const seeding = await programs.electron(template, buildEnvironment(template), log);

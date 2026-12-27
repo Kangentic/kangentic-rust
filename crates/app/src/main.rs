@@ -160,7 +160,7 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
     let place = place::Place::find()?;
     let guard = kangentic_run_guard::RunGuard::new(&place.data_dir)?;
     #[cfg(target_os = "linux")]
-    if matches!(command, Command::Open { .. } | Command::Empty) {
+    if matches!(command, Command::Open { .. } | Command::Empty | Command::PreviewWindow(_)) {
         // SAFETY: nothing above starts a thread.
         unsafe { window::choose_how_to_draw(&guard) };
     }
@@ -216,10 +216,11 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
             Ok(std::process::ExitCode::SUCCESS)
         }
         Command::Live { pages, unfocused } => live::run(&place, &guard, pages.as_deref(), unfocused),
-        Command::Screens { small } => live::build_pages(&place, small),
+        Command::Screens(how) => live::build_pages(&place, how),
         Command::Package {
             without_runtime,
             built_screens,
         } => package::run(&place, without_runtime, built_screens),
+        Command::Clean { dry_run, only_here } => clean::run(dry_run, only_here),
     }
 }

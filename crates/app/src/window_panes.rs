@@ -22,39 +22,40 @@ use crate::window_messages::PanesSaid;
 /// looks in it for what the panes have kept, and does not know which of the two opened the window.
 pub const BROWSER_FOLDER: &str = "browser";
 
-/// The browser that draws the panes: WebView2.
-#[cfg(windows)]
-pub fn panes_in(
-    thread: Arc<dyn WindowThread>,
-    folder: PathBuf,
-    without_graphics_card: bool,
-) -> Arc<dyn PaneSystem> {
-    kangentic_browser_pane::browser_panes_drawn(thread, folder, without_graphics_card)
+/// The folder of the browser that draws the panes. On Windows it is the app's own.
+const PANES_FOLDER: &str = if cfg!(windows) { BROWSER_FOLDER } else { "panes" };
+
+/// The panes of a window. This is the one function that names their browser: on Windows the app's own, and elsewhere our
+/// Chromium. On macOS that is in this program, and on Linux in one that lies with the app's other files.
+fn panes_of(opening: &Opening, guard: &RunGuard, thread: Arc<dyn WindowThread>) -> Arc<dyn PaneSystem> {
+    #[cfg(windows)]
+    {
+        let _ = guard;
+        opening.app_browser.panes(thread)
+    }
+    #[cfg(not(windows))]
+    chromium_panes(guard, thread, opening.without_graphics_card)
 }
 
-/// The app's own Chromium, in this program.
 #[cfg(target_os = "macos")]
-pub fn panes_in(
+fn chromium_panes(
+    guard: &RunGuard,
     thread: Arc<dyn WindowThread>,
-    folder: PathBuf,
     without_graphics_card: bool,
 ) -> Arc<dyn PaneSystem> {
+    let folder = guard.data_dir().join(PANES_FOLDER);
     kangentic_chromium_pane::app_panes(thread, folder, without_graphics_card)
 }
 
-/// The app's own Chromium, in a program that lies with the app's other files.
 #[cfg(target_os = "linux")]
-pub fn panes_in(
+fn chromium_panes(
+    guard: &RunGuard,
     thread: Arc<dyn WindowThread>,
-    folder: PathBuf,
     without_graphics_card: bool,
 ) -> Arc<dyn PaneSystem> {
-    kangentic_chromium_pane::chromium_panes_with(
-        thread,
-        folder,
-        crate::shipped::chromium_program(),
-        without_graphics_card,
-    )
+    let folder = guard.data_dir().join(PANES_FOLDER);
+    let program = crate::shipped::chromium_program();
+    kangentic_chromium_pane::chromium_panes_with(thread, folder, program, without_graphics_card)
 }
 
 pub struct ThreadOfWindows(pub AppHandle);
@@ -75,7 +76,12 @@ impl WindowThread for NoWindows {
 
 /// What the core knows of the panes by itself: whether this computer can show one, and which data they have kept.
 pub fn panes_without_windows(guard: &RunGuard) -> Arc<dyn PaneSystem> {
-    browser_panes(Arc::new(NoWindows), guard.data_dir().join(PANES_FOLDER))
+    #[cfg(windows)]
+    {
+        kangentic_browser_pane::browser_panes(Arc::new(NoWindows), guard.data_dir().join(PANES_FOLDER))
+    }
+    #[cfg(not(windows))]
+    chromium_panes(guard, Arc::new(NoWindows), false)
 }
 
 /// The line back to the core.

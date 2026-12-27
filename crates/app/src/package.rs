@@ -128,7 +128,7 @@ pub fn run(place: &Place, without_runtime: bool, built_screens: bool) -> Result<
     if built_screens {
         println!("The package has the screens that were built before.");
     } else {
-        live::build_screens(place, true, false)?;
+        live::build_screens(place, Screens::Small, false)?;
     }
     let bundles = target.join(PROFILE).join("bundle");
     empty_folder(&bundles)?;

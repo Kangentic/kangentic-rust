@@ -1,8 +1,7 @@
 //! The window, and the commands its page has.
 
 use std::net::SocketAddr;
-#[cfg(target_os = "linux")]
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Once, PoisonError};
@@ -10,7 +9,6 @@ use std::{fs, io};
 #[cfg(windows)]
 use std::{thread, time::Duration};
 
-#[cfg(windows)]
 use kangentic_app_core::program::resolve_graphics_mode;
 use kangentic_app_core::running::APP_ID;
 use kangentic_app_core::windows::{DEV_PROCESS_APP_ID, saved_window_bounds, window_background_color};
@@ -29,7 +27,7 @@ use tauri::{
 use tokio::sync::watch;
 
 use crate::bridge::{Bridge, Heard, TRIES};
-use crate::core::{CoreProgram, find_core, is_test};
+use crate::core::{CoreProgram, find_core, is_test, stop_core};
 #[cfg(target_os = "linux")]
 use crate::displays::DrawnBy;
 use crate::displays::{as_displays, desks, place, put_at};
@@ -268,6 +266,18 @@ async fn font_families(window: WebviewWindow) -> Result<Vec<String>, String> {
 #[tauri::command]
 fn page_paste(window: WebviewWindow) -> Result<(), String> {
     webkit::paste(&window).map_err(|error| error.to_string())
+}
+
+/// The threads of this program. It only passes messages on, and left alone its library starts one for each processor.
+fn start_threads() -> io::Result<()> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .worker_threads(2)
+        .build()?;
+    tauri::async_runtime::set(runtime.handle().clone());
+    // They stay until the program ends, as the library's own do.
+    std::mem::forget(runtime);
+    Ok(())
 }
 
 /// Opens the window and stays until it is closed. The core goes on after that. One that is `minimized` never shows.
@@ -616,9 +626,9 @@ fn show(
         .permission("allow-given-files")
         .permission("allow-given-file")
         .permission("allow-page-paste");
-    let (address, may_ask, browser) = match shows {
-        Shows::Inside => (WebviewUrl::default(), may_ask, "browser"),
-        Shows::Nothing => (WebviewUrl::App("empty.html".into()), may_ask, "browser"),
+    let (address, may_ask) = match shows {
+        Shows::Inside => (WebviewUrl::default(), may_ask),
+        Shows::Nothing => (WebviewUrl::App("empty.html".into()), may_ask),
         // Only this address, and only in a program that was started for live updates.
         Shows::Server(address) | Shows::Pages(address) => {
             let url = Url::parse(&format!("http://{address}/"))
@@ -653,6 +663,8 @@ fn show(
         browser: early.folder,
         #[cfg(windows)]
         app_browser,
+        #[cfg(not(windows))]
+        without_graphics_card: draws_without_graphics_card(settings),
         unfocused,
         until_restored: is_preview,
     });
@@ -814,20 +826,70 @@ pub unsafe fn choose_how_to_draw(guard: &RunGuard) {
     }
 }
 
-/// What the browser would be started with now.
-#[cfg(windows)]
-pub fn browser_arguments_now(guard: &RunGuard) -> String {
-    browser_arguments(draws_without_graphics_card(settings_of(guard).as_deref()))
+/// The program that a window starts its core with. Live updates put a newer one in its place while the window is open.
+struct NewestCore {
+    /// Where a newer one is put.
+    newest: PathBuf,
+    launch: Vec<String>,
+    program: Mutex<CoreProgram>,
+    is_first: AtomicBool,
+    /// Whether a core was there for this window. Before that there is nothing to carry on with.
+    has_run: AtomicBool,
 }
 
-/// Read here, because the window opens before there is a core.
-fn settings_of(guard: &RunGuard) -> Option<String> {
-    fs::read_to_string(guard.data_dir().join("config.json")).ok()
+impl NewestCore {
+    fn of(newest: PathBuf, guard: &RunGuard, launch: Vec<String>) -> Result<Self, AppError> {
+        Ok(Self {
+            program: Mutex::new(Self::find(&newest, guard, &launch)?),
+            newest,
+            launch,
+            is_first: AtomicBool::new(true),
+            has_run: AtomicBool::new(false),
+        })
+    }
+
+    fn find(newest: &Path, guard: &RunGuard, launch: &[String]) -> Result<CoreProgram, AppError> {
+        CoreProgram::of(newest, guard, launch.to_owned()).map_err(AppError::io("cannot prepare the core"))
+    }
+
+    /// A newer one only when it has to `replace` a core. After a core that crashed, the same one starts again.
+    fn program(&self, guard: &RunGuard, replace: bool) -> Result<CoreProgram, AppError> {
+        let is_first = self.is_first.swap(false, Ordering::Relaxed);
+        let newer = (replace && !is_first).then(|| Self::find(&self.newest, guard, &self.launch));
+        let newer = newer.transpose()?;
+        let mut program = self.program.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(newer) = newer {
+            *program = newer;
+        }
+        let program = program.clone();
+        Ok(if self.has_run.load(Ordering::Relaxed) {
+            program.that_carries_on()
+        } else {
+            program
+        })
+    }
+}
+
+/// The folders of cookie jars that were deleted in an earlier run. The start has moved them out of the browser's way
+/// already, and there are none after most runs.
+#[cfg(windows)]
+fn remove_deleted_profiles(browser: &AppBrowser) {
+    if !browser.has_deleted_profiles() {
+        return;
+    }
+    let browser = browser.clone();
+    thread::spawn(move || {
+        thread::sleep(AFTER_THE_BOARD);
+        if let Err(error) = browser.remove_deleted_profiles() {
+            eprintln!(
+                "kangentic-app: some folders of deleted cookie jars stay until the next start: {error}"
+            );
+        }
+    });
 }
 
 /// `resolveGraphicsMode()`, as far as the settings say it. A graphics process that crashes ends the window at most, and
 /// never the core. So there is no last run that it ended.
-#[cfg(windows)]
 fn draws_without_graphics_card(settings: Option<&str>) -> bool {
     let settings = settings.and_then(|settings| serde_json::from_str(settings).ok());
     resolve_graphics_mode(is_test(), &settings.unwrap_or_default(), || None, None).software

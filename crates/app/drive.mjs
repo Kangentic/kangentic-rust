@@ -21,6 +21,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { attachToPage, freePort, sleep } from '../../scripts/port-bench/cdp.mjs';
+import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { openWebKitWindow } from '../../scripts/port-bench/webdriver.mjs';
 
 const checkout = fileURLToPath(new URL('../..', import.meta.url));

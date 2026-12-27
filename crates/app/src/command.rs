@@ -40,15 +40,18 @@ pub enum Command {
     PreviewWindow(PreviewWindow),
     /// The window with an empty page, which shows how long the browser alone takes to open.
     Empty,
-    /// Builds the screens a program holds: quickly, or as small as they get.
-    Screens { small: bool },
+    /// Builds the screens a program holds.
+    Screens(Screens),
     /// Builds the installer of this system. It can go without Microsoft's C++ runtime, for this computer only, and
     /// with the screens that were built before, on a computer that has no `dx`.
     Package {
         without_runtime: bool,
         built_screens: bool,
     },
-    /// The process behind the window. A window starts it, and says which build it is.
+    /// Gives back the disk that builds take, in all worktrees, or only says how much that is.
+    Clean { dry_run: bool, only_here: bool },
+    /// The process behind the window. A window starts it, and says which build it is. A
+    /// preview also says how it was started, which `facts` of the core reads.
     Core { build: String },
     /// The process that has the terminals. The core starts it.
     Terminals,
@@ -109,8 +112,10 @@ impl Command {
             }
             _ => {}
         }
-        let (mut pages, mut unfocused, mut small, mut minimized) = (None, false, false, false);
+        let (mut pages, mut unfocused, mut minimized) = (None, false, false);
         let (mut without_runtime, mut built_screens) = (false, false);
+        let (mut dry_run, mut only_here) = (false, false);
+        let mut screens = Screens::Quick;
         while let Some(argument) = arguments.next() {
             match (argument.as_str(), named.as_deref()) {
                 (UNFOCUSED, None | Some("live" | WAITING_WINDOW)) => unfocused = true,
@@ -121,6 +126,8 @@ impl Command {
                 ("--names", Some("screens")) => screens = Screens::WithNames,
                 ("--without-runtime", Some("package")) => without_runtime = true,
                 ("--built-screens", Some("package")) => built_screens = true,
+                ("--dry-run", Some("clean")) => dry_run = true,
+                ("--here", Some("clean")) => only_here = true,
                 ("--pages", Some("live")) => {
                     pages = arguments.next_if(|name| !name.starts_with('-'));
                     if pages.is_none() {
@@ -136,6 +143,7 @@ impl Command {
                 without_runtime,
                 built_screens,
             },
+            Some("clean") => Self::Clean { dry_run, only_here },
             Some("stop") => Self::Stop,
             Some("empty") => Self::Empty,
             Some(preview::SWEEPER) => Self::PreviewSweep,

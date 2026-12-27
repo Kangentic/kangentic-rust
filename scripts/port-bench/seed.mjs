@@ -92,19 +92,20 @@ export function copyHome(from, to) {
 }
 
 /** The home without a board: settings that start `agent` for Claude, and the project. */
-export function makeHome(home, agent = path.join(repositoryRoot, 'scripts', 'port-bench', 'mock-terminal-agent.cmd')) {
+export function makeHome(home, { mostAgents = 20, agent = MOCK_AGENT } = {}) {
   const folders = homeFolders(home);
   for (const folder of [folders.project, folders.temporary, path.join(folders.user, 'AppData', 'Roaming'), path.join(folders.user, 'AppData', 'Local')]) {
     fs.mkdirSync(folder, { recursive: true });
   }
-  fs.writeFileSync(folders.settings, JSON.stringify({ ...settings, agent: { ...settings.agent, cliPaths: { claude: agent } } }));
+  const forAgents = { ...settings.agent, maxConcurrentSessions: mostAgents, cliPaths: { claude: agent } };
+  fs.writeFileSync(folders.settings, JSON.stringify({ ...settings, agent: forAgents }));
   fs.writeFileSync(folders.modeFile, 'quiet');
   makeProject(home);
 }
 
 /** Make the home folder and return the ids the measurements use. */
-export async function seedHome(program, home, logFile, count = 100) {
-  makeHome(home);
+export async function seedHome(program, home, logFile, count = 100, options = {}) {
+  makeHome(home, options);
   const running = await startProgram(program, home, { logFile });
   const { page } = running;
   try {

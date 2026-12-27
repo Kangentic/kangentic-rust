@@ -675,8 +675,17 @@ fn secret_store(
 
 /// Under the port's own name, so it never meets the password of the installed Kangentic.
 #[cfg(not(windows))]
-fn secret_store(_files: Arc<dyn boards::SecretFiles>, _data_folder: &Path) -> Arc<dyn boards::SecretStore> {
+fn secret_store(
+    _files: Arc<dyn boards::SecretFiles>,
+    _data_folder: &Path,
+    in_box: Option<TestBox>,
+) -> Arc<dyn boards::SecretStore> {
+    use super::box_secrets::BoxSecrets;
     use kangentic_boards_github_linear::keyring_secret_store::{KeyringSecretStore, SystemKeyring};
+
+    if let Some(in_box) = in_box {
+        return Arc::new(BoxSecrets::new(in_box));
+    }
 
     let keyring = SystemKeyring(crate::shipped::PRODUCT);
     Arc::new(KeyringSecretStore::new(Arc::new(keyring)))
