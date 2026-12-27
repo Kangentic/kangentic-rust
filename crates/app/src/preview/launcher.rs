@@ -16,7 +16,7 @@ use crate::core::{build_of, copy_of};
 use crate::dev::IS_DEV;
 use crate::error::AppError;
 use crate::live::{Tools, plain};
-use crate::place::{COPIED_FROM, DATA_DIR, Place, folder_in, original_program};
+use crate::place::{COPIED_FROM, DATA_DIR, Place, folder_in, original_program, runs_from_copies};
 
 /// How the commands of a preview are typed. All its parts are built with the features of the program that starts it, so
 /// they are named here and nowhere else.
@@ -39,6 +39,11 @@ pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
         // Its core would take itself for the app of a user.
         return Err(AppError::Preview(format!(
             "A preview needs the tools for developers, and this program was built without them. Run: {COMMAND}"
+        )));
+    }
+    if !runs_from_copies() {
+        return Err(AppError::Preview(format!(
+            "A preview runs from copies of a debug build, and this program is a release. Run: {COMMAND}"
         )));
     }
     let worktree = place.checkout()?;
@@ -113,17 +118,35 @@ pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
     }
     if !open.without_watcher {
         // From the copy, so cargo can build this program while somebody watches.
-        println!(
-            "[preview]   Watch:   \"{}\" preview --wait --port={port} {NO_ACTIVITY_HOLD}",
-            program.display()
-        );
+        println!("[preview]   Watch:   {}", watch_with(&program, port));
     }
     println!("[preview]   Stop:    {COMMAND} --stop");
-    Ok(if pid.is_some() {
-        ExitCode::SUCCESS
+    // Without a number too, as in the original: the preview can still come.
+    Ok(ExitCode::SUCCESS)
+}
+
+/// The command that waits for the end of a preview.
+pub fn watch_with(program: &Path, port: u16) -> String {
+    format!(
+        "{} preview --wait --port={port} {NO_ACTIVITY_HOLD}",
+        as_typed(program)
+    )
+}
+
+/// As every shell takes it. PowerShell starts nothing that begins with a quote, and a POSIX shell eats a `\` without one.
+fn as_typed(program: &Path) -> String {
+    let path = program.display().to_string();
+    let path = if cfg!(windows) {
+        path.replace('\\', "/")
     } else {
-        ExitCode::FAILURE
-    })
+        path
+    };
+    let is_plain = |letter: char| letter.is_alphanumeric() || "/:._-".contains(letter);
+    if path.chars().all(is_plain) {
+        path
+    } else {
+        format!("\"{path}\"")
+    }
 }
 
 /// The project a worktree belongs to.
@@ -148,20 +171,32 @@ fn program_of_supervisor(place: &Place) -> Result<PathBuf, AppError> {
 
 /// A worktree has one preview. One on its way out is waited for.
 fn wait_for_the_last_one(worktree: &Path) -> Result<(), AppError> {
-    for Running { port, pid, is_ending } in running_previews(worktree) {
+    wait_for(running_previews(worktree), worktree, is_alive, SHUTDOWN)
+}
+
+fn wait_for(
+    others: Vec<Running>,
+    worktree: &Path,
+    is_alive: impl Fn(u32) -> bool,
+    patience: Duration,
+) -> Result<(), AppError> {
+    for Running { port, pid, is_ending } in others {
+        let files = Files::new(worktree, port);
         if !is_ending {
             return Err(AppError::Preview(format!(
-                "A preview of this worktree is already running on port {port}, and two would share and delete one data folder. Stop it first: {COMMAND} --stop"
+                "A preview of this worktree is already running on port {port}, and two would share and delete one data folder. Stop it first: {COMMAND} --stop. If process {pid} is no preview, delete {}",
+                files.pid().display()
             )));
         }
         println!("[preview] Waiting for the preview on port {port} (PID {pid}) to finish shutting down...");
-        let end = Instant::now() + SHUTDOWN;
-        while is_alive(pid) {
+        let end = Instant::now() + patience;
+        while files.runs(pid, &is_alive) {
             if Instant::now() > end {
                 return Err(AppError::Preview(format!(
-                    "The preview on port {port} (PID {pid}) is still shutting down after {}s. Look in {}",
-                    SHUTDOWN.as_secs(),
-                    Files::new(worktree, port).log().display()
+                    "The preview on port {port} (PID {pid}) is still shutting down after {}s. Look in {}. If that process is no preview, delete {}",
+                    patience.as_secs(),
+                    files.log().display(),
+                    files.pid().display()
                 )));
             }
             thread::sleep(LOOK_AGAIN);
@@ -233,6 +268,13 @@ mod tests {
     }
 
     #[test]
+    fn the_command_to_watch_with_can_be_typed_anywhere() {
+        let path = Path::new("data").join("7-ab12").join("app-1-2.exe");
+        assert_eq!(as_typed(&path), "data/7-ab12/app-1-2.exe");
+        assert_eq!(as_typed(Path::new("my data")), "\"my data\"");
+    }
+
+    #[test]
     fn a_port_with_a_listener_is_taken() {
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -246,6 +288,23 @@ mod tests {
     fn a_running_preview_refuses_the_next_one() {
         let worktree = tempfile::tempdir().unwrap();
         wait_for_the_last_one(worktree.path()).unwrap();
+        let other = |is_ending| {
+            vec![Running {
+                port: 5174,
+                pid: 77,
+                is_ending,
+            }]
+        };
+        let refused = wait_for(other(false), worktree.path(), |_| true, SHUTDOWN);
+        assert!(
+            refused
+                .unwrap_err()
+                .to_string()
+                .contains("already running on port 5174")
+        );
+        let refused = wait_for(other(true), worktree.path(), |_| true, Duration::ZERO);
+        assert!(refused.unwrap_err().to_string().contains("still shutting down"));
+        wait_for(other(true), worktree.path(), |_| false, SHUTDOWN).unwrap();
         let files = Files::new(worktree.path(), 5174);
         fs::create_dir_all(files.pid().parent().unwrap()).unwrap();
         // Of its own process, so it counts as no other one.

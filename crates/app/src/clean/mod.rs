@@ -25,6 +25,7 @@ use self::running::RunsNow;
 use crate::error::AppError;
 use crate::live::plain;
 use crate::place::Place;
+use crate::preview::turn_to_start_if_free;
 
 /// How much went, or would go.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -63,7 +64,7 @@ pub fn run(dry_run: bool, only_here: bool) -> Result<ExitCode, AppError> {
     let mut all = Freed::default();
     for checkout in &checkouts.folders {
         println!("{}", checkout.display());
-        match clean(checkout, &checkouts.main, takes) {
+        match clean(checkout, &checkouts.main, RunsNow::now, takes) {
             Ok(Cleaned::Took { copies, caches }) => {
                 println!("  old copies of crates: {}", shown(copies));
                 println!("  caches of crates nobody works on: {}", shown(caches));
@@ -86,6 +87,10 @@ pub fn run(dry_run: bool, only_here: bool) -> Result<ExitCode, AppError> {
         return Ok(ended(all, dry_run));
     }
     if let Some(port) = place.data_dir.parent() {
+        // While one starts, the next `clean` does it.
+        if takes && let Ok(Some(_no_preview_starts)) = turn_to_start_if_free() {
+            copies::set_previews_aside(port, &RunsNow::now(), now);
+        }
         let freed = copies::in_data_folders(port, &running, now, takes);
         println!(
             "{}\n  copies of the app, and data of ended previews: {}",
@@ -123,7 +128,12 @@ enum Cleaned {
     InUse(&'static str),
 }
 
-fn clean(checkout: &Path, main: &str, takes: bool) -> Result<Cleaned, AppError> {
+fn clean(
+    checkout: &Path,
+    main: &str,
+    runs_now: impl Fn() -> RunsNow,
+    takes: bool,
+) -> Result<Cleaned, AppError> {
     let target = checkout.join("target");
     // A `target` that is a link belongs to another checkout, or lies where somebody put it on purpose.
     if !target.symlink_metadata().is_ok_and(|about| about.is_dir()) {
@@ -134,7 +144,7 @@ fn clean(checkout: &Path, main: &str, takes: bool) -> Result<Cleaned, AppError> 
         return Ok(Cleaned::InUse("a build runs there"));
     };
     // With the lock, because a test that began before it runs without one. Nothing can begin now.
-    if let Some(who) = RunsNow::now().uses(checkout) {
+    if let Some(who) = runs_now().uses(checkout) {
         return Ok(Cleaned::InUse(who));
     }
     let now = SystemTime::now();

@@ -66,8 +66,16 @@ impl Command {
         match named.as_deref() {
             Some("core") => return core(arguments),
             Some("preview") => return preview::Asked::parse(arguments).map(Self::Preview),
-            Some(preview::SUPERVISOR) => return supervisor(arguments),
-            Some(preview::WINDOW) => return PreviewWindow::parse(arguments).map(Self::PreviewWindow),
+            // Neither can be there without the tools for developers.
+            Some(preview::SUPERVISOR) if IS_DEV => return supervisor(arguments),
+            Some(preview::WINDOW) if IS_DEV => {
+                return PreviewWindow::parse(arguments).map(Self::PreviewWindow);
+            }
+            Some(part @ (preview::SUPERVISOR | preview::WINDOW)) => {
+                return Err(AppError::UnknownArgument {
+                    argument: part.to_owned(),
+                });
+            }
             _ => {}
         }
         let (mut pages, mut unfocused, mut minimized, mut small) = (None, false, false, false);
@@ -182,11 +190,11 @@ mod tests {
             port: 5174,
             fresh: true,
         };
-        assert_eq!(parse(server).unwrap(), expected);
+        assert_eq!(parse(server).ok(), IS_DEV.then_some(expected));
         let stop = Command::Preview(preview::Asked::Stop { port: None });
         assert_eq!(parse("preview --stop").unwrap(), stop);
-        let window = parse("preview-window --server=127.0.0.1:5174 --ephemeral");
-        assert!(matches!(window, Ok(Command::PreviewWindow(_))));
+        let window = parse("preview-window --server=127.0.0.1:5174 --program=app --ephemeral");
+        assert_eq!(matches!(window, Ok(Command::PreviewWindow(_))), IS_DEV);
         let live = Command::Live {
             pages: Some("kangentic-ui-kit".to_owned()),
             unfocused: true,

@@ -480,6 +480,7 @@ try {
   say(stopCore());
   // The core runs from a copy of the program, of some 200 MB. The rest is of use only after a failure.
   const used = passed && pictures !== home ? home : passed ? data : path.join(data, 'core');
-  removeFolder(used);
+  // What Windows still holds must not hide why the drive failed.
+  try { removeFolder(used); } catch (error) { say(`${used} stays: ${error.message}`); }
   say(`${passed ? 'pictures' : `data: ${data}, pictures`}: ${pictures}`);
 }

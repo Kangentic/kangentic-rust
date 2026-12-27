@@ -41,7 +41,7 @@ impl Files {
     fn with_temp(worktree: &Path, port: u16, temp: &Path) -> Self {
         Self {
             inside: inside(worktree),
-            outside: outside(temp),
+            outside: shared_folder(temp),
             key: key_of(&worktree.to_string_lossy(), cfg!(windows)),
             port,
         }
@@ -95,6 +95,30 @@ impl Files {
         HeldFile::if_free(&self.outside.join(format!("port-{}.lock", self.port)))
     }
 
+    fn life(&self) -> PathBuf {
+        self.there("lock")
+    }
+
+    /// Held by the supervisor for as long as it runs, with its number in it. After a crash the number in the other file can
+    /// be another program's, and this tells them apart.
+    pub fn hold_life(&self) -> io::Result<HeldFile> {
+        let life = HeldFile::when_free(&self.life())?;
+        life.write(&std::process::id().to_string())?;
+        Ok(life)
+    }
+
+    /// Whether the preview with this number is certainly gone: it held that file, and holds it no more. An Electron one never
+    /// has such a file, and one of an earlier preview names another number.
+    fn is_over(&self, pid: u32) -> bool {
+        let life = self.life();
+        life.exists() && matches!(HeldFile::if_free(&life), Ok(Some(_))) && number_in(&life) == Some(pid)
+    }
+
+    /// Whether the preview with this number runs. Asked with what says so of a process.
+    pub fn runs(&self, pid: u32, is_alive: impl Fn(u32) -> bool) -> bool {
+        is_alive(pid) && !self.is_over(pid)
+    }
+
     pub fn write_pid(&self) -> io::Result<()> {
         fs::write(self.pid(), std::process::id().to_string())
     }
@@ -138,16 +162,26 @@ impl Files {
 
 /// One start at a time picks a port. Held until the preview holds the port that was picked.
 pub fn turn_to_start() -> io::Result<HeldFile> {
-    let folder = outside(&temp());
+    HeldFile::when_free(&starting()?)
+}
+
+/// `None` while a preview starts. As long as it is held, no other one does.
+pub fn turn_to_start_if_free() -> io::Result<Option<HeldFile>> {
+    HeldFile::if_free(&starting()?)
+}
+
+fn starting() -> io::Result<PathBuf> {
+    let folder = shared_folder(&temp());
     fs::create_dir_all(&folder)?;
-    HeldFile::when_free(&folder.join("starting.lock"))
+    Ok(folder.join("starting.lock"))
 }
 
 fn temp() -> PathBuf {
     PathBuf::from(Machine::system("").temp_directory)
 }
 
-fn outside(temp: &Path) -> PathBuf {
+/// What the previews of all worktrees have in common, and the original's too.
+pub fn shared_folder(temp: &Path) -> PathBuf {
     temp.join("kangentic-preview")
 }
 
@@ -212,7 +246,7 @@ fn running_by(worktree: &Path, is_alive: impl Fn(u32) -> bool) -> Vec<Running> {
     let found = ports(worktree).into_iter().filter_map(|port| {
         let files = Files::new(worktree, port);
         let pid = files.read_pid()?;
-        (pid != std::process::id() && is_alive(pid)).then(|| Running {
+        (pid != std::process::id() && files.runs(pid, &is_alive)).then(|| Running {
             port,
             pid,
             is_ending: files.stop().exists() || files.stopping().exists(),
@@ -257,6 +291,22 @@ mod tests {
         assert!(of("8", 5175).is_some());
         drop(first);
         assert!(of("8", 5174).is_some());
+    }
+
+    /// After a crash or a restart of the computer, the number of a preview can be any program's.
+    #[test]
+    fn another_program_with_the_number_of_a_dead_preview_is_none() {
+        let worktree = tempfile::tempdir().unwrap();
+        let files = Files::with_temp(worktree.path(), 5174, worktree.path());
+        files.make_folders().unwrap();
+        let own = std::process::id();
+        let runs = |pid| files.runs(pid, |_| true);
+        assert!(runs(own), "an Electron preview has no such file");
+        let life = files.hold_life().unwrap();
+        assert!(runs(own) && !files.runs(own, |_| false));
+        drop(life);
+        assert!(!runs(own), "the program with this number is another one");
+        assert!(runs(own + 1), "that file was an earlier preview's");
     }
 
     // runs-here: it asks whether a process is there, and starts and ends none.

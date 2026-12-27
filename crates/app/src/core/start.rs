@@ -13,7 +13,7 @@ use kangentic_run_guard::RunGuard;
 use super::app_program::CARRIES_ON;
 use crate::error::AppError;
 use crate::messages::{AskBuild, StopCore};
-use crate::place::{COPIED_FROM, DATA_DIR, folder_in, original_program};
+use crate::place::{COPIED_FROM, DATA_DIR, folder_in, original_program, runs_from_copies};
 
 /// How long a core may take to answer after it was started, and to end after it was asked to.
 const PATIENCE: Duration = Duration::from_secs(15);
@@ -39,24 +39,23 @@ pub struct CoreProgram {
 }
 
 impl CoreProgram {
-    /// This program, and in a copy the newest build of it. A debug build runs from a copy in the data folder, because
-    /// Windows does not let `cargo` replace a program that runs, and the core outlives every window.
-    pub fn of_this_program(guard: &RunGuard, launch: Vec<String>) -> io::Result<Self> {
-        let this = original_program()?;
-        let build = build_of(&this)?;
-        if !cfg!(debug_assertions) {
+    /// Of `this` program. A debug build runs from a copy in the data folder, because Windows does not let `cargo` replace a
+    /// program that runs, and the core outlives every window.
+    pub fn of(this: &Path, guard: &RunGuard, launch: Vec<String>) -> io::Result<Self> {
+        let build = build_of(this)?;
+        if !runs_from_copies() {
             return Ok(Self {
-                program: this,
+                program: this.to_owned(),
                 copied_from: None,
                 build,
                 launch,
             });
         }
         let part = format!("part-{}", std::process::id());
-        let program = copy_of(&this, &build, &folder_in(guard, "core")?, &part)?;
+        let program = copy_of(this, &build, &folder_in(guard, "core")?, &part)?;
         Ok(Self {
             program,
-            copied_from: Some(this),
+            copied_from: Some(original_program()?),
             build,
             launch,
         })

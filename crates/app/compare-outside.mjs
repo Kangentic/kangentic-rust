@@ -25,6 +25,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attachToPage, sleep } from '../../scripts/port-bench/cdp.mjs';
+import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { buildEnvironment, describeProgram, homeFolders, startProgram } from '../../scripts/port-bench/programs.mjs';
 import { executableOf, foregroundPid, programProcesses, readProcesses } from '../../scripts/port-bench/system.mjs';
 import { bridgeScript } from '../../scripts/port-spec/page-bridge.mjs';
@@ -286,7 +287,7 @@ function watchOver() {
   const { status } = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { env: { ...process.env, [WORK]: work }, stdio: 'inherit' });
   if (status === 0) {
     // What a browser still holds stays in the folder for temporary files.
-    try { fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* see above */ }
+    try { removeFolder(work); } catch { /* see above */ }
     return 0;
   }
   if (status === DIFFERS) return 1;

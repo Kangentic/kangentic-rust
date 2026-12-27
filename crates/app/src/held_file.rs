@@ -1,12 +1,12 @@
 //! A file that one process holds as long as it needs it. The system lets go of it however that process ends.
 
 use std::fs::{File, OpenOptions, TryLockError};
-use std::io;
+use std::io::{self, Write};
 use std::path::Path;
 
 #[derive(Debug)]
 pub struct HeldFile {
-    _file: File,
+    file: File,
 }
 
 impl HeldFile {
@@ -14,7 +14,7 @@ impl HeldFile {
     pub fn if_free(path: &Path) -> io::Result<Option<Self>> {
         let file = file_at(path)?;
         match file.try_lock() {
-            Ok(()) => Ok(Some(Self { _file: file })),
+            Ok(()) => Ok(Some(Self { file })),
             Err(TryLockError::WouldBlock) => Ok(None),
             Err(TryLockError::Error(error)) => Err(error),
         }
@@ -24,7 +24,13 @@ impl HeldFile {
     pub fn when_free(path: &Path) -> io::Result<Self> {
         let file = file_at(path)?;
         file.lock()?;
-        Ok(Self { _file: file })
+        Ok(Self { file })
+    }
+
+    /// Puts this text in it. Others can read it only once it is let go.
+    pub fn write(&self, text: &str) -> io::Result<()> {
+        self.file.set_len(0)?;
+        (&self.file).write_all(text.as_bytes())
     }
 }
 

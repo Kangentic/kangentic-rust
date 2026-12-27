@@ -28,7 +28,7 @@ mod window;
 use std::process::ExitCode;
 
 pub use self::data::{SWEEPER, TRASH};
-pub use self::files::is_alive;
+pub use self::files::{is_alive, shared_folder, turn_to_start_if_free};
 pub use self::launcher::SUPERVISOR;
 pub use self::options::{Asked, NO_ACTIVITY_HOLD, PreviewWindow, is_launch_argument, port_of};
 pub use self::window::{EPHEMERAL_ARGUMENT, WINDOW, hear_the_supervisor, show_minimized};

@@ -1,13 +1,14 @@
 //! The build folders of one checkout: what is of no use there, and taking it away while no build can start.
 
 use std::collections::BTreeSet;
-use std::fs::{self, File};
+use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use super::units::{entries, useless};
 use super::{Freed, is_older};
+use crate::held_file::HeldFile;
 
 /// Something else may still have an eye on what is younger: a person, or a test that runs from it.
 const SETTLED: Duration = Duration::from_secs(40 * 60);
@@ -21,7 +22,7 @@ const DEEPEST: usize = 3;
 pub struct Locked {
     profiles: Vec<PathBuf>,
     /// Held for as long as this lives. A build that starts now waits, and says so.
-    _locks: Vec<File>,
+    _locks: Vec<HeldFile>,
 }
 
 impl Locked {
@@ -31,16 +32,9 @@ impl Locked {
         find_profiles(target, DEEPEST, &mut profiles);
         let mut locks = Vec::new();
         for profile in &profiles {
-            let lock = File::options()
-                .read(true)
-                .write(true)
-                .create(true)
-                .truncate(false)
-                .open(profile.join(".cargo-lock"))?;
-            match lock.try_lock() {
-                Ok(()) => locks.push(lock),
-                Err(fs::TryLockError::WouldBlock) => return Ok(None),
-                Err(fs::TryLockError::Error(error)) => return Err(error),
+            match HeldFile::if_free(&profile.join(".cargo-lock"))? {
+                Some(lock) => locks.push(lock),
+                None => return Ok(None),
             }
         }
         Ok(Some(Self {

@@ -85,13 +85,14 @@ fn watch(files: &Files, port: u16, is_alive: impl Fn(u32) -> bool, sleep: impl F
     println!("[preview] Watching port {port} (PID {pid})...");
     let mut was_asked = false;
     loop {
-        was_asked |= files.stop().exists() || files.stopping().exists();
+        // Only the stop file. The other one is there after a crash too.
+        was_asked |= files.stop().exists();
         let record = || files.read_record().filter(|record| record.pid == pid);
         if let Some(record) = record() {
             return say(files, port, Ended::of_record(record.exit_code));
         }
         // Its number can be another program's by now, so the file has to name it too.
-        if files.read_pid() != Some(pid) || !is_alive(pid) {
+        if files.read_pid() != Some(pid) || !files.runs(pid, &is_alive) {
             sleep(LOOK_AGAIN);
             let ended = match record() {
                 Some(record) => Ended::of_record(record.exit_code),
@@ -166,6 +167,9 @@ mod tests {
     fn a_preview_that_is_gone_without_a_word_has_vanished_unless_it_was_asked() {
         let (_worktree, files) = worktree();
         files.write_pid().unwrap();
+        assert_eq!(watch(&files, 5174, |_| false, |_| {}), Ended::Vanished);
+        // It was on its way out after a crash, and could not write its record.
+        fs::write(files.stopping(), "").unwrap();
         assert_eq!(watch(&files, 5174, |_| false, |_| {}), Ended::Vanished);
         fs::write(files.stop(), "").unwrap();
         assert_eq!(watch(&files, 5174, |_| false, |_| {}), Ended::Cleanly);

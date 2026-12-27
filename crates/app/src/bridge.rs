@@ -101,9 +101,34 @@ impl Bridge {
     where
         F: Future<Output = Result<Window, AppError>> + Send + 'static,
     {
+        Self::begin(runtime, tries, false, find)
+    }
+
+    /// For a preview, whose cores are built while its window is open. One that does not run is waited for, the first one too:
+    /// somebody is about to save the next. The page has no answer until then, and the log says why.
+    pub fn start_with_live_updates<F>(
+        runtime: Handle,
+        tries: Option<u32>,
+        find: impl Fn(bool) -> F + Send + 'static,
+    ) -> Self
+    where
+        F: Future<Output = Result<Window, AppError>> + Send + 'static,
+    {
+        Self::begin(runtime, tries, true, find)
+    }
+
+    fn begin<F>(
+        runtime: Handle,
+        tries: Option<u32>,
+        has_live_updates: bool,
+        find: impl Fn(bool) -> F + Send + 'static,
+    ) -> Self
+    where
+        F: Future<Output = Result<Window, AppError>> + Send + 'static,
+    {
         let (found, link) = watch::channel(Link::Looking);
         let renewed = Arc::new(Notify::new());
-        let looking = keep_connected(find, tries, found, Arc::clone(&renewed));
+        let looking = keep_connected(find, (tries, has_live_updates), found, Arc::clone(&renewed));
         let looking = runtime.spawn(looking).abort_handle();
         let (asked, questions) = mpsc::unbounded_channel();
         runtime.spawn(pass_on(questions, link.clone()));
@@ -245,7 +270,7 @@ impl Bridge {
 
 async fn keep_connected<F>(
     find: impl Fn(bool) -> F,
-    tries: Option<u32>,
+    (tries, has_live_updates): (Option<u32>, bool),
     link: watch::Sender<Link>,
     renewed: Arc<Notify>,
 ) where
@@ -254,7 +279,6 @@ async fn keep_connected<F>(
     let mut short_lived = 0;
     let mut first = true;
     let mut replace = true;
-    let mut has_live_updates = false;
     loop {
         let found = if tries.is_none_or(|tries| short_lived < tries) {
             find(replace).await.map_err(|error| error.to_string())
@@ -288,7 +312,7 @@ async fn keep_connected<F>(
                 short_lived = if since.elapsed() < WORKS { short_lived + 1 } else { 0 };
             }
             // It is asked to go, so that says nothing about how well it works.
-            () = renewed.notified() => (short_lived, replace, has_live_updates) = (0, true, true),
+            () = renewed.notified() => (short_lived, replace) = (0, true),
         }
         link.send_replace(Link::Looking);
     }
@@ -731,7 +755,7 @@ mod tests {
                 }
             }
         };
-        let bridge = Bridge::start(Handle::current(), Some(TRIES), find);
+        let bridge = Bridge::start_with_live_updates(Handle::current(), Some(TRIES), find);
         let checks = async {
             // More often than a core may end by itself.
             for number in 1..=TRIES + 2 {
@@ -749,6 +773,44 @@ mod tests {
                     tokio::time::sleep(Duration::from_millis(1)).await;
                 }
             }
+        };
+        tokio::time::timeout(Duration::from_secs(20), checks)
+            .await
+            .unwrap();
+    }
+
+    /// The first core of a preview can be one that does not run. The next change of it is what mends that.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn with_live_updates_a_first_core_that_fails_is_waited_for() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let state = Arc::new(Mutex::new((0, None)));
+        let find = {
+            let state = Arc::clone(&state);
+            move |_| {
+                let (guard, state) = (guard.clone(), Arc::clone(&state));
+                async move {
+                    {
+                        let mut state = state.lock().unwrap();
+                        state.0 += 1;
+                        if state.0 == 1 {
+                            return Err(AppError::Core("it does not start".to_owned()));
+                        }
+                    }
+                    let (_, _, stop) = core(&guard);
+                    state.lock().unwrap().1 = Some(stop);
+                    Ok(Window::connect(&guard, Role::Core).await?)
+                }
+            }
+        };
+        let bridge = Bridge::start_with_live_updates(Handle::current(), Some(TRIES), find);
+        let answer = bridge.request("add".to_owned(), "7".to_owned());
+        let checks = async {
+            while state.lock().unwrap().0 == 0 {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            bridge.renew();
+            assert_eq!(answer.await.unwrap(), "1", "the question waited for the core");
         };
         tokio::time::timeout(Duration::from_secs(20), checks)
             .await

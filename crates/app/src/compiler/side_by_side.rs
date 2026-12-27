@@ -6,7 +6,7 @@
 
 use std::ffi::OsString;
 use std::fs;
-use std::io::{BufRead, BufReader};
+use std::io::{self, BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
@@ -93,7 +93,9 @@ fn compile_library(library: &Library, real: &Path, has_metadata: &dyn Fn()) -> O
     }
     let mut child = command
         .spawn()
-        .inspect_err(|error| eprintln!("{} did not start: {error}", real.display()))
+        .inspect_err(|error| {
+            let _ = writeln!(io::stderr(), "{} did not start: {error}", real.display());
+        })
         .ok()?;
     for line in child
         .stderr
@@ -106,7 +108,8 @@ fn compile_library(library: &Library, real: &Path, has_metadata: &dyn Fn()) -> O
             has_metadata();
         }
         if library.environment.is_none() {
-            eprintln!("{line}");
+            // `eprintln!` panics when `dx` is gone.
+            let _ = writeln!(io::stderr(), "{line}");
         }
     }
     let status = child.wait().ok()?;
@@ -186,6 +189,19 @@ enum Said {
     Ended(usize, Option<i32>),
 }
 
+/// Says that a compile has ended, also when its thread panics. Else the wait for it would last for good.
+struct Ending {
+    says: mpsc::Sender<Said>,
+    at: usize,
+    code: Option<i32>,
+}
+
+impl Drop for Ending {
+    fn drop(&mut self) {
+        let _ = self.says.send(Said::Ended(self.at, self.code));
+    }
+}
+
 /// Runs `compile` for each place in `uses`, at most `at_once` at a time and none before those it uses have their metadata.
 /// Begins no more after one that failed. Answers the exit code of each one that ended.
 fn in_order(
@@ -215,10 +231,11 @@ fn in_order(
                 busy += 1;
                 let (says, compile) = (says.clone(), &compile);
                 scope.spawn(move || {
+                    let mut ending = Ending { says, at, code: None };
                     let code = compile(at, &|| {
-                        let _ = says.send(Said::HasMetadata(at));
+                        let _ = ending.says.send(Said::HasMetadata(at));
                     });
-                    let _ = says.send(Said::Ended(at, code));
+                    ending.code = code;
                 });
             }
             if busy == 0 {
@@ -240,9 +257,16 @@ fn in_order(
 }
 
 /// Held while one call compiles. `dx` begins the next patch while the compiles of the last one still run, and two at once would
-/// write the same files.
+/// write the same files. Without a lock there it goes on alone, because no page at all is worse.
 pub fn turn(live_folder: &Path) -> Option<HeldFile> {
-    HeldFile::when_free(&live_folder.join("compiling")).ok()
+    let turn = HeldFile::when_free(&live_folder.join("compiling"));
+    turn.inspect_err(|error| {
+        let _ = writeln!(
+            io::stderr(),
+            "two compiles can meet, because there is no lock: {error}"
+        );
+    })
+    .ok()
 }
 
 #[cfg(test)]
@@ -394,6 +418,19 @@ mod tests {
         assert_eq!(codes, [Some(0), Some(1), None]);
         let codes = in_order(&uses, 4, || false, |_, _| Some(0));
         assert_eq!(codes, [Some(0), None, None]);
+    }
+
+    // runs-here: what it runs is a closure of the test. It starts threads and no process.
+    #[test]
+    fn a_compile_that_panics_is_not_waited_for() {
+        let (says, heard) = mpsc::channel();
+        thread::spawn(move || {
+            let _ = std::panic::catch_unwind(|| {
+                in_order(&[vec![], vec![0]], 4, || true, |_, _| panic!("a closed pipe"))
+            });
+            says.send(()).unwrap();
+        });
+        heard.recv_timeout(std::time::Duration::from_secs(20)).unwrap();
     }
 
     #[test]

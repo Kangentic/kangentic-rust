@@ -59,9 +59,9 @@ impl MinimizableWindow for Hidden {
         None
     }
 
+    /// For a system that cannot do it in one step. The library's own `show` could give it the keyboard.
     fn minimize(&self) {
-        let shown = self.0.minimize().and_then(|()| self.0.show());
-        if let Err(error) = shown {
+        if let Err(error) = show_without_focus(&self.0, false, true) {
             eprintln!("kangentic-app: the window was not shown: {error}");
         }
     }

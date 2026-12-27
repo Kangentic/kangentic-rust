@@ -20,6 +20,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sleep } from '../../scripts/port-bench/cdp.mjs';
+import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { buildEnvironment, describeProgram, homeFolders, startProgram } from '../../scripts/port-bench/programs.mjs';
 import { executableOf, readProcesses, sendToWindow, windowsOf } from '../../scripts/port-bench/system.mjs';
 
@@ -36,7 +37,7 @@ const POWER_WINDOW = 'Base_PowerMessageWindow';
 const COMES_BACK_WITHIN = 8_000;
 
 const port = path.resolve(process.argv[2] ?? fileURLToPath(new URL('../../target/debug/kangentic-app.exe', import.meta.url)));
-const work = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'session-end-')));
+const work = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'compare-session-end-')));
 const say = (text) => console.log(text);
 
 async function until(what, find, longest = 30_000) {
@@ -162,4 +163,4 @@ for (const [index, played] of ofThePort.entries()) {
 }
 for (const played of ofThePort) assert.deepEqual(played, expected);
 say('the port is equal, without a window of the app too');
-fs.rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
+removeFolder(work);

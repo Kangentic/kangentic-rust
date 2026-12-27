@@ -1,6 +1,7 @@
 //! What a preview was asked to do.
 
 use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
 
 use kangentic_app_core::program::LaunchArguments;
 use kangentic_app_core::relaunch::DEV_RESTART_FILE_FLAG;
@@ -8,6 +9,7 @@ use kangentic_app_core::start::BACKGROUND_LAUNCH_ARG;
 
 use crate::core::CARRIES_ON;
 use crate::error::AppError;
+use crate::place::{COPIED_FROM, DATA_DIR};
 
 /// Tells the app whose agent started a watcher that the watcher is no work of that agent. It is only read there.
 pub const NO_ACTIVITY_HOLD: &str = "--kangentic-no-activity-hold";
@@ -15,9 +17,26 @@ pub const NO_ACTIVITY_HOLD: &str = "--kangentic-no-activity-hold";
 const FOLDER: &str = "--cwd=";
 const EPHEMERAL: &str = "--ephemeral";
 const SERVER: &str = "--server=";
+const PROGRAM: &str = "--program=";
 
 /// What would end a quoted text in the original's terminal command, or mean something else in it.
 const NOT_IN_A_VALUE: [char; 11] = ['"', '\'', '\r', '\n', '&', '|', '<', '>', '^', '%', '\0'];
+
+/// By these the preview finds its data, its log and its locks, and the app the folder of the daily app that it must not
+/// touch. The original takes them too, but there no other program looks for the log.
+const DECIDES_WHERE: [&str; 11] = [
+    "TEMP",
+    "TMP",
+    "TMPDIR",
+    "LOCALAPPDATA",
+    "APPDATA",
+    "USERPROFILE",
+    "HOME",
+    "XDG_DATA_HOME",
+    "XDG_CONFIG_HOME",
+    DATA_DIR,
+    COPIED_FROM,
+];
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Asked {
@@ -93,6 +112,11 @@ fn variable(assignment: &str) -> Result<(String, String), AppError> {
             "--env key {key:?} is not a valid environment variable name"
         ));
     }
+    if DECIDES_WHERE.iter().any(|name| name.eq_ignore_ascii_case(key)) {
+        return refused(format!(
+            "--env cannot set {key}, because a preview finds its data and its log by it"
+        ));
+    }
     if value.contains(NOT_IN_A_VALUE) {
         return refused(format!(
             "--env value for {key} may not contain quotes, newlines, or the characters & | < > ^ %"
@@ -114,28 +138,39 @@ pub fn is_launch_argument(argument: &str) -> bool {
 pub struct PreviewWindow {
     /// Where the page comes from.
     pub server: SocketAddr,
+    /// What the core is started from. A newer one takes its place before the window hears of it.
+    pub program: PathBuf,
     /// Goes on to the core.
     pub launch: Vec<String>,
 }
 
 impl PreviewWindow {
-    pub fn new(server: SocketAddr, folder: Option<&str>, restart_file: &str, in_background: bool) -> Self {
+    pub fn new(
+        server: SocketAddr,
+        program: &Path,
+        folder: Option<&str>,
+        restart_file: &str,
+        in_background: bool,
+    ) -> Self {
         let folder = folder.map(|folder| format!("{FOLDER}{folder}"));
         let restart = format!("{DEV_RESTART_FILE_FLAG}{restart_file}");
         let background = in_background.then(|| BACKGROUND_LAUNCH_ARG.to_owned());
         let launch = [Some(EPHEMERAL.to_owned()), Some(restart), folder, background];
         Self {
             server,
+            program: program.to_owned(),
             launch: launch.into_iter().flatten().collect(),
         }
     }
 
     pub fn parse(arguments: impl Iterator<Item = String>) -> Result<Self, AppError> {
-        let (mut server, mut launch) = (None, Vec::new());
+        let (mut server, mut program, mut launch) = (None, None, Vec::new());
         for argument in arguments {
             let named = argument.strip_prefix(SERVER).and_then(|named| named.parse().ok());
             if named.is_some() {
                 server = named;
+            } else if let Some(named) = argument.strip_prefix(PROGRAM) {
+                program = Some(PathBuf::from(named));
             } else if is_launch_argument(&argument) {
                 launch.push(argument);
             } else {
@@ -143,15 +178,21 @@ impl PreviewWindow {
             }
         }
         let server = server.filter(|server: &SocketAddr| server.ip().is_loopback());
-        let server = server.ok_or_else(|| AppError::UnknownArgument {
-            argument: SERVER.to_owned(),
-        })?;
-        Ok(Self { server, launch })
+        let missing = |argument: &str| AppError::UnknownArgument {
+            argument: argument.to_owned(),
+        };
+        Ok(Self {
+            server: server.ok_or_else(|| missing(SERVER))?,
+            program: program.ok_or_else(|| missing(PROGRAM))?,
+            launch,
+        })
     }
 
     pub fn arguments(&self) -> Vec<String> {
         let server = format!("{SERVER}{}", self.server);
-        std::iter::once(server)
+        let program = format!("{PROGRAM}{}", self.program.display());
+        [server, program]
+            .into_iter()
             .chain(self.launch.iter().cloned())
             .collect()
     }
@@ -203,6 +244,9 @@ mod tests {
             "--env NA-ME=value",
             "--env NAME=100%",
             "--env=NAME=a&b",
+            "--env TEMP=elsewhere",
+            "--env LocalAppData=elsewhere",
+            "--env KANGENTIC_DATA_DIR=elsewhere",
             "--port=x",
             "--port=0",
             "--terminal",
@@ -215,7 +259,15 @@ mod tests {
     #[test]
     fn a_window_gets_what_the_supervisor_says() {
         let server = SocketAddr::from(([127, 0, 0, 1], 5174));
-        let window = PreviewWindow::new(server, Some("C:/repo/a b"), "C:/repo/dev-5174.restart", true);
+        let program = Path::new("newest/app one");
+        let window = PreviewWindow::new(
+            server,
+            program,
+            Some("C:/repo/a b"),
+            "C:/repo/dev-5174.restart",
+            true,
+        );
+        assert_eq!(window.program, program);
         assert_eq!(
             PreviewWindow::parse(window.arguments().into_iter()).unwrap(),
             window
@@ -227,7 +279,7 @@ mod tests {
             launch.dev_restart_file.as_deref(),
             Some("C:/repo/dev-5174.restart")
         );
-        let fresh = PreviewWindow::new(server, None, "file", false);
+        let fresh = PreviewWindow::new(server, program, None, "file", false);
         assert!(!fresh.opens_in_background());
         assert_eq!(LaunchArguments::parse(&fresh.launch).folder, None);
     }
@@ -235,10 +287,11 @@ mod tests {
     #[test]
     fn a_window_takes_no_page_from_another_computer() {
         for line in [
-            "--server=192.168.1.2:80",
-            "--ephemeral",
-            "--server=here",
-            "--unfocused",
+            "--server=192.168.1.2:80 --program=app",
+            "--program=app --ephemeral",
+            "--server=here --program=app",
+            "--server=127.0.0.1:5174 --program=app --unfocused",
+            "--server=127.0.0.1:5174",
         ] {
             let window = PreviewWindow::parse(line.split(' ').map(str::to_owned));
             assert!(window.is_err(), "{line}");

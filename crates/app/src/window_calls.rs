@@ -376,14 +376,15 @@ impl WindowCalls {
         {
             return json(());
         }
+        let is_unfocused = self.pages.is_unfocused(&self.app);
         match act {
             WindowAct::Minimize => window.minimize(),
             WindowAct::Maximize => window.maximize(),
             WindowAct::Unmaximize => window.unmaximize(),
             // The program in front keeps the keyboard, here and in the next two.
-            WindowAct::Restore if self.pages.is_unfocused() => quietly(&window, |window| window.unminimize()),
-            WindowAct::Show if self.pages.is_unfocused() => quietly(&window, |window| window.show()),
-            WindowAct::Focus if self.pages.is_unfocused() => Ok(()),
+            WindowAct::Restore if is_unfocused => quietly(&window, |window| window.unminimize()),
+            WindowAct::Show if is_unfocused => quietly(&window, |window| window.show()),
+            WindowAct::Focus if is_unfocused => Ok(()),
             WindowAct::Restore => window.unminimize(),
             WindowAct::Show | WindowAct::ShowInactive | WindowAct::ShowMinimized => window.show(),
             WindowAct::Focus => window.set_focus(),

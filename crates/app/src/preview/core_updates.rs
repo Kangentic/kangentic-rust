@@ -40,7 +40,11 @@ pub struct CoreUpdates {
     /// The build that the core was started from.
     shown: String,
     sources: HashSet<PathBuf>,
-    saved: Receiver<PathBuf>,
+    /// The list is of the last build that worked. After one that did not, a file that it does not name can be what was missing.
+    has_failed: bool,
+    crates: PathBuf,
+    /// `None` when the system could not say what was saved.
+    saved: Receiver<Option<PathBuf>>,
     /// Tells `saved` for as long as it lives.
     _watcher: RecommendedWatcher,
     /// What was saved last, and when to build.
@@ -53,20 +57,26 @@ impl CoreUpdates {
     pub fn watch(checkout: &Path, program: PathBuf) -> io::Result<Self> {
         let (tell, saved) = channel();
         let heard = move |event: notify::Result<Event>| {
-            for path in event.into_iter().flat_map(|event| event.paths) {
-                // The other end goes with the window.
-                let _ = tell.send(path);
+            // Fails once the other end is gone, and then nobody has to know.
+            let tell = |path| drop(tell.send(path));
+            match event {
+                Ok(event) if !event.need_rescan() => event.paths.into_iter().map(Some).for_each(tell),
+                _ => tell(None),
             }
         };
         // Cargo reads the sources, and that is no change.
         let config = Config::default().with_event_kinds(EventKindMask::CORE);
         let mut watcher = RecommendedWatcher::new(heard, config).map_err(io::Error::other)?;
+        let crates = checkout.join("crates");
         watcher
-            .watch(&checkout.join("crates"), RecursiveMode::Recursive)
+            .watch(&crates, RecursiveMode::Recursive)
             .map_err(io::Error::other)?;
         Ok(Self {
-            shown: build_of(&program)?,
+            // While somebody else's build writes it, there is none.
+            shown: build_of(&program).unwrap_or_default(),
             sources: sources_of(&program),
+            has_failed: false,
+            crates,
             program,
             saved,
             _watcher: watcher,
@@ -77,26 +87,49 @@ impl CoreUpdates {
 
     /// Returns at once. Called again and again while the window is open.
     pub fn look(&mut self, start: impl FnOnce() -> Result<Builder, AppError>) -> Result<Found, AppError> {
-        let saved = self.saved.try_iter().map(|path| comparable(&path));
-        if let Some(path) = saved.filter(|path| self.sources.contains(path)).last() {
+        let saved = self.saved.try_iter().filter_map(|path| match path {
+            Some(path) => Some(comparable(&path)).filter(|path| self.concerns(path)),
+            None => Some(self.crates.clone()),
+        });
+        if let Some(path) = saved.last() {
             self.due = Some((path, Instant::now() + SETTLES));
         }
         if let Some(build) = &mut self.build {
-            let ended = build.ended().map_err(AppError::io("cannot wait for a builder"))?;
-            let Some(ended) = ended else {
+            let ended = build.ended().map_err(AppError::io("cannot wait for a builder"));
+            if matches!(ended, Ok(None)) {
                 return Ok(Found::Nothing);
-            };
+            }
             self.build = None;
-            return Ok(self.built(ended.success()));
+            return Ok(self.built(ended?.is_some_and(|ended| ended.success())));
         }
         if let Some((path, _)) = self.due.take_if(|(_, when)| *when <= Instant::now()) {
+            self.has_failed = true;
             self.build = Some(start()?);
             return Ok(Found::Building(path));
         }
         Ok(Found::Nothing)
     }
 
+    /// Whether the program can be another one after this was saved.
+    fn concerns(&self, path: &Path) -> bool {
+        let is_new_source = || {
+            path.extension().is_some_and(|end| end == "rs")
+                || path
+                    .file_name()
+                    .is_some_and(|name| name.eq_ignore_ascii_case("Cargo.toml"))
+        };
+        self.sources.contains(path) || (self.has_failed && is_new_source())
+    }
+
+    /// The program that Cargo has written last is the one that opens now.
+    pub fn is_shown(&mut self) {
+        self.has_failed = false;
+        self.sources = sources_of(&self.program);
+        self.shown = build_of(&self.program).unwrap_or_default();
+    }
+
     fn built(&mut self, succeeded: bool) -> Found {
+        self.has_failed = !succeeded;
         if !succeeded {
             return Found::Failed;
         }
@@ -196,6 +229,9 @@ mod tests {
         fs::write(&source, "changed").unwrap();
         assert!(next(&mut updates).is_err(), "it asked for a build");
         assert_eq!(updates.built(false), Found::Failed);
+        // The one that the failed build was missing, which no list names yet.
+        fs::write(source.with_file_name("missing.rs"), "").unwrap();
+        assert!(next(&mut updates).is_err(), "it asked for a build again");
         fs::write(&program, "of its own build").unwrap();
         assert_eq!(updates.built(true), Found::NewProgram);
         assert_eq!(updates.built(true), Found::Nothing, "it is told once");

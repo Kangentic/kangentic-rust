@@ -107,6 +107,74 @@ fn only_what_cargo_would_compile_again_goes() {
     assert!(build(home).is_empty(), "what the last build made is still there");
 }
 
+/// A checkout with one cache that is old enough to go.
+fn with_a_cache(home: &Path) -> PathBuf {
+    fs::create_dir_all(home.join("crates/app")).unwrap();
+    fs::write(home.join("crates/app/Cargo.toml"), "").unwrap();
+    let git = |arguments: &[&str]| assert!(super::git(home, arguments).is_some(), "{arguments:?}");
+    git(&["init", "--quiet"]);
+    git(&[
+        "-c",
+        "user.name=dev",
+        "-c",
+        "user.email=dev@example.com",
+        "commit",
+        "--quiet",
+        "--allow-empty",
+        "-m",
+        "first",
+    ]);
+    let debug = home.join("target").join("debug");
+    fs::create_dir_all(debug.join(".fingerprint")).unwrap();
+    let cache = debug.join("incremental").join("kangentic_board-1ab");
+    fs::create_dir_all(&cache).unwrap();
+    fs::write(cache.join("part"), "12345").unwrap();
+    cache
+}
+
+// runs-here: Git makes a repository in a folder of the test. What runs on the computer is made up.
+#[test]
+fn a_checkout_in_use_is_left_as_it_is() {
+    let home = tempfile::tempdir().unwrap();
+    let home = home.path();
+    let cache = with_a_cache(home);
+    let build = || RunsNow::made_up(Path::new("cargo.exe"), Some(home));
+    let cleaned = clean(home, "HEAD", build, true).unwrap();
+    assert!(matches!(cleaned, Cleaned::InUse(_)) && cache.exists());
+
+    let looked = clean(home, "HEAD", RunsNow::default, false).unwrap();
+    let Cleaned::Took { caches, .. } = looked else {
+        panic!("nothing runs there");
+    };
+    assert_eq!(caches, Freed { things: 1, bytes: 5 });
+    assert!(cache.exists(), "it only looked");
+    clean(home, "HEAD", RunsNow::default, true).unwrap();
+    assert!(!cache.exists());
+}
+
+/// What lies behind a link belongs to somebody else.
+// runs-here: Git makes a repository in a folder of the test. What runs on the computer is made up.
+#[cfg(unix)]
+#[test]
+fn nothing_behind_a_link_goes() {
+    use std::os::unix::fs::symlink;
+    let (home, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let kept = with_a_cache(other.path());
+    fs::create_dir_all(home.path().join("target").join("debug").join(".fingerprint")).unwrap();
+    symlink(
+        kept.parent().unwrap(),
+        home.path().join("target/debug/incremental"),
+    )
+    .unwrap();
+    clean(home.path(), "HEAD", RunsNow::default, true).unwrap();
+    assert!(kept.exists());
+
+    let whole = tempfile::tempdir().unwrap();
+    symlink(other.path().join("target"), whole.path().join("target")).unwrap();
+    let cleaned = clean(whole.path(), "HEAD", RunsNow::default, true).unwrap();
+    assert!(matches!(cleaned, Cleaned::NothingThere) && kept.exists());
+}
+
 #[test]
 fn a_build_keeps_its_folder_from_being_cleaned() {
     let home = tempfile::tempdir().unwrap();

@@ -1,6 +1,7 @@
 //! The window, and the commands its page has.
 
 use std::net::SocketAddr;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Once, PoisonError};
@@ -29,7 +30,7 @@ use crate::marks::mark;
 use crate::messages::AskFirstBoard;
 use crate::only_window::{self, Start};
 use crate::pages::{ALL_BESIDE, Behind, MAIN, Opening, Pages, browser_arguments, color};
-use crate::place::{Place, folder_in, named_data_dir};
+use crate::place::{Place, folder_in, named_data_dir, original_program};
 use crate::preview::{self, PreviewWindow};
 use crate::unpacked::unpack_early;
 use crate::window_arguments::locale_argument;
@@ -230,7 +231,10 @@ pub fn open_preview(guard: &RunGuard, preview: &PreviewWindow) -> Result<ExitCod
     // Behind everything else is the taskbar.
     let in_background = preview.opens_in_background();
     let closed = open_and_stay(guard, &shows, (in_background, in_background), Some(preview));
-    tauri::async_runtime::block_on(stop_core(guard))?;
+    // How the window ended is what counts. The supervisor asks a core that still runs once more.
+    if let Err(error) = tauri::async_runtime::block_on(stop_core(guard)) {
+        eprintln!("kangentic-app: the core may still run: {error}");
+    }
     closed
 }
 
@@ -247,23 +251,40 @@ fn open_and_stay(
     let core = match shows {
         Shows::Pages(_) | Shows::Nothing => None,
         Shows::Inside | Shows::Server(_) => {
-            let launch = preview.map(|preview| preview.launch.clone()).unwrap_or_default();
-            Some(NewestCore::of_this_program(guard, launch)?)
+            let this = || original_program().map_err(AppError::io("cannot tell where this program is"));
+            let (program, launch) = match preview {
+                Some(preview) => (preview.program.clone(), preview.launch.clone()),
+                None => (this()?, Vec::new()),
+            };
+            Some(NewestCore::of(program, guard, launch)?)
         }
     };
     let core = Arc::new(core);
     let runtime = tauri::async_runtime::handle();
     let look_in = guard.clone();
     // The window opens while the core starts.
-    let core = Bridge::start(runtime.inner().clone(), Some(TRIES), move |replace| {
+    let find = move |replace| {
         let (guard, core) = (look_in.clone(), Arc::clone(&core));
         async move {
-            match core.as_ref() {
-                Some(core) => find_core(&guard, &core.program(&guard, replace)?, replace).await,
-                None => Err(AppError::Core("this page has no core".to_owned())),
+            let (of_guard, of_core) = (guard.clone(), Arc::clone(&core));
+            // A newer program is copied first, which is 200 MB.
+            let program = tauri::async_runtime::spawn_blocking(move || {
+                let core = (*of_core).as_ref();
+                let core = core.ok_or_else(|| AppError::Core("this page has no core".to_owned()))?;
+                core.program(&of_guard, replace)
+            });
+            let found = find_core(&guard, &program.await??, replace).await?;
+            if let Some(core) = &*core {
+                core.has_run.store(true, Ordering::Relaxed);
             }
+            Ok(found)
         }
-    });
+    };
+    let core = if preview.is_some() {
+        Bridge::start_with_live_updates(runtime.inner().clone(), Some(TRIES), find)
+    } else {
+        Bridge::start(runtime.inner().clone(), Some(TRIES), find)
+    };
     if matches!(shows, Shows::Inside | Shows::Server(_)) {
         // The core has this ready while the browser still starts.
         core.ask_ahead(AskFirstBoard::NAME.to_owned(), "{}".to_owned());
@@ -309,6 +330,10 @@ fn open_and_stay(
     )?;
     mark("browser-ready");
     let code = app.run_return(|_, _| {});
+    if preview.is_some() {
+        // The core is asked to end next, and this would start another in its place.
+        pages.main.core.end();
+    }
     Ok(u8::try_from(code).map_or(ExitCode::FAILURE, ExitCode::from))
 }
 
@@ -366,6 +391,7 @@ fn show(
         browser,
         browser_arguments: browser_arguments(without_graphics_card),
         unfocused,
+        until_restored: is_preview,
     });
     let displays = as_displays(&desks(app.handle())?);
     let saved = saved_window_bounds(settings, &displays);
@@ -451,39 +477,44 @@ fn show(
 
 /// The program that a window starts its core with. Live updates put a newer one in its place while the window is open.
 struct NewestCore {
+    /// Where a newer one is put.
+    newest: PathBuf,
     launch: Vec<String>,
     program: Mutex<CoreProgram>,
     is_first: AtomicBool,
+    /// Whether a core was there for this window. Before that there is nothing to carry on with.
+    has_run: AtomicBool,
 }
 
 impl NewestCore {
-    fn of_this_program(guard: &RunGuard, launch: Vec<String>) -> Result<Self, AppError> {
+    fn of(newest: PathBuf, guard: &RunGuard, launch: Vec<String>) -> Result<Self, AppError> {
         Ok(Self {
-            program: Mutex::new(Self::find(guard, &launch)?),
+            program: Mutex::new(Self::find(&newest, guard, &launch)?),
+            newest,
             launch,
             is_first: AtomicBool::new(true),
+            has_run: AtomicBool::new(false),
         })
     }
 
-    fn find(guard: &RunGuard, launch: &[String]) -> Result<CoreProgram, AppError> {
-        CoreProgram::of_this_program(guard, launch.to_owned())
-            .map_err(AppError::io("cannot prepare the core"))
+    fn find(newest: &Path, guard: &RunGuard, launch: &[String]) -> Result<CoreProgram, AppError> {
+        CoreProgram::of(newest, guard, launch.to_owned()).map_err(AppError::io("cannot prepare the core"))
     }
 
     /// A newer one only when it has to `replace` a core. After a core that crashed, the same one starts again.
     fn program(&self, guard: &RunGuard, replace: bool) -> Result<CoreProgram, AppError> {
         let is_first = self.is_first.swap(false, Ordering::Relaxed);
-        let newer = (replace && !is_first).then(|| Self::find(guard, &self.launch));
+        let newer = (replace && !is_first).then(|| Self::find(&self.newest, guard, &self.launch));
         let newer = newer.transpose()?;
         let mut program = self.program.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(newer) = newer {
             *program = newer;
         }
         let program = program.clone();
-        Ok(if is_first {
-            program
-        } else {
+        Ok(if self.has_run.load(Ordering::Relaxed) {
             program.that_carries_on()
+        } else {
+            program
         })
     }
 }

@@ -192,6 +192,7 @@ try {
   if (app.exitCode === null) app.kill();
   say(execFileSync(program, ['stop'], { env, encoding: 'utf8' }).trim());
   // The core runs from a copy of the program, of some 200 MB. The rest is of use only after a failure.
-  removeFolder(passed ? home : path.join(env.KANGENTIC_DATA_DIR, 'core'));
+  // What Windows still holds must not hide why the drive failed.
+  try { removeFolder(passed ? home : path.join(env.KANGENTIC_DATA_DIR, 'core')); } catch (error) { say(`a part of ${home} stays: ${error.message}`); }
   if (!passed) say(`data: ${home}`);
 }

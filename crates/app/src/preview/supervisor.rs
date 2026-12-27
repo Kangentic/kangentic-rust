@@ -20,7 +20,8 @@ use kangentic_run_guard::RunGuard;
 use super::children::Builder;
 use super::core_updates::{CoreUpdates, Found};
 use super::data;
-use super::files::{Files, forget, now_iso};
+use super::files::{Files, now_iso};
+use super::launcher::watch_with;
 use super::options::PreviewWindow;
 use super::window::{NEW_CORE, QUIT, WINDOW};
 use crate::core::{build_of, copy_of, stop_core};
@@ -35,6 +36,8 @@ const LOOK_FOR_STOP: Duration = Duration::from_millis(250);
 const LOOK_AGAIN: Duration = Duration::from_millis(100);
 /// As long as the original gives its app to quit.
 const WINDOW_ENDS: Duration = Duration::from_secs(8);
+/// How long a server of the page that did not start is left alone. Whoever broke it is about to mend it.
+const SERVER_AGAIN: Duration = Duration::from_secs(15);
 
 const CEILING: &str = "GIT_CEILING_DIRECTORIES";
 
@@ -46,6 +49,17 @@ pub fn run(place: &Place, port: u16, fresh: bool) -> Result<ExitCode, AppError> 
         .map_err(AppError::io("cannot make the folders of the preview"))?;
     let log = OpenOptions::new().create(true).append(true).open(files.log());
     let log = Log(log.map_err(AppError::io("cannot write the log of the preview"))?);
+    // Nobody sees what this program prints.
+    hold_together(place, port, fresh, &files, &log).inspect_err(|error| log.say(&error.to_string()))
+}
+
+fn hold_together(
+    place: &Place,
+    port: u16,
+    fresh: bool,
+    files: &Files,
+    log: &Log,
+) -> Result<ExitCode, AppError> {
     let held = files
         .hold_port()
         .map_err(AppError::io("cannot take the port of the preview"))?;
@@ -53,6 +67,10 @@ pub fn run(place: &Place, port: u16, fresh: bool) -> Result<ExitCode, AppError> 
         log.say(&format!("Port {port} belongs to another preview."));
         return Ok(ExitCode::FAILURE);
     };
+    // Before its number is there to read, or whoever reads it takes this for a dead one.
+    let _life = files
+        .hold_life()
+        .map_err(AppError::io("cannot say that this preview runs"))?;
     // Early, because the launcher waits for it.
     files
         .write_pid()
@@ -60,12 +78,13 @@ pub fn run(place: &Place, port: u16, fresh: bool) -> Result<ExitCode, AppError> 
     let stop = Stop::watch(files.clone());
     let data = place.preview_data_dir();
     log.say(&format!("Data: {}", data.display()));
+    if let Ok(program) = std::env::current_exe() {
+        // For whoever has lost what the launcher said.
+        log.say(&format!("Watch: {}", watch_with(&program, port)));
+    }
 
-    let ended = Preview::prepare(place, port, fresh, &files, &log, &stop).and_then(|mut preview| {
-        let ended = preview.run();
-        preview.end();
-        ended
-    });
+    // The builders end with it.
+    let ended = Preview::prepare(place, port, fresh, files, log, &stop).and_then(|mut preview| preview.run());
     let exit_code = match ended {
         Ok(exit_code) => exit_code,
         Err(error) => {
@@ -74,18 +93,23 @@ pub fn run(place: &Place, port: u16, fresh: bool) -> Result<ExitCode, AppError> 
         }
     };
     // A preview that ends by itself says so too, so a new one waits for it.
-    say_stopping(&files);
+    say_stopping(files);
+    let core = end_core(&data);
     if let Err(error) = files.write_record(exit_code) {
         log.say(&format!("cannot write how it ended: {error}"));
     }
     let started = Instant::now();
-    match data::take_away(&data) {
-        Ok(()) => log.say(&format!(
+    // A core that still runs has its databases open, so nothing is taken from under it.
+    match core.map(|()| data::take_away(&data)) {
+        Ok(Ok(())) => log.say(&format!(
             "The data is out of the way, after {} ms.",
             started.elapsed().as_millis()
         )),
-        Err(error) => log.say(&format!(
+        Ok(Err(error)) => log.say(&format!(
             "a part of the data stays until the next preview: {error}"
+        )),
+        Err(error) => log.say(&format!(
+            "the data stays until the next preview, because its core may still run: {error}"
         )),
     }
     if let Err(error) = data::start_sweeper() {
@@ -98,6 +122,12 @@ pub fn run(place: &Place, port: u16, fresh: bool) -> Result<ExitCode, AppError> 
     } else {
         ExitCode::FAILURE
     })
+}
+
+/// Asks the core of this data folder to end, and waits until it has. The window has asked it already, unless it crashed.
+fn end_core(data: &Path) -> Result<(), AppError> {
+    let guard = RunGuard::new(data)?;
+    tauri::async_runtime::block_on(stop_core(&guard)).map(drop)
 }
 
 struct Log(File);
@@ -120,6 +150,8 @@ impl Stop {
     fn watch(files: Files) -> Self {
         let asked = Arc::new(AtomicBool::new(false));
         let heard = Arc::clone(&asked);
+        #[cfg(unix)]
+        hear_signals(&files, &asked);
         thread::spawn(move || {
             while !files.stop().exists() {
                 thread::sleep(LOOK_FOR_STOP);
@@ -132,6 +164,28 @@ impl Stop {
 
     fn is_asked(&self) -> bool {
         self.0.load(Ordering::Relaxed)
+    }
+}
+
+/// `process.on('SIGINT')` and the two others of `dev.js`. Without them the builders, which lead process groups of their own,
+/// and the window would outlive this program.
+#[cfg(unix)]
+fn hear_signals(files: &Files, asked: &Arc<AtomicBool>) {
+    use tokio::signal::unix::{SignalKind, signal};
+    for kind in [
+        SignalKind::interrupt(),
+        SignalKind::terminate(),
+        SignalKind::hangup(),
+    ] {
+        let (files, asked) = (files.clone(), Arc::clone(asked));
+        tauri::async_runtime::spawn(async move {
+            // One that cannot be heard ends this program, as it would without this.
+            if let Ok(mut heard) = signal(kind) {
+                heard.recv().await;
+                say_stopping(&files);
+                asked.store(true, Ordering::Relaxed);
+            }
+        });
     }
 }
 
@@ -149,6 +203,9 @@ struct Preview<'a> {
     guard: RunGuard,
     /// What the builds of the page keep from one preview to the next.
     build_folder: PathBuf,
+    /// The newest program that this preview has built, or the one it was started from. The one in the build folder can be
+    /// from any other command of the app, and then without the tools for developers.
+    program: PathBuf,
     port: u16,
     fresh: bool,
     builders: Option<Running>,
@@ -174,9 +231,12 @@ impl<'a> Preview<'a> {
         let own = RunGuard::new(&place.data_dir)?;
         let build_folder = folder_in(&own, FOLDER).map_err(AppError::io("cannot use the live folder"))?;
         let data = place.preview_data_dir();
+        // One of a preview that crashed can still run there.
+        end_core(&data)?;
         let guard = RunGuard::new(&data)?;
         data::make_empty(&data).map_err(AppError::io("cannot empty the data folder of the preview"))?;
-        Ok(Self {
+        let newest = folder_in(&guard, "newest").map_err(AppError::io("cannot use the preview's folder"))?;
+        let preview = Self {
             checkout,
             files,
             log,
@@ -184,10 +244,29 @@ impl<'a> Preview<'a> {
             tools: Tools::find(place)?,
             guard,
             build_folder,
+            program: newest.join(format!("{}{}", live::APP, std::env::consts::EXE_SUFFIX)),
             port,
             fresh,
             builders: None,
-        })
+        };
+        fs::create_dir_all(newest).map_err(AppError::io("cannot use the preview's folder"))?;
+        // This one is a copy of the program that the launcher was.
+        let this = std::env::current_exe().map_err(AppError::io("cannot tell where this program is"))?;
+        preview.keep(&this)?;
+        Ok(preview)
+    }
+
+    /// Under another name first, because the window may be reading the last one.
+    fn keep(&self, program: &Path) -> Result<(), AppError> {
+        let part = self.program.with_extension("part");
+        fs::copy(program, &part)
+            .and_then(|_| fs::rename(&part, &self.program))
+            .map_err(AppError::io("cannot keep the program of the preview"))
+    }
+
+    /// The program that Cargo writes.
+    fn built_program() -> Result<PathBuf, AppError> {
+        original_program().map_err(AppError::io("cannot tell where this program is"))
     }
 
     /// The exit code, once the window is closed or somebody asked for the end.
@@ -195,6 +274,13 @@ impl<'a> Preview<'a> {
         // Another preview that starts now looks for a free port, and the server takes this one only later.
         let reserved = TcpListener::bind((Ipv4Addr::LOCALHOST, self.port))
             .map_err(AppError::io(format!("port {} is not free", self.port)))?;
+        // Before the first build of the page, so nothing that is saved during it is missed.
+        let mut updates = CoreUpdates::watch(self.checkout, Self::built_program()?)
+            .inspect_err(|error| {
+                self.log
+                    .say(&format!("a change of the core needs a restart: {error}"))
+            })
+            .ok();
         let mut clones = if self.fresh { Vec::new() } else { self.fill()? };
         if self.start_builders(Some(reserved))?.is_none() {
             return Ok(0);
@@ -208,42 +294,46 @@ impl<'a> Preview<'a> {
                 Some(_) => {}
             }
         }
-        // It ends with this, whichever way.
-        let _viewer = self.build_viewer();
 
         let mut in_background = true;
         loop {
+            // It ends with this, whichever way.
+            let _viewer = self.build_viewer();
             let mut window = self.open_window(in_background)?;
-            let Some(ended) = self.keep_open(&mut window)? else {
-                self.close(window);
-                return Ok(0);
+            let ended = match self.keep_open(&mut window, updates.as_mut()) {
+                Ok(Some(ended)) => ended,
+                asked_or_failed => {
+                    self.close(window);
+                    return asked_or_failed.map(|_| 0);
+                }
             };
-            self.stop_core();
-            let Some(asked) = self.take_restart() else {
+            let Some(stays_in_background) = self.take_restart() else {
                 self.log.say(&format!("The window is closed ({ended})."));
-                return Ok(i32::from(!ended.success()));
+                // `code || 0`: what a signal ended has no code.
+                return Ok(ended.code().unwrap_or(0));
             };
-            in_background = asked.lines().any(|line| line == DEV_RESTART_BACKGROUND_LINE);
             self.log.say("The app asked for a restart.");
-            if self.build_again()?.is_none() {
+            if let Err(error) = end_core(self.guard.data_dir()) {
+                self.log.say(&format!("the core may still run: {error}"));
+            }
+            in_background = stays_in_background;
+            if self.build_again(updates.as_mut())?.is_none() {
                 return Ok(0);
             }
         }
     }
 
     /// Until the window is closed, a change behind the page reaches it.
-    fn keep_open(&self, window: &mut Child) -> Result<Option<ExitStatus>, AppError> {
-        let program = original_program().map_err(AppError::io("cannot tell where this program is"))?;
-        // A build that still runs ends with this.
-        let mut updates = CoreUpdates::watch(self.checkout, program)
-            .inspect_err(|error| {
-                self.log
-                    .say(&format!("a change of the core needs a restart: {error}"))
-            })
-            .ok();
-        self.until(|_| {
-            if let Some(updates) = &mut updates {
-                self.update_core(updates, window)?;
+    fn keep_open(
+        &self,
+        window: &mut Child,
+        mut updates: Option<&mut CoreUpdates>,
+    ) -> Result<Option<ExitStatus>, AppError> {
+        self.until(|| {
+            if let Some(updates) = updates.as_deref_mut()
+                && let Err(error) = self.update_core(updates, window)
+            {
+                self.log.say(&format!("the core stays as it is: {error}"));
             }
             window
                 .try_wait()
@@ -263,6 +353,7 @@ impl<'a> Preview<'a> {
                 .log
                 .say("The program did not build, so the core stays as it is."),
             Found::NewProgram => {
+                self.keep(&Self::built_program()?)?;
                 self.log.say("A core of the new program takes over.");
                 let told = window.stdin.as_mut().map(|input| writeln!(input, "{NEW_CORE}"));
                 if let Some(Err(error)) = told {
@@ -281,15 +372,12 @@ impl<'a> Preview<'a> {
     }
 
     /// Asks until there is an answer. `None` when somebody asked for the end first.
-    fn until<T>(
-        &self,
-        mut ask: impl FnMut(&Self) -> Result<Option<T>, AppError>,
-    ) -> Result<Option<T>, AppError> {
+    fn until<T>(&self, mut ask: impl FnMut() -> Result<Option<T>, AppError>) -> Result<Option<T>, AppError> {
         loop {
             if self.stop.is_asked() {
                 return Ok(None);
             }
-            if let Some(answer) = ask(self)? {
+            if let Some(answer) = ask()? {
                 return Ok(Some(answer));
             }
             thread::sleep(LOOK_AGAIN);
@@ -297,7 +385,7 @@ impl<'a> Preview<'a> {
     }
 
     fn until_ended(&self, builder: &mut Builder) -> Result<Option<ExitStatus>, AppError> {
-        self.until(|_| builder.ended().map_err(AppError::io("cannot wait for a builder")))
+        self.until(|| builder.ended().map_err(AppError::io("cannot wait for a builder")))
     }
 
     /// The seeds of the original, and the copies of the worktree that are its two projects.
@@ -313,13 +401,15 @@ impl<'a> Preview<'a> {
         }
         fs::create_dir_all(data::projects_folder(&self.guard))
             .map_err(AppError::io("cannot make the folder of the projects"))?;
-        let clones = data::clones(&self.guard).into_iter().map(|clone| {
+        let clones = data::clones(&self.guard).into_iter().filter_map(|clone| {
             let mut git = plain(Path::new("git"), self.checkout);
             git.args(["clone", "--no-checkout", "--local"]);
             git.arg(self.checkout).arg(clone).stdin(Stdio::null());
-            self.log.start(git, "git")
+            // The core tries it once more.
+            let started = self.log.start(git, "git");
+            started.inspect_err(|error| self.log.say(&error.to_string())).ok()
         });
-        clones.collect()
+        Ok(clones.collect())
     }
 
     /// Starts them, and waits until the page's server answers.
@@ -356,7 +446,7 @@ impl<'a> Preview<'a> {
             since,
         };
         let address = self.address();
-        let answers = self.until(|_| {
+        let answers = self.until(|| {
             let answers = TcpStream::connect_timeout(&address, Duration::from_millis(300)).is_ok();
             // Asked after it: another program can have taken the port, and then `dx` ends.
             if !running.server.runs() {
@@ -375,13 +465,9 @@ impl<'a> Preview<'a> {
         SocketAddr::from((Ipv4Addr::LOCALHOST, self.port))
     }
 
-    /// The page that shows an artifact. Without it the rest of the app runs, as in the original.
+    /// The page that shows an artifact, before each window as in the original. Without it the rest of the app runs.
     fn build_viewer(&self) -> Option<Builder> {
         let folder = beside_this_program().ok()?.join(VIEWER_FOLDER);
-        if folder.exists() {
-            return None;
-        }
-        self.log.say("Building the page that shows an artifact.");
         let started = self.log.start(viewer_build(self.checkout, &folder), "build-page");
         if let Err(error) = &started {
             self.log
@@ -390,18 +476,19 @@ impl<'a> Preview<'a> {
         started.ok()
     }
 
-    /// The window runs from a copy of the newest build, the one that its core is started from too.
+    /// The window runs from a copy of the program that its core is started from too.
     fn open_window(&self, in_background: bool) -> Result<Child, AppError> {
         let failed = || AppError::io("cannot open the window of the preview");
-        let this = original_program().map_err(failed())?;
         let copy = || {
             let part = format!("part-{}", std::process::id());
-            copy_of(&this, &build_of(&this)?, &folder_in(&self.guard, "core")?, &part)
+            let build = build_of(&self.program)?;
+            copy_of(&self.program, &build, &folder_in(&self.guard, "core")?, &part)
         };
         let folder = (!self.fresh).then(|| self.checkout.to_string_lossy());
         let restart_file = self.files.restart();
         let window = PreviewWindow::new(
             self.address(),
+            &self.program,
             folder.as_deref(),
             &restart_file.to_string_lossy(),
             in_background,
@@ -411,7 +498,7 @@ impl<'a> Preview<'a> {
             .arg(WINDOW)
             .args(window.arguments())
             .env(DATA_DIR, self.guard.data_dir())
-            .env(COPIED_FROM, &this)
+            .env(COPIED_FROM, Self::built_program()?)
             .env(CEILING, self.ceiling()?)
             // How it hears this program, and that this program is gone.
             .stdin(Stdio::piped());
@@ -452,45 +539,84 @@ impl<'a> Preview<'a> {
         }
     }
 
-    /// The window has asked it already, unless it crashed.
-    fn stop_core(&self) {
-        if let Err(error) = tauri::async_runtime::block_on(stop_core(&self.guard)) {
-            self.log.say(&format!("the core may still run: {error}"));
-        }
-    }
-
-    /// What the app wrote when it asked for a restart. It counts once, and a stop comes before it.
-    fn take_restart(&self) -> Option<String> {
+    /// Whether the app asked for a restart, and then whether it stays in the background. It counts once, and a stop comes
+    /// before it.
+    fn take_restart(&self) -> Option<bool> {
         let file = self.files.restart();
-        let asked = fs::read_to_string(&file).ok();
-        forget(&file);
-        asked.filter(|_| !self.files.stop().exists())
+        let stays_in_background = restart_asked(&file).unwrap_or_else(|error| {
+            self.log.say(&format!(
+                "The app asked for a restart, and its request does not go away, so this ends: {error}"
+            ));
+            None
+        });
+        stays_in_background.filter(|_| !self.files.stop().exists())
     }
 
-    /// Before the window opens again. A build that fails leaves the last program, and the preview goes on with it.
-    fn build_again(&mut self) -> Result<Option<()>, AppError> {
+    /// Before the window opens again. As in the original, no failure of a build ends the preview, because its data would go
+    /// with it. A program that does not build leaves the last one.
+    fn build_again(&mut self, updates: Option<&mut CoreUpdates>) -> Result<Option<()>, AppError> {
+        let Some(is_built) = self.build_to_the_end()? else {
+            return Ok(None);
+        };
+        if is_built {
+            self.keep(&Self::built_program()?)?;
+            if let Some(updates) = updates {
+                updates.is_shown();
+            }
+        }
         let is_whole = self.builders.as_mut().is_some_and(|running| {
-            running.server.runs() && !has_newer_manifest(self.checkout, running.since)
+            // With a `Cargo.toml` that does not build, the server that runs is the best there is.
+            running.server.runs() && !(is_built && has_newer_manifest(self.checkout, running.since))
         });
-        if !is_whole {
+        if is_whole {
+            return Ok(Some(()));
+        }
+        loop {
             self.log.say("Starting the page's server again.");
-            if self.start_builders(None)?.is_none() {
+            match self.start_builders(None) {
+                Ok(answers) => return Ok(answers),
+                Err(error) => self
+                    .log
+                    .say(&format!("{error}. The window waits, and it is tried again.")),
+            }
+            let again = Instant::now() + SERVER_AGAIN;
+            let waited = self.until(|| Ok((Instant::now() >= again).then_some(())))?;
+            if waited.is_none() {
                 return Ok(None);
             }
         }
-        let ended = self.until_ended(&mut self.build_program()?)?;
+    }
+
+    /// Whether the program was built. `None` when somebody asked for the end first.
+    fn build_to_the_end(&self) -> Result<Option<bool>, AppError> {
+        let mut build = match self.build_program() {
+            Ok(build) => build,
+            Err(error) => {
+                self.log
+                    .say(&format!("{error}, so the last program opens again."));
+                return Ok(Some(false));
+            }
+        };
+        let ended = self.until_ended(&mut build)?;
         if ended.is_some_and(|ended| !ended.success()) {
             self.log
                 .say("The program did not build, so the last one opens again.");
         }
-        Ok(ended.map(drop))
+        Ok(ended.map(|ended| ended.success()))
     }
+}
 
-    /// Whatever happened before, nothing that it started stays.
-    fn end(&mut self) {
-        self.stop_core();
-        self.builders = None;
+/// `consumeRestartRequest()`: whether there is a request, and then whether it says to stay in the background. One that
+/// cannot be read is still one, and shows the window. One that stays would count again and again, so it fails.
+fn restart_asked(file: &Path) -> std::io::Result<Option<bool>> {
+    if !file.exists() {
+        return Ok(None);
     }
+    let asked = fs::read_to_string(file).unwrap_or_default();
+    fs::remove_file(file)?;
+    Ok(Some(
+        asked.lines().any(|line| line == DEV_RESTART_BACKGROUND_LINE),
+    ))
 }
 
 /// `dx` reads what a crate depends on only when it starts.
@@ -527,6 +653,33 @@ mod tests {
         assert!(stop.is_asked());
         let said = fs::read_to_string(files.stopping()).unwrap();
         assert_eq!(said, std::process::id().to_string());
+    }
+
+    #[test]
+    fn a_request_for_a_restart_counts_once() {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("dev-5174.restart");
+        assert_eq!(restart_asked(&file).unwrap(), None);
+        let in_background = format!("1\r\n{DEV_RESTART_BACKGROUND_LINE}\n");
+        for (text, expected) in [(&*in_background, true), ("1", false), ("", false)] {
+            fs::write(&file, text).unwrap();
+            assert_eq!(restart_asked(&file).unwrap(), Some(expected), "{text:?}");
+            assert_eq!(restart_asked(&file).unwrap(), None);
+        }
+        // Not text, and still a request.
+        fs::write(&file, [0xff, 0xfe]).unwrap();
+        assert_eq!(restart_asked(&file).unwrap(), Some(false));
+        // This one cannot go away.
+        fs::create_dir(&file).unwrap();
+        assert!(restart_asked(&file).is_err());
+    }
+
+    /// A folder where no core ever ran, or that is not there yet, is free.
+    #[test]
+    fn a_data_folder_without_a_core_is_free() {
+        let home = tempfile::tempdir().unwrap();
+        end_core(home.path()).unwrap();
+        end_core(&home.path().join("not-there")).unwrap();
     }
 
     #[test]

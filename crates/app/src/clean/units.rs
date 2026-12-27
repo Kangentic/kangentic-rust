@@ -7,8 +7,9 @@
 //! - A thing below it was built again, is gone, or is itself of no use.
 //! - The newest one of the same kind was built with other dependencies, so a `Cargo.toml` or the lock file has changed.
 //!
-//! So taking these away makes no build longer. Where the notes leave a doubt, a thing stays. That holds for all of them
-//! once Cargo writes its notes in another way.
+//! So taking these away makes no build longer, but for one case: when such a change is taken back, Cargo uses the older one
+//! again and notes that nowhere, so it goes and the next build compiles it once more. Where the notes leave a doubt, a thing
+//! stays. That holds for all of them once Cargo writes its notes in another way.
 
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -102,7 +103,8 @@ pub fn useless(checkout: &Path, profiles: &[PathBuf]) -> Vec<Useless> {
             let files = units.iter().flat_map(|&unit| &all.units[unit].outputs);
             let mut paths: Vec<PathBuf> = files.map(|output| output.path.clone()).collect();
             paths.extend(build_folder(note));
-            paths.sort();
+            // The list of the sources goes after the rest. When one of these stays, the next `clean` still needs it.
+            paths.sort_by_key(|path| (path.extension().is_some_and(|end| end == "d"), path.clone()));
             paths.dedup();
             Useless {
                 paths,
@@ -333,8 +335,11 @@ fn name_of(path: &Path) -> Option<String> {
     Some(path.file_name()?.to_str()?.to_owned())
 }
 
-/// What is in a folder. Nothing, when it cannot be read.
+/// What is in a folder. Nothing, when it cannot be read, or is a link: that can lead anywhere, and what is found is deleted.
 pub fn entries(folder: &Path) -> Vec<PathBuf> {
+    if folder.is_symlink() {
+        return Vec::new();
+    }
     let entries = fs::read_dir(folder).into_iter().flatten().flatten();
     entries.map(|entry| entry.path()).collect()
 }

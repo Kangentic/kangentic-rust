@@ -1,7 +1,8 @@
 //! `--stop`: asks the previews of a worktree to end, and waits until they have.
 //!
 //! The original ends a preview that does not. This one says so and leaves it: all that it knows of the other process is a
-//! number from a file, and that can be another program's by now.
+//! number from a file, and that can be another program's by now. A preview of the Rust app that is gone is known by the
+//! file it held (`files.rs`), so its number never keeps the next one waiting.
 
 use std::fs;
 use std::path::Path;
@@ -16,10 +17,7 @@ const PATIENCE: Duration = Duration::from_secs(45);
 const LOOK_AGAIN: Duration = Duration::from_millis(250);
 
 pub fn stop(worktree: &Path, only: Option<u16>) -> Result<ExitCode, AppError> {
-    let found: Vec<u16> = ports(worktree)
-        .into_iter()
-        .filter(|&port| only.is_none_or(|only| only == port))
-        .collect();
+    let found = only.map_or_else(|| ports(worktree), |port| vec![port]);
     if found.is_empty() {
         println!("[preview] No running preview found (no PID file in .kangentic/)");
         return Ok(ExitCode::SUCCESS);
@@ -37,7 +35,8 @@ fn stop_one(
     is_alive: impl Fn(u32) -> bool,
     patience: Duration,
 ) -> Result<bool, AppError> {
-    let Some(pid) = files.read_pid().filter(|&pid| is_alive(pid)) else {
+    let runs = |pid| files.runs(pid, &is_alive);
+    let Some(pid) = files.read_pid().filter(|&pid| runs(pid)) else {
         println!("[preview] Port {port}: not running (stale files cleaned up)");
         files.clear_stale();
         return Ok(true);
@@ -49,12 +48,13 @@ fn stop_one(
         fs::write(files.stop(), now_iso()).map_err(AppError::io("cannot ask the preview to stop"))?;
     }
     let end = Instant::now() + patience;
-    while is_alive(pid) {
+    while runs(pid) {
         if Instant::now() > end {
             println!(
-                "[preview] Port {port}: PID {pid} still runs after {}s. Its log is {}",
+                "[preview] Port {port}: PID {pid} still runs after {}s. Its log is {}. If that process is no preview, delete {}",
                 patience.as_secs(),
-                files.log().display()
+                files.log().display(),
+                files.pid().display()
             );
             return Ok(false);
         }
@@ -109,5 +109,15 @@ mod tests {
         let (_worktree, files) = a_preview();
         assert!(stop_one(&files, 5174, |_| false, PATIENCE).unwrap());
         assert!(!files.pid().exists());
+    }
+
+    /// As in the original, a port that is named is cleaned up even when no number is there.
+    #[test]
+    fn a_named_port_is_cleaned_up_and_no_other() {
+        let (worktree, files) = a_preview();
+        let named = Files::new(worktree.path(), 5175);
+        fs::write(named.stop(), "").unwrap();
+        stop(worktree.path(), Some(5175)).unwrap();
+        assert!(!named.stop().exists() && files.pid().exists());
     }
 }

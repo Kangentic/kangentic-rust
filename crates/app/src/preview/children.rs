@@ -26,9 +26,16 @@ impl Builder {
             format!("kangentic-preview-{}", std::process::id()),
         );
         platform::prepare(&mut command);
-        let child = command.spawn()?;
-        let group = platform::Group::around(&child)?;
-        Ok(Self { child, group })
+        let mut child = command.spawn()?;
+        match platform::Group::around(&child) {
+            Ok(group) => Ok(Self { child, group }),
+            // Nobody would end it later.
+            Err(error) => {
+                child.kill()?;
+                child.wait()?;
+                Err(error)
+            }
+        }
     }
 
     /// `None` while it runs. What it leaves behind ends with it.
@@ -62,7 +69,8 @@ mod platform {
     pub struct Group(Option<OwnedHandle>);
 
     impl Group {
-        /// What the child starts from here on is in the job too. It has had no time to start anything yet.
+        /// What the child starts from here on is in the job too. This comes right after its own start, when Windows is still
+        /// loading it.
         pub fn around(child: &Child) -> io::Result<Self> {
             // SAFETY: Both arguments may be missing, and the handle that comes back is owned by nobody else.
             let job = unsafe { OwnedHandle::from_raw_handle(CreateJobObjectW(None, None)?.0) };
