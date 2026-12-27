@@ -195,6 +195,8 @@ async fn a_shell_that_is_ready_becomes_the_next_command_terminal_or_ends_with_th
     const PROFILE_TAKES: Duration = Duration::from_secs(3);
     let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
     let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
+    // Without a commit no shell is made.
+    start_repository(&project.path);
     let opened = core.folder.path().join("shells.txt");
     // Only a shell in a terminal counts, because the core asks a login shell for its variables too.
     let profile = format!(
@@ -221,8 +223,10 @@ async fn a_shell_that_is_ready_becomes_the_next_command_terminal_or_ends_with_th
     let input = json!({ "projectId": project.id, "slot": "slot-1" });
     core.send::<sessions::SpawnTransient>(json!({ "input": input }))
         .await;
-    let processes = core.folder.path().join(PROCESSES);
-    until("the agent runs", LIMIT, || processes.exists()).await;
+    let starts = core.folder.path().join(STARTS);
+    // The app has asked the agent for its version before. Only a start of it has settings.
+    let runs_agent = || fs::read_to_string(&starts).is_ok_and(|starts| starts.contains("--settings"));
+    until("the agent runs", LIMIT, runs_agent).await;
     let took = asked.elapsed();
     assert!(took < PROFILE_TAKES, "it waited for a profile: {took:?}");
     assert_eq!(shells().len(), 1, "it opened a shell of its own");
