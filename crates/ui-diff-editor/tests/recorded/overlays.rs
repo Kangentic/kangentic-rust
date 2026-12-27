@@ -4,10 +4,13 @@ use std::rc::Rc;
 
 use kangentic_port_fixtures::load;
 use kangentic_ui_diff_editor::ranges::{LineRange, Position, Range};
+use kangentic_ui_diff_editor::tokens::{Known, LanguageId, Theme};
+use kangentic_ui_diff_editor::view::coloring::Coloring;
+use kangentic_ui_diff_editor::view::line::SpaceSigns;
 use kangentic_ui_diff_editor::view::overlays::{
-    Decoration, Frame, Look, Marks, Measure, Measured, Piece, RulerColor, SelectionEdges, Widths,
-    marks_in_view,
+    Decoration, Frame, Look, Measure, Measured, Piece, RulerColor, SelectionEdges, Widths, marks_in_view,
 };
+use kangentic_ui_diff_editor::view::pane::{Font, Owner, Pane, PaneOptions};
 use kangentic_ui_diff_editor::view::rows::Rows;
 use kangentic_ui_diff_editor::view::text::Text;
 use kangentic_ui_diff_editor::view::wrap::{Breaks, CharacterWidths, Side};
@@ -175,32 +178,79 @@ fn draws_as_recorded(recording: &str, is_linux: bool) {
     }
 }
 
+/// Forty lines of 25 characters, in rows of ten.
+fn wrapped_pane() -> Pane {
+    let font = Font {
+        half: 7.0,
+        full: 14.0,
+        space: 7.0,
+        digit: 7.0,
+        is_monospace: true,
+        space_signs: SpaceSigns {
+            dot: 0xB7,
+            half_arrow: true,
+            each_by_itself: false,
+        },
+        is_linux: false,
+    };
+    let options = PaneOptions {
+        wraps: true,
+        has_glyphs: false,
+    };
+    let text = Text::new(&["abcde".repeat(5).as_str(); 40].join("\n"));
+    let coloring = Coloring::new(Known::default(), LanguageId::new("plaintext"), Theme::Dark);
+    let mut pane = Pane::new(text, coloring, font, options);
+    pane.set_size(35 + 10 + 14 + 2 + 11 * 7, 400);
+    assert_eq!(pane.sizes().wraps_at, Some(10));
+    pane
+}
+
 proptest! {
+    /// A pane looks at the marks near its view only. Rows are not lines, where lines are wrapped or hidden.
     #[test]
-    fn the_marks_in_view_are_found_among_those_near_them(
-        marks in prop::collection::vec((1..40_usize, 1..6_usize, 0..12_usize, 1..6_usize, 0..3_u8), 0..30),
-        first in 1..40_usize,
+    fn a_pane_finds_the_marks_in_view_among_those_near_it(
+        marks in prop::collection::vec((1..40_usize, 1..27_usize, 0..12_usize, 1..27_usize, 0..3_u8), 0..30),
+        hidden in prop::collection::vec((1..40_usize, 1..12_usize), 0..3),
+        first in 0..1000_usize,
         count in 0..12_usize,
     ) {
-        let text = Text::new(&["abcd"; 40].join("\n"));
-        let rows = Rows::new((0..40).map(|_| None).collect());
-        let marks: Vec<_> = marks.into_iter().map(|(line, column, lines, end, ruler)| Decoration {
-            range: Range::new(Position::new(line, column), Position::new((line + lines).min(40), end)),
-            look: Rc::new(Look {
-                ruler: [None, Some(RulerColor::Found), Some(RulerColor::Word)][usize::from(ruler)],
-                ..Look::default()
-            }),
+        let mut pane = wrapped_pane();
+        let mut hidden: Vec<_> = hidden
+            .into_iter()
+            .map(|(line, count)| LineRange::new(line, (line + count).min(41)))
+            .collect();
+        hidden.sort_by_key(|range| range.start);
+        pane.hide(&hidden);
+        let mut marks: Vec<_> = marks.into_iter().map(|(line, column, lines, end, ruler)| {
+            let end = if lines == 0 { column.max(end) } else { end };
+            Decoration {
+                range: Range::new(Position::new(line, column), Position::new((line + lines).min(40), end)),
+                look: Rc::new(Look {
+                    ruler: [None, Some(RulerColor::Found), Some(RulerColor::Word)][usize::from(ruler)],
+                    ..Look::default()
+                }),
+            }
         }).collect();
-        let last = (first + count).min(40);
-        let mut all = marks.clone();
-        all.sort_by_key(|mark| (mark.range.start, mark.range.end));
-        let sorted = Marks::new(marks);
+        pane.mark(Owner::Found, marks.clone());
+        marks.sort_by_key(|mark| (mark.range.start, mark.range.end));
+        let (text, rows) = (pane.text(), pane.rows());
+        let first = 1 + first % rows.count();
+        let last = (first + count).min(rows.count());
         prop_assert_eq!(
-            marks_in_view(sorted.near(first, last), &text, &rows, first, last),
-            marks_in_view(&all, &text, &rows, first, last)
+            pane.marks_between(first, last),
+            marks_in_view(&marks, text, rows, first, last)
         );
-        let found: Vec<_> = sorted.on_ruler(RulerColor::Found).cloned().collect();
-        all.retain(|mark| mark.look.ruler == Some(RulerColor::Found));
-        prop_assert_eq!(found, all);
+
+        // The ruler has those of its color, and those that touch are one.
+        let mut ruler: Vec<(usize, usize)> = Vec::new();
+        for mark in marks.iter().filter(|mark| mark.look.ruler == Some(RulerColor::Found)) {
+            let row = |place| rows.to_rows(text, place, Side::Either).line;
+            let (start, end) = (row(mark.range.start), row(mark.range.end));
+            match ruler.last_mut() {
+                Some((_, last)) if start <= *last + 1 => *last = end.max(*last),
+                _ => ruler.push((start, end)),
+            }
+        }
+        prop_assert_eq!(pane.ruler_rows(RulerColor::Found), ruler);
     }
 }

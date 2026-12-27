@@ -58,6 +58,8 @@ struct Script {
 struct ScriptedHost {
     script: Mutex<Script>,
     asked: Mutex<Vec<String>>,
+    /// A question that gets its answer only after another one was asked.
+    held: Option<(&'static str, &'static str)>,
 }
 
 impl ScriptedHost {
@@ -74,11 +76,19 @@ impl ScriptedHost {
         } else {
             Ok(read(&script))
         };
+        let waits_for = self.held.filter(|(held, _)| *held == question);
         self.asked.lock().unwrap().push(question);
         Box::pin(async move {
             tokio::task::yield_now().await;
+            while waits_for.is_some_and(|(_, other)| !self.was_asked(other)) {
+                tokio::task::yield_now().await;
+            }
             answer
         })
+    }
+
+    fn was_asked(&self, question: &str) -> bool {
+        self.asked.lock().unwrap().iter().any(|asked| asked == question)
     }
 }
 
@@ -215,6 +225,26 @@ async fn lists_files_as_the_original() {
 #[tokio::test]
 async fn finds_the_fork_point_as_the_original() {
     play("diff-fork-points").await;
+}
+
+/// Without `origin/main` the local base is asked for while the start of the branch is still looked for.
+#[tokio::test]
+async fn asks_for_the_local_base_beside_the_start_of_the_branch() {
+    let fake = local(ScriptedFiles::holding(0, b""), no_worker());
+    let host = Arc::new(ScriptedHost {
+        held: Some(("symbolic-ref -q --short HEAD", "merge-base main HEAD")),
+        ..ScriptedHost::default()
+    });
+    let runner = Arc::clone(&host);
+    fake.git.set_remote_git_resolver(Some(Arc::new(move |_| {
+        Some(Arc::clone(&runner) as Arc<dyn RemoteGitRunner>)
+    })));
+    let service = DiffService::new(fake.git.clone(), FOLDER);
+    let input = input(&json!({ "scope": "branch" }));
+    // One after the other would wait for ever.
+    let listed = tokio::time::timeout(Duration::from_secs(20), service.get_diff_files(&input)).await;
+    assert!(listed.is_ok(), "{:?}", host.asked.lock().unwrap());
+    assert!(host.was_asked("merge-base main HEAD"));
 }
 
 #[tokio::test]

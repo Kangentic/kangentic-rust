@@ -474,7 +474,10 @@ impl SideView {
             after.find_map(|nodes| nodes.margin.as_ref()),
         ];
         attach(&mut nodes, id, [&self.zones, &self.margin_zones], next)?;
-        self.view_zones[index].nodes = Some(nodes);
+        let zone = &mut self.view_zones[index];
+        zone.nodes = Some(nodes);
+        // The next drawing tells the new elements that they are seen, also when the zone already was.
+        zone.is_seen = false;
         Ok(())
     }
 

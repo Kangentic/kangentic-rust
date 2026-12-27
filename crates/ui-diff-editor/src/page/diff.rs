@@ -922,8 +922,10 @@ impl State {
         if self.is_side_by_side && self.aligned.as_ref() == Some(&zones) {
             return Ok(());
         }
-        // Those that are drawn from now on have the colors of now.
-        self.deleted_coloring = None;
+        // Those that are drawn from now on have the colors of now. When nothing draws them again after the coloring,
+        // the ones that come into view later have them too.
+        let keeps_colors = self.keeps_deleted && !self.is_side_by_side;
+        self.deleted_coloring = keeps_colors.then(|| self.pane(Side::Original).coloring().clone());
         let half = self.pane(Side::Modified).font().half;
         let made = |zones: &[LineZone]| {
             let made = zones.iter().map(|zone| view_zone(zone, &columns, half));
@@ -1085,6 +1087,8 @@ impl State {
                     }
                     Ok(())
                 });
+                // An editor that is closed meanwhile does not live on through the rest.
+                drop(inner);
                 match next.get() {
                     None => return,
                     Some(Rest::Frame) => breathe().await,
