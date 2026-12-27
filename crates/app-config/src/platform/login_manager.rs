@@ -29,8 +29,10 @@ pub struct LoginManager {
 }
 
 impl LoginManager {
+    /// With no login manager on the bus it tells nothing, and holds nothing up.
+    ///
     /// # Errors
-    /// When there is no system bus, or no login manager on it.
+    /// When there is no system bus.
     pub async fn hear() -> zbus::Result<Self> {
         let connection = Connection::system().await?;
         let manager = Proxy::new(&connection, NAME, PATH, INTERFACE).await?;

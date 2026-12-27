@@ -69,7 +69,9 @@ async fn hears_sleep_and_shutdown_and_holds_them_up() {
         assert!(again.env(HAS_A_BUS, "1").status().unwrap().success());
         return;
     }
-    assert!(LoginManager::hear().await.is_err(), "nobody is there yet");
+    // Nobody is there yet, which is no error. No answer comes to what it asks, so it does not wait for one.
+    let early = timeout(Duration::from_secs(5), LoginManager::hear());
+    drop(early.await.unwrap().unwrap());
 
     let (says, mut locks) = unbounded_channel();
     let login = Builder::session().name("org.freedesktop.login1");
