@@ -80,7 +80,7 @@ const withHeard = (work) => async () => {
     window.heardPointer = [];
     if (window.hearsPointer) return;
     window.hearsPointer = true;
-    for (const name of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'blur']) {
+    for (const name of ['pointerdown', 'pointermove', 'pointerover', 'pointerup', 'pointercancel', 'blur']) {
       window.addEventListener(name, (event) => window.heardPointer.push([Date.now(), name.replace('pointer', ''), event.clientX, event.buttons]), true);
     }
   });
@@ -327,10 +327,11 @@ await check('a pull on an edge selects no text, and neither does a button', with
   }, handle);
   const before = await page.evaluate(() => window.sidebar());
   const from = await onScreen(handle);
-  await pull(from, { x: from.x + 80, y: from.y + 60 });
-  await until('a wider sidebar', () => page.evaluate((was) => window.sidebar() > was + 60, before));
+  // It begins at its largest width.
+  await pull(from, { x: from.x - 80, y: from.y + 60 });
+  await until('a narrower sidebar', () => page.evaluate((was) => window.sidebar() < was - 60, before));
   const back = await onScreen(handle);
-  await pull(back, { x: back.x - 80, y: back.y });
+  await pull(back, { x: back.x + 80, y: back.y });
   await until('the width from before', () => page.evaluate((was) => Math.abs(window.sidebar() - was) <= 2, before));
   const { during, ...after } = await page.evaluate(() => ({
     during: window.during.includes('none'),

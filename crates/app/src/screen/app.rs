@@ -132,6 +132,7 @@ use super::file_paths::path_for_file;
 use super::focus_mark::mark_focus_by_key;
 use super::given_files::give_files;
 use super::heard::CorePushes;
+use super::held_button::keep_held_button;
 use super::installed_fonts::use_installed_fonts;
 use super::keyboard::{FocusWay, Help};
 use super::keyboard_menu::aim_keyboard_menu;
@@ -904,9 +905,10 @@ pub fn the_app(connect: impl FnOnce() -> Rc<dyn CoreLink>) -> App {
         follow_imports(&app),
         // A window that was built ahead has no kind yet, and is never the main one.
         open_system_menu(start.pop_out.is_none() && start.warm_kind.is_none()),
-        // Both before the title bar, which keeps the presses on it from everything after it.
+        // All three before the title bar, which keeps the presses on it from everything after it.
         aim_keyboard_menu(),
         mark_focus_by_key(),
+        keep_held_button(),
         drag_by_title_bar(),
         keep_moving(),
         give_files(),
