@@ -200,4 +200,18 @@ pub trait Processes: Send + Sync {
 
     /// `process.kill(pid, signal)`. No signal only asks whether the process is there.
     fn signal(&self, target: SignalTarget, signal: Option<Signal>) -> Result<(), SignalError>;
+
+    /// `taskkill /pid N /T /F`: ends a process on Windows, and all it started. The child is that run. It tells the exit code of
+    /// `taskkill`: 0 when the process was ended, 128 when it was not there, and 1 when it may not be ended.
+    ///
+    /// The real one starts no `taskkill` (see [`SystemProcesses`]), and whatever wraps it has to hand this on. The line below is
+    /// what a double writes down, as the original's tests have it.
+    fn end_tree(&self, pid: u32) -> Child {
+        let args = ["/pid", &pid.to_string(), "/T", "/F"].map(str::to_owned);
+        let options = SpawnOptions {
+            stdio: ChildStdio::Ignore,
+            ..SpawnOptions::default()
+        };
+        self.spawn("taskkill", &args, &options)
+    }
 }

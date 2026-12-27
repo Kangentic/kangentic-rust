@@ -69,6 +69,7 @@ fancy-regex.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
+kangentic-run-guard.workspace = true
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }

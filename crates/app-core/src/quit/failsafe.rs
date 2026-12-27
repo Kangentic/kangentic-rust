@@ -41,31 +41,23 @@ impl ThisProcess {
     }
 }
 
+/// All that this process started, then this process. It does it on this thread, because no other one may get to it any more.
 #[cfg(windows)]
-fn run_taskkill() -> bool {
-    use std::os::windows::process::CommandExt as _;
-    use std::process::{Command, Stdio};
+fn end_own_tree() -> bool {
+    use kangentic_run_guard::Fence;
 
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    let own_id = std::process::id().to_string();
-    let ended = Command::new("taskkill")
-        .args(["/PID", &own_id, "/T", "/F"])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .creation_flags(CREATE_NO_WINDOW)
-        .status();
-    ended.is_ok_and(|status| status.success())
+    let own_tree = Fence::here().hold_tree(std::process::id());
+    own_tree.is_ok_and(|tree| tree.end().ended > 0)
 }
 
 #[cfg(not(windows))]
-const fn run_taskkill() -> bool {
+const fn end_own_tree() -> bool {
     false
 }
 
 impl OwnProcess for ThisProcess {
     fn kill_tree(&self) -> bool {
-        run_taskkill()
+        end_own_tree()
     }
 
     fn kill_group(&self) -> bool {

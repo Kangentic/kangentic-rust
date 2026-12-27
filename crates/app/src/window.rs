@@ -331,6 +331,7 @@ fn kind_of(unfocused: bool) -> OpenKind {
 
 /// The same for a preview. Its core ends with the window, because nothing would ask it again.
 pub fn open_preview(guard: &RunGuard, preview: &PreviewWindow) -> Result<ExitCode, AppError> {
+    preview::wait_until_inside(guard)?;
     start_threads().map_err(AppError::io("the window cannot start its threads"))?;
     let shows = Shows::Server(preview.server);
     // Behind everything else is the taskbar.

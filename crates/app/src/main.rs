@@ -155,6 +155,10 @@ fn run() -> Result<std::process::ExitCode, error::AppError> {
     let command = Command::parse(arguments.map(|argument| argument.to_string_lossy().into_owned()))?;
     let place = place::Place::find()?;
     let guard = kangentic_run_guard::RunGuard::new(&place.data_dir)?;
+    // The window of a preview does it once it is let in.
+    if !matches!(command, Command::PreviewWindow(_)) {
+        kangentic_run_guard::Fence::enter(&guard);
+    }
     match command {
         Command::Open {
             unfocused,

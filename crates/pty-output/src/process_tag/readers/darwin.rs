@@ -372,7 +372,8 @@ impl<Kernel: DarwinKernel, Tools: ToolRunner, Signal: Signals, Disk: Files> Proc
     }
 
     fn kill(&self, target: &ScannedProcess, strength: KillStrength) -> bool {
-        self.is_same(target.pid, &target.start_key) && self.signals.send(target.pid, strength)
+        let is_same = || self.is_same(target.pid, &target.start_key);
+        is_same() && self.signals.send(target.pid, strength, &is_same)
     }
 
     fn describe(&self, targets: &[&ScannedProcess]) -> HashMap<u32, String> {

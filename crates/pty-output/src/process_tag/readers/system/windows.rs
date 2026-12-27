@@ -1,7 +1,9 @@
 //! The calls of this Windows computer.
 
+use std::os::windows::io::BorrowedHandle;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use kangentic_run_guard::Fence;
 use windows::Wdk::System::Threading::{NtQueryInformationProcess, PROCESSINFOCLASS};
 use windows::Win32::Foundation::{CloseHandle, FILETIME, HANDLE, HWND, LPARAM, RECT};
 use windows::Win32::NetworkManagement::IpHelper::{GetExtendedTcpTable, TCP_TABLE_OWNER_PID_ALL};
@@ -15,7 +17,7 @@ use windows::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEM
 use windows::Win32::System::RemoteDesktop::ProcessIdToSessionId;
 use windows::Win32::System::Threading::{
     GetCurrentProcess, GetExitCodeProcess, GetProcessTimes, IsWow64Process, OpenProcess, OpenProcessToken,
-    PROCESS_ACCESS_RIGHTS, TerminateProcess,
+    PROCESS_ACCESS_RIGHTS,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible,
@@ -36,7 +38,7 @@ const MAX_PATH_UNITS: usize = 32768;
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SystemWindows;
 
-/// Ends processes of this computer.
+/// Ends processes of this computer that are behind the fence.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SystemTerminator;
 
@@ -297,8 +299,9 @@ impl WindowsApi for SystemWindows {
 }
 
 impl Terminator for SystemTerminator {
-    fn terminate(&self, process: Handle) -> bool {
-        // SAFETY: Windows looks the number up, and refuses one that is no open handle with this right.
-        unsafe { TerminateProcess(raw(process), 1) }.is_ok()
+    fn terminate(&self, pid: u32, process: Handle) -> bool {
+        // SAFETY: the caller has the handle open until this comes back.
+        let process = unsafe { BorrowedHandle::borrow_raw(raw(process).0) };
+        Fence::here().end_held(pid, process).is_ok()
     }
 }

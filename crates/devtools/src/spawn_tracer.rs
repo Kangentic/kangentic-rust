@@ -36,6 +36,10 @@ impl Processes for TracedProcesses {
     fn signal(&self, target: SignalTarget, signal: Option<Signal>) -> Result<(), SignalError> {
         self.inner.signal(target, signal)
     }
+
+    fn end_tree(&self, pid: u32) -> Child {
+        self.inner.end_tree(pid)
+    }
 }
 
 /// The program without its folder and ending. Behind a shell that is the shell.

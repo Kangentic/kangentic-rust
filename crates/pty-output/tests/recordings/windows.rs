@@ -232,7 +232,7 @@ impl WindowsApi for &FakeWindows {
 }
 
 impl Terminator for &FakeWindows {
-    fn terminate(&self, process: Handle) -> bool {
+    fn terminate(&self, _: u32, process: Handle) -> bool {
         let pid = self.opened(process).pid;
         self.note(format!("end {pid}"));
         !pid.is_multiple_of(5)

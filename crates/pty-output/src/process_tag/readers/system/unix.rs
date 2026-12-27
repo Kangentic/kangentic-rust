@@ -1,5 +1,7 @@
 //! What macOS and Linux share.
 
+use kangentic_run_guard::{Fence, ProcessSignal};
+
 use crate::process_tag::readers::Signals;
 use crate::process_tag::scan::KillStrength;
 
@@ -8,15 +10,12 @@ use crate::process_tag::scan::KillStrength;
 pub struct SystemSignals;
 
 impl Signals for SystemSignals {
-    fn send(&self, pid: u32, strength: KillStrength) -> bool {
+    fn send(&self, pid: u32, strength: KillStrength, is_it: &dyn Fn() -> bool) -> bool {
         let signal = match strength {
-            KillStrength::Graceful => libc::SIGTERM,
-            KillStrength::Force => libc::SIGKILL,
+            KillStrength::Graceful => ProcessSignal::Terminate,
+            KillStrength::Force => ProcessSignal::Kill,
         };
-        // 0 and the negative numbers name whole groups of processes.
-        let one_process = i32::try_from(pid).ok().filter(|pid| *pid > 0);
-        // SAFETY: `kill` takes two numbers and touches no memory of this program.
-        one_process.is_some_and(|pid| unsafe { libc::kill(pid, signal) } == 0)
+        Fence::here().signal(pid, signal, is_it).is_ok()
     }
 }
 

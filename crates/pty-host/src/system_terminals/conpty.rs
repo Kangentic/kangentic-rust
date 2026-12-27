@@ -12,7 +12,7 @@ use std::fs::File;
 use std::io::{self, Read, Write};
 use std::mem::ManuallyDrop;
 use std::os::windows::fs::MetadataExt;
-use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+use std::os::windows::io::{AsHandle, AsRawHandle, FromRawHandle, OwnedHandle};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -23,6 +23,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_pty_lifecycle::spawn::exited_console_input::console_process_to_end;
 use kangentic_remote_link::error::RemoteError;
+use kangentic_run_guard::Fence;
 use tokio::sync::{mpsc, oneshot};
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_DIRECTORY;
@@ -34,7 +35,7 @@ use windows::Win32::System::Threading::{
     CREATE_UNICODE_ENVIRONMENT, CreateProcessW, DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT,
     GetExitCodeProcess, INFINITE, InitializeProcThreadAttributeList, LPPROC_THREAD_ATTRIBUTE_LIST,
     PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, PROCESS_INFORMATION, STARTF_USESTDHANDLES, STARTUPINFOEXW,
-    TerminateProcess, UpdateProcThreadAttribute, WaitForSingleObject,
+    UpdateProcThreadAttribute, WaitForSingleObject,
 };
 use windows::core::{Error as WindowsError, HSTRING, PCWSTR, PWSTR};
 
@@ -93,8 +94,7 @@ impl Shell {
     fn end(&self) {
         if console_process_to_end(self.pid, self.has_exited.load(Ordering::SeqCst)).is_some() {
             // A program that is gone already is what this wants.
-            // SAFETY: the process is held open by `self`.
-            unsafe { TerminateProcess(raw(&self.process), 1) }.ok();
+            Fence::here().end_held(self.pid, self.process.as_handle()).ok();
         }
     }
 }
@@ -372,6 +372,11 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
             code: code_of(&error),
         })?;
     drop((console_input, console_output));
+    // Nothing could end it later. Closing its console, which the way out does, ends it now.
+    let fence = Fence::here();
+    if fence.is_of_a_preview() && !fence.holds(shell.process.as_handle()) {
+        return Err(refused("the shell did not start inside the preview"));
+    }
 
     let shell = Arc::new(shell);
     let is_open = Arc::new(AtomicBool::new(true));

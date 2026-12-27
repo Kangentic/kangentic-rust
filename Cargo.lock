@@ -4173,6 +4173,7 @@ dependencies = [
  "indexmap",
  "jiff",
  "kangentic-port-fixtures",
+ "kangentic-run-guard",
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
@@ -4649,6 +4650,7 @@ dependencies = [
  "kangentic-pty-sessions",
  "kangentic-pull-requests",
  "kangentic-remote-hosts",
+ "kangentic-run-guard",
  "kangentic-search-index",
  "kangentic-shared-content",
  "kangentic-shared-domain",
@@ -5744,6 +5746,7 @@ version = "0.74.0"
 dependencies = [
  "indexmap",
  "kangentic-port-fixtures",
+ "kangentic-run-guard",
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "kangentic-speed-kit",
@@ -5897,8 +5900,11 @@ name = "kangentic-run-guard"
 version = "0.74.0"
 dependencies = [
  "junction",
+ "libc",
  "tempfile",
  "thiserror 2.0.24",
+ "tracing",
+ "windows 0.101.0",
 ]
 
 [[package]]

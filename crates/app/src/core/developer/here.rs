@@ -79,6 +79,10 @@ impl Processes for StartsOfTheDesk {
     fn signal(&self, target: SignalTarget, signal: Option<Signal>) -> Result<(), SignalError> {
         self.timed.inner.signal(target, signal)
     }
+
+    fn end_tree(&self, pid: u32) -> Child {
+        self.timed.inner.end_tree(pid)
+    }
 }
 
 /// What the desk has by the time the core is made.

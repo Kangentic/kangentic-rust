@@ -1,14 +1,14 @@
 //! `child-tree-stop.ts`: ending a program together with everything it started.
 //!
-//! Windows has `taskkill` for that. Elsewhere a program that leads a process group is ended through the
-//! group, asked first and made to a second later.
+//! The original has `taskkill` for that on Windows, and [`Processes::end_tree`] stands in for it. Elsewhere a program that
+//! leads a process group is ended through the group, asked first and made to a second later.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use crate::Platform;
-use crate::process::{ChildEvent, ChildHandle, ChildStdio, Processes, Signal, SignalTarget, SpawnOptions};
+use crate::process::{ChildEvent, ChildHandle, Processes, Signal, SignalTarget};
 
 /// How long a program has between being asked to end and being made to.
 pub const TREE_STOP_GRACE: Duration = Duration::from_millis(1_000);
@@ -128,12 +128,7 @@ impl ChildTrees {
     }
 
     fn spawn_tree_kill(&self, pid: u32, unpin: Option<Unpin>) {
-        let args = ["/pid", &pid.to_string(), "/T", "/F"].map(str::to_owned);
-        let options = SpawnOptions {
-            stdio: ChildStdio::Ignore,
-            ..SpawnOptions::default()
-        };
-        let mut kill = self.processes.spawn("taskkill", &args, &options);
+        let mut kill = self.processes.end_tree(pid);
         let Some(unpin) = unpin else {
             return;
         };
@@ -153,7 +148,7 @@ impl ChildTrees {
 mod tests {
     use super::*;
     use crate::process::fake::{Asked, FakeChild, FakeProcesses};
-    use crate::process::{ExitStatus, NodeError};
+    use crate::process::{ChildStdio, ExitStatus, NodeError, SpawnOptions};
     use std::sync::Mutex;
 
     struct Bench {

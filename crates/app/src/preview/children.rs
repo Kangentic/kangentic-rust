@@ -113,6 +113,7 @@ mod platform {
     impl Group {
         #[expect(clippy::unnecessary_wraps, reason = "Windows can refuse a job")]
         pub fn around(child: &Child) -> io::Result<Self> {
+            kangentic_run_guard::OwnChildren::note(child.id());
             Ok(Self(Some(child.id())))
         }
 

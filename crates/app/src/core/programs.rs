@@ -373,6 +373,13 @@ impl Processes for OnlyGit {
             Some(_) => Err(SignalError::NotPermitted),
         }
     }
+
+    fn end_tree(&self, _pid: u32) -> Child {
+        never_started(NodeError {
+            message: "kill EPERM".to_owned(),
+            code: Some("EPERM".to_owned()),
+        })
+    }
 }
 
 /// The `git` of the search path. Its own folder never counts, nor does one that starts wherever this program does.

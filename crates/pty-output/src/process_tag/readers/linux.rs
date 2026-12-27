@@ -335,10 +335,11 @@ impl<Proc: ProcFiles, Signal: Signals, Disk: Files> ProcessReader for LinuxReade
     }
 
     fn kill(&self, target: &ScannedProcess, strength: KillStrength) -> bool {
-        let is_same = self
-            .stat(target.pid)
-            .is_some_and(|stat| stat.start_ticks == target.start_key);
-        is_same && self.signals.send(target.pid, strength)
+        let is_same = || {
+            self.stat(target.pid)
+                .is_some_and(|stat| stat.start_ticks == target.start_key)
+        };
+        is_same() && self.signals.send(target.pid, strength, &is_same)
     }
 
     fn describe(&self, targets: &[&ScannedProcess]) -> HashMap<u32, String> {

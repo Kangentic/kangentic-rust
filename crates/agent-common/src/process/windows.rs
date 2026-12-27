@@ -7,7 +7,8 @@ use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle};
 use std::ptr;
 use std::sync::OnceLock;
 
-use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, GetLastError, HANDLE, WAIT_OBJECT_0};
+use kangentic_run_guard::{Fence, NotEnded};
+use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, GetLastError, WAIT_OBJECT_0};
 use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_DIRECTORY;
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_BREAKAWAY_OK,
@@ -20,8 +21,7 @@ use windows_sys::Win32::System::ProcessStatus::{
 };
 use windows_sys::Win32::System::Threading::{
     CREATE_NEW_PROCESS_GROUP, CREATE_NO_WINDOW, DETACHED_PROCESS, OpenProcess, PROCESS_ACCESS_RIGHTS,
-    PROCESS_QUERY_INFORMATION, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
-    TerminateProcess, WaitForSingleObject,
+    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, WaitForSingleObject,
 };
 
 use super::{SignalError, SystemProcesses};
@@ -63,27 +63,22 @@ fn open(pid: u32, access: PROCESS_ACCESS_RIGHTS) -> Result<OwnedHandle, SignalEr
     Ok(unsafe { OwnedHandle::from_raw_handle(handle) })
 }
 
-/// `uv_kill`: ends a process, or only looks whether it runs.
+/// `uv_kill`: ends a process, or only looks whether it runs. What is not behind the fence is not ended, and counts as not
+/// permitted.
 pub(super) fn kill(pid: u32, end: bool) -> Result<(), SignalError> {
+    if end {
+        return Fence::here().end(pid, None).map_err(|why| match why {
+            NotEnded::Gone => SignalError::NoSuchProcess,
+            NotEnded::Outside | NotEnded::NoFence | NotEnded::Refused => SignalError::NotPermitted,
+        });
+    }
     if pid == 0 {
         return Err(SignalError::NoSuchProcess);
     }
-    let process = open(
-        pid,
-        PROCESS_TERMINATE | PROCESS_QUERY_INFORMATION | PROCESS_SYNCHRONIZE,
-    )?;
-    let handle: HANDLE = process.as_raw_handle();
+    let process = open(pid, PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE)?;
     // SAFETY: The handle is open until `process` is dropped, and has the right to wait.
-    let is_over = unsafe { WaitForSingleObject(handle, 0) } == WAIT_OBJECT_0;
-    if is_over {
+    if unsafe { WaitForSingleObject(process.as_raw_handle(), 0) } == WAIT_OBJECT_0 {
         return Err(SignalError::NoSuchProcess);
-    }
-    if end {
-        // SAFETY: As above, with the right to end the process.
-        let ended = unsafe { TerminateProcess(handle, 1) };
-        if ended == 0 {
-            return Err(SignalError::NotPermitted);
-        }
     }
     Ok(())
 }

@@ -5,6 +5,9 @@ use std::io;
 use std::process::Stdio;
 use std::sync::{Arc, Mutex};
 
+use kangentic_run_guard::{Fence, NotEnded};
+#[cfg(unix)]
+use kangentic_run_guard::{OwnChildren, ProcessSignal};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::{ChildStdin, Command};
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
@@ -15,7 +18,7 @@ use super::{
 };
 use crate::{Platform, lock};
 
-/// Starts real programs and ends real processes.
+/// Starts real programs, and ends real processes that are behind the [`Fence`] of this program.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SystemProcesses;
 
@@ -23,7 +26,12 @@ impl Processes for SystemProcesses {
     /// Has to be called inside a tokio runtime.
     fn spawn(&self, command: &str, args: &[String], options: &SpawnOptions) -> Child {
         let (events, receiver) = mpsc::unbounded_channel();
-        let handle = match start_program(command, args, options) {
+        let started = if ends_by_number(command) {
+            Err(failure(command, "EPERM"))
+        } else {
+            start_program(command, args, options)
+        };
+        let handle = match started {
             Ok(child) => run(child, options.detached, events),
             Err(failure) => {
                 let status = ExitStatus {
@@ -33,15 +41,7 @@ impl Processes for SystemProcesses {
                 // The receiver is right here, so both arrive.
                 let _ = events.send(ChildEvent::Failed(failure.error));
                 let _ = events.send(ChildEvent::Close(status.clone()));
-                Arc::new(RunningChild {
-                    pid: None,
-                    state: Arc::new(Mutex::new(Ending {
-                        status,
-                        killed_by: None,
-                        is_over: true,
-                    })),
-                    stdin: Mutex::new(None),
-                })
+                has_no_process(status)
             }
         };
         Child {
@@ -53,6 +53,67 @@ impl Processes for SystemProcesses {
     fn signal(&self, target: SignalTarget, signal: Option<Signal>) -> Result<(), SignalError> {
         send_signal(target, signal)
     }
+
+    /// Takes hold of the process within the call, so its number stays its own. The rest is done away from the caller's thread,
+    /// because it reads the list of all processes.
+    fn end_tree(&self, pid: u32) -> Child {
+        let (events, receiver) = mpsc::unbounded_channel();
+        end_held_tree(pid, move |code| {
+            let status = ExitStatus {
+                code: Some(code),
+                signal: None,
+            };
+            // Nobody may be listening.
+            let _ = events.send(ChildEvent::Exit(status.clone()));
+            let _ = events.send(ChildEvent::Close(status));
+        });
+        Child {
+            handle: has_no_process(ExitStatus::default()),
+            events: receiver,
+        }
+    }
+}
+
+/// A child without a process of its own.
+fn has_no_process(status: ExitStatus) -> Arc<dyn ChildHandle> {
+    Arc::new(RunningChild {
+        pid: None,
+        state: Arc::new(Mutex::new(Ending {
+            status,
+            killed_by: None,
+            is_over: true,
+        })),
+        stdin: Mutex::new(None),
+    })
+}
+
+/// `taskkill` follows the numbers of parents, which Windows gives out again, so it could end a program of somebody else.
+/// [`Processes::end_tree`] is there for it.
+fn ends_by_number(command: &str) -> bool {
+    let name = Platform::Windows.basename(command).to_ascii_lowercase();
+    matches!(name.as_str(), "taskkill" | "taskkill.exe")
+}
+
+/// Tells what `taskkill` says when it ended the process, when it may not, and when there is none.
+#[cfg(windows)]
+fn end_held_tree(pid: u32, tell: impl FnOnce(i64) + Send + 'static) {
+    match Fence::here().hold_tree(pid) {
+        Ok(tree) => {
+            let work = move || tell(i64::from(tree.end().ended == 0));
+            match tokio::runtime::Handle::try_current() {
+                Ok(runtime) => drop(runtime.spawn_blocking(work)),
+                Err(_) => work(),
+            }
+        }
+        Err(NotEnded::Gone) => tell(128),
+        Err(_) => tell(1),
+    }
+}
+
+/// Elsewhere nobody asks for it: a tree there is ended through its group.
+#[cfg(unix)]
+fn end_held_tree(_pid: u32, tell: impl FnOnce(i64) + Send + 'static) {
+    tell(1);
 }
 
 /// Electron tells how much memory a process has only on Windows.
@@ -235,6 +296,10 @@ fn run(
     let _ = detached;
     let state = Arc::new(Mutex::new(Ending::default()));
     let pid = child.id();
+    #[cfg(unix)]
+    if let Some(pid) = pid {
+        OwnChildren::note(pid);
+    }
     // Nobody may be listening, here and below. The child is followed all the same.
     let _ = events.send(ChildEvent::Spawned);
     let stdin = child.stdin.take().map(|stdin| {
@@ -405,6 +470,27 @@ fn send_signal(target: SignalTarget, signal: Option<Signal>) -> Result<(), Signa
 
 #[cfg(unix)]
 fn send_signal(target: SignalTarget, signal: Option<Signal>) -> Result<(), SignalError> {
+    let Some(signal) = signal else {
+        return ask_whether_it_runs(target);
+    };
+    let signal = match signal {
+        Signal::Interrupt => ProcessSignal::Interrupt,
+        Signal::Terminate => ProcessSignal::Terminate,
+        Signal::Kill => ProcessSignal::Kill,
+    };
+    let sent = match target {
+        SignalTarget::Process(pid) => Fence::here().signal(pid, signal, || true),
+        SignalTarget::Group(leader) => Fence::here().signal_group(leader, signal),
+    };
+    sent.map_err(|why| match why {
+        NotEnded::Gone => SignalError::NoSuchProcess,
+        NotEnded::Outside | NotEnded::NoFence | NotEnded::Refused => SignalError::NotPermitted,
+    })
+}
+
+/// Asks, and sends nothing.
+#[cfg(unix)]
+fn ask_whether_it_runs(target: SignalTarget) -> Result<(), SignalError> {
     let (pid, is_group) = match target {
         SignalTarget::Process(pid) => (pid, false),
         SignalTarget::Group(pid) => (pid, true),
@@ -414,15 +500,8 @@ fn send_signal(target: SignalTarget, signal: Option<Signal>) -> Result<(), Signa
         .ok()
         .filter(|pid| *pid > 0 && !(is_group && *pid == 1))
         .ok_or(SignalError::NoSuchProcess)?;
-    let number = match signal {
-        None => 0,
-        Some(Signal::Interrupt) => libc::SIGINT,
-        Some(Signal::Terminate) => libc::SIGTERM,
-        Some(Signal::Kill) => libc::SIGKILL,
-    };
-    // SAFETY: `kill` takes two numbers and touches no memory.
-    let result = unsafe { libc::kill(if is_group { -pid } else { pid }, number) };
-    if result == 0 {
+    // SAFETY: `kill` takes two numbers and touches no memory. Signal 0 only asks.
+    if unsafe { libc::kill(if is_group { -pid } else { pid }, 0) } == 0 {
         Ok(())
     } else if io::Error::last_os_error().raw_os_error() == Some(libc::EPERM) {
         Err(SignalError::NotPermitted)
@@ -610,6 +689,27 @@ mod tests {
         assert_eq!(
             file_error(&error, "open", path).message,
             format!("ENOENT: no such file or directory, open '{path}'")
+        );
+    }
+
+    // runs-here: It is refused, and nothing starts.
+    #[tokio::test]
+    async fn starts_no_taskkill() {
+        for command in ["taskkill", r"C:\Windows\System32\TASKKILL.exe"] {
+            let child = SystemProcesses.spawn(command, &[], &SpawnOptions::default());
+            assert_eq!(child.handle.pid(), None);
+            assert!(matches!(all(child).await[0], ChildEvent::Failed(_)));
+        }
+    }
+
+    // runs-here: No process has this number.
+    #[tokio::test]
+    async fn says_as_taskkill_that_a_process_is_not_there() {
+        let code = if cfg!(windows) { 128 } else { 1 };
+        let told = all(SystemProcesses.end_tree(0x7FFF_FFF0)).await;
+        assert_eq!(
+            told,
+            [ChildEvent::Exit(exited(code)), ChildEvent::Close(exited(code))]
         );
     }
 

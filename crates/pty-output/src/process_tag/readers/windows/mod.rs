@@ -131,8 +131,8 @@ pub trait WindowsApi: Copy {
 
 /// The one call that ends a process.
 pub trait Terminator {
-    /// `TerminateProcess`. Says whether it worked.
-    fn terminate(&self, process: Handle) -> bool;
+    /// `TerminateProcess`. Says whether it worked. `pid` is only for the log: the handle says which process it is.
+    fn terminate(&self, pid: u32, process: Handle) -> bool;
 }
 
 /// The size of a window, which is nothing when its edges could not be read.
@@ -243,7 +243,7 @@ fn terminate<Api: WindowsApi>(api: Api, terminator: &impl Terminator, pid: u32, 
     }
     let access = PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION;
     OpenProcess::open(api, access, pid)
-        .is_some_and(|process| process.was_created_at(start_key) && terminator.terminate(process.handle))
+        .is_some_and(|process| process.was_created_at(start_key) && terminator.terminate(pid, process.handle))
 }
 
 /// A listing of the processes, kept for [`LISTING_REUSE_MS`].

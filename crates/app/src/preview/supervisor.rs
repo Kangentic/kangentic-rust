@@ -1,7 +1,7 @@
 //! Runs for as long as a preview does: the part of `scripts/dev.js`.
 //!
-//! It has no terminal, so all that it and its programs say goes to the log. The window and its core are asked to end, and
-//! only the builders are ended (`children.rs`).
+//! It has no terminal, so all that it and its programs say goes to the log. The window and its core are asked to end. What is left
+//! of them after that ends with the job that holds them (`together.rs`), and the builders end with theirs (`children.rs`).
 
 use std::ffi::OsString;
 use std::fs::{self, File, OpenOptions};
@@ -23,6 +23,7 @@ use super::data;
 use super::files::{Files, now_iso};
 use super::launcher::watch_with;
 use super::options::PreviewWindow;
+use super::together::Together;
 use super::window::{NEW_CORE, QUIT, WINDOW};
 use crate::core::{build_of, copy_of, stop_core};
 use crate::dev::IS_DEV;
@@ -83,8 +84,13 @@ fn hold_together(
         log.say(&format!("Watch: {}", watch_with(&program, port)));
     }
 
-    // The builders end with it.
-    let ended = Preview::prepare(place, port, fresh, files, log, &stop).and_then(|mut preview| preview.run());
+    // The builders end with the preview. What the window started stays until its core has written its last.
+    let mut together = None;
+    let ended = Preview::prepare(place, port, fresh, files, log, &stop).and_then(|mut preview| {
+        let held = Together::new(&preview.guard);
+        let held = held.map_err(AppError::io("cannot hold the programs of the preview together"))?;
+        preview.run(together.insert(held))
+    });
     let exit_code = match ended {
         Ok(exit_code) => exit_code,
         Err(error) => {
@@ -95,6 +101,7 @@ fn hold_together(
     // A preview that ends by itself says so too, so a new one waits for it.
     say_stopping(files);
     let core = end_core(&data);
+    drop(together);
     if let Err(error) = files.write_record(exit_code) {
         log.say(&format!("cannot write how it ended: {error}"));
     }
@@ -270,7 +277,7 @@ impl<'a> Preview<'a> {
     }
 
     /// The exit code, once the window is closed or somebody asked for the end.
-    fn run(&mut self) -> Result<i32, AppError> {
+    fn run(&mut self, together: &Together) -> Result<i32, AppError> {
         // Another preview that starts now looks for a free port, and the server takes this one only later.
         let reserved = TcpListener::bind((Ipv4Addr::LOCALHOST, self.port))
             .map_err(AppError::io(format!("port {} is not free", self.port)))?;
@@ -299,7 +306,7 @@ impl<'a> Preview<'a> {
         loop {
             // It ends with this, whichever way.
             let _viewer = self.build_viewer();
-            let mut window = self.open_window(in_background)?;
+            let mut window = self.open_window(in_background, together)?;
             let ended = match self.keep_open(&mut window, updates.as_mut()) {
                 Ok(Some(ended)) => ended,
                 asked_or_failed => {
@@ -477,7 +484,7 @@ impl<'a> Preview<'a> {
     }
 
     /// The window runs from a copy of the program that its core is started from too.
-    fn open_window(&self, in_background: bool) -> Result<Child, AppError> {
+    fn open_window(&self, in_background: bool, together: &Together) -> Result<Child, AppError> {
         let failed = || AppError::io("cannot open the window of the preview");
         let copy = || {
             let part = format!("part-{}", std::process::id());
@@ -503,7 +510,13 @@ impl<'a> Preview<'a> {
             // How it hears this program, and that this program is gone.
             .stdin(Stdio::piped());
         say_to(&mut command, &self.log.0).map_err(failed())?;
-        let window = command.spawn().map_err(failed())?;
+        let mut window = command.spawn().map_err(failed())?;
+        if let Err(error) = together.take_in(&mut window) {
+            // It has started nothing, because nobody told it that it may.
+            let _ = window.kill();
+            let _ = window.wait();
+            return Err(failed()(error));
+        }
         self.log.say(&format!("The window is process {}.", window.id()));
         Ok(window)
     }

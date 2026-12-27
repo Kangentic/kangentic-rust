@@ -14,7 +14,7 @@ use jiff::tz::TimeZone;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_agent_common::process::{Signal, SignalTarget};
+use kangentic_agent_common::process::{ChildEvent, Signal, SignalTarget};
 use kangentic_agent_common::shared::process_liveness::is_process_alive;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::{
@@ -397,12 +397,20 @@ impl ZombieReaper {
     pub async fn kill_process(&self, pid: u32) {
         let processes = self.off_main.processes();
         if self.platform == Platform::Windows {
-            let pid_text = pid.to_string();
-            let args = ["/PID", &pid_text, "/T", "/F"];
-            if let Err(error) = self.run("taskkill", &args, TASKKILL_TIMEOUT).await
-                && is_process_alive(&**processes, pid)
-            {
-                tracing::warn!("[REAPER] taskkill failed for pid={pid}: {error}");
+            let mut run = processes.end_tree(pid);
+            let ended = async {
+                while let Some(event) = run.events.recv().await {
+                    match event {
+                        ChildEvent::Exit(status) => return status.code == Some(0),
+                        ChildEvent::Failed(_) => return false,
+                        _ => {}
+                    }
+                }
+                false
+            };
+            let has_ended = tokio::time::timeout(TASKKILL_TIMEOUT, ended).await;
+            if !has_ended.unwrap_or(false) && is_process_alive(&**processes, pid) {
+                tracing::warn!("[REAPER] taskkill failed for pid={pid}");
             }
             return;
         }

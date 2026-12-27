@@ -163,7 +163,7 @@ mod windows {
     struct Harmless;
 
     impl Terminator for Harmless {
-        fn terminate(&self, _: Handle) -> bool {
+        fn terminate(&self, _: u32, _: Handle) -> bool {
             false
         }
     }

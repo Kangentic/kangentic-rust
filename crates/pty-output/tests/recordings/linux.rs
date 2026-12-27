@@ -82,7 +82,7 @@ impl ProcFiles for &RecordedProc {
 pub struct RecordedSignals<'a>(pub &'a RefCell<Vec<String>>);
 
 impl Signals for RecordedSignals<'_> {
-    fn send(&self, pid: u32, strength: KillStrength) -> bool {
+    fn send(&self, pid: u32, strength: KillStrength, _: &dyn Fn() -> bool) -> bool {
         if pid.is_multiple_of(5) {
             return false;
         }

@@ -15,6 +15,7 @@ use std::thread;
 
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_remote_link::error::RemoteError;
+use kangentic_run_guard::{Fence, OwnChildren, ProcessSignal};
 use tokio::io::unix::AsyncFd;
 use tokio::sync::{mpsc, oneshot};
 
@@ -449,8 +450,9 @@ impl Terminal for PosixTerminal {
     fn kill(&self) -> Result<(), RemoteError> {
         if !self.has_exited.load(Ordering::SeqCst) {
             // node-pty drops the error too.
-            // SAFETY: it takes two numbers. The program has not been waited for, so its number is its own.
-            unsafe { libc::kill(self.pid, libc::SIGHUP) };
+            Fence::here()
+                .signal(self.pid(), ProcessSignal::HangUp, || true)
+                .ok();
         }
         Ok(())
     }
@@ -488,6 +490,7 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
 
     let refuse = |error: io::Error| refused(error.to_string());
     let (pid, terminal) = fork_into_terminal(&program, columns, rows).map_err(refuse)?;
+    OwnChildren::note(pid.cast_unsigned());
     let has_exited = Arc::new(AtomicBool::new(false));
     let (exit, exited) = oneshot::channel();
     let waited = Arc::clone(&has_exited);

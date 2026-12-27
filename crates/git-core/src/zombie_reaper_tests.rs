@@ -267,8 +267,9 @@ async fn spares_itself_and_its_parents_in_a_worktree() {
             .map(|(target, _)| target)
             .collect();
         if platform == Platform::Windows {
-            assert_eq!(fake.lines()[1..], ["taskkill /PID 200 /T /F"]);
-            assert!(signalled.is_empty());
+            assert_eq!(fake.processes.lines(), ["taskkill /pid 200 /T /F"]);
+            // Nobody answered, so it only looked whether that one is still there.
+            assert_eq!(signalled, [SignalTarget::Process(200)]);
         } else {
             assert_eq!(signalled, [SignalTarget::Process(200); 2]);
         }
@@ -299,24 +300,24 @@ async fn ends_an_orphan_with_two_signals_off_windows() {
 }
 
 /// Without a stop by identity, which only a process outside the app has.
-#[tokio::test]
+#[tokio::test(start_paused = true)]
 async fn ends_a_tree_by_its_pid_on_windows_without_the_host() {
     let (fake, reaper) = reaper_on(Platform::Windows);
     fake.answer(windows_rows(&[
         (200, WORKTREE, Some(CREATED_AT)),
         (201, WORKTREE, None),
     ]));
-    fake.answer(failed(None, Some(128), false, "not found"));
-    fake.answer(printed(""));
+    let start = tokio::time::Instant::now();
     let reaped = reaper.reap_processes_for_worktree(WORKTREE, None).await;
     assert_eq!(pids(&reaped), [200, 201]);
     assert_eq!(
-        fake.lines()[1..],
-        ["taskkill /PID 200 /T /F", "taskkill /PID 201 /T /F"]
+        fake.processes.lines(),
+        ["taskkill /pid 200 /T /F", "taskkill /pid 201 /T /F"]
     );
-    assert_eq!(fake.requests()[1].options.timeout, Some(TASKKILL_TIMEOUT));
-    // It only looked whether the one that could not be ended is still there.
-    assert_eq!(fake.processes.signals(), [(SignalTarget::Process(200), None)]);
+    // Neither answered in its time, so it only looked whether they are still there.
+    assert_eq!(start.elapsed(), TASKKILL_TIMEOUT * 2);
+    let looked = [200, 201].map(|pid| (SignalTarget::Process(pid), None));
+    assert_eq!(fake.processes.signals(), looked);
 }
 
 #[tokio::test]

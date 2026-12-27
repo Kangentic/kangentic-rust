@@ -15,8 +15,9 @@ use super::scan::{KillStrength, ScannedProcess};
 
 /// Tells a process to end, on macOS and Linux.
 pub trait Signals {
-    /// Sends `SIGTERM`, or `SIGKILL` to force it. Says whether it was sent.
-    fn send(&self, pid: u32, strength: KillStrength) -> bool;
+    /// Sends `SIGTERM`, or `SIGKILL` to force it. Says whether it was sent. `is_it` says whether the process is still the one
+    /// that is meant, and is asked while its number cannot go to another one.
+    fn send(&self, pid: u32, strength: KillStrength, is_it: &dyn Fn() -> bool) -> bool;
 }
 
 /// It carries a tag that nobody cleared.

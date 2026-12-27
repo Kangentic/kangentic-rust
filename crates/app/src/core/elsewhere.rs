@@ -46,6 +46,10 @@ impl Processes for Elsewhere {
     fn signal(&self, target: SignalTarget, signal: Option<Signal>) -> Result<(), SignalError> {
         self.0.signal(target, signal)
     }
+
+    fn end_tree(&self, pid: u32) -> Child {
+        self.0.end_tree(pid)
+    }
 }
 
 /// What a child was asked before it was there.
