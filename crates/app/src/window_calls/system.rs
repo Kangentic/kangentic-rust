@@ -346,13 +346,14 @@ mod tests {
 
 /// A desktop of its own, whose service for notices does what a person does.
 #[cfg(all(test, target_os = "linux"))]
+#[expect(clippy::unwrap_used, reason = "a test, which clippy knows only by a bare cfg(test)")]
 mod on_a_desktop {
     use std::collections::HashMap;
     use std::process::Command;
 
     use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
+    use zbus::OwnedVariant;
     use zbus::object_server::SignalEmitter;
-    use zbus::zvariant::OwnedValue;
 
     use super::*;
 
@@ -381,7 +382,7 @@ mod on_a_desktop {
             title: String,
             body: String,
             actions: Vec<String>,
-            hints: HashMap<String, OwnedValue>,
+            hints: HashMap<String, OwnedVariant>,
             _timeout: i32,
             #[zbus(signal_emitter)] emitter: SignalEmitter<'_>,
         ) -> u32 {
