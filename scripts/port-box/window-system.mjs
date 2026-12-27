@@ -51,15 +51,21 @@ async function pull(from, to, rest = 0) {
 /** What the hand did, for `heardOf`. */
 const sent = [];
 
-/** A sound server with one microphone, which plays a tone. The container has no sound of its own. */
+/**
+ * A sound server with one microphone, which plays a tone. The container has no sound of its own. As on every desktop it
+ * has an output too, and be it one that nobody hears: an `AudioContext` plays into one, and WebKit waits for it without a limit.
+ */
 const TONE = 440;
 const soundServer = path.join(home, 'sound');
 const sound = spawn('pulseaudio', ['-n', '--daemonize=no', '--exit-idle-time=-1', '--disable-shm=yes', '--log-target=stderr',
-  `--load=module-native-protocol-unix auth-anonymous=1 socket=${soundServer}`, `--load=module-sine-source frequency=${TONE}`],
+  `--load=module-native-protocol-unix auth-anonymous=1 socket=${soundServer}`, `--load=module-sine-source frequency=${TONE}`,
+  '--load=module-always-sink'],
 { stdio: ['ignore', fs.openSync(path.join(pictures, 'sound.log'), 'w'), fs.openSync(path.join(pictures, 'sound.log'), 'a')] });
 process.once('exit', () => sound.kill());
 await until('the sound server', () => fs.existsSync(soundServer));
-const env = { ...process.env, KANGENTIC_DATA_DIR: data, XDG_CONFIG_HOME: settings, PULSE_SERVER: `unix:${soundServer}` };
+const env = { ...process.env, KANGENTIC_DATA_DIR: data, XDG_CONFIG_HOME: settings, PULSE_SERVER: `unix:${soundServer}`,
+  // One file for each process, to see where a sound that never starts has stopped.
+  GST_DEBUG: '2,pulse*:4,webkit*:4', GST_DEBUG_NO_COLOR: '1', GST_DEBUG_FILE: path.join(pictures, 'gstreamer-%p.log') };
 
 const opened = await openWebKitWindow({ executable: program, env });
 const { page } = opened;
@@ -456,43 +462,8 @@ await check('the page reads and writes the clipboard by itself', async () => {
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'from the page é');
 });
 
-await check('the page hears the microphone', async () => {
-  // As `crates/ui-hooks/src/audio_capture.rs` does it, with the same script on the thread of the sound.
-  const worklet = fs.readFileSync('crates/ui-hooks/src/pcm-worklet.js', 'utf8');
-  const heard = await page.evaluate(async (script) => {
-    if (!navigator.mediaDevices) return { wrong: 'the page has no navigator.mediaDevices' };
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    } catch (error) {
-      return { wrong: `${error.name}: ${error.message}` };
-    }
-    const context = new AudioContext({ sampleRate: 16_000 });
-    const address = URL.createObjectURL(new Blob([script], { type: 'application/javascript' }));
-    await context.audioWorklet.addModule(address);
-    const listens = new AudioWorkletNode(context, 'pcm-downsampler');
-    const frames = [];
-    const isEnough = new Promise((resolve) => {
-      listens.port.onmessage = ({ data: frame }) => { if (frames.push(new Int16Array(frame)) === 100) resolve(); };
-    });
-    context.createMediaStreamSource(stream).connect(listens);
-    listens.connect(context.destination);
-    await Promise.race([isEnough, new Promise((resolve) => { setTimeout(resolve, 10_000); })]);
-    const label = stream.getAudioTracks()[0].label;
-    const state = context.state;
-    stream.getTracks().forEach((track) => track.stop());
-    await context.close();
-    // The first second can hold the silence before the sound begins.
-    const samples = frames.slice(50).flatMap((frame) => [...frame]);
-    const rises = samples.filter((sample, index) => index > 0 && samples[index - 1] < 0 && sample >= 0).length;
-    return { label, state, frames: frames.length, tone: Math.round(rises / (samples.length / 16_000)), loudest: Math.max(...samples.map(Math.abs), 0) };
-  }, worklet);
-  assert.equal(heard.wrong, undefined);
-  assert.ok(heard.frames === 100 && heard.loudest > 1000 && Math.abs(heard.tone - TONE) <= 5, JSON.stringify(heard));
-  return `${heard.tone} Hz from "${heard.label}"`;
-});
-
-await check('a picture of a part of the page', async () => {  const taken = await page.evaluate(() => {
+await check('a picture of a part of the page', async () => {
+  const taken = await page.evaluate(() => {
     const { x: left, y: top, width, height } = document.querySelector('[data-swimlane-name="To Do"]').getBoundingClientRect();
     const params = JSON.stringify({ rect: { x: left, y: top, width, height } });
     return window.__TAURI__.core.invoke('core_request', { name: 'window:captureRegion', params }).then((said) => ({ said, width, height }));
@@ -523,9 +494,54 @@ await check('a click on a notice brings the window back', async () => {
   dunst('close-all');
 });
 
+// Last, because a sound that never starts can hold the whole page. The driver answers for the person here, so what
+// `pages.rs` says to WebKit's question is not asked.
+await check('the page hears the microphone', async () => {
+  /** One step in the page, which keeps what it made in `window.hearing`. */
+  const step = async (name, work, argument) => {
+    const said = await Promise.race([page.evaluate(work, argument), sleep(20_000).then(() => 'late')]);
+    if (said === 'late') throw new Error(`no answer within 20 s: ${name}`);
+    return said;
+  };
+  // As `crates/ui-hooks/src/audio_capture.rs` does it, with the same script on the thread of the sound.
+  assert.ok(await step('is there one', () => Boolean(navigator.mediaDevices)), 'the page has no navigator.mediaDevices');
+  const label = await step('getUserMedia', async () => {
+    const audio = { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    window.hearing = { stream: await navigator.mediaDevices.getUserMedia({ audio }), frames: [] };
+    return window.hearing.stream.getAudioTracks()[0].label;
+  });
+  await step('new AudioContext', () => { window.hearing.context = new AudioContext({ sampleRate: 16_000 }); });
+  await step('addModule', (script) => {
+    const address = URL.createObjectURL(new Blob([script], { type: 'application/javascript' }));
+    return window.hearing.context.audioWorklet.addModule(address);
+  }, fs.readFileSync('crates/ui-hooks/src/pcm-worklet.js', 'utf8'));
+  await step('connect', () => {
+    const { context, stream, frames } = window.hearing;
+    const listens = new AudioWorkletNode(context, 'pcm-downsampler');
+    listens.port.onmessage = ({ data: frame }) => { frames.push(new Int16Array(frame)); };
+    context.createMediaStreamSource(stream).connect(listens);
+    listens.connect(context.destination);
+  });
+  const heard = await step('100 frames', async () => {
+    const { context, frames } = window.hearing;
+    for (let turn = 0; turn < 100 && frames.length < 100; turn += 1) await new Promise((resolve) => { setTimeout(resolve, 100); });
+    // The first second can hold the silence before the sound begins.
+    const samples = frames.slice(50, 100).flatMap((frame) => [...frame]);
+    const rises = samples.filter((sample, index) => index > 0 && samples[index - 1] < 0 && sample >= 0).length;
+    return { state: context.state, frames: frames.length, tone: Math.round(rises / (samples.length / 16_000)), loudest: Math.max(...samples.map(Math.abs), 0) };
+  });
+  await step('stop', () => {
+    window.hearing.stream.getTracks().forEach((track) => track.stop());
+    return window.hearing.context.close();
+  });
+  assert.ok(heard.frames >= 100 && heard.loudest > 1000 && Math.abs(heard.tone - TONE) <= 5, JSON.stringify(heard));
+  return `${heard.tone} Hz from "${label}"`;
+});
+
 execFileSync('import', ['-window', 'root', path.join(pictures, 'screen.png')]);
 const ended = opened.ended();
-await page.evaluate(() => { setTimeout(() => window.__TAURI__.core.invoke('window_close'), 0); });
+// A page that hangs never answers. The check of the end says so.
+page.evaluate(() => { setTimeout(() => window.__TAURI__.core.invoke('window_close'), 0); }).catch(() => {});
 if (await Promise.race([ended, sleep(15_000).then(() => 'still there')]) !== 0) {
   failed.push('the window closes');
   opened.kill();
