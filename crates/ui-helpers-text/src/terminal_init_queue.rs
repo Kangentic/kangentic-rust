@@ -1,11 +1,11 @@
 //! Builds at most one terminal per frame, and none while the user drags a card or types.
 //!
-//! Building a terminal takes the window's only thread for tens of milliseconds. Panes that open together
-//! would add up to one long block, and one built during a drag makes the card jump.
+//! Building a terminal takes the window's only thread for about 10 ms. Panes that open together would add up to
+//! one long block, and one built during a drag makes the card jump.
 //!
 //! Terminals are built in the order they were asked for. The first is built on the next frame. After a drag
-//! the next one waits for the frame after the drop's. While keys come, it waits for a pause of
-//! [`TYPING_QUIET_MS`], for at most [`TYPING_HOLD_CAP_MS`]. Then it takes the next gap between two keys.
+//! the next one waits for the frame after the drop's. While keys come, it takes the next gap between two of them.
+//! 0.74.0 waits for a pause of 500 ms first, for up to 3 seconds, because its terminal takes 21 to 130 ms to build.
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
@@ -15,14 +15,10 @@ use crate::page::{Frames, TimerId, Timers};
 use crate::registration::Registration;
 use crate::terminal_typing::TerminalTyping;
 
-/// A pause in typing this long lets a terminal be built.
-pub const TYPING_QUIET_MS: f64 = 500.0;
-/// The longest that typing holds the oldest terminal for a pause.
-pub const TYPING_HOLD_CAP_MS: f64 = 3000.0;
-/// Past that, it is built this long after the last key, when the key's echo is on the screen.
+/// A terminal is built this long after the last key, when the key's echo is on the screen.
 pub const ECHO_SETTLE_MS: f64 = 40.0;
 /// It is built here whatever the keys do: a key that is held down repeats faster than the echo's time.
-pub const TYPING_HOLD_HARD_CAP_MS: f64 = 6000.0;
+pub const TYPING_HOLD_CAP_MS: f64 = 500.0;
 
 struct PendingInit {
     key: u64,
@@ -136,15 +132,9 @@ impl TerminalInitQueue {
         };
         let since_key = self.typing.ms_since_keydown(now);
         let waited = now - enqueued_at;
-        if since_key >= TYPING_QUIET_MS || waited >= TYPING_HOLD_HARD_CAP_MS {
-            0.0
-        } else if waited < TYPING_HOLD_CAP_MS {
-            (TYPING_QUIET_MS - since_key).min(TYPING_HOLD_CAP_MS - waited)
-        } else if since_key >= ECHO_SETTLE_MS {
-            0.0
-        } else {
-            (ECHO_SETTLE_MS - since_key).min(TYPING_HOLD_HARD_CAP_MS - waited)
-        }
+        (ECHO_SETTLE_MS - since_key)
+            .min(TYPING_HOLD_CAP_MS - waited)
+            .max(0.0)
     }
 
     fn retry_after_typing_pause(self: &Rc<Self>, delay_ms: f64) {
