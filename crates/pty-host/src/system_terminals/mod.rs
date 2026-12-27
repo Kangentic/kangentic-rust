@@ -27,6 +27,8 @@ mod posix;
 use self::conpty::start_terminal;
 #[cfg(windows)]
 pub use self::console_library::use_newer_console;
+#[cfg(target_os = "macos")]
+pub use self::posix::spawned::{HELPER_ARGUMENT, become_program, use_terminal_helper};
 #[cfg(unix)]
 use self::posix::start_terminal;
 use crate::core::terminal::{StartFailure, StartedTerminal, TerminalStart, TerminalStarter};

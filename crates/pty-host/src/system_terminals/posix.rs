@@ -1,8 +1,11 @@
-//! Terminals on macOS and Linux: `forkpty`, with the settings node-pty gives a terminal.
+//! Terminals on macOS and Linux: `forkpty`, with the settings node-pty gives a terminal. macOS has `spawned` for it.
 //!
 //! The terminal is read and written on the thread that starts it, without waiting. So it is let go of the
 //! moment nobody reads it any more, which is what tells a program that still has it open. A thread waits for
 //! the program to end.
+
+#[cfg(target_os = "macos")]
+pub mod spawned;
 
 use std::ffi::{CString, c_char, c_int};
 use std::fs::File;
@@ -489,6 +492,13 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
     let program = Program::new(file, args, &cwd, &env);
 
     let refuse = |error: io::Error| refused(error.to_string());
+    #[cfg(target_os = "macos")]
+    let (pid, terminal) = match spawned::helper() {
+        Some(helper) => spawned::spawn_into_terminal(helper, &program, columns, rows),
+        None => fork_into_terminal(&program, columns, rows),
+    }
+    .map_err(refuse)?;
+    #[cfg(not(target_os = "macos"))]
     let (pid, terminal) = fork_into_terminal(&program, columns, rows).map_err(refuse)?;
     OwnChildren::note(pid.cast_unsigned());
     let has_exited = Arc::new(AtomicBool::new(false));
