@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   GIGABYTE, KEEP_FREE, LINES, STEADY_FOR, TO_START, TRY_MORE_AFTER, archiveRecord, asDefines, buildSettings, checkContainer, commandsFor, compareFiles, expectedSettings, freeOf,
-  mayGiveBack, mayTryMore, nextStep, nextTime, readArguments, readSettings, steadySince, wrongSettings, youngestAge,
+  mayGiveBack, mayTryMore, nextStep, nextTime, readArguments, readSettings, steadySince, withMoreRoom, wrongSettings, youngestAge,
 } from '../../scripts/port-chromium/plan.mjs';
 import { FILES, mediaArguments } from '../../scripts/port-chromium/media.mjs';
 
@@ -67,6 +67,16 @@ describe('a build that runs beside others', () => {
     const run = { lowest: 16 * GIGABYTE, runFor: TRY_MORE_AFTER, jobs: 2, most: 6 };
     expect(mayTryMore(run)).toBe(true);
     for (const other of [{ lowest: 16 * GIGABYTE - 1 }, { runFor: TRY_MORE_AFTER - 1 }, { jobs: 6 }]) expect(mayTryMore({ ...run, ...other })).toBe(false);
+  });
+});
+
+describe('a link that ended at its own limit', () => {
+  it('goes on once, with fewer processors and swap, and only when memory was the reason', () => {
+    const wishes = readArguments(['build']);
+    const next = withMoreRoom(wishes, 1);
+    expect(next).toMatchObject({ processors: 4, swap: 40, jobs: wishes.jobs });
+    expect(withMoreRoom(next, 1)).toBeUndefined();
+    expect(withMoreRoom(wishes, 0)).toBeUndefined();
   });
 });
 
