@@ -18,7 +18,7 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), 'window-system-'));
 const data = path.join(home, 'data');
 const settings = path.join(home, 'settings');
 fs.mkdirSync(data);
-// A form shows its model only for an agent that is there. The mock says its version and its help, and nothing starts it here.
+// A form shows the effort only for an agent that is there. The mock says its version and its help, and nothing starts it here.
 fs.writeFileSync(path.join(data, 'config.json'), JSON.stringify({ agent: { cliPaths: { claude: path.resolve('tests/fixtures/mock-claude.js') } } }));
 fs.mkdirSync(path.join(settings, 'gtk-3.0'), { recursive: true });
 fs.mkdirSync(pictures, { recursive: true });
@@ -329,20 +329,27 @@ await check('the arrow down opens the prompts and stands on the first one', asyn
   x('key', 'Escape');
   await until('the button again', async () => await focused() === 'board-prompts-picker');
 });
-await check('the arrow keys mark the row they reach, also after the mouse', async () => {
+await check('the arrow keys mark the row they reach, also after the mouse', withHeard(async () => {
   const picker = await onScreen('[data-testid="board-prompts-picker"]');
   x('mousemove', picker.x, picker.y, 'click', 1);
   const row = () => page.evaluate(() => ({ name: document.activeElement?.dataset.testid ?? '', isMarked: document.activeElement?.matches(':focus-visible') }));
-  await until('the menu', async () => /^board-prompt-option-/.test((await row()).name));
+  await until('the menu', async () => /^board-prompt-option-/.test((await row()).name)).catch(async (error) => {
+    const seen = await page.evaluate((wanted) => {
+      const { x: left, y: top, width } = document.querySelector(wanted).getBoundingClientRect();
+      return { left, top, width, isOpen: document.querySelector(wanted).ariaExpanded, menus: document.querySelectorAll('[data-testid="board-prompts-menu"]').length };
+    }, '[data-testid="board-prompts-picker"]');
+    throw new Error(`${error.message}: ${JSON.stringify({ clicked: picker, at: placeOf(window), ...seen, ...await row() })}`, { cause: error });
+  });
   const first = await row();
   x('key', 'Down');
   await until('the next row', async () => (await row()).name !== first.name);
   const next = await row();
   x('key', 'Escape');
   assert.deepEqual([first.isMarked, next.isMarked], [false, true]);
-});
+}));
 await check('a new task made with Enter while a menu is open leaves the page alive', async () => {
-  const model = '[data-testid="task-model-override"]';
+  // The mock agent names its levels of effort, and no models.
+  const effort = '[data-testid="task-effort-override"]';
   const press = async (selector) => {
     await onScreen(selector);
     await page.evaluate((wanted) => document.querySelector(wanted).click(), selector);
@@ -356,13 +363,13 @@ await check('a new task made with Enter while a menu is open leaves the page ali
   x('mousemove', title.x, title.y, 'click', 1);
   x('type', '--delay', '30', 'Made with Enter');
   await press('[data-testid="task-advanced-toggle"]');
-  const field = await onScreen(model);
+  const field = await onScreen(effort);
   x('mousemove', field.x, field.y, 'click', 1);
-  x('type', '--delay', '30', 'opus');
-  await onScreen('[data-testid="task-model-override-menu"]');
+  x('type', '--delay', '30', 'hi');
+  await onScreen('[data-testid="task-effort-override-menu"]');
   x('key', 'Return');
   await until('the card on the board', () => page.evaluate(() => !document.querySelector('[data-testid="new-task-dialog"]')
-    && !document.querySelector('[data-testid="task-model-override-menu"]')
+    && !document.querySelector('[data-testid="task-effort-override-menu"]')
     && document.querySelector('[data-swimlane-name="To Do"]').textContent.includes('Made with Enter')));
 });
 await check('a pull on an edge selects no text, and neither does a button', withHeard(async () => {

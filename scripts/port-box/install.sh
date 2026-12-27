@@ -110,7 +110,8 @@ if [ "$what" = fetch ]; then
   exit 0
 fi
 
-if [ "$kind" = deb ]; then dpkg --install "$package" > /dev/null; else rpm --install "$package"; fi
+# Neither this package nor the one of 0.74.0 is signed, and rpm itself refuses such a one from Fedora 45 on.
+if [ "$kind" = deb ]; then dpkg --install "$package" > /dev/null; else rpm --install --nosignature "$package"; fi
 say "installed $name again, with no network"
 check_sandbox
 check_engines
