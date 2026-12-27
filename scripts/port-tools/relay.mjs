@@ -129,7 +129,7 @@ function dial(relay, slot) {
 
 export function makePhone(protocol, name) {
   const keys = protocol.generateX25519KeyPair();
-  const phone = { id: protocol.bytesToHex(keys.publicKey), name, events: [], errors: [], handshakes: 0, desktopKey: undefined };
+  const phone = { id: protocol.bytesToHex(keys.publicKey), name, events: [], errors: [], desktopKey: undefined };
   let link;
   let streams;
   let last = 0;
@@ -160,7 +160,6 @@ export function makePhone(protocol, name) {
         handshake.readMessage(payload);
         link.send(protocol.wrapSessionFrame(protocol.SessionFrameKind.Handshake, handshake.writeMessage(new Uint8Array(0)).message));
         streams = protocol.deriveSecretstreamPair(handshake.getChainingKey(), false);
-        phone.handshakes += 1;
         return;
       }
       const { tag, plaintext } = streams.receive.open(payload);
@@ -184,7 +183,6 @@ export function makePhone(protocol, name) {
   };
   phone.leave = () => link?.socket.close();
   phone.isConnected = () => link?.socket.readyState === WebSocket.OPEN;
-  phone.sendRaw = (bytes) => link.send(bytes);
 
   /** Asks one verb, and gives the answer without its number. */
   phone.ask = (verb, payload, timeoutMs = 20_000) => new Promise((resolve) => {

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { sleep } from '../../port-bench/cdp.mjs';
 import { foldersOf, makeHome, makeProject, openProject, startProgram } from '../program.mjs';
 import { until } from '../relay.mjs';
-import { calm, readDatabase, report, reportLeft, stored } from '../stored.mjs';
+import { calm, plain, readDatabase, report, reportEnds, reportLeft, stored } from '../stored.mjs';
 import { ACCEPTS, findToolServer, forgetToolServer, openToolServer, send, textOf } from '../tool-server.mjs';
 
 const NOBODY = '00000000-0000-4000-8000-000000000000';
@@ -272,6 +272,8 @@ const CALLS = [
   ['query_db', { sql: 'SELECT nothing FROM nowhere' }],
   ['get_usage_stats', { period: 'all' }],
   ['list_worktrees', {}],
+  ['reserve_dev_ports', { taskId: '1', count: 2 }],
+  ['reserve_dev_ports', { taskId: '1', count: 2 }],
   ['check_dev_ports', { taskId: '1' }],
   ['switch_account', { account: 'nobody' }],
   // Offered to the agent of a task alone.
@@ -284,7 +286,7 @@ const CALLS = [
 ];
 
 /** Tools whose answer is about this very moment of this program: only that both answer is compared. */
-const OF_THE_MOMENT = ['get_process_metrics', 'get_ipc_log', 'tail_logs', 'reserve_dev_ports'];
+const OF_THE_MOMENT = ['get_process_metrics', 'get_ipc_log', 'tail_logs'];
 
 /** A value of another kind than the schema asks for. */
 function wrongValue(schema) {
@@ -293,14 +295,18 @@ function wrongValue(schema) {
   return kinds.includes('string') ? 7 : 'wrong';
 }
 
-/** For each tool: nothing given, each member left out that it needs, each member of a wrong kind, and one it does not know. */
+/**
+ * For each tool: each member left out that it needs, and each member of a wrong kind. For one that needs any: nothing given,
+ * and one it does not know beside them. The others would run for either. The last is a tool that nobody has.
+ */
 function wrongCalls(tools) {
   return tools.flatMap(({ name, inputSchema: { properties = {}, required = [] } }) => {
     const least = Object.fromEntries(required.map((key) => [key, sample(properties[key])]));
     const without = required.map((key) => [`without ${key}`, Object.fromEntries(Object.entries(least).filter(([other]) => other !== key))]);
     const wrong = Object.entries(properties).map(([key, schema]) => [`wrong ${key}`, { ...least, [key]: wrongValue(schema) }]);
-    return [...without, ...wrong].map(([what, input]) => ({ name, what, input }));
-  });
+    const more = required.length > 0 ? [['nothing given', {}], ['one it does not know', { ...least, nobodyKnowsThis: 1 }]] : [];
+    return [...without, ...wrong, ...more].map(([what, input]) => ({ name, what, input }));
+  }).concat({ name: 'kangentic_nothing', what: 'an unknown tool', input: {} });
 }
 
 function sample(schema) {
@@ -341,7 +347,7 @@ function byTask(left) {
   const numberOf = new Map(Harbor.tasks.map(({ id, display_id: number }) => [id, number]));
   const taskOf = new Map(Harbor.sessions.map(({ id, task_id: task }) => [id, task]));
   const place = (row) => numberOf.get(row.task_id ?? taskOf.get(row.session_id)) ?? 0;
-  const sorted = ['automation_runs', 'session_activity_intervals', 'session_messages_sent', 'sessions', 'task_moves', 'transcript_archive_state']
+  const sorted = ['automation_runs', 'session_activity_intervals', 'session_messages_sent', 'session_transcript_chunks', 'sessions', 'task_moves', 'transcript_archive_state']
     .map((table) => [table, Harbor[table].toSorted((one, other) => place(one) - place(other))
       // A number that only says which row came first.
       .map((row, index) => (typeof row.id === 'number' ? { ...row, id: index + 1 } : row))]);
@@ -351,7 +357,7 @@ function byTask(left) {
 async function play(kind, home, folders, say) {
   for (const folder of folders) forgetToolServer(folder);
   const program = await startProgram(kind, home);
-  const result = { door: {}, lists: {}, answers: [], wrong: [], moment: {} };
+  const result = { door: {}, lists: {}, answers: [], wrong: [], moment: {}, waits: [] };
   try {
     const project = await openProject(program, folders[0]);
     const address = await findToolServer(folders[0]);
@@ -366,7 +372,7 @@ async function play(kind, home, folders, say) {
     const agentOf = (title) => (title ? openToolServer(address, there.session(title)) : server);
     for (const call of CALLS) {
       if (call.until) {
-        await until(call.until, () => there.count(call.until) > 0, 30_000).catch((error) => say(`NOTE    ${kind}: ${error.message}`));
+        await until(call.until, () => there.count(call.until) > 0, 30_000).catch((error) => result.waits.push(error.message));
         continue;
       }
       if (call.rest) {
@@ -383,7 +389,7 @@ async function play(kind, home, folders, say) {
       const answer = await agentOf(by).call(`kangentic_${name}`, input).catch((error) => ({ failed: error.message }));
       result.answers.push({ name, by, input: typeof given === 'function' ? 'made from ids' : given, answer });
     }
-    await until('the last kept conversation', () => there.lostConversations() === 0, 120_000).catch((error) => say(`NOTE    ${kind}: ${error.message}`));
+    await until('the last kept conversation', () => there.lostConversations() === 0, 120_000).catch((error) => result.waits.push(error.message));
     for (const name of OF_THE_MOMENT) {
       const answer = await server.call(`kangentic_${name}`).catch((error) => ({ failed: error.message }));
       result.moment[name] = { isError: answer.isError ?? false, hasText: textOf(answer) !== '' };
@@ -420,19 +426,22 @@ export async function checkTools({ work, say, count }) {
   }
   const { original, port } = results;
   const compare = (what, one, other) => count(report(what, calm(one), calm(other)));
+  // No answer here measures anything, so a length of time in one is a part of its text.
+  const compareText = (what, one, other) => count(report(what, plain(one), plain(other)));
+  count(reportEnds('tools', Object.fromEntries(Object.entries(results).map(([kind, { answers, wrong, waits }]) => [kind, { answers, wrong, waits }]))));
 
   for (const what of Object.keys(original.door)) compare(`door: ${what}`, original.door[what], port.door[what]);
   for (const who of [...Object.keys(CALLERS), AGENT_OF_A_TASK]) {
     const [one, other] = [original.lists[who], port.lists[who]];
     compare(`list for the ${who}: hello, order`, { ...one, tools: null }, { ...other, tools: null });
-    for (const name of Object.keys(one.tools)) compare(`list for the ${who}: ${name}`, JSON.stringify(one.tools[name]), JSON.stringify(other.tools[name] ?? null));
+    for (const name of Object.keys(one.tools)) compareText(`list for the ${who}: ${name}`, JSON.stringify(one.tools[name]), JSON.stringify(other.tools[name] ?? null));
   }
   original.answers.forEach(({ name, by, input, answer }, at) => compare(`call ${at + 1} ${name} ${JSON.stringify(input).slice(0, 100)}${by ? ', by the agent of a task' : ''}`, answer, port.answers[at].answer));
   compare('tools of the moment', original.moment, port.moment);
   const byTool = Map.groupBy(original.wrong, ({ name }) => name);
   for (const [name, cases] of byTool) {
     const of = (list) => Object.fromEntries(list.filter((one) => one.name === name).map(({ what, answer }) => [what, answer]));
-    compare(`wrong input: ${name} (${cases.length})`, of(original.wrong), of(port.wrong));
+    compareText(`wrong input: ${name} (${cases.length})`, of(original.wrong), of(port.wrong));
   }
   reportLeft('stored', original.stored, port.stored).forEach(count);
   const called = new Set(CALLS.filter(Array.isArray).map(([name]) => name).concat(OF_THE_MOMENT));

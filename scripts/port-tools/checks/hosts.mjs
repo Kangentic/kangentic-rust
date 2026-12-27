@@ -16,7 +16,7 @@ import { sleep } from '../../port-bench/cdp.mjs';
 import { packHostProgram } from '../../port-host-asset.mjs';
 import { aroundMock, foldersOf, git, makeHome, makeProject, openOnce, openProject, portProgram, startProgram } from '../program.mjs';
 import { until } from '../relay.mjs';
-import { calm, report, reportLeft, stored } from '../stored.mjs';
+import { calm, contentOf, report, reportEnds, reportLeft, stored } from '../stored.mjs';
 import { findToolServer, forgetToolServer, openToolServer } from '../tool-server.mjs';
 
 const HOST_HOME = '/home/dev';
@@ -155,6 +155,12 @@ function filesOnHost(folder) {
   return found.sort();
 }
 
+/** What the files of a host hold, but for the logs, the program itself and the list that the agent there writes for this script. */
+function contentsOnHost() {
+  const isOurs = (name) => !/^\.kangentic\/host\/|\.log$|^agent-starts\.jsonl$|node_modules\//.test(name);
+  return Object.fromEntries(filesOnHost(HOST_HOME).filter(isOurs).map((name) => [name, contentOf(path.basename(name), fs.readFileSync(path.join(HOST_HOME, name)))]));
+}
+
 /** What the server and the program on the host wrote down, for a run that stopped. */
 function logsOfHost(server) {
   const kept = [server.log, ...filesOnHost(path.join(HOST_HOME, '.kangentic')).filter((name) => name.endsWith('.log')).map((name) => path.join(HOST_HOME, '.kangentic', name))];
@@ -216,11 +222,11 @@ async function play(kind, { home, folder, server, say }) {
 
     const lanes = (await ask('swimlanes', 'list', far.id)).value;
     const lane = (name) => lanes.find((one) => one.name === name).id;
-    const { value: task } = await ask('tasks', 'create', { title: 'Works afar', description: 'Look at `src/main.ts`.', swimlane_id: lane('To Do'), useWorktree: true }, far.id);
+    const { value: task } = await ask('tasks', 'create', { title: 'Works afar', description: 'Look at `src/main.ts`.', swimlane_id: lane('To Do'), useWorktree: true, pendingAttachments: [{ filename: 'plan.txt', media_type: 'text/plain', data: Buffer.from('the plan\n').toString('base64') }], auto_command: 'The project is {{projectPath}}, the work goes to {{worktreePath}}, and with it came {{attachments}}' }, far.id);
     said['moved'] = await ask('tasks', 'move', { taskId: task.id, targetSwimlaneId: lane('Executing') }, far.id);
     const [agent] = await until('the agent on the host', () => agentStarts().length > 0 && agentStarts(), 60_000);
     const { USER, LOGNAME, SSH_CONNECTION, SSH_CLIENT, ...variables } = agent.environment;
-    said['how the agent started'] = { folder: agent.folder, words: agent.words, variables, isSshUser: USER === LOGNAME && Boolean(SSH_CONNECTION ?? SSH_CLIENT ?? true) };
+    said['how the agent started'] = { folder: agent.folder, words: agent.words, variables, user: [USER, LOGNAME], tellsOfSsh: [SSH_CONNECTION !== undefined, SSH_CLIENT !== undefined] };
     const mine = async () => (await ask('sessions', 'list')).value.filter(({ taskId }) => taskId === task.id);
     await until('a running session', async () => (await mine()).some(({ status }) => status === 'running'));
     said['the session'] = await mine();
@@ -228,7 +234,7 @@ async function play(kind, { home, folder, server, say }) {
     taskSession = sessionId;
     await until('the first words of the agent', async () => /MOCK_CLAUDE/.test((await ask('sessions', 'getScrollback', sessionId)).value ?? ''), 30_000);
     const activity = async () => Object.values((await ask('sessions', 'getActivity', far.id)).value ?? {});
-    await until('the end of its first turn', async () => (await activity()).includes('idle'), 20_000).catch(() => undefined);
+    await until('the end of its first turn', async () => (await activity()).includes('idle'), 20_000);
     said['its conversation'] = await ask('transcripts', 'listSessions', task.id, far.id);
     said['its activity'] = await activity();
 
@@ -261,6 +267,16 @@ async function play(kind, { home, folder, server, say }) {
       said[`tool ${name}`] = await tools.call(`kangentic_${name}`, { ...words, project: 'Far' });
     }
     await ask('projects', 'open', far.id);
+
+    // A long diff goes in the message, because a file of this computer is not there.
+    const lines = Array.from({ length: 60 }, (_, at) => `+line ${at + 1} of a long change`).join('\n');
+    said['a comment on a long diff'] = await ask('tasks', 'sendChangesComment', task.id, { file: 'src/main.ts', lines: '1-60', view: 'working', diff: lines, comment: 'Make it shorter.' }, far.id);
+    await until('the comment at the agent', async () => /of a long change|changes\.txt/.test((await ask('sessions', 'getScrollback', sessionId)).value ?? ''), 30_000);
+    const words = (await ask('sessions', 'getScrollback', sessionId)).value;
+    said['the comment at the agent'] = { hasTheDiff: words.includes('of a long change'), namesAFile: words.includes('changes.txt') };
+    await sleep(4_000);
+
+    said['the files there, with an agent at work'] = contentsOnHost();
 
     // The network goes and comes back. The agent goes on.
     await server.cut();
@@ -339,7 +355,7 @@ async function play(kind, { home, folder, server, say }) {
     fs.writeFileSync(path.join(there, 'open.txt'), 'not committed\n');
     said['done, asked first'] = await ask('git', 'checkPendingChanges', { checkPath: row.worktree_path, taskId: task.id, projectId: far.id });
     said['done'] = await ask('tasks', 'move', { taskId: task.id, targetSwimlaneId: lane('Done') }, far.id);
-    await until('the end of the agent', () => !isAlive(agent.pid), 30_000).catch(() => undefined);
+    await until('the end of the agent', () => !isAlive(agent.pid), 30_000);
     await sleep(2_000);
     said['done: the agent and its folder'] = { agent: isAlive(agent.pid), designer: isAlive(again.pid), folder: fs.existsSync(there), branches: git(HOST_PROJECT, 'branch', '--format=%(refname:short)') };
 
@@ -366,7 +382,7 @@ async function play(kind, { home, folder, server, say }) {
   } finally {
     said['the last quit'] = await program?.close();
   }
-  return { said, taskSession, left: stored(home), host: filesOnHost(HOST_HOME).filter((name) => !name.includes('node_modules/') && !name.includes('/run/')) };
+  return { said, taskSession, left: stored(home), host: filesOnHost(HOST_HOME).filter((name) => !name.includes('node_modules/') && !name.includes('/run/')), contents: contentsOnHost() };
 }
 
 export async function checkHosts({ work, say, count }) {
@@ -399,6 +415,7 @@ export async function checkHosts({ work, say, count }) {
   }
   fs.writeFileSync(path.join(work, 'hosts.json'), JSON.stringify(results, null, 1));
   for (const [name, { left, taskSession }] of Object.entries(results)) say(`NOTE    ${name}, changes of its agents: ${timesOf(left, taskSession)}`);
+  count(reportEnds('hosts', Object.fromEntries(Object.entries(results).map(([name, { said }]) => [name, said]))));
   const { original, ...ports } = results;
   for (const [name, port] of Object.entries(ports)) {
     const group = name === OWN ? 'hosts, own program' : 'hosts';
@@ -408,5 +425,6 @@ export async function checkHosts({ work, say, count }) {
     for (const what of all) count(report(`${group}: ${what}`, settled(expected.said[what] ?? null), settled(actual.said[what] ?? null)));
     reportLeft(`${group}, left here`, settled(byAgent(expected.left, expected.taskSession)), settled(byAgent(actual.left, actual.taskSession))).forEach(count);
     count(report(`${group}, left there`, settled(expected.host), settled(actual.host)));
+    count(report(`${group}, left there: what the files hold`, settled(expected.contents), settled(actual.contents)));
   }
 }

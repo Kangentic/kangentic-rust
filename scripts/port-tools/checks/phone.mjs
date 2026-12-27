@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { sleep } from '../../port-bench/cdp.mjs';
 import { makeHome, makeProject, openProject, startProgram } from '../program.mjs';
 import { loadProtocol, makePhone, startPushService, startRelay, until } from '../relay.mjs';
-import { calm, report, stored } from '../stored.mjs';
+import { calm, report, reportEnds, stored } from '../stored.mjs';
 
 const PRELOAD = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'original-outside.cjs');
 const NOBODY = '00000000-0000-4000-8000-000000000000';
@@ -28,12 +28,19 @@ const listenInPage = () => {
   tasks.onMovedByMobile((projectId) => heard.moves.push(projectId ?? null));
 };
 
+/** The kinds of values in it, by their names. A list has the shape of its first. */
+function shapeOf(value) {
+  if (Array.isArray(value)) return value.length > 0 ? [shapeOf(value[0])] : [];
+  if (value === null || typeof value !== 'object') return value === null ? 'null' : typeof value;
+  return Object.fromEntries(Object.entries(value).sort(([one], [other]) => one.localeCompare(other)).map(([name, item]) => [name, shapeOf(item)]));
+}
+
 /** Events by kind, each kind once with the last of its shape: how often one comes depends on the load of the computer. */
 function feeds(events) {
   const last = new Map();
   for (const event of events) {
     const type = event.payload?.type ?? event.payload?.kind ?? event.payload?.change ?? '';
-    last.set(`${event.kind} ${type}`, Object.keys(event.payload ?? event).sort());
+    last.set(`${event.kind} ${type}`, shapeOf(event.payload ?? event));
   }
   return Object.fromEntries([...last].sort(([one], [other]) => one.localeCompare(other)));
 }
@@ -277,6 +284,7 @@ export async function checkPhone({ work, count }) {
     results[kind] = await play(kind, { home, folder, protocol, work });
   }
   const { original, port } = results;
+  count(reportEnds('phone', { original: original.said, port: port.said }));
   // Two empty lists would be equal too.
   count(report('phone: a move of the phone reached the page of the original', true, original.said['moves of the phone, told to the page'].includes(true)));
   for (const what of Object.keys(original.said)) count(report(`phone: ${what}`, calm(original.said[what]), calm(port.said[what])));

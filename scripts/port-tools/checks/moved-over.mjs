@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { sleep } from '../../port-bench/cdp.mjs';
 import { foldersOf, makeHome, makeProject, openOnce, openProject, startProgram } from '../program.mjs';
 import { until } from '../relay.mjs';
-import { calm, readDatabase, report, reportLeft, rowsOf, stored } from '../stored.mjs';
+import { calm, readDatabase, report, reportEnds, reportLeft, rowsOf, stored } from '../stored.mjs';
 import { findToolServer, forgetToolServer, openToolServer, textOf } from '../tool-server.mjs';
 
 const PRELOAD = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'original-outside.cjs');
@@ -253,12 +253,14 @@ function byTask(left) {
   const sessionAt = (id) => sessions.findIndex(({ agent_session_id: own }) => own === id);
   const usage = Harbor.usage_history.toSorted((one, other) => sessionAt(one.conversation_id) - sessionAt(other.conversation_id));
   const kept = Harbor.transcript_archive_state.toSorted((one, other) => sessionAt(one.agent_session_id) - sessionAt(other.agent_session_id));
+  const placeOf = (id) => sessions.findIndex((session) => session.id === id);
+  const pieces = Harbor.session_transcript_chunks.toSorted((one, other) => placeOf(one.session_id) - placeOf(other.session_id));
   const starts = left.files['starts.jsonl'];
   const resumed = (words) => (words.includes('--resume') ? 1 + sessionAt(words[words.indexOf('--resume') + 1]) : 0);
   const agents = starts.agents.toSorted((one, other) => resumed(one) - resumed(other));
   return {
     ...left,
-    projects: { ...left.projects, Harbor: { ...Harbor, sessions, heights, usage_history: usage, transcript_archive_state: kept } },
+    projects: { ...left.projects, Harbor: { ...Harbor, sessions, heights, usage_history: usage, transcript_archive_state: kept, session_transcript_chunks: pieces } },
     files: { ...left.files, 'starts.jsonl': { ...starts, agents } },
   };
 }
@@ -343,6 +345,7 @@ export async function checkMovedOver({ work, say, count }) {
   count(report('moved over: the original resumed it and took its conversation along', { answer: 'running', older: [true], newer: [false] },
     { answer: renamed.answer, older, newer }));
   const back = results['port, then the original'];
+  count(reportEnds('moved over', Object.fromEntries(Object.entries(results).map(([name, { seen }]) => [name, seen]))));
   for (const what of Object.keys(original.seen)) count(report(`moved over: ${what}`, calm(original.seen[what]), calm(port.seen[what])));
   for (const what of Object.keys(twice.seen)) count(report(`back in the original: ${what}`, calm(withoutLayout(what, twice.seen[what])), calm(withoutLayout(what, back.seen[what]))));
   reportLeft('left behind', byTask(original.left), byTask(port.left)).forEach(count);
@@ -359,4 +362,15 @@ export async function checkMovedOver({ work, say, count }) {
       .flatMap((table) => after.projects[name][table].filter((row) => !now[table].some((other) => other.id === row.id)).map((row) => `${table} ${row.title ?? row.name ?? row.id}`));
     count(report(`nothing lost: ${name}`, [], lost));
   }
+  // A program clears away some of its own, so of every other row with an id and of the files, only what the original keeps.
+  const goneFrom = ({ left }) => {
+    const rows = (before, now) => Object.entries(before).flatMap(([table, all]) => all.filter((row) => row.id && !now[table]?.some((other) => other.id === row.id)).map((row) => `${table} ${row.id}`));
+    return [
+      ...rows(after.index, left.index),
+      ...index.projects.flatMap(({ name }) => rows(after.projects[name], left.projects[name])),
+      ...Object.keys(after.files).filter((name) => !(name in left.files)),
+    ];
+  };
+  const goneTwice = new Set(goneFrom(twice));
+  count(report('nothing lost: every row with an id and every file that the original keeps', [], goneFrom(back).filter((one) => !goneTwice.has(one))));
 }

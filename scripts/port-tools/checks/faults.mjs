@@ -9,7 +9,7 @@ import { sleep } from '../../port-bench/cdp.mjs';
 import { watchOutside } from '../outside.mjs';
 import { foldersOf, makeHome, makeProject, openOnce, openProject, startProgram } from '../program.mjs';
 import { until } from '../relay.mjs';
-import { calm, report, rowsOf, stored } from '../stored.mjs';
+import { calm, report, reportEnds, rowsOf, stored } from '../stored.mjs';
 
 /** A disk in memory, which every container has. Only this one is ever filled. */
 const SMALL_DISK = '/dev/shm';
@@ -258,6 +258,7 @@ export async function checkFaults({ work, count }) {
       results[kind] = { said, left: stored(home) };
     }
     fs.writeFileSync(path.join(work, `fault ${name}.json`), JSON.stringify(results, null, 1));
+    count(reportEnds(name, { original: results.original.said, port: results.port.said }));
     const { original, port } = results;
     for (const what of new Set([...Object.keys(original.said), ...Object.keys(port.said)])) {
       count(report(`${name}: ${what}`, calm(original.said[what] ?? null), calm(port.said[what] ?? null), KNOWN));

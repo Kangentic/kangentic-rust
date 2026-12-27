@@ -8,7 +8,7 @@ import path from 'node:path';
 import { sleep } from '../../port-bench/cdp.mjs';
 import { makeHome, makeProject, openOnce, openProject, startProgram } from '../program.mjs';
 import { until } from '../relay.mjs';
-import { calm, report } from '../stored.mjs';
+import { calm, report, reportEnds } from '../stored.mjs';
 import { findToolServer, forgetToolServer, openToolServer, textOf } from '../tool-server.mjs';
 
 const FEED = {
@@ -82,7 +82,7 @@ async function play(kind, home, folder, say) {
     said['awake: after the agent'] = await holds();
 
     // The first look comes ten seconds after the start.
-    await until('the news', async () => (await ask('announcements', 'getHistory')).value?.length > 0, 30_000).catch(() => undefined);
+    await until('the news', async () => (await ask('announcements', 'getHistory')).value?.length > 0, 30_000);
     said['news: what came'] = await ask('announcements', 'getHistory');
     said['news: how it was asked'] = feed.asked;
     said['news: read'] = [await ask('announcements', 'markRead', 'for-all'), await ask('announcements', 'markRead', 'nobody'), await ask('announcements', 'getHistory')];
@@ -113,6 +113,7 @@ export async function checkSystem({ work, say, count }) {
     results[kind] = await play(kind, home, folder, say);
   }
   fs.writeFileSync(path.join(work, 'system.json'), JSON.stringify(results, null, 1));
+  count(reportEnds('system', results));
   const { original, port } = results;
   for (const what of new Set([...Object.keys(original), ...Object.keys(port)])) count(report(`system: ${what}`, calm(original[what] ?? null), calm(port[what] ?? null)));
 }

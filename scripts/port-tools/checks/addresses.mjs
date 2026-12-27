@@ -108,6 +108,10 @@ export async function checkAddresses({ work, say, count }) {
   for (const [kind, { 'by whom': all }] of Object.entries(results)) {
     for (const [address, by] of Object.entries(all).sort()) say(`ASKED   ${kind}: ${address} (${by.join(', ')})`);
   }
+  // `KNOWN` excuses such an address wherever the two differ, and the port may ask for none.
+  const { 'by whom': byWhom, 'the page itself': byPage } = results.port;
+  const counters = [...Object.keys(byWhom), ...Object.keys(byPage)].filter((address) => KNOWN.some(([pattern, reason]) => reason === QUIET && pattern.test(address)));
+  count(report('addresses: the port asks for no analytics and no error reports', [], counters));
   for (const [what, addresses] of Object.entries(results.original)) {
     if (what !== 'by whom') count(report(`addresses: ${what}`, addresses, results.port[what], KNOWN));
   }

@@ -11,7 +11,9 @@ import { foldersOf } from './program.mjs';
 /** Ids of rows, and the short ones of artifacts and of who saved a board's file. */
 const ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|\b(?=[a-z]*\d)(?=\d*[a-z])[0-9a-z]{12}\b/gi;
 /** Filled in the background, when the computer has time for it. */
-const SEARCH_TABLES = /_fts|knowledge|chunk|vector|embedding|memory_index|retrieval/i;
+const SEARCH_TABLES = /_fts|knowledge|memory_chunk|vector|embedding|memory_index|retrieval/i;
+/** The words of a terminal in pieces, one for each flush. How many there are depends on the load of the computer. */
+const PIECES = 'session_transcript_chunks';
 
 /** The same with the keys of each object in the order of the alphabet. */
 function inOrder(value) {
@@ -47,6 +49,7 @@ export function rowsOf(file) {
     const tables = database.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' ORDER BY name").all()
       .filter(({ name }) => !name.startsWith('sqlite_') && !SEARCH_TABLES.test(name));
     return Object.fromEntries(tables.map(({ name, sql }) => {
+      if (name === PIECES) return [name, database.prepare(`SELECT session_id, sum(chars) > 0 AS has_words FROM ${PIECES} GROUP BY session_id ORDER BY min(rowid)`).all().map((row) => ({ ...row }))];
       const order = /\bposition\b/.test(sql) ? 'position, rowid' : 'rowid';
       return [name, database.prepare(`SELECT * FROM "${name}" ORDER BY ${order}`).all().map((row) => readObjects({ ...row }))];
     }));
@@ -58,11 +61,13 @@ function agentStarts(text) {
   const starts = text.split('\n').filter(Boolean).map((line) => JSON.parse(line));
   const isAgent = (words) => words.includes('--settings');
   const questions = starts.filter((words) => !isAgent(words)).map((words) => words.join(' ')).sort();
-  return { agents: starts.filter(isAgent), questions: Object.fromEntries(questions.map((question) => [question, 'asked'])) };
+  const times = new Map();
+  for (const question of questions) times.set(question, (times.get(question) ?? 0) + 1);
+  return { agents: starts.filter(isAgent), questions: Object.fromEntries(times) };
 }
 
 /** Settings and the like by their values. The board's file a team commits stays text, because the order of its keys shows. */
-function contentOf(name, bytes) {
+export function contentOf(name, bytes) {
   if (bytes.includes(0)) return `bytes ${createHash('sha1').update(bytes).digest('hex')}`;
   const text = bytes.toString('utf8');
   try {
@@ -125,7 +130,9 @@ export function plain(value) {
     // Moments since 1970, in milliseconds and in nanoseconds, and where a file is on the disk.
     .replace(/\b1[789]\d{11}(\d{6})?\b/g, '<ms>')
     .replace(/((?:device|inode)":")\d+/g, '$1<number>')
-    .replace(/\b20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)/g, '<time>')
+    // The form the app writes a time in. One in another form keeps that form, so a change of it shows.
+    .replace(/\b20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z/g, '<time>')
+    .replace(/\b20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)/g, (_, fraction, zone) => `<time with ${(fraction ?? '.').length - 1} digits, ${zone}>`)
     .replace(ID, (id) => {
       if (!ids.has(id)) ids.set(id, `<id ${ids.size + 1}>`);
       return ids.get(id);
@@ -171,6 +178,19 @@ export function differences(one, other, place = '') {
   if (!isGroup(one) || !isGroup(other) || Array.isArray(one) !== Array.isArray(other)) return [{ place, one, other }];
   const keys = new Set([...Object.keys(one), ...Object.keys(other)]);
   return [...keys].flatMap((key) => differences(one[key], other[key], `${place}/${key}`));
+}
+
+/** Where a play gave up: it stopped, a question got no answer, or something it waited for never came. */
+function gaveUp(value, place = '') {
+  if (typeof value === 'string') return /(did not come|no answer) within \d+ ms/.test(value) ? [`${place}: ${value}`] : [];
+  if (value === null || typeof value !== 'object') return [];
+  return Object.entries(value).flatMap(([name, item]) => (/^(stopped at|failed)$/.test(name) ? [`${place}/${name}: ${JSON.stringify(item)}`] : gaveUp(item, `${place}/${name}`)));
+}
+
+/** Two programs that both give up at the same place are equal in all else, so that is a difference of its own. */
+export function reportEnds(what, runs) {
+  const ends = Object.entries(runs).map(([name, said]) => [name, gaveUp(said)]);
+  return report(`${what}: every play went to its end`, Object.fromEntries(ends.map(([name]) => [name, []])), Object.fromEntries(ends));
 }
 
 /** The lines of a comparison, and how many differences no reason in `known` explains. */
