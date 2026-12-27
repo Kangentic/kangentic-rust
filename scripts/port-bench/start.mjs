@@ -9,7 +9,9 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { sleep } from './cdp.mjs';
-import { readClickAnswer, readPageSteps, waitForFirstPaint, watchFirstClick } from './page-probes.mjs';
+import {
+  isThere, placeOf, readAllCardsAt, readClickAnswer, readClicks, readPageSteps, waitForFirstPaint, watchClicks, watchFirstClick,
+} from './page-probes.mjs';
 import { buildEnvironment, homeFolders, startProgram } from './programs.mjs';
 import { startSteps } from './numbers.mjs';
 import { startWindow } from './system.mjs';
@@ -19,6 +21,10 @@ const LOOK_FOR_PAGE_MS = 40;
 /** The browser saves the code it compiled some time after the page is there. */
 const WARM_UP_MS = 12_000;
 const STAY_OPEN_MS = 1500;
+/** How long `--first-seconds` goes on clicking, and the pause between two clicks. */
+const FIRST_SECONDS_MS = 10_000;
+const BETWEEN_CLICKS_MS = 250;
+const ESCAPE = { key: 'Escape', code: 'Escape', keyCode: 27 };
 const STOP_TIMEOUT_MS = 20_000;
 
 const ADD_TASK = '[data-swimlane-name="To Do"] [data-testid="swimlane-add-task"]';
@@ -37,7 +43,10 @@ export const START_STEPS = [
   { id: 'core-runs', name: 'A new core runs' },
   { id: 'core-databases-open', name: 'The core has its databases open' },
   { id: 'core-found', name: 'The window has its core' },
+  { id: 'tauri-asked', name: 'The window begins to set itself up' },
   { id: 'tauri-ready', name: 'The window is about to show' },
+  { id: 'browser-asked', name: 'The browser has its settings' },
+  { id: 'window', name: 'The window is on the screen' },
   { id: 'browser-ready', name: 'The browser is ready' },
   { id: 'page', name: 'The page starts to load' },
   { id: 'loaded', name: 'The page\'s program is loaded' },
@@ -46,6 +55,7 @@ export const START_STEPS = [
   { id: 'board-read', name: 'The board\'s data is there' },
   { id: 'board', name: 'The board shows' },
   { id: 'click', name: 'A first click has opened a window' },
+  { id: 'all-cards', name: 'Every card is there' },
 ];
 
 /**
@@ -54,6 +64,8 @@ export const START_STEPS = [
  */
 export const START_PARTS = [
   { name: 'The core opens', from: 'core-runs', to: 'core-databases-open' },
+  { name: 'The program is loaded', from: 'started', to: 'window-runs' },
+  { name: 'The window shows', from: 'window-runs', to: 'window' },
   { name: 'The web view starts', from: 'window-runs', to: 'page' },
   { name: 'The page\'s program loads', from: 'page', to: 'loaded' },
   { name: 'It compiles and starts', from: 'loaded', to: 'program' },
@@ -126,8 +138,25 @@ export function readMarks(file) {
   return marks;
 }
 
+/** Opens and closes the same window again and again, while everything that waited for the board begins. */
+async function clickOn(page) {
+  await page.evaluate(watchClicks, { answer: NEW_TASK_DIALOG });
+  const until = Date.now() + FIRST_SECONDS_MS;
+  const isOpen = () => page.evaluate(isThere, { selector: NEW_TASK_DIALOG });
+  while (Date.now() < until) {
+    await page.press(ESCAPE);
+    for (let look = 0; look < 40 && await isOpen(); look += 1) await sleep(25);
+    await sleep(BETWEEN_CLICKS_MS);
+    const button = await page.evaluate(placeOf, { selector: ADD_TASK });
+    if (!button) continue;
+    await page.click(button);
+    await sleep(BETWEEN_CLICKS_MS);
+  }
+  return page.evaluate(readClicks);
+}
+
 /** One start of one entry. `entry.now` keeps the program that ran last, whose core may still be there. */
-export async function measureStart(entry, home, { count, round, warmUp, logFile }) {
+export async function measureStart(entry, home, { count, round, warmUp, logFile, firstSeconds = false }) {
   const { program, isEmpty } = entry;
   const isPort = program.kind === 'port';
   let starts = program;
@@ -156,7 +185,9 @@ export async function measureStart(entry, home, { count, round, warmUp, logFile 
       });
       await page.click(shown.button);
       shown.click = await page.waitFor(readClickAnswer, undefined, { what: 'the answer to the first click', everyMs: 20 });
+      shown['all-cards'] = await page.waitFor(readAllCardsAt, undefined, { what: 'every card', everyMs: 20 });
     }
+    shown.window = running.windowShownAt;
     const { outsidePercent } = end();
     const marks = readMarks(marksFile);
     // A core that died, or a debug build, whose core has another name and is ended with its window.
@@ -168,8 +199,9 @@ export async function measureStart(entry, home, { count, round, warmUp, logFile 
     });
     const tookForeground = running.tookForeground();
     running.sendToBack();
+    const clicks = firstSeconds && !isEmpty && !warmUp ? await clickOn(page) : null;
     await sleep(warmUp ? WARM_UP_MS : STAY_OPEN_MS);
-    return { steps, outsidePercent, tookForeground };
+    return { steps, outsidePercent, tookForeground, clicks };
   } finally {
     await running.stop({ keepCore: true, closes: !isEmpty });
   }

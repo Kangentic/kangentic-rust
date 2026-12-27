@@ -197,8 +197,9 @@ export function waitForFirstPaint() {
 }
 
 /**
- * Resolves once the board shows, with the time and the place to click, and from then on looks for what
- * the click opens. Null while the button is not in the page, or when the page is not the app yet.
+ * Resolves once the first cards show, with the time and the place to click, and from then on looks for what
+ * the click opens. Null while the button is not in the page, or when the page is not the app yet. A board can fill
+ * itself after that, so the moment every card is there is noted beside it.
  */
 export function watchFirstClick({ card, count, button, answer }) {
   const deadline = performance.now() + 60_000;
@@ -206,7 +207,13 @@ export function watchFirstClick({ card, count, button, answer }) {
   return new Promise((resolve) => {
     const look = () => {
       if (performance.now() > deadline) { resolve(null); return; }
-      if (document.querySelectorAll(card).length < count) { requestAnimationFrame(look); return; }
+      if (!document.querySelector(card)) { requestAnimationFrame(look); return; }
+      window.__allCardsAt = null;
+      const lookForAll = () => {
+        if (document.querySelectorAll(card).length < count) requestAnimationFrame(lookForAll);
+        else frames(2, () => { window.__allCardsAt = Date.now(); });
+      };
+      lookForAll();
       frames(2, () => {
         const board = Date.now();
         const box = document.querySelector(button)?.getBoundingClientRect();
@@ -226,6 +233,41 @@ export function watchFirstClick({ card, count, button, answer }) {
 
 export function readClickAnswer() {
   return window.__firstClickAnswer;
+}
+
+export function readAllCardsAt() {
+  return window.__allCardsAt;
+}
+
+/**
+ * Notes how long the answer to each click takes, from the mouse going up to the frame that shows it, and the
+ * longest gap between two frames.
+ */
+export function watchClicks({ answer }) {
+  const notes = { longestGap: 0, clicks: [] };
+  window.__clicks = notes;
+  let last = null;
+  let upAt = null;
+  window.addEventListener('mouseup', (event) => { upAt = event.timeStamp; }, true);
+  const look = (now) => {
+    if (last !== null) notes.longestGap = Math.max(notes.longestGap, now - last);
+    last = now;
+    if (upAt !== null && document.querySelector(answer)) {
+      const since = upAt;
+      upAt = null;
+      requestAnimationFrame((shown) => { notes.clicks.push(shown - since); });
+    }
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}
+
+export function readClicks() {
+  return window.__clicks;
+}
+
+export function isThere({ selector }) {
+  return document.querySelector(selector) !== null;
 }
 
 /** What the browser and the page noted while the page loaded, in milliseconds after `origin`. */
