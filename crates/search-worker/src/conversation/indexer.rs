@@ -14,9 +14,9 @@ use kangentic_analytics_push::analytics::caught::Caught;
 use kangentic_app_config::outside::SyncWorkTimer;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{CommandTerminalHistoryRepository, SessionRepository};
-use kangentic_search_index::connection::{IndexDatabase, IndexError};
+use kangentic_search_index::connection::{IndexDatabase, IndexError, document_turn};
 use kangentic_search_index::corpora::{COMMAND_TERMINAL_CORPUS, IndexCorpus};
-use kangentic_search_index::store::{DocumentKey, RetrievalStore, purge_corpora};
+use kangentic_search_index::store::{DocumentKey, RetrievalStore, purge_corpora, upsert_document_in_turns};
 use kangentic_search_index::timed_slices::time_sync_work;
 use kangentic_search_index::types::{ChunkInput, CorpusDocumentRef, IndexStateRow};
 use kangentic_search_index::write_budget::{WorkClock, await_write_turn};
@@ -25,8 +25,8 @@ use serde::{Deserialize, Serialize};
 
 use super::chunker::{CHUNKER_VERSION, chunk_transcript};
 use super::usage::{
-    ConversationUsageStore, SubagentSpawnLink, TurnUsageInput, TurnUsageOwner, turn_spawn_links,
-    turn_usage_records,
+    ConversationUsageStore, SubagentSpawnLink, TURNS_PER_TRANSACTION, TurnUsageInput, TurnUsageOwner,
+    turn_spawn_links, turn_usage_records,
 };
 use crate::agents::WorkerAgents;
 use crate::archive::{ArchiveFiles, blocking, is_truncation_note};
@@ -166,6 +166,19 @@ pub struct OffTaskRun {
 
 fn reads_transcripts(adapter: &dyn AgentAdapter) -> bool {
     adapter.has(Feature::ParsesTranscript) || adapter.has(Feature::ParsesTranscriptWindow)
+}
+
+/// Cuts what was read into pieces on a thread for work that blocks. A window of 8 MB takes a while.
+async fn chunked(
+    mut walked: Walked,
+    collect: impl FnOnce(&mut Walked) + Send + 'static,
+) -> Result<Walked, Caught> {
+    let done = blocking(move || {
+        collect(&mut walked);
+        walked
+    });
+    done.await
+        .map_err(|error| Caught::named("Error", &error.to_string()))
 }
 
 fn turn_of(turn: SubagentUsageTurn) -> TurnUsageInput {
@@ -420,21 +433,12 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
             agent_session_id: Some(agent_session_id.clone()),
             meta_json: None,
         };
-        database.with(|connection| {
-            RetrievalStore::new(connection).upsert_document(
-                &document,
-                &walked.chunks,
-                walked.from_seq,
-                &*self.stamps,
-            )
-        })?;
-        let recorded = self.record_usage(
-            &database,
-            &owner_of(&record),
-            &walked.usage_records,
-            &walked.spawn_links,
-        );
-        if let Err(error) = recorded {
+        // Until the row that says how the document was read.
+        let _turn = document_turn(&database).await;
+        self.write_pieces(&database, &document, &walked).await?;
+        let owner = owner_of(&record);
+        let recorded = self.record_usage(&database, &owner, &walked.usage_records, &walked.spawn_links);
+        if let Err(error) = recorded.await {
             tracing::warn!(
                 "[retrieval] turn-usage record failed for session {}: {error}",
                 record.id
@@ -459,17 +463,46 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
         Ok(IndexOutcome::Indexed)
     }
 
-    fn record_usage(
+    /// Writes the pieces of a conversation. What waits, a search above all, goes in between.
+    async fn write_pieces(
+        &self,
+        database: &Databases::Database,
+        document: &CorpusDocumentRef,
+        walked: &Walked,
+    ) -> Result<(), IndexError> {
+        let yield_turn = || self.clock.yield_turn();
+        let (chunks, from_seq) = (&walked.chunks, walked.from_seq);
+        upsert_document_in_turns(database, document, chunks, from_seq, &*self.stamps, yield_turn).await?;
+        Ok(())
+    }
+
+    /// Writes down what the turns used, also with a turn for others in between.
+    async fn record_turns(
+        &self,
+        database: &Databases::Database,
+        owner: &TurnUsageOwner,
+        turns: &[TurnUsageInput],
+    ) -> Result<(), IndexError> {
+        let now = self.stamps.now();
+        for batch in turns.chunks(TURNS_PER_TRANSACTION) {
+            self.clock.yield_turn().await;
+            database.with(|connection| {
+                ConversationUsageStore::new(connection).record_turns(owner, batch, &now)
+            })?;
+        }
+        Ok(())
+    }
+
+    async fn record_usage(
         &self,
         database: &Databases::Database,
         owner: &TurnUsageOwner,
         turns: &[TurnUsageInput],
         links: &[SubagentSpawnLink],
     ) -> Result<(), IndexError> {
+        self.record_turns(database, owner, turns).await?;
         database.with(|connection| {
-            let store = ConversationUsageStore::new(connection);
-            store.record_turns(owner, turns, &self.stamps.now())?;
-            store.record_spawn_links(links, &self.stamps.now())
+            ConversationUsageStore::new(connection).record_spawn_links(links, &self.stamps.now())
         })
     }
 
@@ -502,6 +535,7 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
         })?;
         let used = |touched_at: &Option<String>| touched_at.as_ref().is_some_and(|at| !at.is_empty());
         let Some(row) = row.filter(|row| used(&row.touched_at)) else {
+            let _turn = document_turn(database).await;
             database.with(|connection| {
                 RetrievalStore::new(connection)
                     .delete_document(COMMAND_TERMINAL_CORPUS.as_str(), agent_session_id)
@@ -561,9 +595,8 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
             agent_session_id: Some(agent_session_id.to_owned()),
             meta_json: None,
         };
-        database.with(|connection| {
-            RetrievalStore::new(connection).upsert_document(&document, &walked.chunks, 0, &*self.stamps)
-        })?;
+        let _turn = document_turn(database).await;
+        self.write_pieces(database, &document, &walked).await?;
         note(
             &source,
             IndexOutcome::Indexed,
@@ -603,7 +636,8 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
                 if !should_continue() {
                     return Ok(());
                 }
-                self.purge_document(&database, COMMAND_TERMINAL_CORPUS.as_str(), doc_id)?;
+                self.purge_document(&database, COMMAND_TERMINAL_CORPUS.as_str(), doc_id)
+                    .await?;
                 await_write_turn(&database, &*self.clock).await;
             }
         }
@@ -624,12 +658,13 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
         Ok(())
     }
 
-    fn purge_document(
+    async fn purge_document(
         &self,
         database: &Databases::Database,
         corpus: &str,
         doc_id: &str,
     ) -> Result<(), IndexError> {
+        let _turn = document_turn(database).await;
         database.with(|connection| {
             time_sync_work(&self.timer, "index:purge-deleted", || {
                 RetrievalStore::new(connection).delete_document(corpus, doc_id)
@@ -665,13 +700,8 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
                 session_id: Some(run.session_id.clone()),
                 task_id: None,
             };
-            database.with(|connection| {
-                ConversationUsageStore::new(connection).record_turns(
-                    &owner,
-                    &walked.usage_records,
-                    &self.stamps.now(),
-                )
-            })?;
+            self.record_turns(&database, &owner, &walked.usage_records)
+                .await?;
             Ok(IndexOutcome::Indexed)
         };
         recorded.await.unwrap_or_else(|error: WorkerError| {
@@ -766,7 +796,8 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
             turn_uuid: link.turn_uuid,
         });
         let links: Vec<SubagentSpawnLink> = links.collect();
-        if let Err(error) = self.record_usage(&database, &owner_of(&record), &turns, &links) {
+        let owner = owner_of(&record);
+        if let Err(error) = self.record_usage(&database, &owner, &turns, &links).await {
             tracing::warn!(
                 "[retrieval] subagent usage record failed for session {}: {error}",
                 record.id
@@ -797,7 +828,10 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
                     entries, source_path, ..
                 } = parsed.await?;
                 walked.source_path = source_path;
-                walked.collect(Arc::unwrap_or_clone(entries), spawn_tool_names);
+                walked = chunked(walked, move |walked| {
+                    walked.collect(Arc::unwrap_or_clone(entries), spawn_tool_names);
+                })
+                .await?;
             }
             return Ok(walked);
         }
@@ -823,9 +857,13 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
             };
             let window = window.await?;
             walked.source_path = window.source_path.or(walked.source_path);
-            time_sync_work(&self.timer, "index:chunk-window", || {
-                walked.collect(window.entries, spawn_tool_names);
-            });
+            let (timer, entries) = (Arc::clone(&self.timer), window.entries);
+            walked = chunked(walked, move |walked| {
+                time_sync_work(&timer, "index:chunk-window", || {
+                    walked.collect(entries, spawn_tool_names);
+                });
+            })
+            .await?;
             if window.next_byte_offset <= next.offset {
                 break;
             }
@@ -874,7 +912,7 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
                 if !should_continue() {
                     return removed;
                 }
-                if let Err(error) = self.purge_document(&database, corpus, doc_id) {
+                if let Err(error) = self.purge_document(&database, corpus, doc_id).await {
                     tracing::warn!(
                         "[retrieval] a deleted session's {corpus} document {doc_id} failed to remove: {error}"
                     );
@@ -908,6 +946,7 @@ impl<Databases: WorkerDatabases> ConversationIndexer<Databases> {
         if stored.as_deref() != Some(version.as_str()) {
             let corpora = [CORPUS, IndexCorpus::Change, COMMAND_TERMINAL_CORPUS];
             let await_turn = || await_write_turn(&database, &*self.clock);
+            let _turn = document_turn(&database).await;
             if !purge_corpora(&database, &corpora, await_turn, should_continue).await? {
                 return Ok(());
             }

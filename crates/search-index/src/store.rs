@@ -7,6 +7,7 @@
 //! [`IndexDatabase`]: crate::connection::IndexDatabase
 
 mod counts;
+mod in_turns;
 mod purge;
 mod search;
 mod sums;
@@ -24,6 +25,7 @@ use rusqlite::{Connection, OptionalExtension, Params, Row, params, params_from_i
 use serde::{Deserialize, Serialize};
 
 pub use counts::*;
+pub use in_turns::*;
 pub use purge::*;
 pub use search::*;
 pub use sums::*;
@@ -228,6 +230,21 @@ impl<'connection> RetrievalStore<'connection> {
         from_seq: i64,
         stamps: &dyn Stamps,
     ) -> Result<UpsertedDocument, IndexError> {
+        let (deleted_ids, tail) = self.keep_the_same(document, chunks, from_seq)?;
+        Ok(UpsertedDocument {
+            inserted_ids: self.insert_chunks(document, &tail, &stamps.now())?,
+            deleted_ids,
+        })
+    }
+
+    /// Keeps the document's pieces up to the first one that differs, and removes the rest. Gives back the rows that are
+    /// gone, and the pieces that have to be inserted.
+    fn keep_the_same<'chunks>(
+        &self,
+        document: &CorpusDocumentRef,
+        chunks: &'chunks [ChunkInput],
+        from_seq: i64,
+    ) -> Result<(Vec<i64>, Vec<&'chunks ChunkInput>), IndexError> {
         let existing = self.existing_chunks(document, from_seq)?;
         let by_seq: HashMap<i64, &ExistingChunk> = existing.iter().map(|row| (row.seq, row)).collect();
         let mut divergence = from_seq;
@@ -269,11 +286,8 @@ impl<'connection> RetrievalStore<'connection> {
             })?;
         }
         self.delete_chunks(&deleted_ids, &document.corpus)?;
-        let tail: Vec<&ChunkInput> = chunks.iter().filter(|chunk| chunk.seq >= divergence).collect();
-        Ok(UpsertedDocument {
-            inserted_ids: self.insert_chunks(document, &tail, &stamps.now())?,
-            deleted_ids,
-        })
+        let tail = chunks.iter().filter(|chunk| chunk.seq >= divergence).collect();
+        Ok((deleted_ids, tail))
     }
 
     fn existing_chunks(

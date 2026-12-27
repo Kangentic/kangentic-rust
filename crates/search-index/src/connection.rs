@@ -68,6 +68,15 @@ pub(crate) struct ConnectionState {
     pub budget: Mutex<Budget>,
     /// Held by the one whose turn to write comes next. Those after it get it in the order they asked.
     pub write_turn: tokio::sync::Mutex<()>,
+    /// Held while a document is written with turns for others in between, see [`document_turn`].
+    pub document_turn: Arc<tokio::sync::Mutex<()>>,
+}
+
+/// Waits until no document is half written, and keeps it so until the answer is dropped. For who writes a document in
+/// turns, and for who removes one. None when the database was closed. The caller finds that out at its next use.
+pub async fn document_turn(database: &impl IndexDatabase) -> Option<tokio::sync::OwnedMutexGuard<()>> {
+    let state = database.with(|connection| Ok(state_of(connection))).ok()?;
+    Some(Arc::clone(&state.document_turn).lock_owned().await)
 }
 
 /// The function `SQLite` keeps the number of the state in.
