@@ -322,8 +322,8 @@ pub trait Elsewhere {
     fn prompts_popover(&self, popover: PromptsPopover) -> Element;
     /// `PromptsFlyout`
     fn prompts_flyout(&self, flyout: PromptsFlyout) -> Element;
-    /// The pointer came to the button that opens the browser of this task or terminal. The answer is dropped when it leaves.
-    /// The original makes the page when it is pressed. The port's browser takes longer to make one, so it starts here.
+    /// The window of this task or terminal is in front and could open its browser. The answer is dropped when that is over.
+    /// The original makes the page at the press. The port's browser takes longer to make one, so it is made ahead.
     fn expect_browser(&self, _task_id: &str, _project_id: &str) -> Subscription {
         Subscription::new(|| {})
     }

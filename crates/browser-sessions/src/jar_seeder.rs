@@ -138,6 +138,14 @@ impl JarSeeder {
         self.0.write_back_known(partition).await;
     }
 
+    /// The page that a jar was filled for has closed, and no address was ever opened in it. So there is no news in the jar,
+    /// and the next page of the project need not wait until somebody looked.
+    pub fn nobody_used(&self, partition: &str) {
+        if let Some(known) = lock(&self.0.known).get(partition) {
+            known.was_used.store(false, Ordering::SeqCst);
+        }
+    }
+
     /// Empties a jar with this. No task gets what an identity jar held before.
     pub async fn empty<Output>(&self, partition: &str, emptying: impl Future<Output = Output>) -> Output {
         let remembered = self.0.remembered(partition);

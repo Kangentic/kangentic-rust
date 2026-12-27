@@ -1,8 +1,10 @@
 //! What the Browser panes and the links of a task need of the rest of the page.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 use kangentic_artifact_viewer::bridge::messages::browser::EnsureJar;
+use kangentic_shared_domain::browser::browser_partition_for_owner;
 use kangentic_shared_types::SessionStatus;
 use kangentic_ui_app::browser_page::{BrowserElement, BrowserPage};
 use kangentic_ui_app::terminal_page::SessionLine;
@@ -26,7 +28,7 @@ use kangentic_ui_stores_board::screen::ask;
 use kangentic_ui_windows::WindowsApp;
 use wasm_bindgen_futures::spawn_local;
 
-use crate::pane_messages::PaneTells;
+use crate::pane_messages::{ExpectPane, PaneTells};
 
 #[cfg(feature = "spec-page")]
 use super::element_panes::ElementPanes;
@@ -75,22 +77,47 @@ pub fn app_panes(windows: &WindowsApp) -> AppPanes {
     }
 }
 
-/// A pointer on its way to another button is gone from this one sooner, in milliseconds.
-const RESTS_AFTER_MS: f64 = 40.0;
+/// How long a window has to be in front, in milliseconds. It has drawn itself by then, and one that a person only passes
+/// on the way to another is behind again.
+const IN_FRONT_AFTER_MS: f64 = 500.0;
 
-/// Gets the page of this owner's pane ready while the pointer rests on the button that opens it. The core brings the
-/// project's sign-ins to its jar, and makes the page, which it closes again when nobody asks for it.
+/// Holds a page ready for this owner's pane while its window is in front. The core brings the project's sign-ins to
+/// the pane's jar and makes the page, and closes it again some seconds after the answer of this is dropped.
 pub fn expect_browser(windows: &WindowsApp, owner_key: &str, project_id: &str) -> Subscription {
-    let core = windows.core.clone();
     let asked = EnsureJar {
         task_id: owner_key.to_owned(),
         project_id: Some(project_id.to_owned()),
     };
-    // A pane whose page is not ready gets it when it opens.
-    let expect = move || drop(ask(&core, spawn_local, asked));
-    let timer = windows.timers.set_timeout(RESTS_AFTER_MS, Box::new(expect));
+    let partition = browser_partition_for_owner(Some(project_id), Some(owner_key));
+    let tell = {
+        let core = windows.core.clone();
+        move |is_expected| {
+            let partition = partition.clone();
+            let expect = ExpectPane {
+                partition,
+                is_expected,
+            };
+            // A pane whose page is not ready gets it when it opens.
+            drop(ask(&core, spawn_local, expect));
+        }
+    };
+    let is_told = Rc::new(Cell::new(false));
+    let expect = {
+        let (core, tell, is_told) = (windows.core.clone(), tell.clone(), Rc::clone(&is_told));
+        move || {
+            is_told.set(true);
+            tell(true);
+            drop(ask(&core, spawn_local, asked));
+        }
+    };
+    let timer = windows.timers.set_timeout(IN_FRONT_AFTER_MS, Box::new(expect));
     let timers = Rc::clone(&windows.timers);
-    Subscription::new(move || timers.clear_timeout(timer))
+    Subscription::new(move || {
+        timers.clear_timeout(timer);
+        if is_told.get() {
+            tell(false);
+        }
+    })
 }
 
 /// The browser of a task, as a link finds it that knows only the task.

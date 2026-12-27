@@ -1,8 +1,5 @@
 //! The bar on top of a task's window: `TaskDetailHeader.tsx`.
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use dioxus::core::current_scope_id;
 use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::{tasks, transcripts};
@@ -139,6 +136,9 @@ pub struct TaskDetailHeaderProps {
     pub can_show_changes: bool,
     /// Whether the window is on screen. One that is kept but not shown watches no git.
     pub window_showing: bool,
+    /// Whether the window is on screen, and the one that hears the keys.
+    #[props(default)]
+    pub is_in_front: bool,
     pub changes_open: bool,
     pub ontogglechanges: EventHandler<()>,
     /// Whether the task can have a shell: not when it is done.
@@ -584,15 +584,13 @@ pub fn TaskDetailHeader(props: TaskDetailHeaderProps) -> Element {
         }
     });
     let prompts_open = use_signal(|| false);
-    let expected_browser = use_hook(|| Rc::new(RefCell::new(None)));
-    let expect_browser = use_callback({
-        let (app, expected) = (app.clone(), Rc::clone(&expected_browser));
-        let (task_id, project_id) = (task.id.clone(), project_id.clone());
-        let has_page = props.browser_open || props.browser_alive;
-        move |()| {
-            let project_id = project_id.as_deref().filter(|_| !has_page);
-            let next = project_id.map(|project_id| app.elsewhere.expect_browser(&task_id, project_id));
-            drop(expected.replace(next));
+    let has_page = props.browser_open || props.browser_alive;
+    let could_open_browser = props.is_in_front && props.can_show_browser && !has_page;
+    use_effect_on((could_open_browser, task.id.clone(), project_id.clone()), {
+        let app = app.clone();
+        move |(could_open, task_id, project_id)| {
+            let project_id = project_id.as_deref().filter(|_| *could_open);
+            project_id.map(|project_id| app.elsewhere.expect_browser(task_id, project_id))
         }
     });
     let edit_issues = use_callback({
@@ -787,11 +785,7 @@ pub fn TaskDetailHeader(props: TaskDetailHeaderProps) -> Element {
                         }
                     }
                     if shows("browser") {
-                        div {
-                            onpointerenter: move |_| expect_browser.call(()),
-                            onpointerleave: move |_| drop(expected_browser.take()),
-                            "data-pill-id": "browser",
-                            class: "relative flex-shrink-0",
+                        div { "data-pill-id": "browser", class: "relative flex-shrink-0",
                             HeaderActionButton {
                                 icon: GLOBE,
                                 onclick: move |_| props.ontogglebrowser.call(()),

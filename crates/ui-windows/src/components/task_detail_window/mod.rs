@@ -711,6 +711,7 @@ pub fn TaskDetailWindow(
                 onclose: close,
                 onedit: move |()| is_editing.set(true),
                 window_showing: !dormant,
+                is_in_front: is_focused && !dormant,
                 can_toggle: session_state.can_toggle,
                 is_session_active: session_state.is_session_active,
                 is_queued: session_state.is_queued,
