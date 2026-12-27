@@ -1,11 +1,12 @@
 //! A column's automations and their runs.
 
 use indexmap::IndexMap;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::{Map, Value};
 
 use crate::json::{present, required};
 use crate::text_enum::string_enum;
-use crate::{AutoCommandMode, Is, Number, OrUnknown, Secret};
+use crate::{AutoCommandMode, Is, KeyOrder, Number, OrUnknown, Secret};
 
 string_enum! {
     /// An automation type id.
@@ -45,9 +46,10 @@ string_enum! {
     }
 }
 
-/// An automation's per-type payload.
+/// An automation's per-type payload. It is written with its keys in the order they were read in, as in the original,
+/// where a new notice has its title before its body.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", remote = "Self")]
 pub struct AutomationConfig {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
@@ -84,6 +86,30 @@ pub struct AutomationConfig {
     pub prompt_template: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub non_interactive: Option<bool>,
+    /// Every other key the object holds. The original hands them on and saves them again.
+    #[serde(flatten)]
+    pub rest: Map<String, Value>,
+    #[serde(skip)]
+    pub key_order: KeyOrder,
+}
+
+impl Serialize for AutomationConfig {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if self.key_order.is_empty() {
+            return Self::serialize(self, serializer);
+        }
+        let members = Self::serialize(self, serde_json::value::Serializer);
+        self.key_order.write(members, serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for AutomationConfig {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let members = Map::deserialize(deserializer)?;
+        let key_order = KeyOrder::of(&members);
+        let config = Self::deserialize(Value::Object(members)).map_err(serde::de::Error::custom)?;
+        Ok(Self { key_order, ..config })
+    }
 }
 
 /// One automation on one column.
@@ -339,4 +365,22 @@ pub struct AutomationInterruptedSummary {
 pub struct TaskFilterList<T> {
     pub with: Vec<T>,
     pub without: Vec<T>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::AutomationConfig;
+
+    #[test]
+    fn a_config_is_written_as_it_was_read() {
+        let read = r#"{"title":"Look","body":"It is ready.","fromALaterVersion":{"b":1,"a":2},"url":"https://example.com"}"#;
+        let mut config: AutomationConfig = serde_json::from_str(read).unwrap();
+        assert_eq!(serde_json::to_string(&config).unwrap(), read);
+        // What comes later stands behind the rest, and what is taken away is gone.
+        config.url = None;
+        config.message = Some("Go on".to_owned());
+        let changed =
+            r#"{"title":"Look","body":"It is ready.","fromALaterVersion":{"b":1,"a":2},"message":"Go on"}"#;
+        assert_eq!(serde_json::to_string(&config).unwrap(), changed);
+    }
 }

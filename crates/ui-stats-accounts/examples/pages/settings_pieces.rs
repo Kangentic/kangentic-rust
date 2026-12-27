@@ -13,7 +13,7 @@ use kangentic_ui_kit::drag::{
 };
 use kangentic_ui_kit::icon::BELL;
 use kangentic_ui_stats_accounts::settings::keybindings::hotkey_row::HotkeyRow;
-use kangentic_ui_stats_accounts::settings::keybindings::key_capture_input::KeyCaptureInput;
+use kangentic_ui_stats_accounts::settings::keybindings::key_capture_input::{KeyCaptureInput, SaveCombo};
 use kangentic_ui_stats_accounts::settings::keybindings::key_combo::KeyCombo;
 use kangentic_ui_stats_accounts::settings::keybindings::os_hotkey_banner::OsHotkeyBanner;
 use kangentic_ui_stats_accounts::settings::saved_list::{
@@ -75,7 +75,7 @@ fn Hotkey(id: &'static str, #[props(default)] state: State) -> Element {
             conflict: state.conflict,
             terminal_warn: state.terminal_warn,
             taken: state.taken,
-            oncommit: |_| {},
+            oncommit: |_| Box::new(|| {}) as SaveCombo,
             onreset: |()| {},
         }
     }
@@ -464,7 +464,7 @@ fn HotkeyPiece(name: String) -> Element {
         "hotkey that stays" => rsx! { Hotkey { id: "description.bold" } },
         "no combo" => rsx! { KeyCombo { combo: "" } },
         "combo with an arrow" => rsx! { KeyCombo { combo: "Mod+Alt+ArrowLeft" } },
-        "capture" => rsx! { KeyCaptureInput { combo: "Mod+K", oncommit: |_| {} } },
+        "capture" => rsx! { KeyCaptureInput { combo: "Mod+K", oncommit: |_| Box::new(|| {}) as SaveCombo } },
         "banner" => rsx! { OsHotkeyBanner {} },
         "banner with all" => rsx! {
             OsHotkeyBanner { action: rsx! { b { "Reset" } }, status: rsx! { p { "2 taken" } } }

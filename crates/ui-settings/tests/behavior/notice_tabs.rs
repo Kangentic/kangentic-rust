@@ -169,6 +169,28 @@ fn a_file_picked_after_the_tab_closed_that_is_not_saved_says_so() {
     }
 }
 
+/// `lastFailureToastByKeyRef` of the panel they were picked in, and another panel has its own.
+#[test]
+fn two_files_that_are_not_saved_after_the_tab_closed_say_so_once() {
+    let mut page = notices(
+        json!({}),
+        json!({ "config.set": { "error": "The disk is full" } }),
+    );
+    for _ in 0..2 {
+        page.click(MENU);
+        page.click("notify-sound-option-custom");
+    }
+    page.close();
+    for _ in 0..2 {
+        let picked = json!({ "status": "picked", "fileName": "doorbell.wav" });
+        page.inside(|tabs| tabs.main.release("notifications.pickSound", picked));
+    }
+    let asked = page.asked();
+    let saves = asked.iter().filter(|asked| asked[0] == "config.set");
+    assert_eq!(saves.count(), 2, "{asked:?}");
+    assert_eq!(page.toasts().len(), 1);
+}
+
 #[test]
 fn a_sound_needs_a_toast_or_a_desktop_notification() {
     let page = notices(

@@ -4,10 +4,10 @@ use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::agents::List;
 use kangentic_i18n::t;
 use kangentic_shared_types::{
-    AgentDetectionInfo, AgentDetectionInfoHostStatus, AppConfig, ConfigPatch, DEFAULT_AGENT, Project,
-    StoredCliTarget, agent_default_permission, default_permissions,
+    AgentDetectionInfo, AgentDetectionInfoHostStatus, AppConfig, DEFAULT_AGENT, Project, StoredCliTarget,
+    agent_default_permission, default_permissions,
 };
-use kangentic_ui_backlog::asking::{Show as _, ask, go_on, use_life};
+use kangentic_ui_backlog::asking::{Show as _, ask, go_on};
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::page::{self, Timeout};
 use kangentic_ui_dialogs::combobox::{Combobox, ComboboxOption};
@@ -20,14 +20,13 @@ use kangentic_ui_hooks::use_known_models::{
 };
 use kangentic_ui_kit::icon::{BOT, CHECK, CIRCLE_EXCLAMATION_POINT, COPY, REFRESH_CW, SQUARE_TERMINAL};
 use kangentic_ui_kit::{Icon, use_core};
-use kangentic_ui_stats_accounts::app::{StatsAccountsApp, use_stats_accounts_app};
+use kangentic_ui_stats_accounts::app::use_stats_accounts_app;
 use kangentic_ui_stats_accounts::setting_props;
-use kangentic_ui_stats_accounts::settings::setting_scope::{ScopedUpdate, SettingScope, use_scoped_update};
+use kangentic_ui_stats_accounts::settings::setting_scope::{SettingScope, use_scoped_update};
 use kangentic_ui_stats_accounts::settings::settings_card::{CardRow, SettingsCard};
 use kangentic_ui_stats_accounts::settings::shared::{INPUT_CLASS, ReportedError};
 use kangentic_ui_stats_accounts::settings::use_settings_project::use_settings_project;
 use kangentic_ui_stores::Shared;
-use kangentic_ui_stores::config::OverrideEdit;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use wasm_bindgen_futures::JsFuture;
 
@@ -35,7 +34,6 @@ use crate::agent_execution_fields::AgentExecutionFields;
 use crate::agent_launch_option_fields::AgentLaunchOptionFields;
 use crate::rich::with_parts;
 use crate::tile::{change, change_at, filled, glyph, ids, tile, typed};
-use crate::toast::watch_save;
 use crate::wait::after;
 
 const COPIED_MS: i32 = 2000;
@@ -330,7 +328,6 @@ fn ProjectDefaultsCard(config: Shared<AppConfig>, agents: Shared<Vec<AgentDetect
     let app = use_stats_accounts_app();
     let configs = app.configs.store();
     let update_project = use_scoped_update(SettingScope::Project);
-    let life = use_life();
     let project = use_settings_project();
     let agent = project.as_ref().map_or_else(
         || DEFAULT_AGENT.to_owned(),
@@ -366,7 +363,7 @@ fn ProjectDefaultsCard(config: Shared<AppConfig>, agents: Shared<Vec<AgentDetect
             let Some(project) = project.clone() else {
                 return;
             };
-            let (app, life) = (app.clone(), life.clone());
+            let app = app.clone();
             let permission = agent_default_permission(&agents, &name);
             let changes = permission != config.agent.permission_mode;
             drop(go_on(async move {
@@ -376,7 +373,8 @@ fn ProjectDefaultsCard(config: Shared<AppConfig>, agents: Shared<Vec<AgentDetect
                 }
                 if changes {
                     let patch = change("agent.permissionMode", permission);
-                    save_for_project(&app, update_project, &life, patch, &project.path);
+                    // For the project the change was made in, which may no longer be the one that shows.
+                    update_project.save_for(patch, Some(project.path.clone()));
                 }
                 if projects.set_default_model(&project.id, None).await.is_ok() {
                     drop(projects.set_default_effort(&project.id, None).await);
@@ -471,23 +469,6 @@ fn ProjectDefaultsCard(config: Shared<AppConfig>, agents: Shared<Vec<AgentDetect
                 }
             })}
         }
-    }
-}
-
-/// Saves for the project the change was made in, which may no longer be the one that shows. The panel that
-/// saves for its tabs may have closed meanwhile, and the store then saves without it.
-fn save_for_project(
-    app: &StatsAccountsApp,
-    update: ScopedUpdate,
-    life: &Life,
-    patch: ConfigPatch,
-    project_path: &str,
-) {
-    if life.is_over() {
-        let edit = OverrideEdit::Patch(patch);
-        watch_save(app, app.configs.update_project_override(edit, Some(project_path)));
-    } else {
-        update.save_for(patch, Some(project_path.to_owned()));
     }
 }
 

@@ -10,7 +10,7 @@ use wasm_bindgen::JsCast;
 use web_sys::{Element as WebElement, Event as WebEvent, KeyboardEvent, PointerEvent};
 
 use super::collision::{Collision, CollisionInput, DragId};
-use super::dom::{self, Listener, Resizes, SizeWatch};
+use super::dom::{self, Listener, PlaceWatch, Resizes, SizeWatch};
 use super::engine::{Engine, List, Pressed};
 use super::geometry::{Point, Rect, transform_text};
 use super::keyboard::DragKey;
@@ -452,8 +452,29 @@ impl Drag {
         })
     }
 
+    /// Reads the held item itself again when it changes size, and when something comes into or leaves an element around it.
+    fn watch_source(&self) {
+        let unwatched = self.engine.borrow().unwatched_source();
+        let Some(element) = unwatched else {
+            return;
+        };
+        let drag = self.clone();
+        let watch = PlaceWatch::new(element, move || {
+            drag.enter(|drag| {
+                let is_news = drag.engine.borrow_mut().read_source();
+                if is_news {
+                    drag.refresh();
+                }
+            });
+        });
+        let mut engine = self.engine.borrow_mut();
+        engine.keep_source_watch(watch);
+        engine.read_source();
+    }
+
     /// Watches the size of every target.
     fn watch_sizes(&self) {
+        self.watch_source();
         let engine = self.engine.borrow();
         let Some(sizes) = engine.run.as_ref().and_then(|run| run.sizes.as_ref()) else {
             return;
@@ -608,6 +629,11 @@ impl Drag {
         let Some(serial) = self.shown.peek().first().map(|shown| shown.serial) else {
             return;
         };
+        if !slides_home(serial, self.motions.borrow().keys().copied()) {
+            self.engine.borrow_mut().overlay = None;
+            self.end_motion(serial);
+            return;
+        }
         let motion = self.rules().drop_motion;
         let motion = motion.map_or(DropMotion::default(), |motion| motion.call(id.clone()));
         // It brings the item into view, also when nothing slides to it.
@@ -647,6 +673,11 @@ impl Drag {
             announcement.set(help.announce(news));
         }
     }
+}
+
+/// Whether the copy of the item that was just dropped slides home. `sliding` are the copies that slide already.
+fn slides_home(newest: usize, sliding: impl IntoIterator<Item = usize>) -> bool {
+    sliding.into_iter().all(|copy| copy == newest)
 }
 
 fn is_escape(event: &WebEvent) -> bool {
@@ -697,7 +728,12 @@ pub fn DragArea(
         let drag = drag.clone();
         move || {
             if drag.active.read().is_some() {
-                drag.engine.borrow_mut().measure();
+                {
+                    let mut engine = drag.engine.borrow_mut();
+                    engine.source_drawn();
+                    engine.measure();
+                }
+                drag.watch_source();
                 drag.refresh();
             }
         }
@@ -826,5 +862,18 @@ pub fn DragOverlay(
                 {content.call(shown.id.clone())}
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::slides_home;
+
+    /// `AnimationManager` of `@dnd-kit/core` holds one copy that goes away. While it has one it takes no other, so the
+    /// copy of a second drop is gone at once.
+    #[test]
+    fn a_second_drop_shows_no_second_copy() {
+        assert!(slides_home(1, []));
+        assert!(!slides_home(2, [1]));
     }
 }

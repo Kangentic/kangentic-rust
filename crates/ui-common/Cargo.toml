@@ -8,9 +8,6 @@ publish.workspace = true
 
 [package.metadata.port]
 open = []
-partial = [
-    { path = "src/renderer/utils/swimlane-icons.tsx", left = "nothing: ui-helpers-text has the names, this crate the elements" },
-]
 sources = [
     "src/renderer/components/ActivityMark.tsx",
     "src/renderer/components/BrandMark.tsx",
@@ -85,6 +82,7 @@ sources = [
     "src/renderer/i18n/catalog-cache.ts",
     "src/renderer/i18n/host-status-copy.ts",
     "src/renderer/i18n/translate.ts",
+    "src/renderer/utils/swimlane-icons.tsx",
 ]
 
 [lints]

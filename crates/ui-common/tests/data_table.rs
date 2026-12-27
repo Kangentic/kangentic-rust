@@ -63,6 +63,8 @@ impl From<Shown> for ShownRows {
 struct Done {
     wrote: Vec<f64>,
     shown: Option<ShownRows>,
+    /// Whether it asked to be drawn again.
+    redraws: bool,
 }
 
 fn read<Part: for<'part> Deserialize<'part>>(step: &Value, index: usize) -> Part {
@@ -83,36 +85,35 @@ fn a_long_table_draws_and_scrolls_as_the_original_does() {
             .map(|step| {
                 let set_max = |index| scroller.max.set(read(step, index));
                 let mut shown = None;
-                match read::<String>(step, 0).as_str() {
+                let redraws = match read::<String>(step, 0).as_str() {
                     "draw" => {
                         set_max(2);
                         shown = rows.draw(read(step, 1)).map(ShownRows::from);
-                        if !is_attached {
-                            rows.attach(outer, &scroller);
-                            is_attached = true;
-                        }
-                        rows.drawn(&scroller);
+                        let is_new = !is_attached && rows.attach(outer, &scroller);
+                        is_attached = true;
+                        rows.drawn(&scroller) || is_new
                     }
                     "mount" => {
                         set_max(3);
-                        rows.mounted(read(step, 1), read(step, 2), &scroller);
+                        rows.mounted(read(step, 1), read(step, 2), &scroller)
                     }
                     "measure" => {
                         set_max(2);
-                        rows.measured(&read::<Vec<(usize, f64)>>(step, 1), &scroller);
+                        rows.measured(&read::<Vec<(usize, f64)>>(step, 1), &scroller)
                     }
                     "outer" => {
                         outer = read(step, 1);
-                        rows.resize_outer(outer);
+                        rows.resize_outer(outer)
                     }
                     kind => {
                         set_max(2);
-                        rows.scrolled(read(step, 1), kind == "scroll", &scroller);
+                        rows.scrolled(read(step, 1), kind == "scroll", &scroller)
                     }
-                }
+                };
                 Done {
                     wrote: scroller.wrote.take(),
                     shown,
+                    redraws,
                 }
             })
             .collect();

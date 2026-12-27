@@ -1,7 +1,7 @@
 //! Short ways to say what every tab says many times.
 
 use dioxus::prelude::*;
-use kangentic_shared_types::{ConfigPatch, Number};
+use kangentic_shared_types::ConfigPatch;
 use kangentic_ui_common::page::WebEvent as _;
 use kangentic_ui_common::segmented_control::SegmentedControlOption;
 use kangentic_ui_kit::{Icon, IconData};
@@ -79,15 +79,6 @@ pub(crate) fn choice<Of>(
         disabled: false,
         disabled_reason: None,
     }
-}
-
-/// A number for a stepper.
-#[expect(
-    clippy::cast_possible_truncation,
-    reason = "a count of agents, toasts, seconds or minutes, which is whole and small"
-)]
-pub(crate) fn whole(number: Number) -> i64 {
-    number.get() as i64
 }
 
 /// What was typed in a field that shows `saved`, the text of the settings. React puts that text back after each

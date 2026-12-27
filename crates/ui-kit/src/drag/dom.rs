@@ -27,6 +27,20 @@ extern "C" {
     #[wasm_bindgen(method, setter, js_name = onfinish)]
     fn set_on_finish(this: &Playing, call: &JsValue);
 
+    /// `MutationObserver`, whose binding in `web-sys` this crate does not switch on.
+    #[wasm_bindgen(js_name = MutationObserver)]
+    type ChangeObserver;
+    #[wasm_bindgen(constructor, js_class = "MutationObserver")]
+    fn new(call: &js_sys::Function) -> ChangeObserver;
+    #[wasm_bindgen(method)]
+    fn observe(this: &ChangeObserver, target: &Node, options: &JsValue);
+    #[wasm_bindgen(method)]
+    fn disconnect(this: &ChangeObserver);
+
+    type Change;
+    #[wasm_bindgen(method, getter)]
+    fn target(this: &Change) -> Node;
+
     /// A browser answers fractions here, on a scaled screen for one. `web-sys` cuts them off.
     type Fractions;
     #[wasm_bindgen(method, getter, js_name = clientX)]
@@ -450,6 +464,68 @@ impl Resizes {
 impl Drop for Resizes {
     fn drop(&mut self) {
         self.observer.disconnect();
+    }
+}
+
+/// Hears that something came into or left an element around the given one, until it is dropped.
+struct Insertions {
+    observer: ChangeObserver,
+    _call: Closure<dyn FnMut(js_sys::Array)>,
+}
+
+impl Insertions {
+    fn around(element: &Element, call: impl Fn() + 'static) -> Option<Self> {
+        let body = document()?.body()?;
+        let inner = element.clone();
+        let hear = Closure::<dyn FnMut(js_sys::Array)>::new(move |changes: js_sys::Array| {
+            let mut targets = changes
+                .iter()
+                .map(|change| change.unchecked_ref::<Change>().target());
+            if targets.any(|target| target.contains(Some(&inner))) {
+                call();
+            }
+        });
+        let observer = ChangeObserver::new(hear.as_ref().unchecked_ref());
+        let options = js_sys::Object::new();
+        set(&options, "childList", &true.into());
+        set(&options, "subtree", &true.into());
+        observer.observe(&body, &options);
+        Some(Self {
+            observer,
+            _call: hear,
+        })
+    }
+}
+
+impl Drop for Insertions {
+    fn drop(&mut self) {
+        self.observer.disconnect();
+    }
+}
+
+/// Hears that an element has another size, or that something came into or left an element around it.
+pub(crate) struct PlaceWatch {
+    element: Element,
+    _sizes: Option<Resizes>,
+    _insertions: Option<Insertions>,
+}
+
+impl PlaceWatch {
+    pub(crate) fn new(element: Element, call: impl Fn() + Clone + 'static) -> Self {
+        let resized = call.clone();
+        let sizes = Resizes::new(move |_| resized());
+        if let Some(sizes) = &sizes {
+            sizes.watch(&element);
+        }
+        Self {
+            _sizes: sizes,
+            _insertions: Insertions::around(&element, call),
+            element,
+        }
+    }
+
+    pub(crate) fn is_of(&self, element: &Element) -> bool {
+        self.element == *element
     }
 }
 

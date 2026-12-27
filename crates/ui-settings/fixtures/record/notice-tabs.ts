@@ -19,6 +19,9 @@ export const noticeTabs: [string, TabState][] = [
     customSounds: { onAgentIdle: 'a long name of a doorbell.wav' },
   })],
   ['notifications', notices({ sounds: { onAgentIdle: 'gong' } })],
+  // Written by hand: a fraction, and one change of the guide that is broken.
+  ['notifications', notices({ toasts: { maxCount: 2.5, durationSeconds: 0.5 } })],
+  ['artifacts', artifacts({ designGuideChanges: [REWORDED, { id: 4 }, LEARNED] })],
   ['artifacts', {}],
   ['artifacts', { agents: AGENTS }],
   ['artifacts', designs({ agent: 'claude' })],

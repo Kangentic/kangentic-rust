@@ -22,6 +22,7 @@ use kangentic_ui_kit::icon::{
 };
 use kangentic_ui_kit::{Icon, IconData, use_core};
 use kangentic_ui_stats_accounts::settings::keybindings::hotkey_row::HotkeyRow;
+use kangentic_ui_stats_accounts::settings::keybindings::key_capture_input::SaveCombo;
 use kangentic_ui_stats_accounts::settings::keybindings::os_hotkey_banner::OsHotkeyBanner;
 use kangentic_ui_stats_accounts::settings::setting_scope::{SettingScope, use_scoped_update};
 use kangentic_ui_stats_accounts::settings::settings_card::SettingsCard;
@@ -150,7 +151,7 @@ pub fn HotkeysTab(global_config: Shared<AppConfig>) -> Element {
                 oncommit: move |combo: String| {
                     let mut overrides = with_combo.clone();
                     overrides.insert(definition.id.to_owned(), combo);
-                    save(overrides);
+                    Box::new(move || save(overrides)) as SaveCombo
                 },
                 onreset: move |()| {
                     let mut overrides = without.clone();

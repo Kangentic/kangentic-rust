@@ -8,6 +8,7 @@ use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
 
+use dioxus::core::CapturedError;
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_content::retrieval::answer_agent::automation_agent_ready;
@@ -162,6 +163,8 @@ pub fn BoardManagerDialog(
     });
 
     let state = manager.read();
+    // A bug of the original that is kept: one such row takes the whole window down to its error page.
+    state.check_types().map_err(CapturedError::from_display)?;
     let draft = state.active_column();
     let is_overview = state.is_overview();
     let has_changes = state.has_changes();

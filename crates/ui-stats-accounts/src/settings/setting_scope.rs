@@ -39,7 +39,8 @@ pub fn SettingsPanelProvider(update_setting: Callback<SettingUpdate>, children: 
     children
 }
 
-/// Saves a change of one scope: `useScopedUpdate(scope)`. With no panel around it does nothing.
+/// Saves a change of one scope: `useScopedUpdate(scope)`. With no panel around it does nothing. In the panel it still
+/// saves when the panel is gone.
 #[derive(Clone, Copy, PartialEq)]
 pub struct ScopedUpdate {
     scope: SettingScope,

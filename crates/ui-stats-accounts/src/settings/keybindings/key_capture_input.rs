@@ -11,7 +11,7 @@ use kangentic_ui_helpers_board::keybindings::{
     ComboKeyState, combo_from_event, format_combo, held_mouse_tokens,
 };
 use kangentic_ui_helpers_text::rebind_state::RebindCapture;
-use kangentic_ui_stores_board::screen::use_effect_on;
+use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use wasm_bindgen::JsCast as _;
 
 use super::key_combo::KeyCombo;
@@ -33,6 +33,9 @@ fn reserved_combo_message(combo: &str, is_mac: bool) -> Option<Message> {
     }
 }
 
+/// Saves a new combo. It may run when the field that asked for it is gone.
+pub type SaveCombo = Box<dyn FnOnce()>;
+
 /// Why a combo was not taken.
 #[derive(Clone, PartialEq)]
 enum Refused {
@@ -41,23 +44,36 @@ enum Refused {
 }
 
 /// What it holds while it waits for a shortcut.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Capture {
     is_on: Signal<bool>,
+    /// The same for an answer that comes when the field is gone, and its signals with it.
+    still_on: Rc<Cell<bool>>,
+    life: Life,
     refused: Signal<Option<Refused>>,
     is_checking: Signal<bool>,
     shows_no_key_hint: Signal<bool>,
 }
 
 impl Capture {
-    fn stop(mut self) {
+    fn start(&mut self) {
+        self.is_on.set(true);
+        self.still_on.set(true);
+        self.refused.set(None);
+    }
+
+    fn stop(&mut self) {
+        self.still_on.set(false);
+        if self.life.is_over() {
+            return;
+        }
         self.is_on.set(false);
         self.refused.set(None);
         self.is_checking.set(false);
         self.shows_no_key_hint.set(false);
     }
 
-    fn heard_something(mut self) {
+    fn heard_something(&mut self) {
         self.shows_no_key_hint.set(false);
         self.refused.set(None);
     }
@@ -70,7 +86,7 @@ struct Listening {
 }
 
 impl Listening {
-    fn start(capture: Capture, field: &ElementRef, commit: Callback<String>) -> Self {
+    fn start(capture: &Capture, field: &ElementRef, commit: Callback<String, SaveCombo>) -> Self {
         if let Some(field) = field.get() {
             page::focus(&field);
         }
@@ -92,13 +108,13 @@ impl Drop for Listening {
 /// A mouse shortcut is every button that was down before the last one went up.
 fn pointer_listeners(
     document: &web_sys::Document,
-    capture: Capture,
+    capture: &Capture,
     field: &ElementRef,
-    commit: Callback<String>,
+    commit: Callback<String, SaveCombo>,
 ) -> [Listener; 2] {
     let held_chord = Rc::new(Cell::new(Vec::<&'static str>::new()));
     let down = {
-        let (held_chord, field) = (Rc::clone(&held_chord), field.clone());
+        let (held_chord, field, mut capture) = (Rc::clone(&held_chord), field.clone(), capture.clone());
         move |event: web_sys::Event| {
             let buttons = event
                 .dyn_ref::<web_sys::PointerEvent>()
@@ -122,6 +138,7 @@ fn pointer_listeners(
             held_chord.set(chord);
         }
     };
+    let mut capture = capture.clone();
     let up = move |event: web_sys::Event| {
         let chord = held_chord.take();
         if chord.is_empty() {
@@ -129,9 +146,9 @@ fn pointer_listeners(
         }
         event.prevent_default();
         event.stop_propagation();
-        if *capture.is_on.peek() {
+        if capture.still_on.get() {
             capture.stop();
-            commit.call(normalize_combo(&chord.join("+")));
+            commit.call(normalize_combo(&chord.join("+")))();
         }
     };
     [
@@ -142,11 +159,21 @@ fn pointer_listeners(
 
 /// A shortcut with a button that waits for a new one.
 #[component]
-pub fn KeyCaptureInput(#[props(into)] combo: String, oncommit: EventHandler<String>) -> Element {
+pub fn KeyCaptureInput(
+    #[props(into)] combo: String,
+    /// Gives what saves the combo. It is asked as soon as the key is pressed.
+    oncommit: Callback<String, SaveCombo>,
+) -> Element {
     let app = use_stats_accounts_app();
     let is_mac = use_outside().is_mac();
+    let (life, _ends) = use_hook(|| {
+        let life = Life::default();
+        (life.clone(), Rc::new(life.end_on_drop()))
+    });
     let mut capture = Capture {
         is_on: use_signal(|| false),
+        still_on: use_hook(Rc::default),
+        life,
         refused: use_signal(|| None),
         is_checking: use_signal(|| false),
         shows_no_key_hint: use_signal(|| false),
@@ -156,8 +183,8 @@ pub fn KeyCaptureInput(#[props(into)] combo: String, oncommit: EventHandler<Stri
     let commit = use_callback(move |combo| oncommit.call(combo));
     let is_capturing = (capture.is_on)();
     use_effect_on(is_capturing, {
-        let field = field.clone();
-        move |is_capturing: &bool| is_capturing.then(|| Listening::start(capture, &field, commit))
+        let (field, capture) = (field.clone(), capture.clone());
+        move |is_capturing: &bool| is_capturing.then(|| Listening::start(&capture, &field, commit))
     });
     if !is_capturing {
         return rsx! {
@@ -165,10 +192,7 @@ pub fn KeyCaptureInput(#[props(into)] combo: String, oncommit: EventHandler<Stri
                 KeyCombo { combo }
                 button {
                     r#type: "button",
-                    onclick: move |_| {
-                        capture.is_on.set(true);
-                        capture.refused.set(None);
-                    },
+                    onclick: move |_| capture.start(),
                     "data-testid": "key-capture-input",
                     class: "{REBIND_BUTTON_BOX_CLASS} rounded text-center text-fg-muted hover:text-fg-secondary hover:bg-surface-hover border-edge-input transition-colors",
                     {t!("Rebind")}
@@ -176,6 +200,8 @@ pub fn KeyCaptureInput(#[props(into)] combo: String, oncommit: EventHandler<Stri
             }
         };
     }
+    let (refused, is_checking) = (capture.refused, capture.is_checking);
+    let shows_no_key_hint = capture.shows_no_key_hint;
     let key_pressed = move |event: KeyboardEvent| {
         event.prevent_default();
         page::stop(&event);
@@ -203,20 +229,26 @@ pub fn KeyCaptureInput(#[props(into)] combo: String, oncommit: EventHandler<Stri
         capture.refused.set(None);
         capture.is_checking.set(true);
         let probe = app.window.probe_global(std::slice::from_ref(&captured));
-        // Ends with this field. In the original an answer that comes after the panel closed still saves.
-        spawn(async move {
+        let save = commit.call(captured.clone());
+        let mut capture = capture.clone();
+        // An answer that comes after the panel closed still saves.
+        app.window.spawn(Box::pin(async move {
             // Without an answer the combo is taken as free.
             let status = probe.await.ok().and_then(|found| found.get(&captured).cloned());
-            capture.is_checking.set(false);
-            if status == Some(KeybindingsProbeGlobalResultValue::Taken) {
-                capture.refused.set(Some(Refused::InUse(captured)));
-            } else if *capture.is_on.peek() {
-                capture.stop();
-                commit.call(captured);
+            let is_taken = status == Some(KeybindingsProbeGlobalResultValue::Taken);
+            if !capture.life.is_over() {
+                capture.is_checking.set(false);
+                if is_taken {
+                    capture.refused.set(Some(Refused::InUse(captured)));
+                }
             }
-        });
+            if !is_taken && capture.still_on.get() {
+                capture.stop();
+                save();
+            }
+        }));
     };
-    let refused = (capture.refused)();
+    let refused = refused();
     let tone = if refused.is_some() {
         "text-red-400"
     } else {
@@ -228,7 +260,7 @@ pub fn KeyCaptureInput(#[props(into)] combo: String, oncommit: EventHandler<Stri
             "{comboName} is already in use by your OS or another app. Pick another.",
             comboName = format_combo(&combo, is_mac)
         ),
-        None if (capture.shows_no_key_hint)() => {
+        None if shows_no_key_hint() => {
             t!("No key detected. It may be reserved by your OS or another app.")
         }
         None => t!(
@@ -244,7 +276,7 @@ pub fn KeyCaptureInput(#[props(into)] combo: String, oncommit: EventHandler<Stri
                 "data-testid": "key-capture-box",
                 aria_label: t!("Press the new hotkey or mouse button. Escape to cancel."),
                 class: "px-2.5 py-1 rounded border border-accent bg-surface text-xs text-fg-secondary ring-1 ring-accent focus:outline-none whitespace-nowrap",
-                if (capture.is_checking)() {
+                if is_checking() {
                     {t!("Checking...")}
                 } else {
                     {t!("Press a hotkey")}

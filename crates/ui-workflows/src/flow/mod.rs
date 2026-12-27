@@ -14,6 +14,7 @@ pub mod geometry;
 mod gestures;
 pub mod state;
 mod styles;
+mod touches;
 pub mod view;
 
 pub use state::{Connection, Flow, FlowEdge, FlowEvents, FlowNode, Measured, NodeData};

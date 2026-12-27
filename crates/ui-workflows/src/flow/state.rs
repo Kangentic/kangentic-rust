@@ -19,6 +19,7 @@ use super::geometry::{
     ease_in_out, is_in_view, viewport_for_bounds,
 };
 use super::gestures::{CanvasHold, CardHold, LinkHold, SwallowedClick, has_touch_screen};
+use super::touches::TouchesEnded;
 use crate::workflow_layout::Point;
 use crate::workflow_task_node::WorkflowNodeData;
 
@@ -185,8 +186,8 @@ pub struct FlowState {
     pub(super) canvas_hold: RefCell<Option<CanvasHold>>,
     /// More than one only while fingers are on more than one card.
     pub(super) card_holds: RefCell<Vec<CardHold>>,
-    /// When a finger was last lifted from the canvas or from a card.
-    pub(super) touch_ended_at: Cell<Option<f64>>,
+    /// When a finger was last lifted from the canvas, and from each card. Each counts by itself.
+    pub(super) touches_ended: TouchesEnded,
     pub(super) has_touch_screen: bool,
     pub(super) link: RefCell<Option<LinkHold>>,
     pub(super) swallowed_click: RefCell<Option<SwallowedClick>>,
@@ -236,7 +237,7 @@ impl Flow {
             is_fit_waiting: Cell::default(),
             canvas_hold: RefCell::default(),
             card_holds: RefCell::default(),
-            touch_ended_at: Cell::default(),
+            touches_ended: TouchesEnded::default(),
             has_touch_screen: has_touch_screen(),
             link: RefCell::default(),
             swallowed_click: RefCell::default(),

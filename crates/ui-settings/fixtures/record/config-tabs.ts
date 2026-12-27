@@ -23,6 +23,8 @@ export const configTabs: [string, TabState][] = [
   ['performance', { global: { ...flipped, graphicsAccelerationOffBy: 'app' } }],
   ['performance', { global: { graphicsAccelerationOffBy: 'app', agent: { maxConcurrentSessionsEnabled: true, maxConcurrentSessions: 12, idleTimeoutMinutes: 240 } } }],
   ['performance', { global: { graphicsAccelerationEnabled: false, graphicsAccelerationOffBy: 'user' } }],
+  // Written by hand.
+  ['performance', { global: { agent: { maxConcurrentSessionsEnabled: true, maxConcurrentSessions: 2.5, idleTimeoutEnabled: true, idleTimeoutMinutes: 240.25 } } }],
   ['mcpServer', {}],
   ['mcpServer', { global: { mcpServer: { enabled: false } } }],
   ['workflows', {}],

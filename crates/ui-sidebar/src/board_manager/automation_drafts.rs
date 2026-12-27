@@ -70,9 +70,8 @@ pub fn is_unsaved(draft: &AutomationDraft) -> bool {
     is_new_id(&draft.id)
 }
 
-/// The row as a draft, or `None` for a type or a trigger this version does not know. The core sends no
-/// unknown trigger. The original's dialog stops with an error at an unknown type, which only a newer version
-/// writes, so it never saves the list of such a column. [`unreadable_columns`] keeps a save here from it too.
+/// The row as a draft, or `None` for a type or a trigger this version does not know. The core sends no unknown trigger.
+/// An unknown type, which only a newer version writes, ends the dialog with an error: `ManagerState::check_types`.
 #[must_use]
 pub fn to_draft(automation: &ColumnAutomation) -> Option<AutomationDraft> {
     Some(AutomationDraft {

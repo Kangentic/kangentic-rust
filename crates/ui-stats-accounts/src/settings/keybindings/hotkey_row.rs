@@ -8,7 +8,7 @@ use kangentic_ui_helpers_text::tooltip::tip_label;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{LOCK, ROTATE_CCW, TRIANGLE_EXCLAMATION_POINT};
 
-use super::key_capture_input::{KeyCaptureInput, REBIND_BUTTON_BOX_CLASS};
+use super::key_capture_input::{KeyCaptureInput, REBIND_BUTTON_BOX_CLASS, SaveCombo};
 use super::key_combo::KeyCombo;
 use crate::settings::settings_card::{CardTile, InfoTip};
 
@@ -33,7 +33,8 @@ pub fn HotkeyRow(
     terminal_warn: bool,
     /// Whether another program has it.
     taken: bool,
-    oncommit: EventHandler<String>,
+    /// Gives what saves a new combo.
+    oncommit: Callback<String, SaveCombo>,
     onreset: EventHandler<()>,
 ) -> Element {
     let label = definition.label.show();

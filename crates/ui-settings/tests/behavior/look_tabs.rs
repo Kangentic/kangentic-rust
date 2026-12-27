@@ -457,6 +457,41 @@ fn one_hotkey_is_reset_and_the_others_stay() {
     assert_eq!(page.asked()[0], saved(left));
 }
 
+/// `capturingRef` of the original stays on when the field goes, and goes off with Escape.
+#[test]
+fn a_combo_that_is_still_checked_is_saved_after_the_panel_closed_unless_it_was_cancelled() {
+    let probe = "keybindings.probeGlobal";
+    for (cancels, answer, saves) in [
+        (false, json!({ "F9": "available" }), 1),
+        (false, json!({ "F9": "taken" }), 0),
+        (true, json!({ "F9": "available" }), 0),
+    ] {
+        let mut page = hotkeys(json!({ "commandBar.toggle": "F8" }), json!({}));
+        page.inside(|tabs| tabs.main.release(probe, json!({})));
+        page.click("key-capture-input");
+        page.press("key-capture-box", "F9");
+        if cancels {
+            page.press("key-capture-box", "Escape");
+        }
+        page.close();
+        page.asked();
+        page.inside(|tabs| tabs.main.release(probe, answer.clone()));
+        let asked = page.asked();
+        let saved: Vec<_> = asked.iter().filter(|asked| asked[0] == "config.set").collect();
+        assert_eq!(saved.len(), saves, "cancels {cancels}, {answer}: {asked:?}");
+        if let Some(saved) = saved.first() {
+            let overrides = &saved[1][0]["hotkeyOverrides"];
+            let combos: HashSet<_> = overrides
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(_, combo)| combo)
+                .collect();
+            assert!(combos.contains(&json!("F9")), "{asked:?}");
+        }
+    }
+}
+
 #[test]
 fn a_picked_theme_that_is_not_saved_yet_outlives_the_panel() {
     let mut page = TabPage::open("theme", open_project(), not_kept());

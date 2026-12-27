@@ -248,7 +248,7 @@ pub fn EditAutomationDialog(
     let mut open = move |section: Section, is_open: bool| open_section.set(is_open.then_some(section));
 
     let is_frequency_on = row.max_runs.is_some();
-    let shown_runs = row.max_runs.and_then(Number::as_i64).unwrap_or(1);
+    let shown_runs = row.max_runs.unwrap_or_else(|| Number::from(1));
     let shown_fields = || entry.fields.iter().filter(|field| !field.hidden);
     let pair_column = shown_fields().find(|field| field.kind == AutomationFieldKind::Column);
     let other_fields = shown_fields().filter(|field| Some(*field) != pair_column);

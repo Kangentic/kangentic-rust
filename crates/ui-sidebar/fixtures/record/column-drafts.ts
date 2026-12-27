@@ -87,6 +87,19 @@ export default {
     ] as [Swimlane, Swimlane][],
   },
   'profile-carried': { call: (entry: BoardProfileEntry | null) => carryUnmappedEntryKeys(entry ?? undefined), inputs: [[null], [{}], [full], [cleared]] as [BoardProfileEntry | null][] },
+  // What an edit that ends where it began stores, as text: `mergedEntry` of the dialog's `updateActive`.
+  'profile-edited': {
+    call: (base: Swimlane, text: string) => {
+      const stored = JSON.parse(text) as BoardProfileEntry;
+      const folded = foldProfileOverDraft(base, { id: 'p', name: 'P', columns: { [base.id]: stored } })!;
+      return JSON.stringify({ ...carryUnmappedEntryKeys(stored), ...diffStrategyAgainstBase(folded, base) });
+    },
+    inputs: [
+      '{"modelOverride":"big","effortOverride":"xhigh"}', '{"effortOverride":"xhigh","modelOverride":"big"}',
+      '{"planExitTarget":"Done","modelOverride":"big"}', '{"modelOverride":"big","planExitTarget":"Done"}',
+      '{"autoCommand":"/x","permissionMode":"plan"}', '{"planExitTarget":"Done"}', '{}',
+    ].map((text): [Swimlane, string] => [work, text]),
+  },
   'column-dirty': {
     call: (draft: Swimlane, original: Swimlane | null) => isDirty(draft, original ?? undefined),
     inputs: [[work, null], [work, work], [{ ...work, name: 'Works' }, work], [{ ...work, max_agents: 1 }, work], [{ ...written, first_message_filter: null }, written]] as [Swimlane, Swimlane | null][],

@@ -13,7 +13,7 @@ use kangentic_shared_content::automations::first_message::{
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::templates::DEFAULT_SPAWN_PROMPT_TEMPLATE;
 use kangentic_shared_types::{
-    AutoCommandMode, BoardProfile, BoardProfileEntry, Number, PermissionMode, PlanApproval,
+    AutoCommandMode, BoardProfile, BoardProfileEntry, KeyOrder, Number, PermissionMode, PlanApproval,
     SessionSpawnStrategy, SessionTarget, Swimlane, SwimlaneCreateInput, SwimlaneRole, SwimlaneUpdateInput,
 };
 use kangentic_ui_common::column_picker::ColumnPickerChoice;
@@ -175,6 +175,7 @@ pub fn diff_strategy_against_base(edited: &Swimlane, base: &Swimlane) -> BoardPr
         session_target: changed(&edited.session_target, &base.session_target),
         session_spawn_strategy: changed(&edited.session_spawn_strategy, &base.session_spawn_strategy),
         plan_exit_target: None,
+        key_order: KeyOrder::default(),
     }
 }
 

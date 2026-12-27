@@ -12,12 +12,13 @@ use wasm_bindgen::JsCast;
 use web_sys::{Element, HtmlElement, Node};
 
 use super::collision::{Collision, CollisionInput, DragId, Target};
-use super::dom::{self, Every, Listener, Resizes, SizeWatch};
+use super::dom::{self, Every, Listener, PlaceWatch, Resizes, SizeWatch};
 use super::geometry::{MoveStyle, Point, Rect, scaled_transform_text, transform_text};
 use super::items::Items;
 use super::keyboard::{Arrow, KeyboardInput, ListPlace, step_to};
 use super::scrolling::{AutoScroll, Intent, KeyStep, Scroller, edge_scroll, follow_with_scroll};
 use super::sorting::{Direction, displacement};
+use super::source::Source;
 use super::{DragEvent, DragItemOptions, Held, ModifierInput, Over, Place};
 
 /// How a list item slides to a new place.
@@ -107,7 +108,6 @@ struct Layout {
     rects: Vec<Option<Rect>>,
     active: usize,
     over: usize,
-    over_rect: Option<Rect>,
 }
 
 struct Measured {
@@ -135,9 +135,12 @@ pub(crate) struct Run {
     pub modified: Point,
     /// The same with what its lists scrolled since the start.
     adjusted: Point,
+    /// Where the item itself is drawn when it has no overlay.
+    applied: Point,
     /// The dragged item, or its overlay, where it was picked up.
     pub dragged: Rect,
-    source_rect: Rect,
+    source: Source,
+    source_watch: Option<PlaceWatch>,
     container: Option<Rect>,
     measured: IndexMap<DragId, Measured>,
     scrolled: Vec<ScrollGroup>,
@@ -314,7 +317,7 @@ impl Engine {
     pub fn begin(&mut self, id: &DragId, start: Point, keyboard: bool) -> Option<()> {
         let item = self.items.get(id)?;
         let node = item.node.clone()?;
-        let source_rect = dom::resting_rect(&node);
+        let rect = dom::resting_rect(&node);
         self.run = Some(Run {
             id: id.clone(),
             keyboard,
@@ -323,8 +326,10 @@ impl Engine {
             translate: Point::default(),
             modified: Point::default(),
             adjusted: Point::default(),
-            dragged: source_rect,
-            source_rect,
+            applied: Point::default(),
+            dragged: rect,
+            source: Source::new(rect),
+            source_watch: None,
             container: node.parent_element().map(|parent| dom::drawn_rect(&parent)),
             measured: IndexMap::new(),
             scrolled: Vec::new(),
@@ -349,6 +354,58 @@ impl Engine {
         self.plan_transitions();
         self.redraw([Some(id), None]);
         Some(())
+    }
+
+    fn source_node(&self) -> Option<Element> {
+        let node = self.items.get(&self.run.as_ref()?.id)?.node.clone()?;
+        // One that left the page keeps its last reading.
+        node.is_connected().then_some(node)
+    }
+
+    /// Reads where the held item itself is, once the screen is drawn for the drag.
+    pub fn source_drawn(&mut self) {
+        let rect = self.source_node().map(|node| dom::resting_rect(&node));
+        if let (Some(rect), Some(run)) = (rect, self.run.as_mut()) {
+            run.source.drawn(rect);
+            if self.overlay.is_none() {
+                run.dragged = rect;
+            }
+        }
+    }
+
+    /// Reads it again. True when that is news.
+    pub fn read_source(&mut self) -> bool {
+        let rect = self.source_node().map(|node| dom::resting_rect(&node));
+        let (Some(rect), Some(run)) = (rect, self.run.as_mut()) else {
+            return false;
+        };
+        let is_news = run.source.read(rect);
+        if self.overlay.is_none() {
+            run.dragged = rect;
+        }
+        is_news
+    }
+
+    /// The held item's element, when nothing watches that one yet.
+    pub fn unwatched_source(&self) -> Option<Element> {
+        let watched = self.run.as_ref()?.source_watch.as_ref();
+        self.source_node()
+            .filter(|node| watched.is_none_or(|watch| !watch.is_of(node)))
+    }
+
+    pub fn keep_source_watch(&mut self, watch: PlaceWatch) {
+        if let Some(run) = self.run.as_mut() {
+            run.source_watch = Some(watch);
+        }
+    }
+
+    /// How far the page moved an item without an overlay since it was picked up. The rest counts from where it is now.
+    fn shift(&self, run: &Run) -> Point {
+        if self.overlay.is_some() {
+            Point::default()
+        } else {
+            run.source.shift()
+        }
     }
 
     /// Reads where every target is.
@@ -454,7 +511,7 @@ impl Engine {
     pub fn ask_modifier(&self) -> Option<ModifierInput> {
         let run = self.run.as_ref()?;
         Some(ModifierInput {
-            by: run.translate,
+            by: run.translate - self.shift(run),
             active: run.id.clone(),
             dragged: run.dragged,
             container: run.container,
@@ -492,13 +549,17 @@ impl Engine {
         let adjusted = run.modified + (offset - at_start);
         let has_moved = adjusted != run.adjusted;
         run.adjusted = adjusted;
+        run.applied = run.modified + run.source.scrolled(offset);
         let over_now = collisions.first().map(|collision| collision.id.clone());
         run.collisions = collisions;
         let moved = if has_moved { self.event() } else { None };
         let over = if over_now == over_before {
             None
         } else {
-            self.run.as_mut()?.over.clone_from(&over_now);
+            let run = self.run.as_mut()?;
+            let target = over_now.as_ref().and_then(|id| run.measured.get(id));
+            run.source.came_over(target.map(|target| target.rect));
+            run.over.clone_from(&over_now);
             self.redraw([over_before.as_ref(), over_now.as_ref()]);
             self.event()
         };
@@ -607,7 +668,6 @@ impl Engine {
             places: list.items.iter().cloned().zip(0..).collect(),
             active,
             over,
-            over_rect: rects.get(over).copied().flatten(),
             rects,
         })
     }
@@ -616,21 +676,18 @@ impl Engine {
         let run = self.run.as_ref()?;
         if *id == run.id && self.overlay.is_none() {
             // Without an overlay the item itself moves, stretched to the one it is over.
-            let over = layout.over_rect?;
-            let by = run.adjusted;
+            layout.rects.get(layout.over).copied().flatten()?;
+            let by = run.applied;
             if item.move_style == MoveStyle::Exact {
                 return Some(MoveStyle::Exact.text(by));
             }
-            return Some(scaled_transform_text(
-                by,
-                over.width / run.source_rect.width,
-                over.height / run.source_rect.height,
-            ));
+            let (scale_x, scale_y) = run.source.scale();
+            return Some(scaled_transform_text(by, scale_x, scale_y));
         }
         let by = displacement(
             layout.direction,
             &layout.rects,
-            Some(run.source_rect),
+            Some(run.source.now()),
             layout.active,
             layout.over,
             *layout.places.get(id)?,

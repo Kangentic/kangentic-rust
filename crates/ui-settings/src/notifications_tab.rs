@@ -15,7 +15,7 @@ use kangentic_ui_stats_accounts::settings::shared::ToggleSwitch;
 use kangentic_ui_stores::Shared;
 
 use crate::notification_sound_picker::NotificationSoundPicker;
-use crate::tile::{change, glyph, ids, saves, tile, whole};
+use crate::tile::{change, glyph, ids, saves, tile};
 
 /// Whether an event raises a toast, and whether it raises a desktop notification.
 fn channels(config: &NotificationConfig, event: NotificationEventKey) -> (bool, bool) {
@@ -165,7 +165,7 @@ pub fn NotificationsTab(global_config: Shared<AppConfig>) -> Element {
                 {tile!(CardRow, "notifications.toasts.maxCount", {
                     inline: true,
                     NumberStepper {
-                        value: whole(notifications.toasts.max_count),
+                        value: notifications.toasts.max_count,
                         onchange: saves(update_global, "notifications.toasts.maxCount"),
                         min: 1,
                         max: 10,
@@ -176,7 +176,7 @@ pub fn NotificationsTab(global_config: Shared<AppConfig>) -> Element {
                 {tile!(CardRow, "notifications.toasts.durationSeconds", {
                     inline: true,
                     NumberStepper {
-                        value: whole(notifications.toasts.duration_seconds),
+                        value: notifications.toasts.duration_seconds,
                         onchange: saves(update_global, "notifications.toasts.durationSeconds"),
                         min: 1,
                         max: 30,

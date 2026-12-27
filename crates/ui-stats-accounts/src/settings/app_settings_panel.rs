@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use dioxus::core::Runtime;
 use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
@@ -255,9 +256,11 @@ pub fn SettingsContent(
         merged.map_or_else(|| global.clone(), Shared::new)
     });
     let writes = use_hook(|| SettingWrites::new(app.clone()));
-    let update_setting = use_callback({
+    // Of the page, since a tab can still save when the panel is gone, as after a file dialog.
+    let update_setting = use_hook(|| {
         let writes = writes.clone();
-        move |update| writes.update(update)
+        let update = move |update| writes.update(update);
+        Runtime::current().in_scope(ScopeId::ROOT, || Callback::new(update))
     });
     let save_design_guide = use_callback({
         let writes = writes.clone();

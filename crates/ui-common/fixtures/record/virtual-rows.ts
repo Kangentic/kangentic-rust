@@ -58,6 +58,7 @@ export function virtualRows(outer: number, steps: Step[]): unknown[] {
 
   return steps.map((step) => {
     wrote = [];
+    redraws = 0;
     let shown: unknown = null;
     if (step[0] === 'draw') {
       max = step[2];
@@ -88,7 +89,7 @@ export function virtualRows(outer: number, steps: Step[]): unknown[] {
       if (step[0] === 'scroll') listeners.scroll();
       else rest?.();
     }
-    return { wrote, shown };
+    return { wrote, shown, redraws: redraws > 0 };
   });
 }
 

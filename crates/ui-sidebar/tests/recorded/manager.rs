@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::task::{Context, Poll, Waker};
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_shared_types::{AutomationTrigger, AutomationType, ColumnAutomation, Swimlane};
+use kangentic_shared_types::{AutomationTrigger, AutomationType, BoardProfile, ColumnAutomation, Swimlane};
 use kangentic_ui_sidebar::board_manager::automation_drafts::make_new_automation;
 use kangentic_ui_sidebar::board_manager::manager_save::BoardSave;
 use kangentic_ui_sidebar::board_manager::manager_state::ManagerState;
@@ -41,6 +41,40 @@ fn with_new_column() -> (ManagerState, String) {
     state.update_active(|column| "Review".clone_into(&mut column.name));
     let id = state.active_id.clone();
     (state, id)
+}
+
+#[test]
+fn an_automation_of_an_unknown_type_ends_the_dialog() {
+    for case in load("automation-unknown-type") {
+        let automations: Vec<ColumnAutomation> = case.argument(0);
+        let state = ManagerState::new(None, &board(), &[], &automations);
+        case.assert_result(&state.check_types().map(|()| state.dirty_ids()));
+    }
+}
+
+/// `JSON.stringify(profileDrafts) !== JSON.stringify(profileOriginals)`, where the order of the keys counts.
+#[test]
+fn a_profile_changed_and_changed_back_is_dirty_when_its_keys_were_in_another_order() {
+    for case in load("profile-edited") {
+        let (lane, stored): (Swimlane, String) = (case.argument(0), case.argument(1));
+        let lane_id = lane.id.clone();
+        let entry: Value = serde_json::from_str(&stored).unwrap();
+        let profile = json!({ "id": "p", "name": "P", "columns": { lane_id.as_str(): entry } });
+        let profile: BoardProfile = serde_json::from_value(profile).unwrap();
+        let mut state = ManagerState::new(Some(&lane_id), &[Shared::new(lane)], &[profile], &[]);
+        state.active_profile_id = Some("p".to_owned());
+        assert!(!state.are_profiles_dirty());
+        state.update_active(|_| {});
+        let kept = state.active_profile().unwrap().columns.get(&lane_id);
+        let kept = kept.map_or_else(|| "{}".to_owned(), |entry| serde_json::to_string(entry).unwrap());
+        case.assert_returns(&kept);
+        // An entry with nothing in it is taken out.
+        assert_eq!(
+            state.are_profiles_dirty(),
+            kept != stored || kept == "{}",
+            "{stored}"
+        );
+    }
 }
 
 /// The store has the new column before its answer is here, or after.

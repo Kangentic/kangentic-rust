@@ -122,6 +122,11 @@ const fields = [
 ];
 
 export default {
+  // The dialog asks which columns are dirty in its first drawing. Only a newer version writes an unknown type.
+  'automation-unknown-type': {
+    call: (automations: ColumnAutomation[]) => dirtyColumnIds(draftsByColumn(automations), draftsByColumn(automations)),
+    inputs: [[[]], [[automation()]], [[automation(), automation({ id: 'a2', type: 'later_type' as AutomationType })]]],
+  },
   'drafts-by-column': {
     call: (automations: ColumnAutomation[]) => Object.entries(draftsByColumn(automations)).map(([columnId, drafts]) => [columnId, drafts, drafts.map(describeDraft)]),
     inputs: [

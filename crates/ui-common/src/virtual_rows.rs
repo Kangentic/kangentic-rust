@@ -59,8 +59,8 @@ pub struct VirtualRows {
     trailing: f64,
     /// Where the rows ended when they were last drawn.
     drawn_end: f64,
-    /// The first and the last row in view when someone was last told.
-    noted: Option<(usize, usize)>,
+    /// Whether it scrolled, and the first and the last row in view, when someone was last told.
+    noted: (bool, Option<(usize, usize)>),
     /// Where it scrolled to itself, until the page says so.
     pending_write: Option<f64>,
     clamped: Option<Clamped>,
@@ -80,7 +80,7 @@ impl Default for VirtualRows {
             direction: None,
             trailing: 0.0,
             drawn_end: f64::INFINITY,
-            noted: None,
+            noted: (false, None),
             pending_write: None,
             clamped: None,
         }
@@ -138,19 +138,21 @@ impl VirtualRows {
         Some((first, end))
     }
 
-    /// Whether other rows are in view than when this was last asked, or drawn.
+    /// Whether other rows are in view than when this was last asked, or drawn. A scroll that starts or rests counts
+    /// too, and the drawing that follows scrolls the rest of the way when the page has become higher.
     fn note(&mut self) -> bool {
-        let in_view = self.in_view();
-        let is_new = in_view != self.noted;
-        self.noted = in_view;
+        let now = (self.is_scrolling, self.in_view());
+        let is_new = now != self.noted;
+        self.noted = now;
         is_new
     }
 
     /// The rows to draw now, of a table with this many.
     pub fn draw(&mut self, count: usize) -> Option<Shown> {
         self.count = count;
-        self.noted = self.in_view();
-        let (first, last) = self.noted?;
+        let in_view = self.in_view();
+        self.noted = (self.is_scrolling, in_view);
+        let (first, last) = in_view?;
         let first = first.saturating_sub(OVERSCAN);
         let last = (last + OVERSCAN).min(count - 1);
         self.drawn_end = self.total();

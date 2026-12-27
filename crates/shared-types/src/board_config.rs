@@ -1,7 +1,7 @@
 //! `kangentic.json`, the board file a team shares.
 
 use indexmap::IndexMap;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
 use crate::json::present;
@@ -272,9 +272,16 @@ pub struct ShortcutConfig {
 }
 
 /// One column's strategy delta inside a Board Profile.
+///
+/// It is written with its keys in the order they were read in, because the board manager compares the texts of two
+/// profiles. One that was put together here has them in the order of the fields.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", remote = "Self")]
 pub struct BoardProfileEntry {
+    /// Name of the target column (NOT a uuid), matching `BoardColumnConfig.planExitTarget`.
+    /// First, since the board manager puts what it does not edit before the rest.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub plan_exit_target: Option<String>,
     #[serde(
         default,
         deserialize_with = "present",
@@ -315,9 +322,65 @@ pub struct BoardProfileEntry {
     pub session_target: Option<OrUnknown<SessionTarget>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub session_spawn_strategy: Option<OrUnknown<SessionSpawnStrategy>>,
-    /// Name of the target column (NOT a uuid), matching `BoardColumnConfig.planExitTarget`.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub plan_exit_target: Option<String>,
+    /// The order of the keys it was read with.
+    #[serde(skip)]
+    pub key_order: KeyOrder,
+}
+
+impl Serialize for BoardProfileEntry {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        if self.key_order.is_empty() {
+            return Self::serialize(self, serializer);
+        }
+        let members = Self::serialize(self, serde_json::value::Serializer);
+        self.key_order.write(members, serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for BoardProfileEntry {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let members = Map::deserialize(deserializer)?;
+        let key_order = KeyOrder::of(&members);
+        let entry = Self::deserialize(Value::Object(members)).map_err(serde::de::Error::custom)?;
+        Ok(Self { key_order, ..entry })
+    }
+}
+
+/// The keys of an object in the order they were read in. Two objects with the same values are equal whatever it is.
+#[derive(Debug, Clone, Default)]
+pub struct KeyOrder(Vec<String>);
+
+impl KeyOrder {
+    pub(crate) fn of(members: &Map<String, Value>) -> Self {
+        Self(members.keys().cloned().collect())
+    }
+
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Writes the members in this order, and behind them the ones that came later.
+    pub(crate) fn write<S: Serializer>(
+        &self,
+        members: serde_json::Result<Value>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        let mut members = members.map_err(serde::ser::Error::custom)?;
+        let mut ordered = Map::new();
+        if let Some(members) = members.as_object_mut() {
+            for key in &self.0 {
+                ordered.extend(members.shift_remove_entry(key));
+            }
+            ordered.append(members);
+        }
+        ordered.serialize(serializer)
+    }
+}
+
+impl PartialEq for KeyOrder {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
 }
 
 /// A named alternate ladder of per-column STRATEGY settings, so a task can ride different

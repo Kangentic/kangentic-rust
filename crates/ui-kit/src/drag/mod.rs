@@ -31,6 +31,7 @@ mod items;
 pub mod keyboard;
 pub mod scrolling;
 pub mod sorting;
+mod source;
 
 use std::rc::Rc;
 

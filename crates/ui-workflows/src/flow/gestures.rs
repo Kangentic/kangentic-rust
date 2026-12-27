@@ -21,8 +21,6 @@ use crate::workflow_layout::Point;
 
 /// How far a pointer goes before a link is drawn.
 const LINK_THRESHOLD_PX: f64 = 1.0;
-/// How long after a finger the mouse is taken to be made up by the browser.
-const AFTER_TOUCH_MS: f64 = 500.0;
 const ARROW_KEY_STEP: f64 = 5.0;
 /// With Shift.
 const LARGE_STEP_FACTOR: f64 = 4.0;
@@ -266,10 +264,9 @@ impl Flow {
         ]
     }
 
-    /// The browser makes up a press of the mouse after a tap. Nothing here takes it.
-    fn is_after_touch(&self, event: &web_sys::Event) -> bool {
-        let ended = self.touch_ended_at.get();
-        !is_touch(event) && ended.is_some_and(|ended| page::now() - ended < AFTER_TOUCH_MS)
+    /// The browser makes up a press of the mouse after a tap. What was tapped does not take it.
+    fn is_after_touch(&self, event: &web_sys::Event, card: Option<&str>) -> bool {
+        !is_touch(event) && self.touches_ended.is_recent(card, page::now())
     }
 
     fn swallow_next_click(&self) {
@@ -308,13 +305,12 @@ impl Flow {
             MouseEvent::ctrl_key,
         );
         let card = closest(&target, ".react-flow__node");
-        let is_made_up = self.is_after_touch(event);
 
         if button == 0
-            && !is_made_up
             && let Some(card) = card.as_ref().filter(|_| !is_in(&target, ".nodrag"))
             && let Some(key) = card.get_attribute("data-id")
             && self.peek_node(&key).is_some_and(|node| node.draggable)
+            && !self.is_after_touch(event, Some(&key))
         {
             self.hold_card(event, card, &key);
             return;
@@ -326,7 +322,7 @@ impl Flow {
                 && !is_in(&target, ".nopan")
                 && (!is_ctrl || is_space_held)
                 && button <= 1);
-        if moves_canvas && !is_made_up {
+        if moves_canvas && !self.is_after_touch(event, None) {
             self.hold_canvas(event, &renderer);
             return;
         }
@@ -478,7 +474,7 @@ impl Flow {
             silence(event);
         } else {
             event.stop_immediate_propagation();
-            self.touch_ended_at.set(Some(page::now()));
+            self.touches_ended.note(None, page::now());
         }
         if ended.is_some_and(|ended| ended.is_moving && is_mouse) {
             self.swallow_next_click();
@@ -692,7 +688,7 @@ impl Flow {
     fn release_card(&self, key: &str, event: &web_sys::Event) {
         let is_mouse = !is_touch(event);
         if !is_mouse {
-            self.touch_ended_at.set(Some(page::now()));
+            self.touches_ended.note(Some(key), page::now());
         }
         let gone = pointers_of(event);
         let released = self.with_card(key, |hold| {

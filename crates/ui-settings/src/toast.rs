@@ -5,14 +5,13 @@ use std::rc::Rc;
 use kangentic_artifact_viewer::bridge::messages::shell::ShowItemInFolder;
 use kangentic_i18n::t;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_types::{ConfigSetResult, Number};
+use kangentic_shared_types::Number;
 use kangentic_ui_backlog::asking::{ask, go_on};
 use kangentic_ui_helpers_board::open::{self, PersistentToastInput, TimedToastInput};
 use kangentic_ui_helpers_text::open::{OpeningToast, OpeningToasts};
 use kangentic_ui_hooks::ipc_error::{ipc_failure_toast_fields, ipc_failure_toast_fields_or};
 use kangentic_ui_kit::Core;
 use kangentic_ui_stats_accounts::app::StatsAccountsApp;
-use kangentic_ui_stores::Running;
 use kangentic_ui_stores::toasts::{Callback, NewToast, ToastAction, ToastStay, Toasts};
 use kangentic_ui_stores::window::ToastVariant;
 
@@ -44,19 +43,6 @@ pub(crate) fn failed_save(app: &StatsAccountsApp, error: &CaughtError) -> NewToa
     let fallback = t!("The change was not written.");
     let fields = ipc_failure_toast_fields_or(error, Some(&fallback), None);
     not_saved(fields.message, fields.reported)
-}
-
-/// Says when settings were not saved. For a change made after the panel that says so for its tabs has closed.
-pub(crate) fn watch_save(app: &StatsAccountsApp, write: Running<Result<ConfigSetResult, CaughtError>>) {
-    let watching = app.clone();
-    app.window.spawn(Box::pin(async move {
-        let toast = match write.await {
-            Ok(result) if result.persisted => return,
-            Ok(_) => not_saved(t!("Kangentic could not write its settings file."), false),
-            Err(error) => failed_save(&watching, &error),
-        };
-        watching.toasts.add_toast(toast);
-    }));
 }
 
 /// The window's toasts, for a helper that takes them behind its trait.

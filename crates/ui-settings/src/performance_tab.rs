@@ -25,7 +25,7 @@ use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 
-use crate::tile::{glyph, ids, saves, tile, whole};
+use crate::tile::{glyph, ids, saves, tile};
 
 #[component]
 pub fn PerformanceTab(global_config: Shared<AppConfig>) -> Element {
@@ -66,7 +66,7 @@ pub fn PerformanceTab(global_config: Shared<AppConfig>) -> Element {
         search_id: Some(idle_minutes.search_id.to_owned()),
         control: rsx! {
             NumberStepper {
-                value: whole(agent.idle_timeout_minutes),
+                value: agent.idle_timeout_minutes,
                 onchange: saves(update_global, "agent.idleTimeoutMinutes"),
                 min: 1,
                 max: 240,
@@ -113,7 +113,7 @@ pub fn PerformanceTab(global_config: Shared<AppConfig>) -> Element {
                     {tile!(CardRow, "agent.maxConcurrentSessions", {
                         inline: true,
                         NumberStepper {
-                            value: whole(agent.max_concurrent_sessions),
+                            value: agent.max_concurrent_sessions,
                             onchange: saves(update_global, "agent.maxConcurrentSessions"),
                             min: 1,
                             aria_label: setting_props!("agent.maxConcurrentSessions").label,

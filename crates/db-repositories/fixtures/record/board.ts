@@ -178,6 +178,7 @@ export default {
       ['replaceForColumn', PLANNING, [automation('FIRST'), automation('Second'), automation('Third', { type: 'webhook', trigger: 'turn_end' }), automation('fifth', { trigger: 'turn_end' })]],
       ['replaceForColumn', PLANNING, [automation('First again', { id: id(8) }), automation('First')]], ['replaceForColumn', PLANNING, [automation('Same'), automation('SAME')]],
       ['replaceForColumn', PLANNING, [automation('É', { type: 'run_script', config: { script: 'npm test', timeoutMinutes: 2, workingDir: 'worktree' } }), automation('é', { type: 'webhook', config: { url: 'https://example.com', method: 'POST', body: '{}', headers: { b: '1', a: '2' } } })]],
+      ['replaceForColumn', PLANNING, [automation('Later', { config: { message: 'Hi', laterKey: { deep: [1, null] } } })]],
       // Only A to Z are the same in either case.
       ['replaceForColumn', PLANNING, [automation('É'), automation('Zed')]], ['replaceForColumn', PLANNING, [automation('é'), automation('zED')]],
       // One old row for two new ones, and a list that fails after the old rows are gone.

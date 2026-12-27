@@ -22,6 +22,7 @@ use kangentic_ui_kit::drag::{
 };
 use kangentic_ui_kit::icon::BELL;
 use kangentic_ui_stats_accounts::settings::keybindings::hotkey_row::HotkeyRow;
+use kangentic_ui_stats_accounts::settings::keybindings::key_capture_input::SaveCombo;
 use kangentic_ui_stats_accounts::settings::saved_list::{
     IconSquareButton, SavedItemRow, SavedItemTag, SavedListFooter,
 };
@@ -208,8 +209,10 @@ fn Shortcut(id: &'static str) -> Element {
             terminal_warn: false,
             taken: false,
             oncommit: move |combo: String| {
-                save(&format!("{id} {combo}"));
-                own.set(Some(combo));
+                Box::new(move || {
+                    save(&format!("{id} {combo}"));
+                    own.set(Some(combo));
+                }) as SaveCombo
             },
             onreset: move |()| {
                 save(&format!("{id} reset"));

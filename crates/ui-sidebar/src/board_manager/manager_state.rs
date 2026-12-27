@@ -126,6 +126,15 @@ impl ManagerState {
         );
     }
 
+    /// The original asks for the fields of each type while it draws, so a type of a newer version ends the drawing.
+    pub fn check_types(&self) -> Result<(), &'static str> {
+        if self.unreadable_automations.is_empty() {
+            Ok(())
+        } else {
+            Err("Cannot read properties of undefined (reading 'fields')")
+        }
+    }
+
     /// Takes in the profiles of the store, unless the user changed one.
     pub fn follow_profiles(&mut self, profiles: &[BoardProfile]) {
         if self.are_profiles_dirty() {

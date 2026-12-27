@@ -271,6 +271,16 @@ const setters: Step[][] = [
   ]),
 ];
 
+/** A shortcut that somebody wrote by hand. The window hands back all of it, and a save keeps four members in one order. */
+const byHand: Step[][] = (['team', 'local'] as const).map((name): Step[] => {
+  const written = { command: 's', later: { deep: [1] }, id: 's', label: 'S' };
+  const shortcuts = [written, { label: 'T', id: 't', command: 't' }];
+  return [
+    ['attach'], ['file', name, name === 'team' ? team({ shortcuts }, build) : text({ version: 1, shortcuts })],
+    ['call', 'setShortcuts', [{ label: 'T', id: 't', command: 't' }, { ...written, label: 'Changed', icon: 'x' }], name],
+  ];
+});
+
 const lists: Step[][] = [
   // What is read.
   ...[[null, null], [text(settings), null], [text(settings), text(own)], [null, text({ ...own, stopScript: ' mine ' })], ['', ''], [`\uFEFF${text(settings)}`, `\uFEFF${text(own)}`], [text({ version: 1, defaultBaseBranch: 'x', stopScript: 5, profiles: 'x', shortcuts: {}, prompts: null, serve: 'x' }), text({ prompts: null, shortcuts: null })], ...unreadable.map((broken) => [broken, text(own)]), [text(settings), '[1]']]
@@ -285,6 +295,7 @@ const lists: Step[][] = [
   ...setters.flatMap((steps) => [null, '', text(settings), text({ version: 9, later: 1 })].flatMap((teamText) => both(...(teamText === null ? [] : [['file', 'team', teamText] as Step]), ...steps))),
   ...setters.flatMap((steps) => [text(own), '{ "stopScript": '].map((localText): Step[] => [['attach'], ['file', 'team', text(settings)], ['file', 'local', localText], ...steps])),
   ...setters.map(([step]): Step[] => [['attach'], ['file', 'team', '[1]'], step]),
+  ...byHand,
   [['file', 'team', text({ version: 7, prompts: [] })], ['call', 'setPrompts', [{ id: 'one', name: 'One', message: 'Hi' }], 'team']],
   [['file', 'team', text({ version: 'x' })], ['call', 'setPrompts', [{ id: 'one', name: 'One', message: 'Hi' }], 'team']],
 

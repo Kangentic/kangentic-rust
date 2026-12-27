@@ -3,7 +3,7 @@
 use std::fmt;
 
 use indexmap::IndexMap;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value};
 
 use crate::json::{present, required};
@@ -145,9 +145,29 @@ pub struct ArtifactsConfig {
     )]
     pub drawer_height: Option<Option<Number>>,
     /// The owner's changes to the design guide: how an agent lays out and draws what it saves to
-    /// the Artifacts view.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// the Artifacts view. An entry that a hand edit broke is left out, as `storedGuideChanges` does.
+    #[serde(
+        default,
+        deserialize_with = "guide_changes",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub design_guide_changes: Option<Vec<DesignGuideChange>>,
+}
+
+/// The changes that are whole. Anything but a list is as good as none.
+fn guide_changes<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Vec<DesignGuideChange>>, D::Error> {
+    let Value::Array(entries) = Value::deserialize(deserializer)? else {
+        return Ok(None);
+    };
+    // Serde reads a list as a struct too.
+    let changes = entries.into_iter().filter(Value::is_object);
+    Ok(Some(
+        changes
+            .filter_map(|entry| serde_json::from_value(entry).ok())
+            .collect(),
+    ))
 }
 
 /// One rule of the design guide the owner changed, by hand or through an agent acting on their note
@@ -1400,6 +1420,26 @@ mod tests {
             let config: AppConfig = serde_json::from_str(&case.argument::<String>(0)).unwrap();
             assert_eq!(config.theme.known(), None);
             case.assert_returns(&serde_json::to_string(&config).unwrap());
+        }
+    }
+
+    #[test]
+    fn a_broken_change_of_the_design_guide_hides_no_other() {
+        let recorded = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../shared-content/fixtures/stored-guide-changes.json"
+        );
+        let recorded: Value = serde_json::from_str(&std::fs::read_to_string(recorded).unwrap()).unwrap();
+        let cases = recorded["cases"].as_array().unwrap();
+        // The first case has no settings at all.
+        for case in &cases[1..] {
+            let artifacts = ArtifactsConfig::deserialize(&case["input"][0]).unwrap();
+            let changes = artifacts.design_guide_changes.unwrap_or_default();
+            assert_eq!(
+                serde_json::to_value(changes).unwrap(),
+                case["output"][0],
+                "{case}"
+            );
         }
     }
 }
