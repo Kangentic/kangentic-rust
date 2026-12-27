@@ -37,6 +37,8 @@ async function until(what, isTrue) {
 }
 async function pull(from, to, rest = 0) {
   x('mousemove', from.x, from.y);
+  await sleep(50);
+  sent.push([Date.now(), 'press', from.x]);
   x('mousedown', 1);
   for (let step = 1; step <= 10; step += 1) {
     x('mousemove', Math.round(from.x + (to.x - from.x) * step / 10), Math.round(from.y + (to.y - from.y) * step / 10));
@@ -44,23 +46,52 @@ async function pull(from, to, rest = 0) {
   }
   // What is dragged from another program is asked about first.
   await sleep(rest);
+  sent.push([Date.now(), 'release', to.x]);
   x('mouseup', 1);
 }
+/** What the hand did, for `heardOf`. */
+const sent = [];
 
 const opened = await openWebKitWindow({ executable: program, env });
 const { page } = opened;
 await page.waitFor(() => document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the board' });
 await until('the window of X11', () => execFileSync('xdotool', ['search', '--name', 'Kangentic Port'], { encoding: 'utf8' }).trim() !== '');
 const window = x('search', '--name', 'Kangentic Port').split('\n').at(-1);
-/** The middle of an element, or a part of it, on the screen. */
+/** The middle of an element, or a part of it, on the screen, once it stands still. A panel slides in. */
 async function onScreen(selector, share = 0.5) {
-  const at = await page.waitFor(({ wanted, part }) => {
+  const read = () => page.waitFor(({ wanted, part }) => {
     const box = document.querySelector(wanted)?.getBoundingClientRect();
     return box?.width > 0 && { x: box.x + box.width * part, y: box.y + box.height / 2 };
   }, { wanted: selector, part: share }, { what: selector });
+  let at = await read();
+  await until(`${selector} to stand still`, async () => {
+    const before = at;
+    await sleep(50);
+    at = await read();
+    return at.x === before.x && at.y === before.y;
+  });
   const place = placeOf(window);
   return { x: Math.round(place.x + at.x), y: Math.round(place.y + at.y) };
 }
+/** `work`, and when it fails also what the hand did and what the page heard of it, in ms from the first. */
+const withHeard = (work) => async () => {
+  sent.length = 0;
+  await page.evaluate(() => {
+    window.heardPointer = [];
+    if (window.hearsPointer) return;
+    window.hearsPointer = true;
+    for (const name of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'blur']) {
+      window.addEventListener(name, (event) => window.heardPointer.push([Date.now(), name.replace('pointer', ''), event.clientX, event.buttons]), true);
+    }
+  });
+  try {
+    return await work();
+  } catch (error) {
+    const all = [...sent, ...await page.evaluate(() => window.heardPointer)].sort(([one], [other]) => one - other);
+    const lines = all.map(([at, ...what]) => `${at - all[0][0]} ${what.join(' ')}`);
+    throw new Error(`${error.message}\n  ${lines.join(', ')}`, { cause: error });
+  }
+};
 const TITLE_BAR = '[style*="-webkit-app-region:drag"]';
 
 const failed = [];
@@ -286,7 +317,7 @@ await check('the arrow keys mark the row they reach, also after the mouse', asyn
   x('key', 'Escape');
   assert.deepEqual([first.isMarked, next.isMarked], [false, true]);
 });
-await check('a pull on an edge selects no text, and neither does a button', async () => {
+await check('a pull on an edge selects no text, and neither does a button', withHeard(async () => {
   const handle = '[data-testid="sidebar-resize-handle"]';
   await onScreen(handle);
   await page.evaluate((wanted) => {
@@ -309,8 +340,8 @@ await check('a pull on an edge selects no text, and neither does a button', asyn
   }));
   assert.ok(during, 'the page keeps its text from being selected during the pull');
   assert.deepEqual(after, { body: '', selected: '', button: 'none' });
-});
-await check('the Command Terminal follows each pull on its edge', async () => {
+}));
+await check('the Command Terminal follows each pull on its edge', withHeard(async () => {
   const width = () => page.evaluate(() => document.querySelector('[data-testid="command-terminal-panel"]')?.getBoundingClientRect().width ?? 0);
   const edge = () => onScreen('[data-testid="command-terminal-panel-resize-e"]');
   x('key', 'ctrl+shift+p');
@@ -334,7 +365,7 @@ await check('the Command Terminal follows each pull on its edge', async () => {
     x('key', 'ctrl+shift+p');
     await until('no panel', async () => await width() === 0).catch(() => undefined);
   }
-});
+}));
 await check('Paste of the menu puts the text in', async () => {
   const clipboard = spawn('xclip', ['-selection', 'clipboard', '-loops', '0'], { stdio: ['pipe', 'ignore', 'ignore'] });
   clipboard.stdin.end('from another program');
