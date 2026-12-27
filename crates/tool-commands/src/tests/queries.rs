@@ -92,3 +92,24 @@ fn a_second_statement_is_refused_before_it_does_anything() {
     assert_eq!(answers[2]["error"], json!(refusal));
     assert_eq!(answers[3]["data"], json!([{ "n": 1 }]));
 }
+
+/// The options are in `.cargo/config.toml`. The names of the functions are in SQLite's documentation, and
+/// `deps/defines.gypi` of `better-sqlite3` turns them on.
+#[test]
+fn a_query_has_the_functions_that_the_original_was_built_with() {
+    for (sql, value) in [
+        ("SELECT sqrt(16) AS n", json!(4)),
+        ("SELECT median(value) AS n FROM json_each('[1, 2, 9]')", json!(2)),
+        (
+            "SELECT percentile_cont(value, 0.5) AS n FROM json_each('[1, 3]')",
+            json!(2),
+        ),
+        (
+            "SELECT geopoly_area('[[0,0],[2,0],[2,2],[0,2],[0,0]]') AS n",
+            json!(4),
+        ),
+        ("SELECT x'616263' LIKE 'abc' AS n", json!(0)),
+    ] {
+        assert_eq!(query(sql)["data"], json!([{ "n": value }]), "{sql}");
+    }
+}
