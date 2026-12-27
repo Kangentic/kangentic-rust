@@ -7,13 +7,14 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_shared_types::{Number, SessionStatus};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::log::StoryLog;
 use super::pty::FakePty;
 use crate::pty_handle::{PtyDisposable, PtyHandle, PtyId};
 use crate::session_host::{PtyExit, SessionHost, SpawnParams, SpawnSessions};
 use crate::session_row::{Grid, SessionRow};
+use crate::spawn::pty_spawn::KEEP_AGENT_LINES_OUT_OF_HISTORY;
 use crate::spawn::start_error::SpawnFailure;
 
 type Listeners = Rc<RefCell<HashMap<PtyId, Box<dyn FnOnce(PtyExit)>>>>;
@@ -27,6 +28,14 @@ pub struct FakeHost {
     /// Runs while the host starts a terminal.
     pub during_start: RefCell<Option<Box<dyn FnOnce()>>>,
     listeners: Listeners,
+}
+
+/// Takes out what the original does not pass: [`KEEP_AGENT_LINES_OUT_OF_HISTORY`].
+fn without_history_setup(args: &mut Value) {
+    let args = args.as_array_mut().unwrap();
+    if args.ends_with(&KEEP_AGENT_LINES_OUT_OF_HISTORY.map(Value::from)) {
+        args.truncate(args.len() - KEEP_AGENT_LINES_OUT_OF_HISTORY.len());
+    }
 }
 
 impl FakeHost {
@@ -52,7 +61,9 @@ impl FakeHost {
 
 impl SessionHost for FakeHost {
     fn spawn(&self, params: SpawnParams) -> LocalBoxFuture<'static, Result<Rc<dyn PtyHandle>, SpawnFailure>> {
-        self.log.push(json!(["host.spawn", params]));
+        let mut recorded = json!(params);
+        without_history_setup(&mut recorded["args"]);
+        self.log.push(json!(["host.spawn", recorded]));
         if let Some(during) = self.during_start.take() {
             during();
         }
@@ -74,6 +85,12 @@ impl SessionHost for FakeHost {
     fn init_session(&self, session_id: &str, scrollback: String, cols: u32) {
         let command =
             json!({ "type": "initSession", "sessionId": session_id, "scrollback": scrollback, "cols": cols });
+        self.log.push(json!(["host", command]));
+    }
+
+    fn resize_session(&self, session_id: &str, grid: Grid) {
+        let command =
+            json!({ "type": "resizeBuffer", "sessionId": session_id, "cols": grid.cols, "rows": grid.rows });
         self.log.push(json!(["host", command]));
     }
 

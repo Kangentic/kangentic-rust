@@ -13,6 +13,8 @@ const WIDE_CLASS: &str = "flex h-[38px] w-full items-center justify-center gap-2
 #[component]
 pub fn NewTerminalButton(
     onnewterminal: EventHandler<()>,
+    /// The pointer or the keyboard is on it, so a terminal may be asked for next.
+    onapproach: EventHandler<()>,
     /// Why no terminal can be added. `None` when one can.
     disabled_reason: Option<String>,
     /// The button of the folded rail, which has no room for its name.
@@ -29,6 +31,9 @@ pub fn NewTerminalButton(
                 button {
                     r#type: "button",
                     onclick: move |_| onnewterminal.call(()),
+                    // The tooltip hears `pointerenter` and `focusin`.
+                    onmouseenter: move |_| if !disabled { onapproach.call(()) },
+                    onfocus: move |_| if !disabled { onapproach.call(()) },
                     disabled,
                     class: if compact { COMPACT_CLASS } else { WIDE_CLASS },
                     "aria-label": name.clone(),

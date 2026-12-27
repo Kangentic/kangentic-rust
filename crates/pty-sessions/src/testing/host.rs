@@ -13,6 +13,7 @@ use kangentic_pty_host::client::transport::{
 };
 use kangentic_pty_host::protocol::{HostCommand, HostRequest};
 use kangentic_pty_host::request_errors::HostRequestError;
+use kangentic_pty_lifecycle::spawn::pty_spawn::KEEP_AGENT_LINES_OUT_OF_HISTORY;
 use kangentic_remote_link::error::RemoteError;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -149,6 +150,13 @@ impl HostTransport for PlayedHost {
         let mut params = request.params();
         if let Some(params) = params.as_object_mut() {
             params.shift_remove("sentAtMs");
+            // What the original does not pass, because its agents' lines stay in PowerShell's history.
+            let ours = KEEP_AGENT_LINES_OUT_OF_HISTORY.map(Value::from);
+            if let Some(args) = params.get_mut("args").and_then(Value::as_array_mut)
+                && args.ends_with(&ours)
+            {
+                args.truncate(args.len() - ours.len());
+            }
         }
         let timeout = options.timeout.map(|timeout| timeout.as_millis());
         self.log.note(json!(["ask", method, params, timeout]));

@@ -1,5 +1,6 @@
 //! The branch a new Command Terminal starts on.
 
+use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -29,6 +30,11 @@ pub trait StartCheckout {
     /// `rev-parse --abbrev-ref HEAD`, as git prints it.
     fn head(&self) -> LocalBoxFuture<'_, Result<String, Failure>>;
 
+    /// The commit the folder is on, as far as the last answers of git tell. It asks nothing.
+    fn commit(&self) -> Option<String> {
+        None
+    }
+
     /// `git status`, the changed files of it.
     fn status(&self) -> LocalBoxFuture<'_, Result<Vec<GitFileStatus>, Failure>>;
 
@@ -56,11 +62,25 @@ pub trait StartGit {
 struct FolderGit {
     client: GitClient,
     directory: String,
+    /// Forgotten before each step that may move the folder.
+    commit: RefCell<Option<String>>,
 }
 
 impl StartCheckout for FolderGit {
     fn head(&self) -> LocalBoxFuture<'_, Result<String, Failure>> {
-        Box::pin(async { Ok(self.client.revparse(&["--abbrev-ref", "HEAD"]).await?) })
+        Box::pin(async {
+            // The commit costs no process of its own.
+            let said = self.client.revparse(&["HEAD", "--abbrev-ref", "HEAD"]).await;
+            if let Some((commit, branch)) = said.unwrap_or_default().split_once('\n') {
+                self.commit.replace(Some(commit.trim().to_owned()));
+                return Ok(branch.trim().to_owned());
+            }
+            Ok(self.client.revparse(&["--abbrev-ref", "HEAD"]).await?)
+        })
+    }
+
+    fn commit(&self) -> Option<String> {
+        self.commit.borrow().clone()
     }
 
     fn status(&self) -> LocalBoxFuture<'_, Result<Vec<GitFileStatus>, Failure>> {
@@ -68,11 +88,13 @@ impl StartCheckout for FolderGit {
     }
 
     fn check_out<'a>(&'a self, branch: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {
+        self.commit.take();
         Box::pin(async { Ok(check_out_ref(&self.client, &self.directory, branch, false).await?) })
     }
 
     fn fast_forward<'a>(&'a self, start_point: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {
         Box::pin(async move {
+            self.commit.take();
             self.client.merge(&[start_point, "--ff-only"]).await?;
             Ok(())
         })
@@ -95,7 +117,12 @@ impl StartGit for AppGit {
         let directory = directory.to_owned();
         Box::pin(async move {
             let client = git.git_at(&directory).await?;
-            Ok(Rc::new(FolderGit { client, directory }) as Rc<dyn StartCheckout>)
+            let folder = FolderGit {
+                client,
+                directory,
+                commit: RefCell::default(),
+            };
+            Ok(Rc::new(folder) as Rc<dyn StartCheckout>)
         })
     }
 
@@ -119,6 +146,8 @@ impl StartGit for AppGit {
 pub(super) struct StartBranch {
     pub branch: String,
     pub checkout_error: Option<String>,
+    /// The commit the folder is on, when git has said it.
+    pub commit: Option<String>,
 }
 
 impl StartBranch {
@@ -128,6 +157,7 @@ impl StartBranch {
         Self {
             branch,
             checkout_error,
+            commit: None,
         }
     }
 
@@ -135,6 +165,7 @@ impl StartBranch {
         Self {
             branch,
             checkout_error: None,
+            commit: None,
         }
     }
 }
@@ -182,9 +213,19 @@ impl CommandTerminals {
         project_root: &str,
         input: &StartCommandTerminalInput,
     ) -> Result<StartBranch, Failure> {
+        let git = self.parts.git.at(project_root).await?;
+        let mut start = self.bring_to_branch(&*git, project_root, input).await?;
+        start.commit = git.commit();
+        Ok(start)
+    }
+
+    async fn bring_to_branch(
+        &self,
+        git: &dyn StartCheckout,
+        project_root: &str,
+        input: &StartCommandTerminalInput,
+    ) -> Result<StartBranch, Failure> {
         let parts = &self.parts;
-        let git = parts.git.at(project_root).await?;
-        let git = &*git;
         let picked = input.branch.as_deref().filter(|branch| !branch.is_empty());
         let target = match picked {
             Some(branch) => branch.to_owned(),

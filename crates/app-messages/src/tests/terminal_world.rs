@@ -375,6 +375,10 @@ impl TerminalAgent for FakeAgent {
         self.supports_caller_session_id() || self.facts.creates || self.facts.captures
     }
 
+    fn creates_session_id(&self) -> bool {
+        self.facts.creates
+    }
+
     fn injection_sequence(&self, change: &SettingsChangeSpec) -> Vec<String> {
         if !self.facts.injects {
             return Vec::new();
@@ -440,6 +444,8 @@ impl Agents for FakeAgents {
 pub(super) struct FakeSessions {
     pub(super) fake: Rc<FakeApp>,
     pub(super) events: Rc<Events>,
+    /// The shell that waits. A start does not take it away here.
+    pub(super) ready_shell: RefCell<Option<SpawnRequest>>,
 }
 
 impl FakeSessions {
@@ -588,6 +594,22 @@ impl CommandTerminalSessions for FakeSessions {
             Self::add(&fake, &session);
             Ok(session)
         })
+    }
+
+    fn open_ready_shell(&self, request: SpawnRequest) -> LocalBoxFuture<'static, Result<(), StartError>> {
+        *self.ready_shell.borrow_mut() = Some(request);
+        Box::pin(async { Ok(()) })
+    }
+
+    fn is_shell_ready(&self, session_id: &str) -> bool {
+        let ready = self.ready_shell.borrow();
+        ready
+            .as_ref()
+            .is_some_and(|request| request.input.id.as_deref() == Some(session_id))
+    }
+
+    fn end_ready_shell(&self) {
+        self.ready_shell.take();
     }
 
     fn end_terminal(&self, session_id: &str, respawn: bool) -> CommandTerminalEnd {
@@ -1070,6 +1092,10 @@ impl StartCheckout for FakeCheckout {
     fn head(&self) -> LocalBoxFuture<'_, Result<String, Failure>> {
         let head = self.0.later("head", json!([]));
         Box::pin(async { Ok(head.await?.as_str().unwrap_or("main\n").to_owned()) })
+    }
+
+    fn commit(&self) -> Option<String> {
+        self.0.quiet("commit", "")
     }
 
     fn status(&self) -> LocalBoxFuture<'_, Result<Vec<GitFileStatus>, Failure>> {

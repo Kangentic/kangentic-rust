@@ -11,6 +11,10 @@ macro_rules! channels {
     };
 }
 
+/// `session:readyTransient`: a Command Terminal is about to be asked for. 0.74.0 has no such message, so it is not in
+/// [`ALL`].
+pub const SESSION_READY_TRANSIENT: &str = "session:readyTransient";
+
 channels! {
     // Projects
     PROJECT_LIST = "project:list";

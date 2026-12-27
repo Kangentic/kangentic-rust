@@ -74,7 +74,8 @@ impl PtyHandle for FakePty {
         self.note("write", &[json!(data)]);
     }
 
-    fn resize(&self, _columns: u32, _rows: u32) -> Result<(), PtyExitedError> {
+    fn resize(&self, columns: u32, rows: u32) -> Result<(), PtyExitedError> {
+        self.note("resize", &[json!(columns), json!(rows)]);
         Ok(())
     }
 

@@ -45,6 +45,9 @@ pub trait TerminalAgent: ServiceAgent {
     /// `canResumeConversationById(adapter)`
     fn resumes_by_id(&self) -> bool;
 
+    /// Whether `createSessionId` is there: a new conversation can get its id before its terminal opens.
+    fn creates_session_id(&self) -> bool;
+
     /// `getInjectionSequence`: what is typed to change the settings of an agent that runs. Empty for an agent
     /// without one.
     fn injection_sequence(&self, change: &SettingsChangeSpec) -> Vec<String>;
@@ -68,6 +71,15 @@ pub trait CommandTerminalSessions: TerminalSessions {
     fn shell(&self) -> LocalBoxFuture<'static, Result<String, Failure>>;
 
     fn spawn(&self, request: SpawnRequest) -> LocalBoxFuture<'static, Result<Session, StartError>>;
+
+    /// Opens the shell of this start and types nothing. The start with the same id gets it.
+    fn open_ready_shell(&self, request: SpawnRequest) -> LocalBoxFuture<'static, Result<(), StartError>>;
+
+    /// Whether the shell for this session still waits.
+    fn is_shell_ready(&self, session_id: &str) -> bool;
+
+    /// Ends the shell that waits.
+    fn end_ready_shell(&self);
 
     /// `endCommandTerminal`. `respawn` marks one that starts again in its slot.
     fn end_terminal(&self, session_id: &str, respawn: bool) -> CommandTerminalEnd;

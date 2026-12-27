@@ -970,6 +970,8 @@ pub fn CommandTerminalRail(
     let rail = use_command_terminal_rail(&rail_element, &change_layout, terminals_min_width);
     let at_cap_reason = t!("Stop one of the four to add another");
     let add_disabled_reason = at_cap.then(|| at_cap_reason.clone());
+    let page = use_command_terminal_page();
+    let approach = use_callback(move |()| page.ready_next_terminal());
     let handle_resume = use_callback(move |entry: Shared<CommandTerminalHistoryEntry>| {
         history.hide.call(entry.agent_session_id.clone());
         onresume.call(entry);
@@ -1038,6 +1040,7 @@ pub fn CommandTerminalRail(
                         div { class: "flex h-[38px] items-center",
                             NewTerminalButton {
                                 onnewterminal: move |()| onnewterminal.call(()),
+                                onapproach: approach,
                                 disabled_reason: add_disabled_reason,
                                 compact: true,
                             }
@@ -1047,6 +1050,7 @@ pub fn CommandTerminalRail(
                     div { class: "flex-shrink-0 pb-1",
                         NewTerminalButton {
                             onnewterminal: move |()| onnewterminal.call(()),
+                            onapproach: approach,
                             disabled_reason: add_disabled_reason,
                         }
                     }

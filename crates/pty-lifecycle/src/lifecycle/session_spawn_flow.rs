@@ -46,7 +46,9 @@ use crate::session_host::{PtyExit, SessionHost, SpawnParams, SpawnSessions};
 use crate::session_row::{Grid, NewSessionState, RunningSession, SessionRow, SessionRows};
 use crate::spawn::agent_start_refused::{AgentStartRefusedError, StartRefusal, assert_agent_cwd_exists};
 use crate::spawn::pty_spawn::failure::RemoteSpawnStep;
-use crate::spawn::pty_spawn::{ShellInvocation, SpawnCwdResolution, resolve_shell_args, resolve_spawn_cwd};
+use crate::spawn::pty_spawn::{
+    ShellInvocation, SpawnCwdResolution, resolve_agent_shell_args, resolve_shell_args, resolve_spawn_cwd,
+};
 use crate::spawn::remote_spawn::{REMOTE_HOST_PLATFORM, RemoteSpawnPlan, plan_remote_spawn};
 use crate::spawn::spawn_failure_handler::{
     SpawnAttempt, SpawnFailureContext, SpawnRequest, exit_sequence_of, handle_spawn_failure, new_session,
@@ -301,6 +303,15 @@ impl SpawnFlow {
             )),
             Ok(pty) => Ok(self.run(&attempt, &start, pty, is_rejoin)),
         }
+    }
+
+    /// What this start would ask the host for. It starts nothing and changes nothing.
+    ///
+    /// # Errors
+    /// The same as [`Self::perform_spawn`] before its terminal opens.
+    pub async fn params_ahead(&self, request: &SpawnRequest) -> Result<SpawnParams, SpawnError> {
+        let start = self.prepare(request, false).await?;
+        Ok(self.spawn_params(request, &start))
     }
 
     /// Everything up to the first thing a start changes on the disk or on a host.
@@ -753,6 +764,9 @@ impl SpawnFlow {
                 exe: plan.file.to_owned(),
                 args: plan.args.clone(),
             },
+            None if request.agent.is_some() && start.typed_launch.is_some() => {
+                resolve_agent_shell_args(&start.shell)
+            }
             None => resolve_shell_args(&start.shell),
         };
         let source = carryover_source(&start.siblings, &start.id);

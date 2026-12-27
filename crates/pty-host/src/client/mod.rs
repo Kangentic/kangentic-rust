@@ -24,6 +24,7 @@ use indexmap::IndexMap;
 use kangentic_agent_common::clock::Clock;
 use kangentic_pty_lifecycle::pty_handle::{PtyDisposable, PtyHandle, PtyId};
 use kangentic_pty_lifecycle::session_host::{PtyExit, SessionHost, SpawnParams};
+use kangentic_pty_lifecycle::session_row::Grid;
 use kangentic_pty_lifecycle::spawn::start_error::{self, HostRequestCause, SpawnFailure, StartError};
 use kangentic_remote_link::Later;
 use kangentic_remote_link::error::RemoteError;
@@ -714,6 +715,14 @@ impl SessionHost for PtyHostClient {
             session_id: session_id.to_owned(),
             scrollback,
             cols,
+        });
+    }
+
+    fn resize_session(&self, session_id: &str, grid: Grid) {
+        self.post(HostCommand::ResizeBuffer {
+            session_id: session_id.to_owned(),
+            cols: grid.cols,
+            rows: grid.rows,
         });
     }
 

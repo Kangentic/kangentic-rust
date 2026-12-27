@@ -7,9 +7,9 @@
 
 use std::io::Write as _;
 
-#[cfg(unix)]
-use kangentic_artifact_viewer::bridge::messages::leftover_processes;
 use kangentic_artifact_viewer::bridge::messages::{config, mcp_server, sessions, task_detail_ownership};
+#[cfg(unix)]
+use kangentic_artifact_viewer::bridge::messages::{leftover_processes, own};
 use kangentic_core_link::{Follower, JoinFrom, SnapshotOf};
 #[cfg(unix)]
 use kangentic_shared_types::{
@@ -185,6 +185,59 @@ async fn a_terminal_comes_back_in_its_slot_when_the_process_with_the_terminals_i
     let earlier = serde_json::to_string(&earlier).unwrap();
     assert!(!earlier.contains(conversation), "{earlier}");
     core.finish_run().await;
+}
+
+/// Better than the original, where a Command Terminal waits for its shell's profile after it was asked for.
+#[cfg(unix)]
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_shell_that_is_ready_becomes_the_next_command_terminal_or_ends_with_the_app() {
+    const PROFILE_TAKES: Duration = Duration::from_secs(3);
+    let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
+    let project = core.send::<projects::GetCurrent>(json!({})).await.unwrap();
+    let opened = core.folder.path().join("shells.txt");
+    // Only a shell in a terminal counts, because the core asks a login shell for its variables too.
+    let profile = format!(
+        "if [ -t 0 ]; then echo $$ >> '{}'; sleep {}; fi\n",
+        opened.display(),
+        PROFILE_TAKES.as_secs()
+    );
+    fs::write(core.folder.path().join("home/.profile"), profile).unwrap();
+    let shells = || -> Vec<u64> {
+        let opened = fs::read_to_string(&opened).unwrap_or_default();
+        opened.lines().map(|line| line.parse().unwrap()).collect()
+    };
+    let make_ready = async || {
+        core.send::<own::ReadyTransient>(json!({ "projectId": project.id }))
+            .await;
+    };
+
+    make_ready().await;
+    until("a shell is made", LIMIT, || shells().len() == 1).await;
+    assert_eq!(terminals(&core).await, Vec::<Value>::new());
+    sleep(PROFILE_TAKES + Duration::from_millis(500)).await;
+
+    let asked = std::time::Instant::now();
+    let input = json!({ "projectId": project.id, "slot": "slot-1" });
+    core.send::<sessions::SpawnTransient>(json!({ "input": input }))
+        .await;
+    let processes = core.folder.path().join(PROCESSES);
+    until("the agent runs", LIMIT, || processes.exists()).await;
+    let took = asked.elapsed();
+    assert!(took < PROFILE_TAKES, "it waited for a profile: {took:?}");
+    assert_eq!(shells().len(), 1, "it opened a shell of its own");
+    let [terminal] = &terminals(&core).await[..] else {
+        unreachable!("one terminal was asked for");
+    };
+    type_into(&core, terminal["id"].as_str().unwrap(), "hello\r").await;
+
+    make_ready().await;
+    until("a second shell is made", LIMIT, || shells().len() == 2).await;
+    let second = shells()[1];
+    assert!(runs(second));
+    core.finish_run().await;
+    until("the second shell has ended", LIMIT, || !runs(second)).await;
+    assert!(!runs(shells()[0]), "the terminal's own shell outlived the app");
 }
 
 #[tokio::test]

@@ -1,5 +1,7 @@
 //! `fixtures/record/command-terminals.ts`
 
+mod ready;
+
 use std::cell::{OnceCell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -89,6 +91,7 @@ fn app(bench: &Rc<Bench>, world: TerminalWorld, platform: Platform) -> App {
     let sessions = Rc::new(FakeSessions {
         fake: fake.clone(),
         events: events.clone(),
+        ready_shell: RefCell::default(),
     });
     let history_app = Rc::new(HistoryApp {
         fake: fake.clone(),

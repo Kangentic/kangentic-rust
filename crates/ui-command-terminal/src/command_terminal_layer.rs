@@ -859,6 +859,10 @@ pub fn CommandTerminalLayer(onhide: Callback<()>, #[props(default)] host: Comman
             actions.change_layout(|| spawn_additional_command_terminal(&actions.page));
         }
     });
+    let approach = use_callback({
+        let page = page.clone();
+        move |()| page.ready_next_terminal()
+    });
     let resume = use_callback({
         let actions = actions.clone();
         move |entry: Shared<CommandTerminalHistoryEntry>| {
@@ -970,7 +974,7 @@ pub fn CommandTerminalLayer(onhide: Callback<()>, #[props(default)] host: Comman
                 PlacedIn {
                     host: area,
                     draw: move |placed: Vec<Attribute>| rsx! {
-                        StartConversationTarget { onstart: new_terminal, placed }
+                        StartConversationTarget { onstart: new_terminal, onapproach: approach, placed }
                     },
                 }
             }

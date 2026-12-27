@@ -1439,6 +1439,8 @@ super::messages! {
         calls {
             /// Something failed in the window. It is sent and not waited for.
             Invoke CrashReport "crashReport" = CRASH_REPORT { record: CrashRecord } -> ();
+            /// The user is about to ask for a Command Terminal, so its shell can start. 0.74.0 does not say it.
+            Invoke ReadyTransient "readyTransient" = SESSION_READY_TRANSIENT { project_id: String } -> ();
             /// The pane has taken the focus an agent is about to type into.
             Send AgentInputArmed "agentInputArmed" = BROWSER_AGENT_INPUT_ARMED { web_contents_id: Number } -> ();
         }

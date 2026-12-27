@@ -18,6 +18,7 @@ mod outside;
 mod processes;
 mod readiness;
 mod reading;
+mod ready_shell;
 mod removal;
 mod resizing;
 mod spawning;
@@ -45,13 +46,14 @@ use kangentic_analytics_push::analytics::handled_report::{
 use kangentic_analytics_push::analytics::usage::UsageEvents;
 use kangentic_pty_host::client::PtyHostClient;
 use kangentic_pty_host::processes::tree_probe::HostProcessProbe;
-use kangentic_pty_host::protocol::{HandledErrorCode, HostCommand, HostError};
+use kangentic_pty_host::protocol::{HandledErrorCode, HostCommand, HostError, HostEvent};
 use kangentic_pty_host::request_errors::HostRequestError;
 use kangentic_pty_host::scheduling_gap::GapSource;
 use kangentic_pty_lifecycle::Platform;
 use kangentic_pty_lifecycle::lifecycle::adapter_lifecycle::CommandHolds;
 use kangentic_pty_lifecycle::lifecycle::deferred_kill::DeferredKillRegistry;
 use kangentic_pty_lifecycle::lifecycle::first_output_tracker::FirstOutputWaits;
+use kangentic_pty_lifecycle::lifecycle::ready_shell::ReadyShells;
 use kangentic_pty_lifecycle::lifecycle::session_file_manager::{Readers, SessionFileManager};
 use kangentic_pty_lifecycle::lifecycle::session_id_manager::SessionIdManager;
 use kangentic_pty_lifecycle::lifecycle::session_parts::LiveParts;
@@ -204,6 +206,10 @@ pub struct SessionManager {
     session_parts: Rc<LiveParts>,
     first_output: Rc<FirstOutputWaits>,
     deferred_kills: Rc<DeferredKillRegistry>,
+    /// The terminal host as a start sees it, with the shell that is ready.
+    ready: Rc<ReadyShells>,
+    /// What the host told once of a shell that no session has yet, by the session it is for.
+    ready_events: RefCell<HashMap<String, Vec<HostEvent>>>,
 
     relay: RefCell<Option<Rc<dyn RemoteRelay>>>,
     relay_listening: RefCell<Vec<Subscription>>,
@@ -336,6 +342,8 @@ impl SessionManager {
                 session_files,
                 first_output,
                 deferred_kills: DeferredKillRegistry::new(main.timers.clone()),
+                ready: ReadyShells::new(parts.host.clone(), main),
+                ready_events: RefCell::default(),
                 parts,
                 relay: RefCell::default(),
                 relay_listening: RefCell::default(),

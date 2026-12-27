@@ -61,7 +61,10 @@ pub static MESSAGES: LazyLock<HashMap<&str, Message>> = LazyLock::new(|| {
                 method: format!("{group}.{method}"),
                 parameters: parameters(fields),
             };
-            messages.insert(channels[channel.trim()], message);
+            // A message that 0.74.0 does not have is not in the list of its channels.
+            if let Some(&channel) = channels.get(channel.trim()) {
+                messages.insert(channel, message);
+            }
         }
     }
     messages

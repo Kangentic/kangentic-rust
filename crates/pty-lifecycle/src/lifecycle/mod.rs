@@ -9,6 +9,7 @@ pub mod agent_output_tracker;
 pub mod deferred_kill;
 pub mod first_output_tracker;
 pub mod pty_kill;
+pub mod ready_shell;
 pub mod resize_manager;
 pub mod session_file_manager;
 pub mod session_id_manager;

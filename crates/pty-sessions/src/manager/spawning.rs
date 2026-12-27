@@ -76,6 +76,15 @@ impl From<SpawnSessionInput> for StartInput {
     }
 }
 
+impl StartInput {
+    pub(super) fn request(&self) -> SpawnRequest {
+        SpawnRequest {
+            input: self.input.clone(),
+            agent: self.agent.clone().map(|agent| agent as Rc<dyn AgentParser>),
+        }
+    }
+}
+
 /// What a start in the queue has beyond its input.
 pub(super) struct QueuedStart {
     agent: Option<Rc<dyn SessionAgent>>,
@@ -849,12 +858,23 @@ impl SessionManager {
         if let Some(agent) = &start.agent {
             self.registry.note_agent(agent);
         }
+        let row = self.spawn_flow().perform_spawn(start.request(), rejoin).await?;
+        // The registry made the row, so it knows it.
+        let session = self.registry.row_of(&row);
+        let session = session.or_else(|| self.registry.get(&row.id()));
+        let session = session.ok_or(SpawnError::Ended)?;
+        self.hear_ready_shell(&session.id);
+        Ok(session.to_session())
+    }
+
+    /// Everything a start works with.
+    pub(super) fn spawn_flow(&self) -> Rc<SpawnFlow> {
         let relay = self.relay.borrow().clone();
         let parts = &self.parts;
-        let flow = Rc::new(SpawnFlow {
+        Rc::new(SpawnFlow {
             main: parts.main.clone(),
             rows: self.registry.clone(),
-            host: parts.host.clone(),
+            host: self.ready.clone(),
             sessions: Rc::new(Link(self.this.clone())),
             parts: self.session_parts.clone(),
             reports: FailureReports {
@@ -871,18 +891,7 @@ impl SessionManager {
             hook_node: parts.hook_node.clone(),
             home: parts.home.clone(),
             gate: parts.gate.clone(),
-        });
-        let request = SpawnRequest {
-            input: start.input.clone(),
-            agent: start.agent.clone().map(|agent| agent as Rc<dyn AgentParser>),
-        };
-        let row = flow.perform_spawn(request, rejoin).await?;
-        // The registry made the row, so it knows it.
-        let session = self.registry.row_of(&row);
-        let session = session.or_else(|| self.registry.get(&row.id()));
-        session
-            .map(|session| session.to_session())
-            .ok_or_else(|| SpawnError::Ended.into())
+        })
     }
 
     fn successor_grid_of(&self, predecessor: &ManagedSession) -> Option<Grid> {

@@ -57,6 +57,34 @@ pub fn resolve_shell_args(shell: &str) -> ShellInvocation {
     }
 }
 
+/// Better than the original, where PowerShell writes the line that starts an agent into its history for good. Windows
+/// PowerShell reads all of that file before it takes a line, and it needs seconds once thousands of agents have started.
+///
+/// This runs after the user's profile. The line stays for the arrow keys of its own terminal and is not written to the file.
+/// Every other line goes where the user's own settings, or PowerShell's, send it. It says nothing when something fails.
+pub const KEEP_AGENT_LINES_OUT_OF_HISTORY: [&str; 3] = [
+    "-NoExit",
+    "-Command",
+    "& { try { if (Get-Module PSReadLine) { \
+     $own = (Get-PSReadLineOption).AddToHistoryHandler; \
+     $kept = 'Microsoft.PowerShell.AddToHistoryOption' -as [type]; \
+     $not = if ($kept) { $kept::MemoryOnly } else { $false }; \
+     Set-PSReadLineOption -AddToHistoryHandler { param($line) \
+     if ($line.StartsWith('Clear-Host; & ')) { $not } elseif ($own) { $own.Invoke($line) } else { $true } \
+     }.GetNewClosure() } } catch { } }",
+];
+
+/// [`resolve_shell_args`] for a shell in which the app types the line of an agent.
+#[must_use]
+pub fn resolve_agent_shell_args(shell: &str) -> ShellInvocation {
+    let mut invocation = resolve_shell_args(shell);
+    if is_powershell_shell(shell) {
+        let quiet = KEEP_AGENT_LINES_OUT_OF_HISTORY;
+        invocation.args.extend(quiet.map(str::to_owned));
+    }
+    invocation
+}
+
 /// `FULL_REPAINT_ENV_KEY`
 pub const FULL_REPAINT_ENV_KEY: &str = "CLAUDE_CODE_ALT_SCREEN_FULL_REPAINT";
 /// `SCROLL_SPEED_ENV_KEY`

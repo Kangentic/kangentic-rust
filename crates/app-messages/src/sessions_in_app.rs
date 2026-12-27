@@ -311,6 +311,19 @@ impl CommandTerminalSessions for AppSessionManager {
         Box::pin(self.manager().spawn(self.start(request)))
     }
 
+    fn open_ready_shell(&self, request: SpawnRequest) -> LocalBoxFuture<'static, Result<(), StartError>> {
+        let (manager, start) = (Rc::clone(self.manager()), self.start(request));
+        Box::pin(async move { manager.open_ready_shell(start).await })
+    }
+
+    fn is_shell_ready(&self, session_id: &str) -> bool {
+        self.manager().is_shell_ready(session_id)
+    }
+
+    fn end_ready_shell(&self) {
+        self.manager().end_ready_shell();
+    }
+
     fn end_terminal(&self, session_id: &str, respawn: bool) -> CommandTerminalEnd {
         let options = EndCommandTerminal {
             respawn,

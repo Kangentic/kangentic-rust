@@ -495,6 +495,10 @@ impl TerminalAgent for AppAgent {
         })
     }
 
+    fn creates_session_id(&self) -> bool {
+        self.adapter.has(Feature::CreatesSessionId)
+    }
+
     fn injection_sequence(&self, change: &core::SettingsChangeSpec) -> Vec<String> {
         self.adapter.injection_sequence(change).unwrap_or_default()
     }

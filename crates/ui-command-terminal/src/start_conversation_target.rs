@@ -13,6 +13,8 @@ use web_sys::{FocusOptions, HtmlElement};
 #[component]
 pub fn StartConversationTarget(
     onstart: EventHandler<()>,
+    /// A terminal may be asked for next: this shows, or the pointer is on it again.
+    onapproach: EventHandler<()>,
     /// What puts it into the area of the terminals.
     #[props(default)]
     placed: Vec<Attribute>,
@@ -21,6 +23,7 @@ pub fn StartConversationTarget(
     use_effect_on((), {
         let button = button.clone();
         move |()| {
+            onapproach.call(());
             let button = button
                 .get()
                 .and_then(|button| button.dyn_into::<HtmlElement>().ok());
@@ -40,6 +43,7 @@ pub fn StartConversationTarget(
                 onmounted: move |event| button.keep(&event),
                 r#type: "button",
                 onclick: move |_| onstart.call(()),
+                onmouseenter: move |_| onapproach.call(()),
                 // The Enter that stopped the last terminal may still be held down.
                 onkeydown: move |event| {
                     if event.is_auto_repeating() {

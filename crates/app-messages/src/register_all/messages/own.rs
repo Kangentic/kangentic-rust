@@ -102,6 +102,14 @@ pub fn command_terminals(to: &mut impl Answers, part: &impl Has<CommandTerminals
     later(to, part, |part, _, asked: SpawnTransient| async move {
         part.spawn_transient(asked.input).await
     });
+    later(
+        to,
+        part,
+        |part, _, asked: messages::own::ReadyTransient| async move {
+            part.make_ready(&asked.project_id).await;
+            Ok(())
+        },
+    );
     now(to, part, |part, _, asked: SetTransientBranch| {
         part.set_transient_branch(&asked.session_id, &asked.branch);
         Ok(())

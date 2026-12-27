@@ -103,22 +103,22 @@ struct Held {
 }
 
 /// What the parts of a start share.
-struct Starting<'a> {
-    project: &'a Project,
-    input: &'a StartCommandTerminalInput,
-    restore: Option<&'a CommandTerminalRestoreStart>,
-    project_root: &'a str,
-    config: &'a AppConfig,
+pub(super) struct Starting<'a> {
+    pub project: &'a Project,
+    pub input: &'a StartCommandTerminalInput,
+    pub restore: Option<&'a CommandTerminalRestoreStart>,
+    pub project_root: &'a str,
+    pub config: &'a AppConfig,
     /// The conversation it goes on with.
-    resume: Option<&'a CommandTerminalHistoryRow>,
-    resume_id: Option<&'a str>,
+    pub resume: Option<&'a CommandTerminalHistoryRow>,
+    pub resume_id: Option<&'a str>,
     /// The message of a saved prompt.
-    board_prompt: Option<&'a str>,
-    agent: &'a Rc<dyn TerminalAgent>,
-    cli: &'a StartCli,
-    shell: &'a str,
-    tag: &'a str,
-    session_id: &'a str,
+    pub board_prompt: Option<&'a str>,
+    pub agent: &'a Rc<dyn TerminalAgent>,
+    pub cli: &'a StartCli,
+    pub shell: &'a str,
+    pub tag: &'a str,
+    pub session_id: &'a str,
 }
 
 impl Starting<'_> {
@@ -132,14 +132,14 @@ impl Starting<'_> {
 }
 
 /// The command of a terminal, and how its first message gets there.
-struct TerminalCommand {
-    options: SpawnCommandOptions,
-    command: String,
-    env: Option<Environment>,
+pub(super) struct TerminalCommand {
+    pub options: SpawnCommandOptions,
+    pub command: String,
+    pub env: Option<Environment>,
     /// The message, when it is typed once the agent runs.
-    typed_opening: Option<String>,
-    input_in_alternate_screen: bool,
-    fresh: Option<FreshAgentSessionId>,
+    pub typed_opening: Option<String>,
+    pub input_in_alternate_screen: bool,
+    pub fresh: Option<FreshAgentSessionId>,
 }
 
 impl TerminalCommand {
@@ -383,7 +383,21 @@ impl CommandTerminals {
         let StartBranch {
             branch,
             checkout_error,
+            commit,
         } = self.start_branch(&starting).await?;
+        let ready = if restore.is_none() && resume.is_none() {
+            self.take_ready(&project.id, project_root, commit).await
+        } else {
+            None
+        };
+        let starting = match &ready {
+            Some(ready) => Starting {
+                tag: &ready.tag,
+                session_id: &ready.session_id,
+                ..starting
+            },
+            None => starting,
+        };
         let command = self.prepare_command(&starting, held).await?;
         let created = command.created_conversation().map(str::to_owned);
         let typed_opening = command.typed_opening.clone();
@@ -405,7 +419,7 @@ impl CommandTerminals {
             prompt_delivery_error: None,
         };
         if let Some(prompt) = typed_opening {
-            self.type_opening(&tag, &prompt, &mut result).await?;
+            self.type_opening(starting.tag, &prompt, &mut result).await?;
         }
         Ok(result)
     }
@@ -462,6 +476,7 @@ impl CommandTerminals {
             return Ok(StartBranch {
                 branch: read_checked_out_branch(&*git).await,
                 checkout_error: None,
+                commit: None,
             });
         }
         let start = self.check_out_start_branch(project_root, input).await?;
@@ -550,7 +565,7 @@ impl CommandTerminals {
         holds.release(Some(&*parser), starting.project_root, starting.session_id);
     }
 
-    async fn command_options(
+    pub(super) async fn command_options(
         &self,
         starting: &Starting<'_>,
         launch: &ShimLaunch,
@@ -815,7 +830,7 @@ impl CommandTerminals {
 }
 
 /// The terminal to open.
-fn session_input(
+pub(super) fn session_input(
     starting: &Starting<'_>,
     command: TerminalCommand,
     branch: &str,

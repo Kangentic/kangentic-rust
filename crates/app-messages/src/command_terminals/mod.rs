@@ -4,6 +4,7 @@
 mod checkout;
 mod messages;
 mod parts;
+mod ready;
 mod restart;
 mod restore;
 mod slots;
@@ -24,6 +25,7 @@ pub use self::parts::{
     CliSearch, CommandTerminalParts, CommandTerminalSessions, LinkListener, LostTerminalReaps,
     OpeningPrompts, SavedPrompts, TerminalAgent, TerminalAgents, TerminalClis,
 };
+use self::ready::ReadyStart;
 pub use self::restart::{EndedForRestart, StartAgainOptions, StartedAgain, TerminalRestartEnd};
 pub use self::restore::LostCommandTerminal;
 use self::restore::{LostRestores, Passes};
@@ -102,6 +104,11 @@ pub struct CommandTerminals {
     passes: Passes,
     /// The terminals that a lost pty host took down, while they come back.
     lost_restores: LostRestores,
+    /// The shell that waits for the next terminal.
+    ready: RefCell<Option<ReadyStart>>,
+    is_making_ready: Cell<bool>,
+    /// Counted, so that a shell that is still being made knows that its terminal has started.
+    fresh_starts: Cell<u64>,
 }
 
 impl fmt::Debug for CommandTerminals {
@@ -121,6 +128,9 @@ impl CommandTerminals {
             moving: RefCell::default(),
             passes: RefCell::default(),
             lost_restores: RefCell::default(),
+            ready: RefCell::default(),
+            is_making_ready: Cell::default(),
+            fresh_starts: Cell::default(),
         })
     }
 }

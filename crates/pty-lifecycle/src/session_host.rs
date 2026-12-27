@@ -12,7 +12,7 @@ use crate::session_row::{Grid, SessionRow};
 use crate::spawn::start_error::SpawnFailure;
 
 /// `PtyHostSpawnParams`, without what the client adds itself.
-#[derive(Clone, Serialize)]
+#[derive(Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SpawnParams {
     pub session_id: String,
@@ -54,6 +54,9 @@ pub trait SessionHost {
 
     /// `post({ type: 'initSession', sessionId, scrollback, cols })`
     fn init_session(&self, session_id: &str, scrollback: String, cols: u32);
+
+    /// `post({ type: 'resizeBuffer', sessionId, cols, rows })`: what the host keeps of its output gets this size.
+    fn resize_session(&self, session_id: &str, grid: Grid);
 
     /// `post({ type: 'removeSession', sessionId })`
     fn remove_session(&self, session_id: &str);

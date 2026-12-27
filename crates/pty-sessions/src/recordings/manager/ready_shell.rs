@@ -1,0 +1,117 @@
+//! A start that gets a shell which was opened before it. 0.74.0 has none, so the recorded story of a start without one is
+//! what it is compared with.
+
+use kangentic_pty_lifecycle::Platform;
+use serde_json::{Value, json};
+use tokio::task::LocalSet;
+
+use super::{Player, Story, outputs_of};
+use crate::testing::outside::Step;
+use crate::testing::rest;
+
+/// Plays on the first recorded story, whose first step is a start.
+fn on_first_story(play: impl AsyncFnOnce(&Player, &Story)) {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_time()
+        .start_paused(true)
+        .build()
+        .unwrap();
+    let case = &super::super::load("manager-first")[0];
+    let story: Story = case.argument(0);
+    let trace = serde_json::from_value(outputs_of("manager-first")[0]["engine"].clone()).unwrap();
+    LocalSet::new().block_on(&runtime, async {
+        let player = Player::new(&story, case.argument(1), Platform::Linux, trace).await;
+        let log = player.fake.log.clone();
+        let _lines = log.listen();
+        play(&player, &story).await;
+    });
+}
+
+/// The log since the last look, without its times.
+fn entries(player: &Player) -> Vec<Value> {
+    let without_time = |entry: Value| Value::from(entry.as_array().unwrap()[1..].to_vec());
+    player.fake.log.take().into_iter().map(without_time).collect()
+}
+
+fn asked_for_shells(entries: &[Value]) -> usize {
+    let is_start = |entry: &&Value| entry[0] == "ask" && entry[1] == "spawn";
+    entries.iter().filter(is_start).count()
+}
+
+#[test]
+fn a_session_that_gets_a_ready_shell_is_told_all_that_the_host_said_of_it() {
+    on_first_story(async |player, story| {
+        let manager = &player.manager;
+        let start = player.start_input(story.steps[0].get(1));
+        manager.open_ready_shell(start).await.unwrap();
+        rest().await;
+        assert!(manager.is_shell_ready("session-1"));
+        player
+            .host
+            .tell(json!({ "type": "firstOutput", "sessionId": "session-1", "inAltScreen": false }));
+        let before = entries(player);
+        assert_eq!(asked_for_shells(&before), 1);
+        assert!(
+            manager.list_sessions().is_empty(),
+            "nobody sees a shell without a session"
+        );
+        assert!(before.iter().all(|entry| entry[0] != "event"), "{before:?}");
+
+        // The start, and the wait in which the recorded story types the line.
+        player.take(&story.steps[0]).await;
+        player.take(&story.steps[2]).await;
+        let after = entries(player);
+        assert_eq!(asked_for_shells(&after), 0, "the shell was there");
+        let has = |wanted: Value| after.contains(&wanted);
+        assert!(has(
+            json!(["post", { "type": "write", "ptyId": 1, "data": "clear; claude --resume abc\r" }])
+        ));
+        let session = manager.sessions().get("session-1").unwrap();
+        assert!(
+            session.first_output_detected.get(),
+            "the host told it before there was a session"
+        );
+        let settled = after.iter().find(|entry| entry[0] == "settled").unwrap();
+        assert_eq!(settled[2]["status"], "running");
+        assert_eq!(settled[2]["pid"], 4001);
+    });
+}
+
+#[test]
+fn the_end_of_the_app_takes_a_ready_shell_with_it() {
+    on_first_story(async |player, story| {
+        let manager = &player.manager;
+        let start = player.start_input(story.steps[0].get(1));
+        manager.open_ready_shell(start).await.unwrap();
+        rest().await;
+        entries(player);
+        let report = manager.kill_all(true);
+        assert!(
+            report.pids.contains(&4001),
+            "whoever waits for the ends has to know it"
+        );
+        assert!(!manager.is_shell_ready("session-1"));
+        assert!(entries(player).contains(&json!(["post", { "type": "kill", "ptyId": 1 }])));
+
+        // The app says so before it ends its terminals.
+        let quit: Step = serde_json::from_value(json!(["quit"])).unwrap();
+        player.take(&quit).await;
+        let again = player.start_input(story.steps[0].get(1));
+        manager.open_ready_shell(again).await.unwrap();
+        assert_eq!(
+            asked_for_shells(&entries(player)),
+            0,
+            "none is opened while the app quits"
+        );
+    });
+}
+
+#[test]
+fn a_shell_on_a_host_is_not_opened_ahead() {
+    on_first_story(async |player, story| {
+        let mut start = player.start_input(story.steps[0].get(1));
+        start.input.shell = Some("wsl -d Ubuntu".to_owned());
+        player.manager.open_ready_shell(start).await.unwrap();
+        assert_eq!(asked_for_shells(&entries(player)), 0);
+    });
+}

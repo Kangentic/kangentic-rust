@@ -12,6 +12,7 @@ use dioxus::prelude::*;
 use futures_util::future::LocalBoxFuture;
 use kangentic_artifact_viewer::bridge::messages::Push;
 use kangentic_artifact_viewer::bridge::messages::browser::NavigatePopOut;
+use kangentic_artifact_viewer::bridge::messages::own::ReadyTransient;
 use kangentic_artifact_viewer::bridge::messages::pop_out::Focus;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
@@ -162,6 +163,13 @@ impl CommandTerminalPage {
     #[must_use]
     pub fn project_id(&self) -> Option<String> {
         self.windows.current_project_id()
+    }
+
+    /// Tells the core that the user may ask for a terminal next, so that its shell can be ready by then.
+    pub(crate) fn ready_next_terminal(&self) {
+        if let Some(project_id) = self.project_id() {
+            drop(self.ask(ReadyTransient { project_id }));
+        }
     }
 
     /// `reportRendererFailure('command_terminal', op, error)`

@@ -91,6 +91,9 @@ impl SessionManager {
     }
 
     pub(super) fn handle_host_event(self: &Rc<Self>, event: HostEvent) {
+        if self.keep_for_ready_shell(&event) {
+            return;
+        }
         match event {
             HostEvent::PromptDraft {
                 session_id,
@@ -439,6 +442,7 @@ impl SessionManager {
 
     /// `closeProjectInPtyHost(projectId)`: the host lets go of the project's database.
     pub fn close_project_in_host(self: &Rc<Self>, project_id: &str) -> impl Future<Output = ()> + 'static {
+        self.ready.end_of_project(project_id);
         let request = HostRequest::CloseProject {
             project_id: project_id.to_owned(),
         };
