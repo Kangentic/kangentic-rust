@@ -334,6 +334,22 @@ impl Setup {
         }
     }
 
+    /// What the app was told, once all that was said is passed on. A watch that begins on another thread can take
+    /// this thread's notice along, and then a call returns before the listener ran.
+    fn take_told(&self) -> Vec<Value> {
+        // Not the runtime's time, which stands still.
+        let deadline = std::time::Instant::now() + Duration::from_secs(30);
+        let is_told = || {
+            let state = self.manager.inner.state.lock();
+            state.notices.is_empty() && !state.is_telling
+        };
+        while !is_told() {
+            assert!(std::time::Instant::now() < deadline, "a notice is left");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        self.events.take()
+    }
+
     /// One of the steps the recording does not record.
     fn prepare(&self, step: &[Value]) -> bool {
         let text = |index: usize| step.get(index).and_then(Value::as_str);
@@ -548,7 +564,7 @@ async fn replay(case: &Case) {
         }
         let mut result = vec![
             without_parser_text(answer, &messages),
-            without_parser_text(setup.events.take().into(), &messages),
+            without_parser_text(setup.take_told().into(), &messages),
             written.into(),
             changes(&rows, &tables(&setup.databases.project(PROJECT).unwrap())),
         ];
@@ -663,17 +679,17 @@ async fn a_board_applied_early_is_applied_again_only_after_another_project() {
 
     attach(PROJECT);
     manager.apply_config_early().unwrap();
-    assert_eq!(setup.events.take(), applied);
+    assert_eq!(setup.take_told(), applied);
     attach(PROJECT);
     manager.apply_config_on_open().unwrap();
-    assert_eq!(setup.events.take(), [Value::Null; 0], "its files are the same");
+    assert_eq!(setup.take_told(), [Value::Null; 0], "its files are the same");
 
     manager.apply_config_early().unwrap();
-    setup.events.take();
+    setup.take_told();
     attach("another");
     attach(PROJECT);
     manager.apply_config_on_open().unwrap();
-    assert_eq!(setup.events.take(), applied);
+    assert_eq!(setup.take_told(), applied);
 }
 
 const STOPS: &str = r#"{ "version": 1, "columns": [], "stopScript": "before" }"#;
@@ -720,7 +736,7 @@ async fn a_change_before_the_watch_is_there_is_heard() {
     manager.attach(PROJECT, project, Arc::new(setup.events.clone()));
     manager.apply_config_on_open().unwrap();
     assert_eq!(manager.stop_script_for_path(project).as_deref(), Some("before"));
-    setup.events.take();
+    setup.take_told();
     std::fs::write(setup.file("team"), STOPS.replace("before", "after")).unwrap();
     drop(not_yet);
     let heard = async {
@@ -857,7 +873,7 @@ async fn an_opened_project_that_was_left_again_keeps_its_files() {
     assert_eq!(reconciled.await.unwrap().unwrap(), [""; 0]);
     assert_eq!(setup.read_both(), [Some(STOPS.to_owned()), None]);
     assert_eq!(std::fs::read_dir(&other).unwrap().count(), 0);
-    assert_eq!(setup.events.take(), [Value::Null; 0]);
+    assert_eq!(setup.take_told(), [Value::Null; 0]);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -888,7 +904,7 @@ async fn files_that_another_program_changed_are_read_again_before_the_turn() {
         .attach(PROJECT, project, Arc::new(setup.events.clone()));
     setup.until_watched();
     setup.manager.apply_config_on_open().unwrap();
-    setup.events.take();
+    setup.take_told();
     let ahead = inner.read_ahead(Some(project), false);
     std::fs::write(setup.file("team"), STOPS.replace("before", "after")).unwrap();
     let watches = setup.watches.0.lock().clone();
