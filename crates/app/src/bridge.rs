@@ -709,19 +709,27 @@ mod tests {
             }
         };
         let bridge = Bridge::start(Handle::current(), Some(TRIES), find);
+        let mut last = None;
         let given_up = async {
             loop {
                 let answer = bridge.request("add".to_owned(), "1".to_owned()).await;
-                if answer.is_err_and(|failure| failure.message.contains("again and again")) {
+                if answer
+                    .as_ref()
+                    .is_err_and(|failure| failure.message.contains("again and again"))
+                {
                     break;
                 }
+                last = Some(answer);
                 tokio::time::sleep(Duration::from_millis(5)).await;
             }
         };
-        tokio::time::timeout(Duration::from_secs(10), given_up)
-            .await
-            .unwrap();
-        assert_eq!(found.load(std::sync::atomic::Ordering::Relaxed), TRIES);
+        let waited = tokio::time::timeout(Duration::from_secs(10), given_up).await;
+        let cores = found.load(std::sync::atomic::Ordering::Relaxed);
+        assert!(
+            waited.is_ok(),
+            "not given up after {cores} cores, the last answer: {last:?}"
+        );
+        assert_eq!(cores, TRIES);
     }
 
     #[tokio::test(flavor = "multi_thread")]
