@@ -281,6 +281,9 @@ async function look(kind, home, folders) {
   let seen;
   try {
     const projects = await program.page.evaluate(() => window.electronAPI.projects.list());
+    // The page has its list of agents by then. An agent that comes back beside that list asks for its version once more, in
+    // either program, and the port sends the page's questions only after its board is there.
+    await sleep(8_000);
     // What was running comes back by itself.
     await openProject(program, folders[0]);
     const running = await until('the agents of the last time', () => program.page.evaluate(() => window.electronAPI.sessions.list()
