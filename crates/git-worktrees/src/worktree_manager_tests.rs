@@ -352,6 +352,44 @@ async fn cuts_from_origin_unless_the_local_base_is_ahead() {
     assert_eq!(project.create(&second).await.fork_point_sha, Some(ahead));
 }
 
+/// The ways a start can go on with what it read before a fetch.
+#[tokio::test]
+async fn sees_what_a_fetch_brought() {
+    let origin = Repository::new();
+    origin.commit_file("first");
+    let project = Project::of(origin.clone_here()).await;
+    // Both went on. The original cuts from origin's then.
+    project.repository.commit_file("not pushed");
+    let newest = origin.commit_file("on origin");
+    assert_eq!(
+        project.create(&task(5)).await.fork_point_sha,
+        Some(newest.clone())
+    );
+
+    // A tag that only origin has, and a branch that an earlier attempt left at it.
+    origin.git(&["tag", "v9"]);
+    let mut from_tag = task(6);
+    from_tag.id = "bbbb2222-0000-4000-8000-000000000000".to_owned();
+    from_tag.base_branch = Some("v9".to_owned());
+    let left_behind = auto_branch_name(&from_tag.title, &from_tag.id);
+    project.repository.git(&["branch", &left_behind, &newest]);
+    let outcomes = Mutex::new(0);
+    let on_fetch_outcome = |_: &FetchIfStaleOutcome| *outcomes.lock().unwrap() += 1;
+    let options = CreationOptions {
+        on_fetch_outcome: Some(&on_fetch_outcome),
+        ..CreationOptions::default()
+    };
+    let made = project
+        .manager
+        .ensure_worktree(&from_tag, &config(true, "main"), options)
+        .await;
+    let made = created(made.unwrap());
+    assert_eq!(made.branch_name, left_behind);
+    assert_eq!(made.base_branch.as_deref(), Some("v9"));
+    assert_eq!(made.fork_point_sha, Some(newest));
+    assert_eq!(*outcomes.lock().unwrap(), 0, "a tag needs no second fetch");
+}
+
 #[tokio::test]
 async fn a_fetch_that_fails_leaves_the_start_that_was_checked_before() {
     let origin = Repository::new();
@@ -699,6 +737,12 @@ async fn a_spare_has_no_branch_until_a_task_takes_it() {
     let newer = project.repository.commit_file("second");
     assert!(!project.manager.local_branch_exists("mine").await);
     let manager = &project.manager;
+    // The spare's own setting counts, and not the project's.
+    project
+        .repository
+        .git(&["config", "extensions.worktreeConfig", "true"]);
+    git_in(&spare, &["config", "--worktree", "checkout.workers", "3"]);
+    assert!(manager.workers_config_at(&spare).await.is_empty());
     let refs = manager.worktrees.git().ref_reader(&manager.project_path);
     let tip = manager
         .switch_spare_to_new_branch(&spare, "mine", "main", "main", &refs, Vec::new())

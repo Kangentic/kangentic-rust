@@ -478,12 +478,14 @@ mod tests {
         fake.answer(Err(ExecError::Other("spawn git ENOENT".to_owned())));
         let git = fake.git.clone();
         let showing = tokio::spawn(async move { git.resolve_ref_for_display("/p", "v9.9.9", false).await });
-        // It asks for the branch and then for the tag, and git starts for neither.
-        for asked in 1..=2 {
-            while fake.processes.lines().len() < asked {
-                tokio::task::yield_now().await;
+        // Git starts for no question, whether it holds one name or all of them.
+        let mut ended = 0;
+        while !showing.is_finished() {
+            tokio::task::yield_now().await;
+            if let Some(git) = fake.processes.started().get(ended) {
+                ended += 1;
+                git.exits(128);
             }
-            fake.processes.last().exits(128);
         }
         let expected = (GitResolveRefFailure::Git, "spawn git ENOENT".to_owned());
         assert_eq!(reason(showing.await.unwrap()), expected);

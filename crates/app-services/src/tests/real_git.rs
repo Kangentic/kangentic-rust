@@ -345,29 +345,25 @@ fn finds_a_branch_and_what_origin_has_of_it() {
     let project = Project::new();
     project.git(&["commit", "-q", "--allow-empty", "-m", "second"]);
     project.git(&["branch", "level"]);
-    project.git(&["branch", "behind", "HEAD~1"]);
     project.git(&["branch", "only-here"]);
     project.git(&["tag", "level", "HEAD~1"]);
-    for branch in ["level", "behind", "only-there", "with/slash"] {
+    for branch in ["level", "only-there", "with/slash"] {
         project.git(&["update-ref", &format!("refs/remotes/origin/{branch}"), "HEAD"]);
     }
     run(async {
         let worktrees = project.worktrees();
-        for (branch, place, may_follow) in [
-            ("level", BranchPlace::Here, false),
-            ("behind", BranchPlace::Here, true),
-            ("only-here", BranchPlace::Here, false),
-            ("only-there", BranchPlace::OnOrigin, true),
-            ("with/slash", BranchPlace::OnOrigin, true),
-            ("nowhere", BranchPlace::Nowhere, false),
-            ("--all", BranchPlace::Nowhere, false),
+        for (branch, place) in [
+            ("level", BranchPlace::Here),
+            ("only-here", BranchPlace::Here),
+            ("only-there", BranchPlace::OnOrigin),
+            ("with/slash", BranchPlace::OnOrigin),
+            ("nowhere", BranchPlace::Nowhere),
+            ("--all", BranchPlace::Nowhere),
         ] {
             let found = worktrees.place_of_branch(&project.path, branch).await;
             assert_eq!(found, place, "{branch}");
             let as_the_original = place_one_by_one(worktrees, &project.path, branch).await;
             assert_eq!(found, as_the_original, "{branch}");
-            let follows = worktrees.may_follow_origin(&project.path, branch).await;
-            assert_eq!(follows, may_follow, "{branch}");
         }
     });
 }

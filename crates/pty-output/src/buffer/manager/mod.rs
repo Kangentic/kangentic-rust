@@ -219,6 +219,9 @@ struct Session<G> {
     modes: Modes,
     mode_carry: String,
     screen: HeadlessFrame<G>,
+    /// What this session's own terminal has printed, where the screen also shows a session before it and the terminal
+    /// leaves its program's questions to us.
+    own_screen: Option<HeadlessFrame<G>>,
 }
 
 impl<G: Grid> Session<G> {
@@ -262,6 +265,9 @@ impl<G: Grid> Session<G> {
         }
         self.outbox.push_counted(text, units);
         self.screen.write(text);
+        if let Some(own) = &mut self.own_screen {
+            own.write(text);
+        }
         self.written += units;
     }
 }
@@ -360,6 +366,7 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
             modes: Modes::default(),
             mode_carry: String::new(),
             screen,
+            own_screen: None,
         };
         self.sessions.insert(session_id.to_owned(), session);
     }
@@ -536,6 +543,9 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
             return false;
         };
         session.screen.resize(columns, rows);
+        if let Some(own) = &mut session.own_screen {
+            own.resize(columns, rows);
+        }
         let from = (session.columns, session.rows);
         let to = (columns, rows);
         if from == to {
@@ -780,9 +790,26 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
             .map_or_else(Vec::new, |session| session.screen.screen_rows())
     }
 
-    /// What the session's screen says to a question of its program. See [`Grid::answer`].
+    /// The session's terminal will leave its program's questions to [`BufferManager::answer`]. It starts empty, so a
+    /// session that shows an earlier one's output gets a second screen, which has only its own.
+    pub fn will_answer(&mut self, session_id: &str) {
+        let Some(session) = self.sessions.get(session_id) else {
+            return;
+        };
+        if session.ring.is_empty() {
+            return;
+        }
+        let own = self.new_screen(session.columns, session.rows);
+        if let Some(session) = self.sessions.get_mut(session_id) {
+            session.own_screen = Some(own);
+        }
+    }
+
+    /// What the session's terminal says to a question of its program. See [`Grid::answer`].
     pub fn answer(&mut self, session_id: &str, question: &str) -> Option<String> {
-        self.sessions.get_mut(session_id)?.screen.answer(question)
+        let session = self.sessions.get_mut(session_id)?;
+        let screen = session.own_screen.as_mut().unwrap_or(&mut session.screen);
+        screen.answer(question)
     }
 
     /// A screen for a terminal that is no session.

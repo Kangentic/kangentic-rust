@@ -400,9 +400,11 @@ impl Worktrees {
         let key = queue_key(self.platform(), project_path);
         let queues = lock(&self.git_queues().0);
         queues.projects.get(&key).is_none_or(|queue| {
-            // One that runs without a name is of a project that closed and opened again.
-            let running = queue.running.as_ref().map(|running| running.label.as_str());
-            (!queue.is_running || running.is_some_and(leaves_it))
+            // Not `is_running`: a job of the project from before it was closed can end and clear that, see `run_next`.
+            queue
+                .running
+                .as_ref()
+                .is_none_or(|running| leaves_it(&running.label))
                 && queue.waiting.iter().all(|job| leaves_it(&job.label))
         })
     }
@@ -680,6 +682,26 @@ mod tests {
             }
         }
         assert!(leaves(), "all are over");
+    }
+
+    #[tokio::test]
+    async fn a_job_from_before_the_project_was_closed_hides_no_switch_of_its_branch() {
+        let worktrees = real_worktrees();
+        let (log, go) = (Log::default(), Arc::new(Notify::new()));
+        let old = worktrees.with_git_lock("/dev/one", GitLockOptions::default(), job(&log, "old", &go));
+        settle().await;
+        worktrees.clear_git_queue("/dev/one");
+        let go_on = Arc::new(Notify::new());
+        let switching = GitLockOptions::labeled("checkout-branch:1");
+        let switching = worktrees.with_git_lock("/dev/one", switching, job(&log, "switch", &go_on));
+        settle().await;
+        go.notify_one();
+        old.await.unwrap();
+        settle().await;
+        assert!(!worktrees.queue_leaves_project_folder("/dev/one"));
+        go_on.notify_one();
+        switching.await.unwrap();
+        assert!(worktrees.queue_leaves_project_folder("/dev/one"));
     }
 
     #[tokio::test]

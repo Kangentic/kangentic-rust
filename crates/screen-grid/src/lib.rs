@@ -19,6 +19,9 @@ impl ScreenGrid {
     pub fn new(size: GridSize) -> Self {
         let options = Options {
             scrollback: size.history,
+            // As a window has it, for a program that asks. The shape is a setting of the user that does not come here,
+            // so a program hears of the usual block.
+            cursor_blink: true,
             ..Options::default()
         };
         let mut terminal = Terminal::new(size.columns, size.rows, options);

@@ -59,6 +59,8 @@ async function main() {
   if (!Number.isInteger(runs) || runs < 1) throw new Error('--runs has to be a whole number above 0');
   const probes = options.probe.split(',');
   if (probes.some((probe) => !['agents', 'launch'].includes(probe))) throw new Error('--probe is agents, launch or both with a comma');
+  const ofLaunch = ['program', 'hold', 'against', 'profile'].filter((name) => options[name] !== undefined);
+  if (ofLaunch.length > 0 && !probes.includes('launch')) throw new Error(`--${ofLaunch[0]} is for the launch probe: --probe launch`);
   const passed = ['only', 'program', 'hold', 'against'].flatMap((name) => (options[name] === undefined ? [] : [`--${name}`, options[name]]));
   if (options.profile) passed.push('--profile');
   if (passed.some((word) => !/^[\w,-]+$/.test(word))) throw new Error('--only, --program, --hold and --against take letters, digits and commas');

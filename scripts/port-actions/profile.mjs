@@ -79,7 +79,7 @@ export function busiestWithCallees(profile, fromMicros, toMicros, limit = 80) {
 }
 
 /** The stretches of 4 ms and more in which the page's thread worked without a pause of 2 ms, with what filled each. */
-export function busyStretches(profile, fromMicros, toMicros) {
+function busyStretches(profile, fromMicros, toMicros) {
   const idle = new Set(profile.nodes.filter(({ callFrame }) => callFrame.functionName === '(idle)').map(({ id }) => id));
   const stretches = [];
   let at = profile.startTime;

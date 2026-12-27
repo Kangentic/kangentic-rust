@@ -328,7 +328,13 @@ impl<G: Grid + 'static> Core<G> {
             rows: params.rows as usize,
             is_transient: params.transient,
         };
-        self.with_buffers(|buffers, now| buffers.init_session(session_id, start, now));
+        let answers = pty.root.terminal.asks_the_host();
+        self.with_buffers(|buffers, now| {
+            buffers.init_session(session_id, start, now);
+            if answers {
+                buffers.will_answer(session_id);
+            }
+        });
         self.mirror_alt_screen(session_id);
         self.ptys.borrow_mut().insert(params.pty_id, Rc::clone(&pty));
         self.pin_root_of(&pty.root);

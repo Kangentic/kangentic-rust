@@ -7,6 +7,7 @@
 const QUESTION: &[u8] = b"\x1b[c";
 
 /// What `terminal-view` says to it, and xterm.js in the original.
+#[cfg(windows)]
 pub const ANSWER: &str = "\x1b[?1;2c";
 
 /// Looks for the question in what a console prints first.

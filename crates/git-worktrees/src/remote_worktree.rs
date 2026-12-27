@@ -376,6 +376,8 @@ mod tests {
             .await;
         assert!(matches!(ensured, Ok(EnsureWorktreeResult::Skipped(_))));
         assert_eq!(remote.backend.asked(), ["ensure Fix the login main"]);
+        // It always waits for its turn, also where a project here would know at once that it gets no worktree.
+        assert_eq!(remote.manager.skip_out_of_turn(&task(7), false).await, None);
 
         remote.folder.write("shared.txt", "text");
         let setup = WorktreeSetup {

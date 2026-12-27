@@ -133,10 +133,7 @@ impl Checkout<'_> {
 
     /// Takes over what was fetched. A branch that went its own way stays as it is.
     async fn fast_forward(&self, branch: &str, fetched: &str) {
-        let worktrees = &self.git.worktrees;
-        if fetched == format!("origin/{branch}")
-            && worktrees.may_follow_origin(self.project_path, branch).await
-        {
+        if fetched == format!("origin/{branch}") && self.resolves(fetched).await {
             let _ = self.run_git(&["merge", "--ff-only", fetched]).await;
         }
     }

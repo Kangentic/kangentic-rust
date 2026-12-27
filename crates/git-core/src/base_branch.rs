@@ -123,7 +123,8 @@ impl RefReader<'_> {
         let mut first = vec!["HEAD".to_owned()];
         first.extend(candidates.iter().take(1).flat_map(|base| revisions_of_base(base)));
         self.read_ahead(first).await;
-        if self.id_of("HEAD").await.is_none() {
+        // Without the commit's object the original still sees a commit, so git is asked its way before it is given up.
+        if self.id_of("HEAD").await.is_none() && !git.has_commits(project_path).await {
             return Ok(WorktreeBaseResolution::NoCommits);
         }
         let resolved = |candidate: &str, start_point: String| {
@@ -157,11 +158,13 @@ impl RefReader<'_> {
                 fetched.outcome,
                 FetchIfStaleOutcome::Failed { reason, .. } if is_origin_unreachable(reason)
             );
-            if explicit
-                && is_origin_reachable
-                && git.fetch_tag_from_origin(project_path, candidate, signal).await
-            {
-                return resolved(candidate, format!("refs/tags/{candidate}"));
+            if explicit && is_origin_reachable {
+                let has_tag = git.fetch_tag_from_origin(project_path, candidate, signal).await;
+                // Whoever goes on with this reader has to see the tag.
+                self.forget();
+                if has_tag {
+                    return resolved(candidate, format!("refs/tags/{candidate}"));
+                }
             }
             if let Some(start_point) = self.local_start_point(candidate).await {
                 return resolved(candidate, start_point);
@@ -321,6 +324,20 @@ mod tests {
         assert_eq!(
             resolve(&clone, Some("feature"), "main").await,
             unresolvable(&["feature"], true, &["trunk"])
+        );
+    }
+
+    // runs-here: it starts only git, in a repository of its own that has no origin.
+    #[tokio::test]
+    async fn a_head_whose_commit_is_lost_is_still_a_commit() {
+        let repository = Repository::new();
+        repository.commit_file("init");
+        let lost = format!("{}\n", "1".repeat(40));
+        repository.write(".git/refs/heads/broken", lost.as_bytes());
+        repository.write(".git/HEAD", b"ref: refs/heads/broken\n");
+        assert_eq!(
+            resolve(&repository, None, "main").await,
+            cut("main", "refs/heads/main")
         );
     }
 

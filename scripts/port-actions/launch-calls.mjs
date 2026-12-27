@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 
 /** The wait on purpose between a shell's start and the command typed into it. Both programs have it (`TYPE_AFTER`). */
-export const TYPING_WAIT_MS = 100;
+const TYPING_WAIT_MS = 100;
 
 /** Every event of the log from `offset` on, and where the next reading starts. A line that is still being written waits. */
 export function readCalls(file, offset = 0) {
@@ -55,19 +55,26 @@ export function covered(times, from, to) {
   return total;
 }
 
+/** The wait on purpose of each shell, before the line that is typed into it. */
+function typingWaits(events) {
+  return events.filter(({ event }) => event === 'line').flatMap(({ at, pid }) => {
+    const drew = events.findLast((one) => one.event === 'drew' && one.pid === pid && one.at <= at);
+    return drew ? [{ from: Math.max(drew.at, at - TYPING_WAIT_MS), to: at }] : [];
+  });
+}
+
 /**
  * The parts of one start: the whole, what was not the app, the wait on purpose, what is left for the app, and the
  * programs. With `isMany` it is the start of many, where a later one waits for git after the first one has its shell.
+ * A wait beside a program that runs is the program's time, so nothing is taken from the app twice.
  */
 export function partsOf(events, from, whole, { isMany = false } = {}) {
   const to = from + whole;
   const during = events.filter(({ at }) => at >= from && at <= to);
   const times = outsideTimes(events);
-  const outside = covered(times.filter(({ isBeside, what }) => !isBeside || (isMany && !what.includes('--no-optional-locks'))), from, to);
-  const drew = during.find(({ program, event }) => program === 'bash' && event === 'drew');
-  const line = during.find(({ event }) => event === 'line');
-  const typing = drew && line ? line.at - drew.at : 0;
-  const wait = Math.min(TYPING_WAIT_MS, typing);
+  const programs = times.filter(({ isBeside, what }) => !isBeside || (isMany && !what.includes('--no-optional-locks')));
+  const outside = covered(programs, from, to);
+  const wait = covered([...programs, ...typingWaits(during)], from, to) - outside;
   return {
     whole, outside, wait, own: Math.max(0, whole - outside - wait),
     programs: during.filter(({ event }) => event === 'start').length,

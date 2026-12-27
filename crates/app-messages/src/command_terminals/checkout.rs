@@ -1,6 +1,5 @@
 //! The branch a new Command Terminal starts on.
 
-use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -30,11 +29,6 @@ pub trait StartCheckout {
     /// `rev-parse --abbrev-ref HEAD`, as git prints it.
     fn head(&self) -> LocalBoxFuture<'_, Result<String, Failure>>;
 
-    /// The same right before the folder may move on to a start point, so that git can look at both at once.
-    fn head_beside<'a>(&'a self, _start_point: &'a str) -> LocalBoxFuture<'a, Result<String, Failure>> {
-        self.head()
-    }
-
     /// `git status`, the changed files of it.
     fn status(&self) -> LocalBoxFuture<'_, Result<Vec<GitFileStatus>, Failure>>;
 
@@ -62,8 +56,6 @@ pub trait StartGit {
 struct FolderGit {
     client: GitClient,
     directory: String,
-    /// The start point whose commit the folder is on already.
-    is_at: RefCell<Option<String>>,
 }
 
 impl StartCheckout for FolderGit {
@@ -71,36 +63,16 @@ impl StartCheckout for FolderGit {
         Box::pin(async { Ok(self.client.revparse(&["--abbrev-ref", "HEAD"]).await?) })
     }
 
-    fn head_beside<'a>(&'a self, start_point: &'a str) -> LocalBoxFuture<'a, Result<String, Failure>> {
-        Box::pin(async move {
-            // One process for the two commits and the branch.
-            let start_commit = format!("{start_point}^{{commit}}");
-            let asked = ["HEAD", start_commit.as_str(), "--abbrev-ref", "HEAD"];
-            let said = self.client.revparse(&asked).await.unwrap_or_default();
-            let lines: Vec<&str> = said.lines().collect();
-            let [head, start, branch] = lines[..] else {
-                return self.head().await;
-            };
-            self.is_at
-                .replace((head == start).then(|| start_point.to_owned()));
-            Ok(branch.to_owned())
-        })
-    }
-
     fn status(&self) -> LocalBoxFuture<'_, Result<Vec<GitFileStatus>, Failure>> {
         Box::pin(async { Ok(self.client.status().await?.files) })
     }
 
     fn check_out<'a>(&'a self, branch: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {
-        self.is_at.take();
         Box::pin(async { Ok(check_out_ref(&self.client, &self.directory, branch, false).await?) })
     }
 
     fn fast_forward<'a>(&'a self, start_point: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {
         Box::pin(async move {
-            if self.is_at.borrow().as_deref() == Some(start_point) {
-                return Ok(());
-            }
             self.client.merge(&[start_point, "--ff-only"]).await?;
             Ok(())
         })
@@ -123,12 +95,7 @@ impl StartGit for AppGit {
         let directory = directory.to_owned();
         Box::pin(async move {
             let client = git.git_at(&directory).await?;
-            let folder = FolderGit {
-                client,
-                directory,
-                is_at: RefCell::default(),
-            };
-            Ok(Rc::new(folder) as Rc<dyn StartCheckout>)
+            Ok(Rc::new(FolderGit { client, directory }) as Rc<dyn StartCheckout>)
         })
     }
 
@@ -277,12 +244,7 @@ async fn move_to_branch(
         let reason = format!("git took too long, so this terminal did not switch to \"{target}\".");
         StartBranch::staying(current, reason)
     };
-    let head = if start_point.starts_with("origin/") {
-        git.head_beside(start_point).await?
-    } else {
-        git.head().await?
-    };
-    let current = js::trim(&head).to_owned();
+    let current = js::trim(&git.head().await?).to_owned();
     if current != target {
         if is_late() {
             return Ok(took_too_long(current));

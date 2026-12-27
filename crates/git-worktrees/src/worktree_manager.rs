@@ -769,9 +769,13 @@ impl WorktreeManager {
         self.branch_tip(branch_name).await.is_some()
     }
 
-    /// `parallelCheckoutConfig(git)` for this project.
-    pub(crate) async fn workers_config(&self) -> Vec<String> {
-        parallel_checkout_config(&self.git, threads()).await
+    /// `parallelCheckoutConfig(spareGit)`. A spare can have settings of its own. One whose folder is gone gets none
+    /// here, and its switch says so.
+    pub(crate) async fn workers_config_at(&self, spare_path: &str) -> Vec<String> {
+        match self.worktrees.git().git_at(spare_path).await {
+            Ok(git) => parallel_checkout_config(&git, threads()).await,
+            Err(_) => Vec::new(),
+        }
     }
 
     /// `switchSpareToNewBranch(sparePath, branchName, startPoint, baseBranch)`: puts a spare on a task's branch.

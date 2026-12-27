@@ -48,8 +48,9 @@ impl Git {
     }
 
     /// The id behind each revision, from one run of git. The names go in on stdin. Always on this computer, as
-    /// [`Git::peel_to_commit`]. Without an answer of git there is none for any of them.
-    async fn ids_of(&self, repository: &str, revisions: &[String]) -> Vec<Option<String>> {
+    /// [`Git::peel_to_commit`]. The outer `None` stands for those git said nothing about: a name such as `@{u}`
+    /// without an upstream ends it, and the names behind that one stay unanswered.
+    async fn ids_of(&self, repository: &str, revisions: &[String]) -> Vec<Option<Option<String>>> {
         let args = ["cat-file", "--batch-check"].map(str::to_owned);
         let options = SpawnOptions {
             cwd: Some(repository.to_owned()),
@@ -82,9 +83,11 @@ impl Git {
         let mut lines = printed.lines();
         revisions
             .iter()
-            .map(|_| match parse_object_header(lines.next()?)? {
-                GitObjectHeader::Object { object_id, .. } => Some(object_id),
-                GitObjectHeader::Missing => None,
+            .map(|_| {
+                lines.next().map(|line| match parse_object_header(line)? {
+                    GitObjectHeader::Object { object_id, .. } => Some(object_id),
+                    GitObjectHeader::Missing => None,
+                })
             })
             .collect()
     }
@@ -131,7 +134,12 @@ impl RefReader<'_> {
             unread
         };
         let ids = self.git.ids_of(self.repository, &unread).await;
-        self.seen().ids.extend(unread.into_iter().zip(ids));
+        // One without an answer is asked for by itself when somebody needs it, as in the original.
+        let answered = unread
+            .into_iter()
+            .zip(ids)
+            .filter_map(|(name, id)| Some((name, id?)));
+        self.seen().ids.extend(answered);
     }
 
     /// `git rev-parse --verify <revision>`: the id behind it.
@@ -220,6 +228,20 @@ mod tests {
             assert_eq!(reader.peel(refused).await, None);
         }
         assert_eq!(git.ref_reader(&repository.at("gone")).peel("HEAD").await, None);
+    }
+
+    // runs-here: it starts only git, in a repository of its own.
+    #[tokio::test]
+    async fn a_name_that_ends_git_takes_no_other_name_with_it() {
+        let repository = Repository::new();
+        let first = repository.commit_file("first");
+        let (git, folder) = (real_git(), repository.path());
+        let reader = git.ref_reader(&folder);
+        reader
+            .read_commits(&["HEAD", "refs/heads/@{u}", "refs/heads/main"])
+            .await;
+        assert_eq!(reader.peel("refs/heads/@{u}").await, None);
+        assert_eq!(reader.peel("refs/heads/main").await, Some(first));
     }
 
     #[tokio::test]

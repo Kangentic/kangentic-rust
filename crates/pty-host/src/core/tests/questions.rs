@@ -68,6 +68,41 @@ async fn a_terminal_that_is_no_session_is_answered_too() {
     .await;
 }
 
+/// The cursor of a new console is at its top, whatever the window still shows of the session before.
+#[tokio::test(start_paused = true)]
+async fn a_session_that_goes_on_is_answered_from_its_own_output() {
+    on_local_set(async {
+        let rig = rig();
+        rig.terminals.ask_the_host.set(true);
+        let first = rig.spawn(json!({})).await;
+        rig.feed(&first, "one\r\ntwo\r\nthree\x1b[?2004h\x1b[?1049h")
+            .await;
+        rig.exit(&first, 0).await;
+        let next = json!({ "ptyId": 2, "sessionId": "session-2", "carryoverFromSessionId": "session-1" });
+        let terminal = rig.spawn(next).await;
+        rig.feed(&terminal, "ok\x1b[6n\x1b[?2004$p\x1b[?1049$p").await;
+        let answers = ["\x1b[1;3R", "\x1b[?2004;2$y", "\x1b[?1049;2$y"];
+        assert_eq!(terminal.written(), answers);
+        assert!(rig.raw_scrollback("session-2").await.contains("three"));
+    })
+    .await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_answer_is_where_the_cursor_is_after_a_new_size() {
+    on_local_set(async {
+        let rig = rig();
+        rig.terminals.ask_the_host.set(true);
+        let raw = rig.spawn_raw(json!({ "cols": 20, "rows": 5 })).await;
+        rig.feed(&raw, "1\r\n2\r\n3\r\n4\r\n5\r\n6\r\n7\x1b[6n").await;
+        rig.command(json!({ "type": "resizePty", "ptyId": 9, "cols": 20, "rows": 3 }))
+            .await;
+        rig.feed(&raw, "\x1b[6n").await;
+        assert_eq!(raw.written(), ["\x1b[5;2R", "\x1b[3;2R"]);
+    })
+    .await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn the_beginning_of_a_question_is_shown_when_its_program_ends() {
     on_local_set(async {

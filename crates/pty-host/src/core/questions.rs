@@ -11,6 +11,10 @@
 /// The longest question. Text that could still become one is held back up to here.
 const LONGEST: usize = 48;
 
+/// The same for a question about colors, which can name the whole palette. Any other text shows itself at its first
+/// letter, so nothing else is ever held back that long.
+const LONGEST_OF_COLORS: usize = 2_048;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Part<'a> {
     Text(&'a str),
@@ -79,17 +83,29 @@ impl Questions {
 /// `text` starts with an escape character.
 fn look_at(text: &str) -> Found {
     let bytes = text.as_bytes();
-    let found = match bytes.get(1) {
-        None => Found::Unfinished,
-        Some(b'[') => control(&bytes[2..]),
-        Some(b']') => color(&bytes[2..]),
-        Some(b'P') => setting(&bytes[2..]),
-        Some(_) => Found::Other,
+    let (found, longest) = match bytes.get(1) {
+        None => (Found::Unfinished, LONGEST),
+        Some(b'[') => (control(&bytes[2..]), LONGEST),
+        Some(b']') => (color(&bytes[2..]), LONGEST_OF_COLORS),
+        Some(b'P') => (setting(&bytes[2..]), LONGEST),
+        Some(_) => (Found::Other, LONGEST),
     };
     match found {
-        Found::Unfinished if text.len() >= LONGEST => Found::Other,
+        Found::Unfinished if text.len() >= longest => Found::Other,
         found => found,
     }
+}
+
+/// The first number of a code, as the emulator reads it: `06` and `6;1` are 6, and none is 0. `None` when something
+/// else than numbers stands there.
+fn first_number(numbers: &[u8]) -> Option<&[u8]> {
+    let is_number = |byte: &u8| byte.is_ascii_digit() || matches!(byte, b';' | b':');
+    if !numbers.iter().all(is_number) {
+        return None;
+    }
+    let first = numbers.split(|byte| !byte.is_ascii_digit()).next()?;
+    let zeros = first.iter().take_while(|digit| **digit == b'0').count();
+    Some(&first[zeros..])
 }
 
 /// After `ESC [`: what kind of terminal it is, how it is, where the cursor is, whether a mode is on.
@@ -97,13 +113,17 @@ fn control(bytes: &[u8]) -> Found {
     let Some(end) = bytes.iter().position(|byte| !matches!(byte, 0x20..=0x3f)) else {
         return Found::Unfinished;
     };
-    let is_question = match bytes[end] {
-        b'c' => matches!(&bytes[..end], b"" | b"0" | b">" | b">0"),
-        b'n' => matches!(&bytes[..end], b"5" | b"6" | b"?6"),
-        b'p' => bytes[..end].strip_suffix(b"$").is_some_and(|mode| {
-            let number = mode.strip_prefix(b"?").unwrap_or(mode);
-            !number.is_empty() && number.iter().all(u8::is_ascii_digit)
-        }),
+    let (kind, numbers) = match &bytes[..end] {
+        [kind @ (b'?' | b'>'), numbers @ ..] => (Some(kind), numbers),
+        numbers => (None, numbers),
+    };
+    let is_question = match (kind, bytes[end]) {
+        (None | Some(b'>'), b'c') => first_number(numbers) == Some(b""),
+        (None, b'n') => matches!(first_number(numbers), Some(b"5" | b"6")),
+        (Some(b'?'), b'n') => first_number(numbers) == Some(b"6"),
+        (None | Some(b'?'), b'p') => numbers
+            .strip_suffix(b"$")
+            .is_some_and(|numbers| first_number(numbers).is_some()),
         _ => false,
     };
     if is_question {
@@ -179,7 +199,7 @@ mod tests {
         (text, asked)
     }
 
-    const ASKED: [&str; 17] = [
+    const ASKED: [&str; 24] = [
         "\x1b[c",
         "\x1b[0c",
         "\x1b[>c",
@@ -197,10 +217,18 @@ mod tests {
         "\x1bP$qm\x1b\\",
         "\x1bP$q q\x1b\\",
         "\x1bP$q\"p\x1b\\",
+        // Other ways to write them, which the emulator answers too.
+        "\x1b[00c",
+        "\x1b[>0;0c",
+        "\x1b[06n",
+        "\x1b[6;1n",
+        "\x1b[?06n",
+        "\x1b[?2026;1$p",
+        "\x1b[$p",
     ];
 
     /// The last three are asked, and no window answers them.
-    const NOT_ASKED: [&str; 20] = [
+    const NOT_ASKED: [&str; 23] = [
         "\x1b[1;1H",
         "\x1b[2J",
         "\x1b[?1049h",
@@ -209,6 +237,9 @@ mod tests {
         "\x1b[31;1m",
         "\x1b[1;1R",
         "\x1b[?1;2c",
+        "\x1b[1c",
+        "\x1b[?c",
+        "\x1b[60n",
         "\x1b7",
         "\x1b\\",
         "\x1b]0;a title\x07",
@@ -254,6 +285,17 @@ mod tests {
                     "cut at {cut}"
                 );
             }
+        }
+    }
+
+    #[test]
+    fn a_question_for_the_whole_palette_is_cut_out_in_two_pieces_too() {
+        let colors: String = (0..256).map(|color| format!(";{color};?")).collect();
+        let question = format!("\x1b]4{colors}\x07");
+        for cut in [47, 48, 49, 1_000, question.len() - 1] {
+            let (first, second) = question.split_at(cut);
+            let expected = (String::new(), vec![(0, question.clone())]);
+            assert_eq!(play([first, second]), expected, "cut at {cut}");
         }
     }
 

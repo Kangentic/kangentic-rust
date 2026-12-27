@@ -146,14 +146,6 @@ pub trait TaskWorktrees: StartupWorktrees {
         Box::pin(place_one_by_one(self, project_path, branch))
     }
 
-    /// Origin has the branch, and has it at another commit than here. Without the second look it may be the same.
-    fn may_follow_origin<'a>(&'a self, project_path: &'a str, branch: &'a str) -> LocalBoxFuture<'a, bool> {
-        Box::pin(async move {
-            let on_origin = format!("origin/{branch}");
-            self.ref_resolves_locally(project_path, &on_origin).await
-        })
-    }
-
     /// `refResolvesLocally`
     fn ref_resolves_locally<'a>(
         &'a self,

@@ -240,17 +240,6 @@ impl TaskWorktrees for Worktrees {
         })
     }
 
-    fn may_follow_origin<'a>(&'a self, project_path: &'a str, branch: &'a str) -> LocalBoxFuture<'a, bool> {
-        Box::pin(async move {
-            let (here, on_origin) = (format!("refs/heads/{branch}"), format!("origin/{branch}"));
-            let refs = Self::git(self).ref_reader(project_path);
-            refs.read_commits(&[&here, &on_origin]).await;
-            // The merge would find nothing to do.
-            let there = refs.peel(&on_origin).await;
-            there.is_some() && there != refs.peel(&here).await
-        })
-    }
-
     fn ref_resolves_locally<'a>(
         &'a self,
         project_path: &'a str,

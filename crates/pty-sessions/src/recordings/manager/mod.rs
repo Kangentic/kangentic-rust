@@ -785,6 +785,13 @@ fn assert_plays(label: &str, case: &Case, recorded: &Value, platform: Platform) 
             (0.0..=100.0).contains(&sooner),
             "{label}: at {came} ms, recorded at {recorded} ms"
         );
+        // Not at the next look, which is up to 100 ms later: in the step that brought the news, or that asked.
+        let is_its_step = |entry: &Value| {
+            entry[0].as_f64() == Some(*came)
+                && entry[1] == "step"
+                && matches!(entry[2].as_str(), Some("host" | "call"))
+        };
+        assert!(played.iter().any(is_its_step), "{label}: no news at {came} ms");
     }
     for (index, (played, expected)) in played.iter().zip(&expected).enumerate() {
         let difference = first_difference(played, expected, "");

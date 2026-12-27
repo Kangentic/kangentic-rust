@@ -23,7 +23,6 @@ pub const SPEECH_FOLDER: &str = "speech";
 pub const SEARCH_FOLDER: &str = "search";
 
 /// Microsoft's newer console. Its two files are a pair, and this version has the hashes that the test below knows.
-#[cfg_attr(not(windows), allow(dead_code, reason = "only Windows has it"))]
 pub const CONSOLE_FOLDER: &str = "conpty";
 const CONSOLE_VERSION: &str = "1.25.260303002";
 

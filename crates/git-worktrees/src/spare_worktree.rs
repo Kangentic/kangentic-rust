@@ -528,7 +528,10 @@ impl SpareWorktreePool {
         let branch_name = auto_branch_name(&claim.task_title, &claim.task_id);
         let refs = self.worktrees.git().ref_reader(project_path);
         let everything = revisions_of_start(&claim.inputs.base_branch, &branch_name);
-        let (workers_config, ()) = tokio::join!(manager.workers_config(), refs.read_ahead(everything));
+        let (workers_config, ()) = tokio::join!(
+            manager.workers_config_at(&spare.path),
+            refs.read_ahead(everything)
+        );
         // The new worktree goes on with the branch an earlier one left.
         if refs.peel(&format!("refs/heads/{branch_name}")).await.is_some() {
             return Ok(Taken::LeftAlone);
