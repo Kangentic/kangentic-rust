@@ -238,6 +238,8 @@ struct Active {
     id: String,
     project: PathBuf,
     is_team_local: bool,
+    /// Whether its files were applied, so that the state has the hashes of what was read.
+    is_applied: bool,
     /// Kept only to be dropped. None until they are there.
     watches: Option<Watches>,
 }
@@ -367,15 +369,43 @@ impl Inner {
             let watcher = &self.outside.watcher;
             watcher.watch(&folder.join(file.name()), WATCH_DEBOUNCE, Box::new(on_change))
         };
-        let mut watches = Some(Watches::from_iter(files.into_iter().map(watch)));
-        self.turn(|turn| {
+        let mut watches = Some(Watches::from_iter(files.iter().copied().map(watch)));
+        let was_read = self.turn(|turn| {
             let active = turn.state.active.as_mut();
-            if let Some(active) = active.filter(|active| active.number == number) {
-                active.watches = watches.take();
-            }
+            let active = active.filter(|active| active.number == number)?;
+            active.watches = watches.take();
+            let is_applied = active.is_applied;
+            // What was read ahead until now can be older than the watch, so nobody goes by it any more.
+            turn.state.files.outdate();
+            Some(is_applied || turn.state.team.is_some() || turn.state.local.is_some())
         });
         // Those of a project that was left meanwhile end here, with nothing held.
         drop(watches);
+        if was_read == Some(true) {
+            self.look_again(number, &project, &files);
+        }
+    }
+
+    /// The original watches before it reads. Here a file can change after it was read and before the watch is there, and
+    /// nobody would hear of that.
+    fn look_again(self: &Arc<Self>, number: u64, project: &Path, files: &[BoardFile]) {
+        let mut ahead = self.read_ahead(Some(project), false);
+        if let Some(ahead) = &mut ahead {
+            ahead.is_kept = true;
+        }
+        self.turn_with(None, ahead, |turn| {
+            let active = turn.state.active.as_ref();
+            let Some(active) = active.filter(|active| active.number == number) else {
+                return;
+            };
+            if !active.is_applied {
+                turn.forget_files();
+                return;
+            }
+            for file in files {
+                turn.file_changed(number, *file);
+            }
+        });
     }
 }
 
@@ -503,6 +533,7 @@ impl Turn<'_> {
             id: project_id.to_owned(),
             project: project.to_path_buf(),
             is_team_local: false,
+            is_applied: false,
             watches: None,
         });
         *self.inner.open.lock() = Some((project_id.to_owned(), project.to_path_buf()));

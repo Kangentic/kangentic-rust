@@ -274,6 +274,10 @@ impl Turn<'_> {
     fn remember_hashes(&mut self, project: &Path) {
         self.state.team_hash = self.hash_of(project, BoardFile::Team);
         self.state.local_hash = self.hash_of(project, BoardFile::Local);
+        let active = self.state.active.as_mut();
+        if let Some(active) = active.filter(|active| active.project == project) {
+            active.is_applied = true;
+        }
     }
 
     pub(super) fn apply_file_change(

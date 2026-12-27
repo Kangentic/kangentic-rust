@@ -108,9 +108,9 @@ impl Disk for BusyDisk {
 
 type OnChange = Arc<dyn Fn() + Send + Sync>;
 
-/// Watches nothing. The test says when a file changed.
+/// Watches nothing. The test says when a file changed. No watch begins while the test holds the second.
 #[derive(Clone, Default)]
-struct Watches(Arc<Mutex<Vec<(PathBuf, OnChange)>>>);
+struct Watches(Arc<Mutex<Vec<(PathBuf, OnChange)>>>, Arc<Mutex<()>>);
 
 struct Watch {
     watches: Watches,
@@ -132,6 +132,7 @@ impl FileWatching for Watches {
         on_change: Box<dyn Fn() + Send + Sync>,
     ) -> Box<dyn Send + Sync> {
         assert_eq!(debounce, Duration::from_millis(300));
+        drop(self.1.lock());
         let on_change: OnChange = on_change.into();
         self.0.lock().push((file.to_path_buf(), Arc::clone(&on_change)));
         Box::new(Watch {
@@ -708,6 +709,34 @@ async fn nobody_waits_for_a_slow_disk_to_read_what_was_set() {
     assert_eq!(second.await.unwrap().as_deref(), Some("first"), "in their order");
     let team = setup.read_both()[0].take().unwrap();
     assert!(team.contains(r#""stopScript": "second""#), "{team}");
+}
+
+/// The original watches before it reads, so its recording has no such moment.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_before_the_watch_is_there_is_heard() {
+    let setup = setup_with(STOPS);
+    let (manager, project) = (&setup.manager, &*setup.project);
+    let not_yet = setup.watches.1.lock();
+    manager.attach(PROJECT, project, Arc::new(setup.events.clone()));
+    manager.apply_config_on_open().unwrap();
+    assert_eq!(manager.stop_script_for_path(project).as_deref(), Some("before"));
+    setup.events.take();
+    std::fs::write(setup.file("team"), STOPS.replace("before", "after")).unwrap();
+    drop(not_yet);
+    let heard = async {
+        while setup.events.0.lock().is_empty() {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(30), heard)
+        .await
+        .expect("somebody hears of it");
+    assert_eq!(
+        setup.events.take(),
+        [json!(["changed", PROJECT])],
+        "and only of that file"
+    );
+    assert_eq!(manager.stop_script_for_path(project).as_deref(), Some("after"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

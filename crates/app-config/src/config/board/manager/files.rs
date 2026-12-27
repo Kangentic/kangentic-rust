@@ -35,7 +35,7 @@ pub(super) struct Files {
     /// The number of the last write that got to the disk, by path.
     written: HashMap<PathBuf, u64>,
     last_write: u64,
-    /// Counts the writes that ended. What was read ahead during one may be older than it.
+    /// Counts the writes that ended, and the watches that began. What was read ahead during one may be older than it.
     generation: u64,
 }
 
@@ -177,6 +177,11 @@ impl Inner {
 }
 
 impl Files {
+    /// From here on what was read ahead before is read again.
+    pub(super) fn outdate(&mut self) {
+        self.generation += 1;
+    }
+
     fn end(&mut self, write: &PendingWrite, is_written: bool) {
         self.generation += 1;
         if is_written {
