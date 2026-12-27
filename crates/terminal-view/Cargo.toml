@@ -25,7 +25,6 @@ kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 memchr = "2"
 thiserror = { workspace = true, optional = true }
-vte = "0.15"
 wasm-bindgen = { version = "=0.2.120", optional = true }
 
 [dependencies.web-sys]
@@ -91,6 +90,7 @@ features = [
 kangentic-speed-kit = { path = "../speed-kit" }
 serde.workspace = true
 kangentic-port-fixtures.workspace = true
+proptest.workspace = true
 serde_json.workspace = true
 
 [[example]]

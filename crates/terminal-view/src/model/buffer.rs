@@ -73,6 +73,12 @@ impl Buffer {
         usize::try_from(self.base + row).ok()?.checked_rem(self.max_len)
     }
 
+    /// The most lines there can be, the history included.
+    #[must_use]
+    pub const fn max_len(&self) -> usize {
+        self.max_len
+    }
+
     /// Whether lines above the screen can be scrolled to.
     #[must_use]
     pub const fn has_scrollback(&self) -> bool {

@@ -1,194 +1,238 @@
-//! Splits output into characters and escape codes with `vte`, and hands them to the content.
+//! Splits output into plain text and escape codes, and hands them to the content.
 //!
-//! `vte` and xterm read a few rare inputs differently. This layer settles six of them the way xterm
-//! does: 8 bit control codes, a code cut off by CAN or SUB, DEL in plain text, a control sequence
-//! with too many intermediate bytes, a string that is too long, and byte order marks.
+//! Follows `common/parser/EscapeSequenceParser.ts` of xterm.js: the same table of states, and the same fast ways
+//! beside it, because in two rare cases a fast way gives another result than the table. Left out are handlers
+//! that wait, and APC handlers, which the app has none of.
+//! Copyright (c) 2018 The xterm.js authors. MIT License.
 
-use std::borrow::Cow;
-use std::mem;
+mod parameters;
+mod scan;
+mod strings;
+mod table;
+#[cfg(test)]
+mod tests;
 
-use vte::{Params, Perform};
+pub(super) use parameters::Parameters;
 
-use super::terminal::{Arguments, Content};
+use strings::{SystemCommand, Text};
+use table::{Action, NON_ASCII_PRINTABLE, State, TABLE};
 
+const ESCAPE: u8 = 0x1B;
 const CANCEL: u8 = 0x18;
 const SUBSTITUTE: u8 = 0x1A;
-const DELETE: char = '\u{7f}';
-/// The first byte, in UTF-8, of every code from U+0080 to U+00BF.
-const UPPER_CONTROL_LEAD: u8 = 0xC2;
-const MAX_INTERMEDIATES: usize = 2;
 const BYTE_ORDER_MARK: &str = "\u{feff}";
-/// xterm drops a string that is longer than this, in UTF-16 units.
-const LONGEST_STRING: usize = 10_000_000;
+
+/// What the parser hands its findings to. `intermediates` holds the private mark, if there is one, then the bytes
+/// before the last.
+pub(super) trait Commands {
+    /// A run of characters with no code between them. It is never empty.
+    fn print(&mut self, run: &str);
+    /// One control character, also from U+0080 to U+009F.
+    fn control(&mut self, code: u8);
+    fn control_sequence(&mut self, parameters: &Parameters, intermediates: &[u8], last: u8);
+    fn escape_sequence(&mut self, intermediates: &[u8], last: u8);
+    /// Whether `system_command` does anything for this number. The text of any other is not kept.
+    fn reads_command(&self, number: u32) -> bool;
+    fn system_command(&mut self, number: u32, data: &str);
+    /// The text of a `DCS $ q`.
+    fn request_status(&mut self, setting: &str);
+    /// A code or a control character is over, so there is no letter to repeat any more.
+    fn end_sequence(&mut self);
+}
+
+/// The private mark and the bytes before the last one of a code. No code has more than two, so the third says that
+/// there are too many, and the others are not kept.
+#[derive(Default)]
+struct Intermediates {
+    bytes: [u8; 3],
+    len: usize,
+}
+
+impl Intermediates {
+    const fn push(&mut self, byte: u8) {
+        if self.len < self.bytes.len() {
+            self.bytes[self.len] = byte;
+            self.len += 1;
+        }
+    }
+
+    fn get(&self) -> &[u8] {
+        &self.bytes[..self.len]
+    }
+}
 
 pub(super) struct Parser {
-    machine: vte::Parser,
-    /// Characters since the last escape code, kept so the list's memory is used again.
-    run: Vec<char>,
-    /// The text of an open `DCS $ q`.
-    status_request: Option<String>,
+    state: State,
+    parameters: Parameters,
+    intermediates: Intermediates,
+    system_command: SystemCommand,
+    status_request: Text,
 }
 
 impl Parser {
     pub(super) fn new() -> Self {
         Self {
-            machine: vte::Parser::new(),
-            run: Vec::new(),
-            status_request: None,
+            state: State::Ground,
+            parameters: Parameters::new(),
+            intermediates: Intermediates::default(),
+            system_command: SystemCommand::default(),
+            status_request: Text::default(),
         }
     }
 
-    pub(super) fn advance(&mut self, content: &mut Content, text: &str) {
+    /// Reads one piece of output. A code can go on in the next one.
+    pub(super) fn advance(&mut self, commands: &mut impl Commands, text: &str) {
         // xterm takes these out before it reads anything, wherever they are.
-        let has_mark = memchr::memmem::find(text.as_bytes(), BYTE_ORDER_MARK.as_bytes()).is_some();
-        let text = if has_mark {
-            Cow::Owned(text.replace(BYTE_ORDER_MARK, ""))
+        if memchr::memmem::find(text.as_bytes(), BYTE_ORDER_MARK.as_bytes()).is_some() {
+            self.read(commands, &text.replace(BYTE_ORDER_MARK, ""));
         } else {
-            Cow::Borrowed(text)
-        };
+            self.read(commands, text);
+        }
+    }
+
+    fn read(&mut self, commands: &mut impl Commands, text: &str) {
         let bytes = text.as_bytes();
-        let mut start = 0;
-        for index in memchr::memchr3_iter(CANCEL, SUBSTITUTE, UPPER_CONTROL_LEAD, bytes) {
-            let byte = bytes[index];
-            if byte != UPPER_CONTROL_LEAD {
-                self.feed(content, &bytes[start..index], false);
-                self.feed(content, &[byte], true);
-                start = index + 1;
-            } else if let Some(code @ 0x80..=0x9F) = bytes.get(index + 1) {
-                self.feed(content, &bytes[start..index], false);
-                self.upper_control(content, *code);
-                start = index + 2;
+        let mut index = 0;
+        while let Some(&byte) = bytes.get(index) {
+            if byte < CANCEL && self.state <= State::CsiIgnore {
+                commands.control(byte);
+                commands.end_sequence();
+                index += 1;
+                continue;
             }
+            // xterm's bug, kept: from here on a control character ends the first part of the code, so a private mark
+            // after it is one too many. The table would still take it.
+            if byte == ESCAPE
+                && self.state < State::OscString
+                && bytes.get(index + 1) == Some(&b'[')
+                && index + 2 < bytes.len()
+            {
+                index = self.read_control_sequence(commands, bytes, index + 2);
+                continue;
+            }
+
+            let (code, length) = code_at(bytes, index);
+            let step = TABLE[self.state as usize][usize::from(code)];
+            let mut end = index + length;
+            let mut next = step.next;
+            match step.action {
+                Action::Print => {
+                    end = scan::end_of_run(bytes, end);
+                    commands.print(&text[index..end]);
+                }
+                Action::Execute => {
+                    commands.control(code);
+                    commands.end_sequence();
+                }
+                // xterm's handler for an error does nothing either.
+                Action::Ignore | Action::Error | Action::ApcStart | Action::ApcPut => {}
+                Action::CsiDispatch => {
+                    commands.control_sequence(&self.parameters, self.intermediates.get(), code);
+                    commands.end_sequence();
+                }
+                Action::Param => self.read_parameter(code),
+                Action::Collect => self.intermediates.push(code),
+                Action::EscDispatch => {
+                    commands.escape_sequence(self.intermediates.get(), code);
+                    commands.end_sequence();
+                }
+                Action::Clear => self.clear(),
+                Action::DcsHook => self
+                    .status_request
+                    .open(self.intermediates.get() == b"$" && code == b'q'),
+                Action::DcsPut => {
+                    // xterm's bug, kept: a DEL is taken here, and left out where a piece begins with it.
+                    end =
+                        scan::end_of_string(bytes, end, |byte| matches!(byte, CANCEL | SUBSTITUTE | ESCAPE));
+                    self.status_request.push(&text[index..end]);
+                }
+                Action::OscStart => self.system_command.open(),
+                Action::OscPut => {
+                    end = scan::end_of_string(bytes, end, |byte| byte < b' ');
+                    self.system_command
+                        .push(&text[index..end], |number| commands.reads_command(number));
+                }
+                Action::OscEnd | Action::DcsUnhook | Action::ApcEnd => {
+                    if !matches!(code, CANCEL | SUBSTITUTE) {
+                        self.end_string(commands, step.action);
+                    }
+                    self.system_command.close();
+                    self.status_request.close();
+                    if code == ESCAPE {
+                        next = State::Escape;
+                    }
+                    self.clear();
+                    commands.end_sequence();
+                }
+            }
+            self.state = next;
+            index = end;
         }
-        self.feed(content, &bytes[start..], false);
     }
 
-    fn upper_control(&mut self, content: &mut Content, code: u8) {
-        match code {
-            // Index, next line, tab set, the start of a string or a sequence, and the end of one.
-            0x84 | 0x85 | 0x88 | 0x90 | 0x98 | 0x9B | 0x9D..=0x9F => {
-                // They drop a string they land in. `vte` would take its ESC for the end of the string.
-                self.feed(content, &[0x1B], true);
-                self.feed(content, &[code - 0x40], false);
+    /// Reads a control sequence from after its `ESC [`, with no look at the table. Returns where it stopped: after the
+    /// last byte, or at the first one the table has to decide on.
+    fn read_control_sequence(&mut self, commands: &mut impl Commands, bytes: &[u8], start: usize) -> usize {
+        self.clear();
+        let mut index = start;
+        if let Some(mark @ b'<'..=b'?') = bytes.get(index) {
+            self.intermediates.push(*mark);
+            index += 1;
+        }
+        while let Some(&byte) = bytes.get(index) {
+            match byte {
+                b'0'..=b';' => self.read_parameter(byte),
+                b'@'..=b'~' => {
+                    commands.control_sequence(&self.parameters, self.intermediates.get(), byte);
+                    commands.end_sequence();
+                    self.state = State::Ground;
+                    return index + 1;
+                }
+                _ => break,
             }
-            // The end of a string does nothing else, not even outside of one.
-            0x9C => {
-                self.feed(content, &[0x1B], false);
-                self.feed(content, b"\\", true);
-            }
-            // xterm drops the others, and whatever code they land in.
-            _ => self.feed(content, &[CANCEL], true),
+            index += 1;
+        }
+        self.state = State::CsiParam;
+        index
+    }
+
+    fn read_parameter(&mut self, byte: u8) {
+        match byte {
+            b';' => self.parameters.add_value(),
+            b':' => self.parameters.add_part(),
+            digit => self.parameters.add_digit(digit - b'0'),
         }
     }
 
-    fn feed(&mut self, content: &mut Content, bytes: &[u8], cancelled: bool) {
-        if bytes.is_empty() {
-            return;
+    fn end_string(&self, commands: &mut impl Commands, action: Action) {
+        match action {
+            Action::OscEnd => {
+                if let Some((number, data)) = self.system_command.get() {
+                    commands.system_command(number, data);
+                }
+            }
+            Action::DcsUnhook => {
+                if let Some(setting) = self.status_request.get() {
+                    commands.request_status(setting);
+                }
+            }
+            _ => {}
         }
-        let mut handler = Handler {
-            content,
-            run: mem::take(&mut self.run),
-            status_request: self.status_request.take(),
-            cancelled,
-        };
-        self.machine.advance(&mut handler, bytes);
-        handler.flush();
-        self.run = handler.run;
-        self.status_request = handler.status_request;
+    }
+
+    const fn clear(&mut self) {
+        self.parameters.clear();
+        self.intermediates.len = 0;
     }
 }
 
-struct Handler<'a> {
-    content: &'a mut Content,
-    run: Vec<char>,
-    status_request: Option<String>,
-    /// The byte being read cancels the code it is in.
-    cancelled: bool,
-}
-
-impl Handler<'_> {
-    fn flush(&mut self) {
-        if !self.run.is_empty() {
-            self.content.print(&self.run);
-            self.run.clear();
-        }
-    }
-}
-
-impl Perform for Handler<'_> {
-    fn print(&mut self, code: char) {
-        if code == DELETE {
-            self.flush();
-        } else {
-            self.run.push(code);
-        }
-    }
-
-    fn execute(&mut self, byte: u8) {
-        self.flush();
-        self.content.control(byte);
-        self.content.end_sequence();
-    }
-
-    fn csi_dispatch(&mut self, params: &Params, intermediates: &[u8], ignore: bool, last: char) {
-        self.flush();
-        // `ignore` is also set for too many arguments, and there xterm keeps the first ones.
-        if !(ignore && intermediates.len() == MAX_INTERMEDIATES) {
-            self.content
-                .control_sequence(&Arguments::new(params.iter()), intermediates, last);
-        }
-        self.content.end_sequence();
-    }
-
-    fn esc_dispatch(&mut self, intermediates: &[u8], _ignore: bool, last: u8) {
-        self.flush();
-        if self.cancelled {
-            return;
-        }
-        self.content.escape_sequence(intermediates, last);
-        self.content.end_sequence();
-    }
-
-    fn osc_dispatch(&mut self, params: &[&[u8]], _bell_terminated: bool) {
-        self.flush();
-        if self.cancelled {
-            return;
-        }
-        if let [number, data @ ..] = params
-            && number.iter().all(u8::is_ascii_digit)
-            && let Some(number) = str::from_utf8(number).ok().and_then(|number| number.parse().ok())
-        {
-            let data = data.join(&b';');
-            let data = String::from_utf8_lossy(&data);
-            if data.len() <= LONGEST_STRING || data.encode_utf16().count() <= LONGEST_STRING {
-                self.content.system_command(number, &data);
-            }
-        }
-        self.content.end_sequence();
-    }
-
-    fn hook(&mut self, _params: &Params, intermediates: &[u8], _ignore: bool, last: char) {
-        self.flush();
-        self.status_request = (intermediates == b"$" && last == 'q').then(String::new);
-    }
-
-    fn put(&mut self, byte: u8) {
-        if let Some(request) = &mut self.status_request {
-            request.push(char::from(byte));
-            if request.len() > LONGEST_STRING {
-                self.status_request = None;
-            }
-        }
-    }
-
-    fn unhook(&mut self) {
-        let request = self.status_request.take();
-        if self.cancelled {
-            return;
-        }
-        if let Some(request) = request {
-            self.content.request_status(&request);
-        }
-        self.content.end_sequence();
+/// The character at `index` as the table has it, and its length in bytes.
+fn code_at(bytes: &[u8], index: usize) -> (u8, usize) {
+    match bytes[index] {
+        byte @ ..0x80 => (byte, 1),
+        _ if scan::is_upper_control(bytes, index) => (bytes[index + 1], 2),
+        ..0xE0 => (NON_ASCII_PRINTABLE, 2),
+        0xE0..0xF0 => (NON_ASCII_PRINTABLE, 3),
+        _ => (NON_ASCII_PRINTABLE, 4),
     }
 }

@@ -6,7 +6,7 @@
 //! Copyright (c) 2014 The xterm.js authors. MIT License.
 
 use std::collections::HashSet;
-use std::mem;
+use std::{iter, mem};
 
 use kangentic_shared_domain::terminal::wcwidth_v11;
 
@@ -16,63 +16,16 @@ use super::charset::Charsets;
 use super::color_code::{self, ColorRequest, slot};
 use super::line::{Attributes, Line, bg_flag, color};
 use super::links::{Link, Links};
-use super::parse::Parser;
+use super::parse::{Commands, Parameters, Parser};
 
 const SOFT_HYPHEN: char = '\u{ad}';
 const MIN_COLUMNS: usize = 2;
 const MIN_ROWS: usize = 1;
-const MAX_ARGUMENTS: usize = 32;
-
-/// The arguments of a control sequence, each with the parts that follow it after a colon.
-pub struct Arguments<'a> {
-    groups: [&'a [u16]; MAX_ARGUMENTS],
-    len: usize,
-}
-
-impl<'a> Arguments<'a> {
-    pub(super) fn new(groups: impl Iterator<Item = &'a [u16]>) -> Self {
-        let mut arguments = Self {
-            groups: [&[]; MAX_ARGUMENTS],
-            len: 0,
-        };
-        for (slot, group) in arguments.groups.iter_mut().zip(groups) {
-            *slot = group;
-            arguments.len += 1;
-        }
-        arguments
-    }
-
-    pub(super) const fn len(&self) -> usize {
-        self.len
-    }
-
-    pub(super) fn get(&self, index: usize) -> u32 {
-        self.groups
-            .get(index)
-            .and_then(|group| group.first())
-            .map_or(0, |value| u32::from(*value))
-    }
-
-    pub(super) fn parts(&self, index: usize) -> &'a [u16] {
-        self.groups
-            .get(index)
-            .and_then(|group| group.get(1..))
-            .unwrap_or(&[])
-    }
-
-    fn first(&self) -> u32 {
-        self.get(0)
-    }
-
-    /// The first argument as a count, where none and 0 both mean 1.
-    fn count(&self) -> i32 {
-        self.first().max(1) as i32
-    }
-
-    fn all(&self) -> impl Iterator<Item = u32> + '_ {
-        (0..self.len).map(|index| self.get(index))
-    }
-}
+/// A repeated letter is printed in parts of about this many bytes.
+const REPEATED_PART: usize = 4096;
+/// The most characters a repeated letter with marks on it may add. One of any length can be asked for 2,147,483,647
+/// times, and nothing else a program writes takes more memory than the program sent.
+const MOST_REPEATED: usize = 10_000_000;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MouseProtocol {
@@ -606,8 +559,8 @@ impl Content {
         self.mark_margins();
     }
 
-    /// Prints a run of characters with no escape code between them.
-    pub(super) fn print(&mut self, run: &[char]) {
+    /// Prints a run of characters with no escape code between them. It arrives in parts that are never empty.
+    fn print_run<'a>(&mut self, parts: impl Iterator<Item = &'a str>) {
         let attributes = self.attributes;
         let columns = self.columns as i32;
         let row = self.buffer().y;
@@ -616,7 +569,6 @@ impl Content {
         let x = buffer.x;
         // The run overwrites the second half of a wide character, so its first half goes too.
         if x > 0
-            && !run.is_empty()
             && let Some(line) = buffer.line_mut(row)
             && line.width(x as usize - 1) == 2
         {
@@ -624,31 +576,9 @@ impl Content {
         }
 
         let before = self.preceding;
-        let plain = self.charsets.is_plain() && !self.modes.insert;
-        let mut index = 0;
-        while let Some(&first) = run.get(index) {
-            if plain && matches!(first, ' '..='~') {
-                let buffer = self.buffer_mut();
-                let room = (columns - buffer.x).max(0) as usize;
-                if room > 0 {
-                    let (row, x) = (buffer.y, buffer.x as usize);
-                    let written = buffer
-                        .line_mut(row)
-                        .map_or(0, |line| line.write_ascii(x, &run[index..], room, &attributes));
-                    if written > 0 {
-                        buffer.x += written as i32;
-                        self.preceding = Preceding {
-                            width: 1,
-                            joined: false,
-                        };
-                        index += written;
-                        continue;
-                    }
-                }
-            }
-            index += 1;
+        for part in parts {
             // A row that does not exist ends the run, and the run then counts as never printed for `repeat`.
-            if !self.print_one(first, &attributes) {
+            if !self.print_part(part, &attributes) {
                 self.preceding = before;
                 return;
             }
@@ -658,7 +588,6 @@ impl Content {
         let (row, x) = (buffer.y, buffer.x);
         // The run stopped on the second half of a wide character it overwrote.
         if x < columns
-            && !run.is_empty()
             && let Some(line) = buffer.line_mut(row)
             && line.width(x as usize) == 0
             && !line.has_content(x as usize)
@@ -666,6 +595,39 @@ impl Content {
             line.set_blank(x as usize, &attributes);
         }
         self.mark(row, row);
+    }
+
+    /// Returns whether every row it had to print on exists.
+    fn print_part(&mut self, part: &str, attributes: &Attributes) -> bool {
+        let columns = self.columns as i32;
+        let plain = self.charsets.is_plain() && !self.modes.insert;
+        let mut rest = part;
+        while let Some(first) = rest.chars().next() {
+            if plain && first.is_ascii() {
+                let buffer = self.buffer_mut();
+                let room = (columns - buffer.x).max(0) as usize;
+                if room > 0 {
+                    let (row, x) = (buffer.y, buffer.x as usize);
+                    let written = buffer
+                        .line_mut(row)
+                        .map_or(0, |line| line.write_ascii(x, rest.as_bytes(), room, attributes));
+                    if written > 0 {
+                        buffer.x += written as i32;
+                        self.preceding = Preceding {
+                            width: 1,
+                            joined: false,
+                        };
+                        rest = &rest[written..];
+                        continue;
+                    }
+                }
+            }
+            if !self.print_one(first, attributes) {
+                return false;
+            }
+            rest = &rest[first.len_utf8()..];
+        }
+        true
     }
 
     /// Returns whether the row to print on exists.
@@ -763,29 +725,6 @@ impl Content {
         true
     }
 
-    pub(super) fn end_sequence(&mut self) {
-        self.preceding = Preceding::NONE;
-    }
-
-    /// One control character. The three from the upper range arrive as their escape code.
-    pub(super) fn control(&mut self, code: u8) {
-        match code {
-            0x07 => self.events.push(Event::Bell),
-            0x08 => self.backspace(),
-            0x09 => {
-                let buffer = self.buffer();
-                if buffer.x < self.columns as i32 {
-                    self.buffer_mut().x = self.buffer().next_stop(self.buffer().x);
-                }
-            }
-            0x0A..=0x0C => self.line_feed(),
-            0x0D => self.buffer_mut().x = 0,
-            0x0E => self.charsets.use_level(1),
-            0x0F => self.charsets.use_level(0),
-            _ => {}
-        }
-    }
-
     fn line_feed(&mut self) {
         self.mark_cursor_row();
         let (columns, last_row, new_line_mode) = (self.columns as i32, self.last_row(), self.new_line_mode);
@@ -861,7 +800,12 @@ impl Content {
         let origin = self.modes.origin;
         let buffer = self.buffer_mut();
         buffer.x = x;
-        buffer.y = if origin { buffer.scroll_top + y } else { y };
+        // Both can be as large as a number gets, and the cursor then stops at the edge.
+        buffer.y = if origin {
+            buffer.scroll_top.saturating_add(y)
+        } else {
+            y
+        };
         self.restrict_cursor(self.last_column());
     }
 
@@ -869,7 +813,7 @@ impl Content {
     fn move_cursor(&mut self, x: i32, y: i32) {
         self.restrict_cursor(self.last_column());
         let (from_x, from_y) = (self.buffer().x, self.buffer().y);
-        self.set_cursor(from_x + x, from_y + y);
+        self.set_cursor(from_x.saturating_add(x), from_y.saturating_add(y));
     }
 
     fn cursor_up(&mut self, count: i32) {
@@ -880,108 +824,6 @@ impl Content {
     fn cursor_down(&mut self, count: i32) {
         let room = self.buffer().scroll_bottom - self.buffer().y;
         self.move_cursor(0, if room >= 0 { room.min(count) } else { count });
-    }
-
-    /// `intermediates` holds the private mark, if there is one, then the bytes before the last.
-    pub(super) fn control_sequence(&mut self, arguments: &Arguments<'_>, intermediates: &[u8], last: char) {
-        let count = arguments.count();
-        match (intermediates, last) {
-            (b"", '@') => self.edit_cells(count, Line::insert_cells),
-            (b" ", '@') => self.shift_columns(0, count, Line::delete_cells),
-            (b"", 'A') => self.cursor_up(count),
-            (b" ", 'A') => self.shift_columns(0, count, Line::insert_cells),
-            (b"", 'B') => self.cursor_down(count),
-            (b"", 'C' | 'a') => self.move_cursor(count, 0),
-            (b"", 'D') => self.move_cursor(-count, 0),
-            (b"", 'E') => {
-                self.cursor_down(count);
-                self.buffer_mut().x = 0;
-            }
-            (b"", 'F') => {
-                self.cursor_up(count);
-                self.buffer_mut().x = 0;
-            }
-            (b"", 'G' | '`') => {
-                let row = self.buffer().y;
-                self.set_cursor(count - 1, row);
-            }
-            (b"", 'H' | 'f') => self.set_cursor(arguments.get(1).max(1) as i32 - 1, count - 1),
-            (b"", 'I') => self.tab(count, Buffer::next_stop),
-            (b"", 'Z') => self.tab(count, Buffer::previous_stop),
-            (b"" | b"?", 'J') => self.erase_display(arguments.first(), intermediates == b"?"),
-            (b"" | b"?", 'K') => self.erase_line(arguments.first(), intermediates == b"?"),
-            (b"", 'L') => self.move_lines(count, true),
-            (b"", 'M') => self.move_lines(count, false),
-            (b"", 'P') => self.edit_cells(count, Line::delete_cells),
-            (b"", 'S') => self.scroll_margins(count, true),
-            (b"", 'T' | '^') => self.scroll_margins(count, false),
-            (b"", 'X') => self.erase_cells(count),
-            (b"", 'b') => self.repeat(count),
-            (b"", 'c') if arguments.first() == 0 => self.reply("\x1b[?1;2c".to_owned()),
-            (b">", 'c') if arguments.first() == 0 => self.reply("\x1b[>0;276;0c".to_owned()),
-            (b"", 'd') => {
-                let column = self.buffer().x;
-                self.set_cursor(column, count - 1);
-            }
-            (b"", 'e') => self.move_cursor(0, count),
-            (b"", 'g') => match arguments.first() {
-                0 => self.buffer_mut().clear_tab(),
-                3 => self.buffer_mut().clear_tabs(),
-                _ => {}
-            },
-            (b"", 'h' | 'l') => {
-                for mode in arguments.all() {
-                    match mode {
-                        4 => self.modes.insert = last == 'h',
-                        20 => self.new_line_mode = last == 'h',
-                        _ => {}
-                    }
-                }
-            }
-            (b"?", 'h') => arguments.all().for_each(|mode| self.set_mode(mode)),
-            (b"?", 'l') => arguments.all().for_each(|mode| self.reset_mode(mode)),
-            (b"", 'm') => self.attributes.apply(arguments),
-            (b"" | b"?", 'n') => {
-                let private = if intermediates.is_empty() { "" } else { "?" };
-                match arguments.first() {
-                    5 if private.is_empty() => self.reply("\x1b[0n".to_owned()),
-                    6 => self.reply(format!(
-                        "\x1b[{private}{};{}R",
-                        self.buffer().y + 1,
-                        self.buffer().x + 1
-                    )),
-                    _ => {}
-                }
-            }
-            (b"!", 'p') => self.soft_reset(),
-            (b"$", 'p') => {
-                let value = match arguments.first() {
-                    2 => 4,
-                    4 => on_off(self.modes.insert),
-                    12 => 3,
-                    20 => on_off(self.new_line_mode),
-                    _ => 0,
-                };
-                self.reply(format!("\x1b[{};{value}$y", arguments.first()));
-            }
-            (b"?$", 'p') => self.reply(format!(
-                "\x1b[?{};{}$y",
-                arguments.first(),
-                self.mode_report(arguments.first())
-            )),
-            (b" ", 'q') => self.set_cursor_style(arguments.first()),
-            (b"\"", 'q') => match arguments.first() {
-                1 => self.attributes.bg |= bg_flag::PROTECTED,
-                0 | 2 => self.attributes.bg &= !bg_flag::PROTECTED,
-                _ => {}
-            },
-            (b"", 'r') => self.set_margins(arguments),
-            (b"", 's') => self.save_cursor(),
-            (b"", 'u') => self.restore_cursor(),
-            (b"'", '}') => self.shift_columns(self.buffer().x, count, Line::insert_cells),
-            (b"'", '~') => self.shift_columns(self.buffer().x, count, Line::delete_cells),
-            _ => {}
-        }
     }
 
     fn tab(&mut self, count: i32, stop: fn(&Buffer, i32) -> i32) {
@@ -1162,17 +1004,31 @@ impl Content {
         ) {
             line.push_text(column, &mut text);
         }
-        let characters: Vec<char> = text.chars().collect();
-        // xterm throws when there is no room for that many. One program must not end the page with it.
-        let mut repeated = Vec::new();
-        let length = characters.len().checked_mul(count as usize);
-        if length.is_none_or(|length| repeated.try_reserve_exact(length).is_err()) {
+        let characters = text.chars().count();
+        if characters == 0 {
             return;
         }
-        for _ in 0..count {
-            repeated.extend_from_slice(&characters);
+        let mut count = self.repeats_that_show(count as usize);
+        if characters > 1 {
+            count = count.min(MOST_REPEATED / characters);
         }
-        self.print(&repeated);
+        let in_part = (REPEATED_PART / text.len()).clamp(1, count.max(1));
+        let part = text.repeat(in_part);
+        let whole = iter::repeat_n(part.as_str(), count / in_part);
+        let rest = &part[..count % in_part * text.len()];
+        self.print_run(whole.chain(iter::once(rest).filter(|rest| !rest.is_empty())));
+    }
+
+    /// The count of a repeated letter with no more rows than it takes to fill the screen and the history twice. xterm
+    /// prints them all, up to 2,147,483,647. Once every row holds the letter, only the place in the last row still
+    /// changes, so whole rows are left out.
+    fn repeats_that_show(&self, count: usize) -> usize {
+        let in_row = self.columns / self.preceding.width.max(1) as usize;
+        let full = in_row * self.buffer().max_len();
+        if count <= full * 3 {
+            return count;
+        }
+        full * 2 + count % full
     }
 
     fn set_mode(&mut self, mode: u32) {
@@ -1322,7 +1178,7 @@ impl Content {
         self.modes.cursor_blink = Some(style % 2 == 1);
     }
 
-    fn set_margins(&mut self, arguments: &Arguments<'_>) {
+    fn set_margins(&mut self, arguments: &Parameters) {
         let top = arguments.count();
         let rows = self.rows as i32;
         let bottom = match arguments.get(1) as i32 {
@@ -1363,28 +1219,9 @@ impl Content {
         self.restrict_cursor(self.last_column());
     }
 
-    pub(super) fn escape_sequence(&mut self, intermediates: &[u8], last: u8) {
-        match (intermediates, last) {
-            (b"", b'7') => self.save_cursor(),
-            (b"", b'8') => self.restore_cursor(),
-            (b"", b'D') => self.index(),
-            (b"", b'E') => {
-                self.buffer_mut().x = 0;
-                self.index();
-            }
-            (b"", b'H') => self.buffer_mut().set_tab(),
-            (b"", b'M') => self.reverse_index(),
-            (b"", b'=') => self.modes.application_keypad = true,
-            (b"", b'>') => self.modes.application_keypad = false,
-            (b"", b'c') => self.reset(),
-            (b"", b'n' | b'}') => self.charsets.use_level(2),
-            (b"", b'o' | b'|') => self.charsets.use_level(3),
-            (b"", b'~') => self.charsets.use_level(1),
-            (b"%", b'@' | b'G') => self.charsets.select_default(),
-            (b"#", b'8') => self.fill_with_e(),
-            ([slot], flag) => self.charsets.select(*slot, flag),
-            _ => {}
-        }
+    fn next_line(&mut self) {
+        self.buffer_mut().x = 0;
+        self.index();
     }
 
     fn index(&mut self) {
@@ -1436,8 +1273,199 @@ impl Content {
         self.set_cursor(0, 0);
     }
 
-    /// `DCS $ q`: what a setting is now.
-    pub(super) fn request_status(&mut self, setting: &str) {
+    fn request_colors(&mut self, requests: Vec<ColorRequest>) {
+        if !requests.is_empty() {
+            self.events.push(Event::Colors(requests));
+        }
+    }
+
+    fn set_link(&mut self, data: &str) {
+        let Some((parameters, uri)) = data.split_once(';') else {
+            return;
+        };
+        let parameters = parameters.trim();
+        if uri.is_empty() {
+            if parameters.is_empty() {
+                self.attributes.extended.link = 0;
+                self.attributes.update_extended();
+            }
+            return;
+        }
+        let id = parameters
+            .split(':')
+            .find_map(|part| part.strip_prefix("id="))
+            .filter(|id| !id.is_empty());
+        if self.links.needs_sweep() {
+            let lines = self
+                .normal
+                .buffer
+                .lines
+                .iter()
+                .chain(&self.alternate.buffer.lines);
+            let used: HashSet<u32> = lines.flat_map(Line::links).collect();
+            self.links.keep_only(&used);
+        }
+        self.attributes.extended.link = self.links.add(Link {
+            id: id.map(str::to_owned),
+            uri: uri.to_owned(),
+        });
+        self.attributes.update_extended();
+    }
+}
+
+impl Commands for Content {
+    fn print(&mut self, run: &str) {
+        self.print_run(iter::once(run));
+    }
+
+    fn end_sequence(&mut self) {
+        self.preceding = Preceding::NONE;
+    }
+
+    fn control(&mut self, code: u8) {
+        match code {
+            0x07 => self.events.push(Event::Bell),
+            0x08 => self.backspace(),
+            0x09 => {
+                let buffer = self.buffer();
+                if buffer.x < self.columns as i32 {
+                    self.buffer_mut().x = self.buffer().next_stop(self.buffer().x);
+                }
+            }
+            0x0A..=0x0C => self.line_feed(),
+            0x0D => self.buffer_mut().x = 0,
+            0x0E => self.charsets.use_level(1),
+            0x0F => self.charsets.use_level(0),
+            0x84 => self.index(),
+            0x85 => self.next_line(),
+            0x88 => self.buffer_mut().set_tab(),
+            _ => {}
+        }
+    }
+
+    fn control_sequence(&mut self, arguments: &Parameters, intermediates: &[u8], last: u8) {
+        let count = arguments.count();
+        match (intermediates, last) {
+            (b"", b'@') => self.edit_cells(count, Line::insert_cells),
+            (b" ", b'@') => self.shift_columns(0, count, Line::delete_cells),
+            (b"", b'A') => self.cursor_up(count),
+            (b" ", b'A') => self.shift_columns(0, count, Line::insert_cells),
+            (b"", b'B') => self.cursor_down(count),
+            (b"", b'C' | b'a') => self.move_cursor(count, 0),
+            (b"", b'D') => self.move_cursor(-count, 0),
+            (b"", b'E') => {
+                self.cursor_down(count);
+                self.buffer_mut().x = 0;
+            }
+            (b"", b'F') => {
+                self.cursor_up(count);
+                self.buffer_mut().x = 0;
+            }
+            (b"", b'G' | b'`') => {
+                let row = self.buffer().y;
+                self.set_cursor(count - 1, row);
+            }
+            (b"", b'H' | b'f') => self.set_cursor(arguments.get(1).max(1) as i32 - 1, count - 1),
+            (b"", b'I') => self.tab(count, Buffer::next_stop),
+            (b"", b'Z') => self.tab(count, Buffer::previous_stop),
+            (b"" | b"?", b'J') => self.erase_display(arguments.first(), intermediates == b"?"),
+            (b"" | b"?", b'K') => self.erase_line(arguments.first(), intermediates == b"?"),
+            (b"", b'L') => self.move_lines(count, true),
+            (b"", b'M') => self.move_lines(count, false),
+            (b"", b'P') => self.edit_cells(count, Line::delete_cells),
+            (b"", b'S') => self.scroll_margins(count, true),
+            (b"", b'T' | b'^') => self.scroll_margins(count, false),
+            (b"", b'X') => self.erase_cells(count),
+            (b"", b'b') => self.repeat(count),
+            (b"", b'c') if arguments.first() == 0 => self.reply("\x1b[?1;2c".to_owned()),
+            (b">", b'c') if arguments.first() == 0 => self.reply("\x1b[>0;276;0c".to_owned()),
+            (b"", b'd') => {
+                let column = self.buffer().x;
+                self.set_cursor(column, count - 1);
+            }
+            (b"", b'e') => self.move_cursor(0, count),
+            (b"", b'g') => match arguments.first() {
+                0 => self.buffer_mut().clear_tab(),
+                3 => self.buffer_mut().clear_tabs(),
+                _ => {}
+            },
+            (b"", b'h' | b'l') => {
+                for mode in arguments.all() {
+                    match mode {
+                        4 => self.modes.insert = last == b'h',
+                        20 => self.new_line_mode = last == b'h',
+                        _ => {}
+                    }
+                }
+            }
+            (b"?", b'h') => arguments.all().for_each(|mode| self.set_mode(mode)),
+            (b"?", b'l') => arguments.all().for_each(|mode| self.reset_mode(mode)),
+            (b"", b'm') => self.attributes.apply(arguments),
+            (b"" | b"?", b'n') => {
+                let private = if intermediates.is_empty() { "" } else { "?" };
+                match arguments.first() {
+                    5 if private.is_empty() => self.reply("\x1b[0n".to_owned()),
+                    6 => self.reply(format!(
+                        "\x1b[{private}{};{}R",
+                        self.buffer().y + 1,
+                        self.buffer().x + 1
+                    )),
+                    _ => {}
+                }
+            }
+            (b"!", b'p') => self.soft_reset(),
+            (b"$", b'p') => {
+                let value = match arguments.first() {
+                    2 => 4,
+                    4 => on_off(self.modes.insert),
+                    12 => 3,
+                    20 => on_off(self.new_line_mode),
+                    _ => 0,
+                };
+                self.reply(format!("\x1b[{};{value}$y", arguments.first()));
+            }
+            (b"?$", b'p') => self.reply(format!(
+                "\x1b[?{};{}$y",
+                arguments.first(),
+                self.mode_report(arguments.first())
+            )),
+            (b" ", b'q') => self.set_cursor_style(arguments.first()),
+            (b"\"", b'q') => match arguments.first() {
+                1 => self.attributes.bg |= bg_flag::PROTECTED,
+                0 | 2 => self.attributes.bg &= !bg_flag::PROTECTED,
+                _ => {}
+            },
+            (b"", b'r') => self.set_margins(arguments),
+            (b"", b's') => self.save_cursor(),
+            (b"", b'u') => self.restore_cursor(),
+            (b"'", b'}') => self.shift_columns(self.buffer().x, count, Line::insert_cells),
+            (b"'", b'~') => self.shift_columns(self.buffer().x, count, Line::delete_cells),
+            _ => {}
+        }
+    }
+
+    fn escape_sequence(&mut self, intermediates: &[u8], last: u8) {
+        match (intermediates, last) {
+            (b"", b'7') => self.save_cursor(),
+            (b"", b'8') => self.restore_cursor(),
+            (b"", b'D') => self.index(),
+            (b"", b'E') => self.next_line(),
+            (b"", b'H') => self.buffer_mut().set_tab(),
+            (b"", b'M') => self.reverse_index(),
+            (b"", b'=') => self.modes.application_keypad = true,
+            (b"", b'>') => self.modes.application_keypad = false,
+            (b"", b'c') => self.reset(),
+            (b"", b'n' | b'}') => self.charsets.use_level(2),
+            (b"", b'o' | b'|') => self.charsets.use_level(3),
+            (b"", b'~') => self.charsets.use_level(1),
+            (b"%", b'@' | b'G') => self.charsets.select_default(),
+            (b"#", b'8') => self.fill_with_e(),
+            ([slot], flag) => self.charsets.select(*slot, flag),
+            _ => {}
+        }
+    }
+
+    fn request_status(&mut self, setting: &str) {
         let answer = match setting {
             "\"q" => format!(
                 "P1$r{}\"q",
@@ -1463,7 +1491,16 @@ impl Content {
         self.reply(format!("\x1b{answer}\x1b\\"));
     }
 
-    pub(super) fn system_command(&mut self, number: u32, data: &str) {
+    fn reads_command(&self, number: u32) -> bool {
+        match number {
+            8 => !self.ignores_links,
+            0 | 2 | 4 | 10..=12 | 52 | 104 | 110..=112 => true,
+            _ => false,
+        }
+    }
+
+    /// Each number here also stands in `reads_command`.
+    fn system_command(&mut self, number: u32, data: &str) {
         match number {
             0 | 2 => self.events.push(Event::Title(data.to_owned())),
             4 => {
@@ -1507,45 +1544,6 @@ impl Content {
             112 => self.request_colors(vec![ColorRequest::Restore(Some(slot::CURSOR))]),
             _ => {}
         }
-    }
-
-    fn request_colors(&mut self, requests: Vec<ColorRequest>) {
-        if !requests.is_empty() {
-            self.events.push(Event::Colors(requests));
-        }
-    }
-
-    fn set_link(&mut self, data: &str) {
-        let Some((parameters, uri)) = data.split_once(';') else {
-            return;
-        };
-        let parameters = parameters.trim();
-        if uri.is_empty() {
-            if parameters.is_empty() {
-                self.attributes.extended.link = 0;
-                self.attributes.update_extended();
-            }
-            return;
-        }
-        let id = parameters
-            .split(':')
-            .find_map(|part| part.strip_prefix("id="))
-            .filter(|id| !id.is_empty());
-        if self.links.needs_sweep() {
-            let lines = self
-                .normal
-                .buffer
-                .lines
-                .iter()
-                .chain(&self.alternate.buffer.lines);
-            let used: HashSet<u32> = lines.flat_map(Line::links).collect();
-            self.links.keep_only(&used);
-        }
-        self.attributes.extended.link = self.links.add(Link {
-            id: id.map(str::to_owned),
-            uri: uri.to_owned(),
-        });
-        self.attributes.update_extended();
     }
 }
 

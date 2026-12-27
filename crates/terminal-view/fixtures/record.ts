@@ -10,7 +10,9 @@ import { KEYS, VIEW_HABITS, randomView } from './acts';
 import { HABITS, randomCase } from './cases';
 import { drive, type Step } from './drive';
 import { type Look, LOOKS, type Packed, SCREEN_HABITS, blinking, glyphs, randomGlyphs, randomScreen, screens, sizes } from './draw';
+import { hostileCases } from './hostile';
 import { interact } from './interact';
+import { LONG, PARSED, STATES, calls, lengths, tableRow } from './parser';
 
 const SESSIONS: Record<string, { cols: number; rows: number; stream: { data: string }[] }> = {
   'contoso-web-claude-terminal': claude,
@@ -81,8 +83,12 @@ export default {
   ...views('win32', Object.keys(VIEW_HABITS), 1, 80),
   ...views('darwin', SYSTEM_HABITS, 1001, 40),
   ...views('linux', SYSTEM_HABITS, 2001, 40),
+  'parser-table': { call: tableRow, inputs: Array.from({ length: STATES }, (_, state) => [state]) },
+  'parser-calls': { call: calls, inputs: PARSED.map((pieces) => [pieces]) },
+  'parser-lengths': { call: lengths, inputs: LONG },
   'grid-habits': { call: (_: string, ...rest: Parameters<typeof drive>) => drive(...rest), inputs: Object.entries(HABITS).map(([name, habit]) => [name, ...habit]) },
   'grid-random': { call: drive, inputs: Array.from({ length: 150 }, (_, seed) => randomCase(seed + 1, KINDS[seed % KINDS.length], 24 + (seed % 40))) },
+  'grid-hostile': { call: drive, inputs: Array.from({ length: 150 }, (_, seed) => hostileCases(seed + 1)).flat() },
   'grid-sessions': {
     call: session,
     inputs: Object.keys(SESSIONS).flatMap((name) => [[name, SESSION_SCROLLBACK, []], [name, SESSION_SCROLLBACK, [[61, 20], [140, 33]]]]),

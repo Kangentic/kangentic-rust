@@ -420,19 +420,19 @@ impl Line {
     pub(super) fn write_ascii(
         &mut self,
         column: usize,
-        run: &[char],
+        run: &[u8],
         room: usize,
         attributes: &Attributes,
     ) -> usize {
         let room = room.min(self.columns.saturating_sub(column));
-        let plain = run.iter().take(room).take_while(|code| matches!(code, ' '..='~'));
-        let written = plain.count();
+        let run = &run[..run.len().min(room)];
+        let written = run.iter().position(|code| !code.is_ascii()).unwrap_or(run.len());
         if written == 0 {
             return 0;
         }
         self.hold(column);
         self.make_room(column + written);
-        let printed = |code: &char| Cell {
+        let printed = |code: &u8| Cell {
             content: u32::from(*code) | (1 << content::WIDTH_SHIFT),
             fg: attributes.fg,
             bg: attributes.bg,
@@ -520,7 +520,7 @@ mod tests {
         let plain = Attributes::default();
         let mut line = Line::new(200, &plain, false);
         assert_eq!((line.len(), line.cells.capacity()), (200, 0));
-        let text: Vec<char> = "x".repeat(150).chars().collect();
+        let text = [b'x'; 150];
         assert_eq!(line.write_ascii(0, &text, 200, &plain), 150);
         assert_eq!(line.cells.capacity(), 150);
         assert_eq!(line.cells().count(), 200);

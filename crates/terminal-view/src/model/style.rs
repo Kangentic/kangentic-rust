@@ -4,7 +4,7 @@
 //! Copyright (c) 2014 The xterm.js authors. MIT License.
 
 use super::line::{Attributes, Extended, bg_flag, color, fg_flag};
-use super::terminal::Arguments;
+use super::parse::Parameters;
 
 const UNDERLINE_STYLE_MASK: u32 = 0x1C00_0000;
 const UNDERLINE_STYLE_SHIFT: u32 = 26;
@@ -67,7 +67,7 @@ impl Attributes {
         self.update_extended();
     }
 
-    pub(super) fn apply(&mut self, arguments: &Arguments<'_>) {
+    pub(super) fn apply(&mut self, arguments: &Parameters) {
         let mut index = 0;
         while index < arguments.len() {
             let code = arguments.get(index);
@@ -76,11 +76,12 @@ impl Attributes {
                 1 => self.fg |= fg_flag::BOLD,
                 2 => self.bg |= bg_flag::DIM,
                 3 => self.bg |= bg_flag::ITALIC,
+                // A style with no digits, as in `4:`, is a single line too.
                 4 => self.set_underline(
                     arguments
                         .parts(index)
                         .first()
-                        .map_or(1, |style| u32::from(*style)),
+                        .map_or(1, |style| u32::try_from(*style).unwrap_or(1)),
                 ),
                 5 => self.fg |= fg_flag::BLINK,
                 7 => self.fg |= fg_flag::INVERSE,
@@ -120,7 +121,7 @@ impl Attributes {
 
     /// Reads `38;5;n`, `38;2;r;g;b` and their colon forms. Returns how many arguments it took beyond the
     /// first.
-    fn set_color(&mut self, arguments: &Arguments<'_>, start: usize) -> usize {
+    fn set_color(&mut self, arguments: &Parameters, start: usize) -> usize {
         // The target, the kind, the color space, then up to three numbers.
         let mut found = [0_u32; 6];
         let mut space = 0;
@@ -136,7 +137,8 @@ impl Attributes {
                     let Some(slot) = found.get_mut(advance + index + 1 + space) else {
                         break;
                     };
-                    *slot = u32::from(*part);
+                    // One with no digits is 0.
+                    *slot = u32::try_from(*part).unwrap_or(0);
                 }
                 break;
             }

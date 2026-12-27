@@ -13,6 +13,9 @@ use kangentic_terminal_view::model::line::{Line, bg_flag, content};
 use kangentic_terminal_view::model::{
     Content, CursorStyle, Event, MouseEncoding, MouseProtocol, Options, Terminal,
 };
+use proptest::collection::vec;
+use proptest::prelude::*;
+use proptest::sample::select;
 use serde_json::{Value, json};
 
 /// The same text `lineText` in `fixtures/drive.ts` writes.
@@ -188,6 +191,49 @@ fn holds_the_same_after_random_programs() {
             &case.argument::<Vec<Value>>(2),
         )
     });
+}
+
+/// Broken and rare codes, each stream in one piece and cut.
+#[test]
+fn reads_broken_output_the_same_way() {
+    let cases = load(env!("CARGO_MANIFEST_DIR"), "grid-hostile");
+    compare(&cases, |case| {
+        run(
+            case.argument(0),
+            case.argument(1),
+            &case.argument::<Vec<Value>>(2),
+        )
+    });
+}
+
+/// Parts of codes, so that a few of them in a row often make a whole one, with a number as large as they get.
+fn output() -> impl Strategy<Value = String> {
+    let part = prop_oneof![
+        3 => select(vec!["\x1b", "\x1b[", "\u{9b}", "\x1b]", "\u{9d}", "\x1bP", "\x1bP$q", "\x1b_", "\x1bX", "\x1b(", "\x1b[?"])
+            .prop_map(str::to_owned),
+        3 => select(vec!["2147483647", "99999999999", "4", "38", "1049", ";", ":", "$", " ", "'", "0;", "8;;"]).prop_map(str::to_owned),
+        3 => "[@-~]",
+        1 => select(vec!["\x07", "\x18", "\u{9c}", "\x7f", "\r\n", "\t", "日", "e\u{301}", "\u{feff}"]).prop_map(str::to_owned),
+        1 => any::<char>().prop_map(String::from),
+    ];
+    vec(part, 0..40).prop_map(|parts| parts.concat())
+}
+
+proptest! {
+    /// No recording can have these numbers in every code: xterm takes minutes over some of them, or throws.
+    #[test]
+    fn nothing_stops_it_or_makes_it_grow(pieces in vec(output(), 1..8), columns in 2_usize..30, rows in 1_usize..9) {
+        let mut terminal = open([columns, rows], 20);
+        for piece in &pieces {
+            terminal.write(piece);
+            terminal.take_events();
+        }
+        // The next program finds a terminal that works.
+        terminal.write("\x18\x1b\\\x1bcok");
+        let buffer = terminal.content().buffer();
+        prop_assert!(buffer.lines.len() <= rows + 20);
+        prop_assert_eq!(buffer.lines[0].text(true, 0, None), "ok");
+    }
 }
 
 fn session(name: &str, scrollback: usize, sizes: &[[usize; 2]]) -> Value {

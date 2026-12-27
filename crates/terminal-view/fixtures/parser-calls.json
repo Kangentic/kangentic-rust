@@ -1,0 +1,31 @@
+{
+  "sources": ["src/renderer/utils/terminal-query-replies.ts","src/shared/terminal/xterm-unicode11.ts"],
+  "cases": [
+    {"input":[["plain text\r\nand moreafterone twox"]],"output":["print false plain text","control 13","control 10","print false and more","print true after","print true one two"]},
+    {"input":[["\u001b[m\u001b[1;2;3m\u001b[;;m\u001b[4:3m\u001b[4:m\u001b[38:2::1:2:3m\u001b[:5m\u001b[0010m"]],"output":["csi m [0]","csi m [1,2,3]","csi m [0,0,0]","csi m [4,[3]]","csi m [4,[-1]]","csi m [38,[2,-1,1,2,3]]","csi m [0,[5]]","csi m [10]"]},
+    {"input":[["\u001b[65535;65536;2147483647;2147483648;99999999999999999999m\u001b[4:65536:2147483648:99999999999m"]],"output":["csi m [65535,65536,2147483647,2147483647,2147483647]","csi m [4,[65536,2147483647,2147483647]]"]},
+    {"input":[["\u001b[1;2;3;4;5;6;7;8;9;10;11;12;13;14;15;16;17;18;19;20;21;22;23;24;25;26;27;28;29;30;31;32;33;34;35;36;37;38;39;40m","\u001b[1:2:3:4:5:6:7:8:9:10:11:12:13:14:15:16:17:18:19:20:21:22:23:24:25:26:27:28:29:30:31:32:33:34:35:36:37:38:39:40m","\u001b[1;2;3;4;5;6;7;8;9;10;11;12;13;14;15;16;17;18;19;20;21;22;23;24;25;26;27;28;29;30;31;32;33;34;35;36;37;38;39;40:7:8m","\u001b[1:::::::::::::::::::::::::::::::::9;8:9m"]],"output":["csi m [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32]","csi m [1,[2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33]]","csi m [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32]","csi m [1,[-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1],8]"]},
+    {"input":[["\u001b[?25h\u001b[>c\u001b[=1c\u001b[<1c\u001b[?1$p\u001b[!p\u001b[ q\u001b[\"q\u001b[?$$p\u001b[      p"]],"output":["csi ?h [25]","csi >c [0]","csi =c [1]","csi <c [1]","csi ?$p [1]","csi !p [0]","csi  q [0]","csi \"q [0]","csi too many p [0]","csi too many p [0]"]},
+    {"input":[["\u001b[1?2h\u001b[??1h\u001b[1 2h\u001b[?1<h","after"]],"output":["print false after"]},
+    {"input":[["\u001b[\u0007?25l","one"]],"output":["control 7","print false one"]},
+    {"input":[["\u001b[","\u0007?25l","one"]],"output":["control 7","csi ?l [25]","print false one"]},
+    {"input":[["\u001b","[\u0007?25l","one"]],"output":["control 7","csi ?l [25]","print false one"]},
+    {"input":[["\u001b[1\u00072\r3m\u001b[12m\u001b[?1h\u001b[1 \u0007q\u001b[1<\u00072h"]],"output":["control 7","control 13","csi m [123]","csi m [12]","csi ?h [1]","control 7","csi  q [1]","control 7"]},
+    {"input":[["\u001b[1ém","\u001b[日m","\u001b日x","\u001b(日B","\u001b[1<日hx"]],"output":["print false m","print true m","print true x","print true B","print true x"]},
+    {"input":[["\u001b[3\u0018a\u001b[3\u001ab\u001b[3\u001b[4mc\u001b\u001b[5m"]],"output":["control 24","print false a","control 26","print false b","csi m [4]","print false c","csi m [5]"]},
+    {"input":[["\u001b(B\u001b)0\u001b#8\u001b%G\u001b(((B\u001bc\u001b7\u001b\\\u001bZ\u001b \u0007F\u001b\u0007D\u001bE"]],"output":["esc (B","esc )0","esc #8","esc %G","esc too many B","esc c","esc 7","esc Z","control 7","esc  F","control 7","esc D","esc E"]},
+    {"input":[["1m0;a$qmatextbtextcGtextd"]],"output":["csi m [1]","osc 0 a","status m","control 132","control 133","control 136","control 128","control 153","print false a","print true b","print true c","print false d"]},
+    {"input":[["1","","x12my"]],"output":["control 132","print false x","csi m [2]","print false y"]},
+    {"input":[["\u001b]0;one\u0007\u001b]2;two;three\u001b\\\u001b]104\u0007\u001b];x\u0007\u001b]\u0007\u001b]4x;y\u0007\u001b]007;z\u0007\u001b]99999999999999999999;z\u0007\u001b]4;\u0007"]],"output":["osc 0 one","osc 2 two;three","osc 104 ","osc 7 z","osc 4 "]},
+    {"input":[["\u001b]4;1;2;3;4;5;6;7;8;9;10;11;12;13;14;15;16;17;18;19;20;21;22;23;24;25;26;27;28;29;30;31;32;33;34;35;36;37;38;39;40\u0007"]],"output":["osc 4 1;2;3;4;5;6;7;8;9;10;11;12;13;14;15;16;17;18;19;20;21;22;23;24;25;26;27;28;29;30;31;32;33;34;35;36;37;38;39;40"]},
+    {"input":[["\u001b]0;a\r\n\u0019bc日 \u0007","\u001b]0;one\u0018two","\u001b]0;one\u001atwo","\u001b]0;onetwo","\u001b]0;one\u001b[1mtwo","\u001b]0;one2;two\u0007","\u001b]0;one\u001b","\\two"]],"output":["osc 0 abc日 ","print false two","print false two","control 132","print false two","osc 0 one","csi m [1]","print false two","osc 2 two","osc 0 one","print false two"]},
+    {"input":[["\u001b]","1","0",";","a","b","\u001b","]2","\u0007"]],"output":["osc 10 ab","osc 2 "]},
+    {"input":[["\u001bP$q\"p\u001b\\\u001bP$qa\r\nb日\u0007c\u001bP$qone\u0018\u001bP$qtwo1m\u001bP1;2$q\"q\u001b\\\u001bP?$qm\u001b\\\u001bP$$qm\u001b\\\u001bP+qm\u001b\\"]],"output":["status \"p","status a\r\nb日\u0007c","csi m [1]","status \"q"]},
+    {"input":[["\u001bP$qm\u001b\\","\u001bP$q","m","\u001b\\","\u001bP$qa","","b"]],"output":["status m","status m","status ab"]},
+    {"input":[["\u001bP1<2q text\u001b\\a\u001bP1 2q textb\u001bP日c\u001bP1日d\u001bP\u0007$\u0007qm"]],"output":["print false a","print true b","print true c","print true d","status m"]},
+    {"input":[["\u001bXone日two\u001b\\","\u001b^one\u0007two\u0018three","\u001b_Gone日\r\u0007two\u001b\\three","\u001b_日x","\u001b_  日y","\u001b_  Gz\u001az"]],"output":["print false two","control 24","print false three","print false three","print true x","print true y","print false z"]},
+    {"input":[["a\u001b[","b","\u001b[?","1h","\u001b[1",";2",":3m","\u001b[4 ","q"]],"output":["print false a","csi b [0]","csi ?h [1]","csi m [1,2,[3]]","csi  q [4]"]},
+    {"input":[["﻿a\u001b﻿[1﻿mb","﻿","\u001b]0;x﻿y\u0007"]],"output":["print false a","csi m [1]","print false b","osc 0 xy"]},
+    {"input":[["ab\bc\u0018d\u001aef\u0019g\u001ch\u0000i"]],"output":["print false ab","control 8","print false c","control 24","print false d","control 26","print false e","print true f","control 25","print false g","control 28","print false h","control 0","print false i"]}
+  ]
+}
