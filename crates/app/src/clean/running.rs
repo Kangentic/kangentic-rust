@@ -23,7 +23,9 @@ impl RunsNow {
     /// All of this computer but this one and those that started it, such as the `cargo run` around it.
     pub fn now() -> Self {
         let mut system = System::new();
+        // On Linux each thread would be listed as a program of its own.
         let asked = ProcessRefreshKind::nothing()
+            .without_tasks()
             .with_exe(UpdateKind::Always)
             .with_cwd(UpdateKind::Always);
         system.refresh_processes_specifics(ProcessesToUpdate::All, true, asked);

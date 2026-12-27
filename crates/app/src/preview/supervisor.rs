@@ -559,9 +559,15 @@ impl<'a> Preview<'a> {
             return Ok(None);
         };
         if is_built {
-            self.keep(&Self::built_program()?)?;
-            if let Some(updates) = updates {
-                updates.is_shown();
+            match Self::built_program().and_then(|program| self.keep(&program)) {
+                Ok(()) => {
+                    if let Some(updates) = updates {
+                        updates.is_shown();
+                    }
+                }
+                Err(error) => self
+                    .log
+                    .say(&format!("{error}, so the last program opens again.")),
             }
         }
         let is_whole = self.builders.as_mut().is_some_and(|running| {
