@@ -21,6 +21,30 @@ use serde::Serialize;
 /// Short fixed words that a report is found by. Never content.
 pub type ReportTags = IndexMap<String, String>;
 
+/// What a boundary says about itself: `root`, `panel` or `diff`, and for a panel its English name.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BoundaryReportTags {
+    pub boundary: &'static str,
+    pub panel: Option<String>,
+}
+
+impl BoundaryReportTags {
+    /// Those of `DiffErrorBoundary`.
+    pub const DIFF: Self = Self {
+        boundary: "diff",
+        panel: None,
+    };
+}
+
+impl From<&RendererErrorContext> for BoundaryReportTags {
+    fn from(context: &RendererErrorContext) -> Self {
+        Self {
+            boundary: context.boundary.as_str(),
+            panel: context.panel.clone(),
+        }
+    }
+}
+
 /// The error of a report.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(untagged)]
@@ -139,14 +163,11 @@ impl ErrorReporting {
     pub fn report_caught_render_error(
         &self,
         error: &CaughtError,
-        boundary: Option<&RendererErrorContext>,
+        boundary: Option<&BoundaryReportTags>,
         component_stack: Option<&str>,
         stack_here: &str,
     ) {
-        let mut tags = tags_of([(
-            "boundary",
-            boundary.map_or("unknown", |tags| tags.boundary.as_str()),
-        )]);
+        let mut tags = tags_of([("boundary", boundary.map_or("unknown", |tags| tags.boundary))]);
         if let Some(panel) = boundary.and_then(|tags| tags.panel.as_deref()) {
             tags.extend(tags_of([("panel", panel)]));
         }

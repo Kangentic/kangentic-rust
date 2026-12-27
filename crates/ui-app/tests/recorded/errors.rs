@@ -16,7 +16,8 @@ use kangentic_ui_app::diff_viewer::monaco_diff_view_model::{
 };
 use kangentic_ui_app::diff_viewer::monaco_error_funnel::{DiffViewerSnapshot, to_call_site_frames};
 use kangentic_ui_app::error_reporting::{
-    ErrorReport, ErrorReporting, ErrorService, ReportTags, ServiceOptions, component_names_of, window_kind,
+    BoundaryReportTags, ErrorReport, ErrorReporting, ErrorService, ReportTags, ServiceOptions,
+    component_names_of, window_kind,
 };
 use kangentic_ui_helpers_board::page::Clock;
 use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
@@ -171,8 +172,10 @@ fn a_caught_render_error_is_sent_without_its_text() {
         panel: Some("agent monitor".to_owned()),
     };
     let stack = "\n    at MonitorBody (file:///C:/Users/dev/index.js:12:345)\n    at div (<anonymous>)";
-    reporting.report_caught_render_error(&failure, Some(&panel), Some(stack), STACK_HERE);
+    reporting.report_caught_render_error(&failure, Some(&(&panel).into()), Some(stack), STACK_HERE);
     reporting.report_caught_render_error(&error("Error", "x"), None, None, STACK_HERE);
+    let diff = BoundaryReportTags::DIFF;
+    reporting.report_caught_render_error(&error("Error", "x"), Some(&diff), None, STACK_HERE);
     let reports = json!(*service.reports.borrow());
     assert_eq!(
         reports[0]["error"]["message"],
@@ -187,6 +190,8 @@ fn a_caught_render_error_is_sent_without_its_text() {
     assert!(!reports.to_string().contains("Acme"));
     assert_eq!(reports[1]["tags"]["boundary"], "unknown");
     assert_eq!(reports[1]["contexts"], json!({}));
+    let tags = json!({ "boundary": "diff", "source": "react_boundary", "error_name": "Error" });
+    assert_eq!(reports[2]["tags"], tags);
 }
 
 struct SetClock(Cell<i64>);

@@ -30,7 +30,7 @@ use wasm_bindgen::JsCast as _;
 
 use crate::app::App;
 use crate::browser_page::thrown;
-use crate::error_reporting::ErrorReporting;
+use crate::error_reporting::{BoundaryReportTags, ErrorReporting};
 use crate::frame::use_kept_provider;
 use crate::main_window::MainWindow;
 
@@ -134,7 +134,7 @@ pub fn Root() -> Element {
 pub fn report_boundary_error(
     reporting: &ErrorReporting,
     error: &CapturedError,
-    boundary: &RendererErrorContext,
+    boundary: &BoundaryReportTags,
     stack_here: &str,
 ) {
     let error = CaughtError {

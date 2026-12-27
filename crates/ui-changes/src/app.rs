@@ -9,7 +9,10 @@ use dioxus::core::CapturedError;
 use dioxus::prelude::*;
 use kangentic_core_link::Request;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, HandledErrorContexts};
+use kangentic_ui_app::browser_page::deep_stack;
 use kangentic_ui_app::diff_viewer::monaco_error_funnel::MonacoErrorFunnel;
+use kangentic_ui_app::error_reporting::{BoundaryReportTags, ErrorReporting};
+use kangentic_ui_app::index::report_boundary_error;
 use kangentic_ui_diff_editor::page::Error;
 use kangentic_ui_helpers_board::diff_scroll_memory::DiffScrollMemory;
 use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
@@ -121,10 +124,8 @@ pub trait Elsewhere {
 }
 
 /// Hands the failures to the reports of the window.
-///
-/// What a [`DiffErrorBoundary`](crate::diff_error_boundary::DiffErrorBoundary) catches is not among them:
-/// `report_caught_render_error` of `ui-app` takes a `RendererErrorContext`, which has no boundary `diff`.
 pub struct WindowReports {
+    pub reporting: ErrorReporting,
     pub funnel: Rc<MonacoErrorFunnel>,
     pub failures: Rc<RendererFailures>,
 }
@@ -141,6 +142,10 @@ impl Elsewhere for WindowReports {
             message: error.to_string(),
             ..CaughtError::default()
         });
+    }
+
+    fn diff_boundary_caught(&self, error: &CapturedError) {
+        report_boundary_error(&self.reporting, error, &BoundaryReportTags::DIFF, &deep_stack());
     }
 
     fn report_renderer_failure(&self, area: &'static str, operation: &'static str, error: &CaughtError) {

@@ -175,7 +175,7 @@ impl Outside for Links {
 
     fn report_boundary_error(&self, error: &CapturedError, tags: &RendererErrorContext) {
         let reporting = ErrorReporting::new(Rc::new(NoErrorService));
-        index::report_boundary_error(&reporting, error, tags, &deep_stack());
+        index::report_boundary_error(&reporting, error, &tags.into(), &deep_stack());
     }
 
     fn no_terminal_is_focused(&self) {

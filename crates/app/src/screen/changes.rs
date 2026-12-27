@@ -49,6 +49,7 @@ pub fn changes_app(
         images: Rc::new(BrowserImages),
         scrolls: DiffScrollMemory::default(),
         elsewhere: Rc::new(WindowReports {
+            reporting: ErrorReporting::new(Rc::new(NoErrorService)),
             funnel: viewers.errors,
             failures,
         }),
