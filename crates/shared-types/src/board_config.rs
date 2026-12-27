@@ -274,8 +274,9 @@ pub struct ShortcutConfig {
 /// One column's strategy delta inside a Board Profile.
 ///
 /// It is written with its keys in the order they were read in, because the board manager compares the texts of two
-/// profiles. One that was put together here has them in the order of the fields.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+/// profiles. One that was put together here has them in the order of the fields. For the same reason two entries are equal
+/// when they are written as the same text: a change that is taken back can leave another order, and that one is saved.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", remote = "Self")]
 pub struct BoardProfileEntry {
     /// Name of the target column (NOT a uuid), matching `BoardColumnConfig.planExitTarget`.
@@ -334,6 +335,13 @@ impl Serialize for BoardProfileEntry {
         }
         let members = Self::serialize(self, serde_json::value::Serializer);
         self.key_order.write(members, serializer)
+    }
+}
+
+impl PartialEq for BoardProfileEntry {
+    fn eq(&self, other: &Self) -> bool {
+        let text = |entry: &Self| serde_json::to_string(entry).ok();
+        text(self) == text(other)
     }
 }
 

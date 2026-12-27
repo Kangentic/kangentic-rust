@@ -285,11 +285,13 @@ async fn a_save_of_the_profiles_keeps_what_the_page_does_not_show_in_its_place()
     let desktop = start();
     let file = desktop.team_file().await;
     let (planning, testing) = (desktop.column("Planning").await, desktop.column("Testing").await);
+    let reverted = desktop.column("Executing").await;
     let mut team: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
     let odd = json!({ "id": "odd", "name": 7, "columns": {} });
     let kept = json!({ "effortOverride": "high", "ours": [1], "agentOverride": "claude" });
     let edited = json!({ "autoSpawn": true, "ours": 2, "modelOverride": "opus" });
-    let columns = json!({ &planning: kept, &testing: edited });
+    let there = json!({ "autoSpawn": false, "effortOverride": "low" });
+    let columns = json!({ &planning: kept, &testing: edited, &reverted: there });
     let other = json!({ "id": "q", "name": "Other", "columns": {} });
     team["profiles"] = json!([
         { "id": "p", "name": "Quick", "description": null, "ours": 1, "columns": columns },
@@ -324,6 +326,9 @@ async fn a_save_of_the_profiles_keeps_what_the_page_does_not_show_in_its_place()
     // The page makes a changed entry anew, as `diffStrategyAgainstBase` does.
     let changed = json!({ "modelOverride": "haiku", "autoSpawn": true });
     renamed.columns[&testing] = serde_json::from_value(changed).unwrap();
+    // Changed and changed back: the values of before, in the order of the fields.
+    let rebuilt = json!({ "effortOverride": "low", "autoSpawn": false });
+    renamed.columns[&reverted] = serde_json::from_value(rebuilt.clone()).unwrap();
     let added = json!({ "id": "n", "name": "New", "columns": {} });
     let asked = json!({ "profiles": [renamed, shown[1], added], "projectId": null });
     desktop
@@ -334,7 +339,7 @@ async fn a_save_of_the_profiles_keeps_what_the_page_does_not_show_in_its_place()
     // As texts, because the order counts. The original's window hands back the objects it got, and writes an entry that
     // was changed as `{ ...carryUnmappedEntryKeys(existing), ...nextEntry }`.
     let edited = json!({ "ours": 2, "modelOverride": "haiku", "autoSpawn": true });
-    let columns = json!({ &planning: kept, &testing: edited });
+    let columns = json!({ &planning: kept, &testing: edited, &reverted: rebuilt });
     let expected = json!([
         { "id": "p", "name": "Quicker", "description": null, "ours": 1, "columns": columns },
         odd,
