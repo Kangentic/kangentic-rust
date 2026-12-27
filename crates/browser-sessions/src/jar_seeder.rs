@@ -189,16 +189,20 @@ impl Seeder {
             .filter(|(_, other)| other.identity == known.identity)
             .map(|(partition, other)| (partition.clone(), Arc::clone(other)))
             .collect();
-        // A page can have closed right after a sign-in, before anybody looked.
-        for (other_partition, other) in others {
-            let is_news = other.was_used.load(Ordering::SeqCst) || self.jars.jar(&other_partition).is_open();
-            if other_partition == partition || is_news {
-                self.write_back(&other_partition, &other).await;
-            }
-        }
-
         let identity = self.jars.jar(&known.identity);
         let jar = self.jars.jar(partition);
+        // A page can have closed right after a sign-in, before anybody looked.
+        let bring_news = async {
+            for (other_partition, other) in others {
+                let is_news =
+                    other.was_used.load(Ordering::SeqCst) || self.jars.jar(&other_partition).is_open();
+                if other_partition == partition || is_news {
+                    self.write_back(&other_partition, &other).await;
+                }
+            }
+        };
+        // Both jars open side by side. A failure shows when the jar is read.
+        let ((), _) = tokio::join!(bring_news, identity.open_ahead());
         let mut seen = known.seen.lock().await;
         // By the page this copy is for, also when the copy fails.
         known.was_used.store(true, Ordering::SeqCst);

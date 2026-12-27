@@ -4,6 +4,7 @@
 use std::future::Future;
 use std::pin::Pin;
 
+use futures_util::{StreamExt, stream};
 use serde::{Deserialize, Serialize};
 
 use crate::loopback::is_loopback_host;
@@ -72,6 +73,10 @@ pub trait CookieJar: Send + Sync {
     fn set(&self, details: CookieDetails) -> JarReply<()>;
     /// Writes what is in memory to disk, where the browser lets an app ask for that.
     fn flush(&self) -> JarReply<()>;
+    /// Makes the next question quick. A jar that no page uses has to be opened first, which takes the browser some 50 ms.
+    fn open_ahead(&self) -> JarReply<()> {
+        Box::pin(std::future::ready(Ok(())))
+    }
 }
 
 /// The domain with no dot in front.
@@ -165,6 +170,9 @@ pub struct CookieCopyResult {
     pub skipped: Vec<SkippedCookie>,
 }
 
+/// How many cookies are on their way to a jar at once. One at a time, 200 of them took most of a second.
+const WRITTEN_AT_ONCE: usize = 64;
+
 /// Copies one jar into another. A cookie that cannot be copied is skipped, with its reason.
 ///
 /// # Errors
@@ -179,29 +187,34 @@ pub async fn copy_cookies(
     let source_total = all.len();
     let mut skipped = Vec::new();
     let mut copied = 0;
-    for cookie in all {
+    let wanted = all.into_iter().filter(|cookie| {
+        let domain = cookie.domain.as_deref().unwrap_or_default();
+        (!filter.include_local && is_local_cookie_domain(domain))
+            || cookie_domain_matches(domain, &filter.include_domains)
+    });
+    let copies = wanted.map(|cookie| async move {
         let domain = cookie.domain.clone().unwrap_or_default();
         let reason = if !filter.include_local && is_local_cookie_domain(&domain) {
             "local-domain".to_owned()
-        } else if !cookie_domain_matches(&domain, &filter.include_domains) {
-            continue;
         } else {
             match cookie_to_set_details(&cookie, now_seconds) {
                 Err(reason) => reason.to_owned(),
-                Ok(details) => match target.set(details).await {
-                    Ok(()) => {
-                        copied += 1;
-                        continue;
-                    }
-                    Err(error) => format!("set-failed: {error}"),
-                },
+                Ok(details) => format!("set-failed: {}", target.set(details).await.err()?),
             }
         };
-        skipped.push(SkippedCookie {
+        Some(SkippedCookie {
             name: cookie.name,
             domain,
             reason,
-        });
+        })
+    });
+    // In their order, so that the last of two with one name wins, as it did.
+    let mut copies = stream::iter(copies).buffered(WRITTEN_AT_ONCE);
+    while let Some(copy) = copies.next().await {
+        match copy {
+            Some(cookie) => skipped.push(cookie),
+            None => copied += 1,
+        }
     }
     // The copies serve this run also when they do not reach the disk now.
     let _ = target.flush().await;

@@ -5130,6 +5130,7 @@ dependencies = [
 name = "kangentic-browser-sessions"
 version = "0.74.0"
 dependencies = [
+ "futures-util",
  "jiff",
  "kangentic-analytics-push",
  "kangentic-artifact-viewer",

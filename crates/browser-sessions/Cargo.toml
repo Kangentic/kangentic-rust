@@ -62,6 +62,7 @@ kangentic-browser-pane = { path = "../browser-pane" }
 kangentic-shared-content = { path = "../shared-content" }
 kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 jiff.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
