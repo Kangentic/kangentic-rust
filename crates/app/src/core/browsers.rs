@@ -3,7 +3,7 @@
 //! Only the lists are made here. A page, a jar and a hidden window exist once somebody asks for the first one.
 
 use std::rc::Rc;
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, OnceLock, Weak};
 
 use jiff::Timestamp;
 use kangentic_agent_common::Platform;
@@ -24,6 +24,7 @@ use kangentic_app_messages::task_detail_ownership::TaskDetails;
 use kangentic_app_services::task_windows::SessionBrowsers;
 use kangentic_artifact_store::live_link_guests::LiveLinkGuests;
 use kangentic_browser_driver::{CpuSpeedLimit, HostGapMark, Machine, ShotFolder};
+use kangentic_browser_pane::PaneSystem;
 use kangentic_browser_sessions::agent_input::AgentInputSignal;
 use kangentic_browser_sessions::annotation_drafts::{AnnotationDrafts, LocalDisk};
 use kangentic_browser_sessions::app_reports::{AppReports, AppReportsParts};
@@ -165,6 +166,9 @@ impl BrowserSide {
         }));
         let link = &desk.window;
         let panes = Arc::new(link.panes.clone());
+        let system: Arc<dyn PaneSystem> = panes.clone();
+        // An app has one.
+        let _ = PANES.set(Arc::downgrade(&system));
         let policy = Arc::new(GuestPolicy {
             is_permission_allowed: Box::new(is_embedded_browser_permission_allowed),
             disk: Arc::new(Downloads),
@@ -454,10 +458,13 @@ impl BrowserMessagesSide {
 /// This computer, as far as the core can ask it.
 struct ThisComputer;
 
+/// The browser that draws the panes, from when the app has its [`BrowserSide`].
+static PANES: OnceLock<Weak<dyn PaneSystem>> = OnceLock::new();
+
 /// Read once. An update of WebView2 while the app runs leaves its running browser as it is.
 fn engine_of_panes() -> BrowserEngine {
     static VERSION: OnceLock<Option<String>> = OnceLock::new();
-    let version = VERSION.get_or_init(kangentic_browser_pane::browser_version);
+    let version = VERSION.get_or_init(|| PANES.get()?.upgrade()?.browser_version());
     browser_engine(version.as_deref(), None)
 }
 

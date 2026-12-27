@@ -92,6 +92,7 @@ objc2-quartz-core = { version = "0.3", default-features = false, features = ["st
 kangentic-browser-driver = { path = "../browser-driver" }
 kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-run-guard.workspace = true
+kangentic-shared-domain = { path = "../shared-domain" }
 kangentic-shared-types = { path = "../shared-types" }
 base64.workspace = true
 jiff.workspace = true

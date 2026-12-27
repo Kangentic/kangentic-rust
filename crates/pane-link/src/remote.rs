@@ -260,6 +260,10 @@ impl PaneSystem for RemotePanes {
         self.here.is_available()
     }
 
+    fn browser_version(&self) -> Option<String> {
+        self.here.browser_version()
+    }
+
     fn create(&self, profile: &ProfileName, setup: PaneSetup) -> Reply<Arc<dyn Pane>> {
         let profile = profile.clone();
         self.shared.open(setup, |call, pane, opening| PaneAsk::Create {

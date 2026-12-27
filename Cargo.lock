@@ -5166,6 +5166,7 @@ dependencies = [
  "kangentic-browser-sessions",
  "kangentic-pty-output",
  "kangentic-run-guard",
+ "kangentic-shared-domain",
  "kangentic-shared-types",
  "objc2",
  "objc2-app-kit",
