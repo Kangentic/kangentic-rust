@@ -15,7 +15,7 @@ use web_sys::HtmlElement;
 
 use crate::terminal_page::use_terminal_page;
 
-/// How long a pane has to keep its size before its terminal takes it.
+/// How long a pane has to keep its size before its terminal and the program in it take it.
 pub const OBSERVER_REFIT_DEBOUNCE_MS: f64 = 200.0;
 /// The same after the page told every terminal to take its pane's size.
 pub const PANEL_EVENT_REFIT_DEBOUNCE_MS: f64 = 50.0;
@@ -193,7 +193,12 @@ impl<Pane: SizedElement> TerminalRefit<Pane> {
             let is_dragging = (pane.window.is_resize_in_progress)();
             if resolve_refit_timer_action(by_observer, is_dragging) == RefitTimerAction::WaitForGesture {
                 pane.schedule(delay_ms, true);
-            } else if pane.pane.has_room() {
+            } else if !pane.pane.has_room() {
+                // A pane that is folded away keeps its terminal's size.
+            } else if by_observer {
+                // The pane has just been still for as long as the original then waits once more.
+                pane.fit_and_flush();
+            } else {
                 (pane.terminal().fit)();
             }
         });
