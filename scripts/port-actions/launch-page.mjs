@@ -127,5 +127,5 @@ export async function timeLaunch(page, { event, signs, press, meanwhile, timeout
   }
   await page.evaluate(stopLaunch);
   const seen = Object.fromEntries(Object.entries(read.seen).filter(([, at]) => Number.isFinite(at)).map(([name, at]) => [name, at - read.pressedAt]));
-  return { pressedAt: read.origin + read.pressedAt - await clockGap(page), seen };
+  return { pressedAt: read.origin + read.pressedAt - await clockGap(page), pagePressedAt: read.pressedAt, seen };
 }

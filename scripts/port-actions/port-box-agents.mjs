@@ -1,7 +1,7 @@
 // The rows of scripts/port-actions.mjs that start agents, in the test container and nowhere else.
 //
 //   cargo run -p kangentic-app -- screens --small
-//   node scripts/port-actions/port-box-agents.mjs [--probe <name>] [--runs <n>] [--only <parts>] [--program <p>] [--hold <ms>] [--against <build>]
+//   node scripts/port-actions/port-box-agents.mjs [--probe <name>] [--runs <n>] [--only <parts>] [--program <p>] [--hold <ms>] [--against <build>] [--profile]
 //                                                 [--screens <folder>] [--wait-minutes <n>]
 //
 //   --probe <name>      agents (the default): what agents cost while they work. launch: how long each start takes
@@ -9,6 +9,7 @@
 //   --program <p>       only electron or only port. For the launch probe
 //   --hold <ms>         hold the page at each press, which every number has to show. For the launch probe
 //   --against <build>   measure an earlier build of the port too. A run prints the name of its build. For the launch probe
+//   --profile           also write what the page's thread did. For leads, and for the launch probe
 //   --runs <n>          measured starts per program (default 3)
 //   --screens <folder>  the port's built page (default crates/app/screens)
 //   --wait-minutes <n>  how long it waits for its turn before it gives up (default 60)
@@ -43,6 +44,7 @@ const { values: options } = parseArgs({
     program: { type: 'string' },
     hold: { type: 'string' },
     against: { type: 'string' },
+    profile: { type: 'boolean' },
     runs: { type: 'string', default: '3' },
     screens: { type: 'string', default: path.join(ROOT, 'crates', 'app', 'screens') },
     'wait-minutes': { type: 'string', default: '60' },
@@ -56,6 +58,7 @@ async function main() {
   if (!Number.isInteger(runs) || runs < 1) throw new Error('--runs has to be a whole number above 0');
   if (!['agents', 'launch'].includes(options.probe)) throw new Error('--probe is agents or launch');
   const passed = ['only', 'program', 'hold', 'against'].flatMap((name) => (options[name] === undefined ? [] : [`--${name}`, options[name]]));
+  if (options.profile) passed.push('--profile');
   if (passed.some((word) => !/^[\w,-]+$/.test(word))) throw new Error('--only, --program, --hold and --against take letters, digits and commas');
   const waitMinutes = Number(options['wait-minutes']);
   if (!(waitMinutes > 0)) throw new Error('--wait-minutes has to be a number above 0');

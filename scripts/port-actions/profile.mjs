@@ -66,6 +66,25 @@ export function busiestWithCallees(profile, fromMicros, toMicros, limit = 80) {
   return addUp(profile, fromMicros, toMicros, limit, stackOf);
 }
 
+/** The stretches of 4 ms and more in which the page's thread worked without a pause of 2 ms, with what filled each. */
+export function busyStretches(profile, fromMicros, toMicros) {
+  const idle = new Set(profile.nodes.filter(({ callFrame }) => callFrame.functionName === '(idle)').map(({ id }) => id));
+  const stretches = [];
+  let at = profile.startTime;
+  profile.samples.forEach((sample, index) => {
+    at += profile.timeDeltas[index];
+    const until = at + (profile.timeDeltas[index + 1] ?? 0);
+    if (idle.has(sample) || at < fromMicros || at > toMicros) return;
+    const last = stretches.at(-1);
+    if (last && at - last.to < 2000) last.to = until;
+    else stretches.push({ from: at, to: until });
+  });
+  return stretches.filter(({ from, to }) => to - from >= 4000).map(({ from, to }) => ({
+    from: (from - fromMicros) / 1000, for: (to - from) / 1000,
+    own: busiest(profile, from, to, 4), whole: busiestWithCallees(profile, from, to, 40),
+  }));
+}
+
 /** Follow the page from now on. `mark` keeps the span of one action, and `end` says what filled each. */
 export async function followPage(page) {
   await page.evaluate(watchCore);
@@ -85,6 +104,7 @@ export async function followPage(page) {
       const micros = (time) => profile.startTime + (time - startedAt) * 1000;
       return marks.map((mark) => ({
         ...mark,
+        stretches: busyStretches(profile, micros(mark.pressedAt), micros(mark.shownAt)),
         busiest: busiest(profile, micros(mark.pressedAt), micros(mark.shownAt)),
         busiestWithCallees: busiestWithCallees(profile, micros(mark.pressedAt), micros(mark.shownAt)),
         calls: calls.filter((call) => call.sentAt >= mark.pressedAt && call.sentAt <= mark.shownAt).map((call) => ({
