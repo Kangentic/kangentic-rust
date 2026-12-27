@@ -453,7 +453,16 @@ async fn a_project_that_a_person_opens_first_stays_open_when_the_services_start(
 async fn a_project_whose_folder_is_gone_can_be_deleted() {
     let desktop = start();
     let project = desktop.made("gone").await;
-    std::fs::remove_dir_all(&project.path).unwrap();
+    // Windows keeps the name of a deleted file while another program, such as a virus scanner, has it open.
+    let removed = async {
+        while Path::new(&project.path).exists() {
+            let _ = std::fs::remove_dir_all(&project.path);
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(20), removed)
+        .await
+        .unwrap();
     let asked = json!({ "id": project.id });
     desktop.send::<project_messages::Delete>(asked).await.unwrap();
     assert!(!desktop.database_file(&project).exists());
