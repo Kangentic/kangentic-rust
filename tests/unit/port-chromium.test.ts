@@ -1,188 +1,117 @@
-import { describe, expect, it } from 'vitest';
-import {
-  GIGABYTE, KEEP_FREE, LINES, STEADY_FOR, TO_START, TRY_MORE_AFTER, archiveRecord, asDefines, buildSettings, checkContainer, commandsFor, compareFiles, expectedSettings, freeOf,
-  mayGiveBack, mayTryMore, nextStep, nextTime, readArguments, readSettings, shortagesOf, steadySince, withMoreRoom, wrongSettings, youngestAge,
-} from '../../scripts/port-chromium/plan.mjs';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { SYSTEMS, archiveIn, crateVersion, fitsCrate, newestOf, pinOf, readArguments, readPin, unpack } from '../../scripts/port-chromium.mjs';
 import { FILES, mediaArguments } from '../../scripts/port-chromium/media.mjs';
+import { readChecks } from '../../scripts/port-box/chromium.mjs';
 
-describe('the version', () => {
-  it('is named down to the commit, for everything that is downloaded', () => {
-    for (const line of Object.values(LINES)) {
-      for (const commit of [line.frameworkCommit, line.chromiumCommit, line.depotTools]) expect(commit).toMatch(/^[0-9a-f]{40}$/);
-      expect(line.automate).toMatch(/^[0-9a-f]{64}$/);
-      expect(line.chromium).toContain(`.${line.branch}.`);
-      expect(line.framework.split('.')[0]).toBe(line.chromium.split('.')[0]);
+const lock = fs.readFileSync(path.join(__dirname, '..', '..', 'Cargo.lock'), 'utf8');
+
+describe('the version we use', () => {
+  it('fits the crate that Cargo.lock names, with a checksum for each system of a package', () => {
+    const { version, archives } = readPin();
+    expect(fitsCrate(version, crateVersion(lock))).toBe(true);
+    expect(Object.keys(archives)).toEqual(Object.keys(SYSTEMS));
+    for (const [system, { name, sha1 }] of Object.entries(archives) as [keyof typeof SYSTEMS, { name: string; sha1: string }][]) {
+      expect(name).toContain(`cef_binary_${version}_${SYSTEMS[system]}_minimal.tar.`);
+      expect(sha1).toMatch(/^[0-9a-f]{40}$/);
     }
   });
 });
 
-describe('the settings', () => {
-  it('turn on both formats', () => {
-    expect(asDefines(buildSettings())).toContain('proprietary_codecs=true ffmpeg_branding=Chrome');
+describe('another version', () => {
+  const entry = (version: string, channel = 'stable') => ({
+    cef_version: version, channel, files: [{ type: 'standard', name: 'other', sha1: 'no' }, { type: 'minimal', name: `cef_binary_${version}`, sha1: 'yes' }],
+  });
+  const index = (versions: object[], last = versions) => Object.fromEntries(Object.values(SYSTEMS).map((system, at) => [system, { versions: at === 3 ? last : versions }]));
+  const all = [entry('156.0.9+a'), entry('160.1.0+b', 'beta'), entry('156.0.36+c'), entry('158.0.7+d')];
+
+  it('is taken from the index with the smallest archive of each system', () => {
+    const { version, archives } = pinOf(index(all), '156.0.36', '156.0.31');
+    expect(version).toBe('156.0.36+c');
+    expect(archives.macos_x86_64).toEqual({ name: 'cef_binary_156.0.36+c', sha1: 'yes' });
   });
 
-  it('are read back from GN, and another value is named', () => {
-    const listed = Object.entries(expectedSettings()).map(([name, value]) => (name === 'ffmpeg_branding' ? `${name} = "${value}"` : `${name} = ${value}`)).join('\r\n');
-    expect(wrongSettings(readSettings(listed), expectedSettings())).toEqual([]);
-    expect(wrongSettings(readSettings(listed.replace('"Chrome"', '"Chromium"')), expectedSettings())).toEqual(['ffmpeg_branding is Chromium and should be Chrome']);
-    expect(wrongSettings({}, { proprietary_codecs: 'true' })).toEqual(['proprietary_codecs is not there and should be true']);
-  });
-});
-
-describe('the packed files', () => {
-  it('are compared without the name of the archive', () => {
-    const project = ['cef_1/', 'cef_1/Release/', 'cef_1/Release/libcef.so', 'cef_1/README.txt\r'];
-    expect(compareFiles(['cef_2/Release/libcef.so', 'cef_2/README.txt', ''], project)).toEqual({ missing: [], added: [] });
-    expect(compareFiles(['cef_2/README.txt', 'cef_2/more.txt'], project)).toEqual({ missing: ['Release/libcef.so'], added: ['more.txt'] });
+  it('is refused when it is a beta, is missing for a system, or is of another line or older than the crate', () => {
+    expect(() => pinOf(index(all), '160.1.0', '160.0.1')).toThrow('no stable 160.1.0');
+    expect(() => pinOf(index(all, [entry('156.0.9+a')]), '156.0.36', '156.0.31')).toThrow('macosx64');
+    for (const wanted of ['158.0.7', '156.0.9']) expect(() => pinOf(index(all), wanted, '156.0.31')).toThrow('does not fit the crate');
   });
 
-  it('carry the version the crate asks for, and say whose build they are', () => {
-    const { name, type } = archiveRecord({ line: 156, system: 'linux64', archive: 'cef_binary_156.0.35+g1_linux64_minimal.tar.bz2', sha1: 'abc' });
-    expect(type).toBe('minimal');
-    expect(name).toBe('cef_binary_156.0.31+own-build-of-156.0.35+chromium-156.0.8078.149_linux64_minimal.tar.bz2');
+  it('is offered once for each line, by its number and not by its letters', () => {
+    expect(newestOf(index(all))).toEqual(['158.0.7+d', '156.0.36+c']);
+    expect(newestOf(index(all, [entry('156.0.9+a')]))).toEqual(['156.0.9+a']);
   });
 });
 
-describe('a build that runs beside others', () => {
-  const after = (minutes: number) => minutes * 60_000;
+describe('an archive', () => {
+  let folder: string;
+  const name = 'cef_binary_156.0.35+gabc+chromium-156.0.1.2_linux64_minimal.tar.gz';
+  beforeEach(() => { folder = fs.mkdtempSync(path.join(os.tmpdir(), 'port-chromium-')); });
+  afterEach(() => { fs.rmSync(folder, { recursive: true, force: true }); });
 
-  it('goes on while enough is free, and after a pause only with a little more', () => {
-    expect(nextStep({ free: KEEP_FREE, pausedFor: undefined })).toBe('run');
-    expect(nextStep({ free: KEEP_FREE, pausedFor: after(1) })).toBe('hold');
-    expect(nextStep({ free: 16 * GIGABYTE, pausedFor: after(4) })).toBe('run');
+  const sha1 = (text: string) => createHash('sha1').update(text).digest('hex');
+  const gives = (text: string) => async (_name: string, file: string) => { fs.writeFileSync(file, text); };
+
+  it('is fetched once, and one with another checksum stops and leaves nothing to take later', async () => {
+    const pinned = { name, sha1: sha1('right') };
+    await expect(archiveIn(folder, pinned, gives('wrong'))).rejects.toThrow('chromium.json says');
+    expect(fs.readdirSync(folder)).toEqual([]);
+    const file = await archiveIn(folder, pinned, gives('right'));
+    expect(await archiveIn(folder, pinned, gives('never asked'))).toBe(file);
+    fs.writeFileSync(file, 'changed later');
+    await expect(archiveIn(folder, pinned, gives('right'))).rejects.toThrow('another checksum');
   });
 
-  it('pauses below that, and ends when the pause does not help', () => {
-    const free = KEEP_FREE - 1;
-    expect(nextStep({ free, pausedFor: undefined })).toBe('hold');
-    expect(nextStep({ free, pausedFor: 0 })).toBe('hold');
-    expect(nextStep({ free, pausedFor: after(3) })).toBe('end');
-  });
-
-  it('ends at once when hardly anything is left', () => {
-    for (const pausedFor of [undefined, after(1)]) expect(nextStep({ free: 8 * GIGABYTE - 1, pausedFor })).toBe('end');
-  });
-
-  it('counts its ends for want of memory over new starts of the script, and no other end', () => {
-    const kept = [['compile', 'short'], ['compile', 'more'], ['pack', 'short'], ['compile', true], ['compile', 'short'], ['compile']].map(([step, stopped]) => JSON.stringify({ step, stopped }));
-    expect(shortagesOf(`${kept.join('\n')}\n`, 'compile')).toBe(2);
-    expect(shortagesOf('', 'compile')).toBe(0);
-  });
-
-  it('gets a job more only after five minutes with room for one, and never more than it may', () => {
-    const run = { lowest: 16 * GIGABYTE, runFor: TRY_MORE_AFTER, jobs: 2, most: 6 };
-    expect(mayTryMore(run)).toBe(true);
-    for (const other of [{ lowest: 16 * GIGABYTE - 1 }, { runFor: TRY_MORE_AFTER - 1 }, { jobs: 6 }]) expect(mayTryMore({ ...run, ...other })).toBe(false);
-  });
-});
-
-describe('a link that ended at its own limit', () => {
-  it('goes on once, with fewer processors and swap, and only when memory was the reason', () => {
-    const wishes = readArguments(['build']);
-    const next = withMoreRoom(wishes, 1);
-    expect(next).toMatchObject({ processors: 4, swap: 40, jobs: wishes.jobs });
-    expect(withMoreRoom(next, 1)).toBeUndefined();
-    expect(withMoreRoom(wishes, 0)).toBeUndefined();
-  });
-});
-
-describe('the start of a build', () => {
-  it('waits for a time of the day, also over midnight', () => {
-    const at = (day: number, hours: number, minutes: number) => new Date(2026, 11, day, hours, minutes).getTime();
-    expect(nextTime('23:30', at(26, 19, 40))).toBe(at(26, 23, 30));
-    expect(nextTime('0:15', at(26, 23, 30))).toBe(at(27, 0, 15));
-    for (const clock of ['24:00', '23.30', 'late']) expect(() => readArguments(['build', '--not-before', clock])).toThrow('23:30');
-  });
-
-  const free = TO_START;
-
-  it('counts the smaller one of what Windows can promise and the free chips', () => {
-    expect(freeOf('85169764 22034276\r')).toBe(22034276 * 1024);
-    expect(freeOf('20000000 22034276')).toBe(20000000 * 1024);
-    for (const line of ['', '85169764', 'Get-CimInstance : no']) expect(freeOf(line)).toBeUndefined();
-  });
-
-  it('waits for five minutes without a break', () => {
-    const since = steadySince({ free, youngest: undefined, since: undefined, now: 1000 });
-    expect(since).toBe(1000);
-    expect(steadySince({ free, youngest: undefined, since, now: 1000 + STEADY_FOR })).toBe(1000);
-    expect(steadySince({ free: free - 1, youngest: undefined, since, now: 5000 })).toBeUndefined();
-  });
-
-  it('waits for a test container that has not taken its memory yet, as on the day the computer crashed', () => {
-    expect(steadySince({ free, youngest: 25_000, since: 1000, now: 200_000 })).toBeUndefined();
-    expect(steadySince({ free, youngest: 3 * 60_000, since: 1000, now: 200_000 })).toBe(1000);
-  });
-
-  it('takes the age of the newest container, and of one that was made and not started', () => {
-    const now = Date.parse('2026-12-26T23:50:00Z');
-    const old = { Created: '2026-12-26T23:00:00.123456789Z', State: { StartedAt: '2026-12-26T23:01:00Z' } };
-    expect(youngestAge([], now)).toBeUndefined();
-    expect(youngestAge([old, { Created: '2026-12-26T23:49:35Z', State: { StartedAt: '0001-01-01T00:00:00Z' } }], now)).toBe(25_000);
-    expect(youngestAge([{ ...old, State: { StartedAt: '2026-12-26T23:49:00Z' } }], now)).toBe(60_000);
-  });
-});
-
-describe('the file cache of WSL', () => {
-  it('goes only while nothing of the owner runs in there', () => {
-    const ours = { systems: ['docker-desktop', 'kangentic-port-chromium'], containers: ['kangentic-port-box'] };
-    expect(mayGiveBack(ours)).toBe(true);
-    expect(mayGiveBack({ ...ours, systems: [...ours.systems, 'Ubuntu'] })).toBe(false);
-    expect(mayGiveBack({ ...ours, containers: ['postgres'] })).toBe(false);
+  it.each([['Linux', true], ['macOS, which has no Resources', false]])('is unpacked as the crate wants it for %s', (_system, hasResources) => {
+    const whole = path.join(folder, 'whole');
+    fs.mkdirSync(path.join(whole, 'Release', 'inner'), { recursive: true });
+    fs.writeFileSync(path.join(whole, 'Release', 'inner', 'library'), 'new');
+    fs.writeFileSync(path.join(whole, 'CREDITS.html'), 'thanks');
+    if (hasResources) {
+      fs.mkdirSync(path.join(whole, 'Resources'));
+      fs.writeFileSync(path.join(whole, 'Resources', 'icudtl.dat'), 'data');
+    }
+    expect(spawnSync('tar', ['-czf', name, 'whole'], { cwd: folder }).status).toBe(0);
+    const target = path.join(folder, 'cef', '156.0.31', 'cef_linux_x86_64');
+    fs.mkdirSync(target, { recursive: true });
+    fs.writeFileSync(path.join(target, 'of-the-last-version'), '');
+    unpack(path.join(folder, name), { sha1: 'abc' }, target, '156.0.31');
+    expect(fs.readdirSync(target).sort()).toEqual(['CREDITS.html', 'archive.json', ...(hasResources ? ['icudtl.dat'] : []), 'inner']);
+    expect(fs.readFileSync(path.join(target, 'inner', 'library'), 'utf8')).toBe('new');
+    // The crate refuses files newer than itself, so its own version stands first.
+    expect(JSON.parse(fs.readFileSync(path.join(target, 'archive.json'), 'utf8'))).toEqual({
+      type: 'minimal', name: 'cef_binary_156.0.31+files-of-156.0.35+chromium-156.0.1.2_linux64_minimal.tar.gz', sha1: 'abc',
+    });
   });
 });
 
 describe('the command line', () => {
-  it('starts with two jobs on the extended line, and goes up to six', () => {
-    expect(readArguments(['compile'])).toMatchObject({ command: 'compile', line: 156, jobs: 2, most: 6, system: 'linux' });
+  it('takes systems and folders', () => {
+    expect(readArguments(['get', 'macos_aarch64', '--to', 'here'])).toMatchObject({ systems: ['macos_aarch64'], to: 'here', from: undefined });
+    expect(readArguments(['pin', '156.0.36'])).toEqual({ command: 'pin', version: '156.0.36' });
   });
 
-  it('takes at most half of the processors', () => {
-    expect(readArguments(['compile', '--jobs', '16'], { processors: 32 }).jobs).toBe(16);
-    for (const option of ['--jobs', '--most', '--processors']) expect(() => readArguments(['compile', option, '17'], { processors: 32 })).toThrow('1 to 16');
-  });
-
-  it.each([[[]], [['link']], [['fetch', '--line']], [['fetch', 'line', '156']], [['fetch', '--command', 'x']], [['fetch', '--line', '1']], [['commands', '--system', 'bsd']], [['compile', '--jobs', 'many']]])(
-    'refuses %j', (words: string[]) => { expect(() => readArguments(words)).toThrow('port-chromium'); },
-  );
-});
-
-describe('the container of the checks', () => {
-  it('has no network, no rights, and no folder of this computer', () => {
-    const words = checkContainer({ image: 'kangentic-port-box:abc', engine: 'own', commit: 'abc', checks: ['media'] });
-    expect(words[words.indexOf('--network') + 1]).toBe('none');
-    expect(words[words.indexOf('--cap-drop') + 1]).toBe('ALL');
-    expect(words.filter((word: string) => word === '--mount')).toHaveLength(1);
-    expect(words.join(' ')).not.toMatch(/--privileged|type=bind|docker\.sock| -v /);
+  it.each([[[]], [['build']], [['pin']], [['pin', '156']], [['get', 'windows_x86_64']], [['get', '--to']], [['get', '--to', '--from']]])('refuses %j', (words: string[]) => {
+    expect(() => readArguments(words)).toThrow('port-chromium: use');
   });
 
   it('plays only checks it knows', () => {
-    expect(readArguments(['check'])).toMatchObject({ engine: 'own' });
-    expect(readArguments(['check', 'project', 'media']).checks).toEqual(['media']);
-    for (const words of [['check', 'theirs'], ['check', 'own', 'media; true']]) expect(() => readArguments(words)).toThrow('port-chromium');
-  });
-});
-
-describe('the commands for the other systems', () => {
-  it.each(['windows', 'macos'])('build the same commit with both formats on %s', (system: string) => {
-    const commands = commandsFor(system).join('\n');
-    expect(commands).toContain('proprietary_codecs=true ffmpeg_branding=Chrome');
-    expect(commands).toContain(`--checkout=${LINES[156].frameworkCommit}`);
-  });
-
-  it('build a Mac for both processors', () => {
-    const commands = commandsFor('macos').join('\n');
-    expect(commands).toContain('--arm64-build');
-    expect(commands).toContain('--x64-build');
+    expect(readChecks([])).toContain('soak');
+    expect(readChecks(['media'])).toEqual(['media']);
+    for (const words of [['media; true'], ['electron', 'media']]) expect(() => readChecks(words)).toThrow('no check');
   });
 });
 
 describe('the files that are played', () => {
-  it('have a sound each, and a picture where the name says so', () => {
+  it('have a sound each, and a picture where the ending says so', () => {
     for (const name of Object.keys(FILES)) {
       const words = mediaArguments(name, 'there');
       expect(words).toContain('[a]');
-      expect(words.includes('[v]')).toBe(!name.startsWith('aac'));
+      expect(words.includes('[v]')).toBe(/\.(mp4|mov|webm|ogv)$/.test(name));
       expect(words.at(-1)).toBe('there');
     }
   });

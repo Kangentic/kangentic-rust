@@ -55,6 +55,9 @@ serde_json = { workspace = true, features = ["raw_value"] }
 
 cef = { version = "=156.7.0", default-features = false, optional = true }
 
+[build-dependencies]
+serde_json.workspace = true
+
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.62", features = [
   "Wdk_System_Threading",
@@ -90,6 +93,7 @@ kangentic-browser-driver = { path = "../browser-driver" }
 kangentic-browser-sessions = { path = "../browser-sessions" }
 kangentic-run-guard.workspace = true
 kangentic-shared-types = { path = "../shared-types" }
+base64.workspace = true
 jiff.workspace = true
 tempfile.workspace = true
 tokio.workspace = true
