@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  GIGABYTE, KEEP_FREE, LINES, archiveRecord, asDefines, buildSettings, checkContainer, commandsFor, compareFiles, expectedSettings, mayGiveBack, nextStep, readArguments,
-  readSettings, wrongSettings,
+  GIGABYTE, KEEP_FREE, LINES, STEADY_FOR, TO_START, TRY_MORE_AFTER, archiveRecord, asDefines, buildSettings, checkContainer, commandsFor, compareFiles, expectedSettings, freeOf,
+  mayGiveBack, mayTryMore, nextStep, readArguments, readSettings, steadySince, wrongSettings, youngestAge,
 } from '../../scripts/port-chromium/plan.mjs';
 import { FILES, mediaArguments } from '../../scripts/port-chromium/media.mjs';
 
@@ -46,20 +46,57 @@ describe('the packed files', () => {
 describe('a build that runs beside others', () => {
   const after = (minutes: number) => minutes * 60_000;
 
-  it('goes on while enough can be promised', () => {
-    expect(nextStep({ free: KEEP_FREE, pausedFor: undefined })).toBe('go on');
-    expect(nextStep({ free: KEEP_FREE, pausedFor: after(1) })).toBe('resume');
+  it('goes on while enough is free, and after a pause only with a little more', () => {
+    expect(nextStep({ free: KEEP_FREE, pausedFor: undefined })).toBe('run');
+    expect(nextStep({ free: KEEP_FREE, pausedFor: after(1) })).toBe('hold');
+    expect(nextStep({ free: 16 * GIGABYTE, pausedFor: after(4) })).toBe('run');
   });
 
   it('pauses below that, and ends when the pause does not help', () => {
     const free = KEEP_FREE - 1;
-    expect(nextStep({ free, pausedFor: undefined })).toBe('pause');
-    expect(nextStep({ free, pausedFor: 0 })).toBe('wait');
-    expect(nextStep({ free, pausedFor: after(3) })).toBe('stop');
+    expect(nextStep({ free, pausedFor: undefined })).toBe('hold');
+    expect(nextStep({ free, pausedFor: 0 })).toBe('hold');
+    expect(nextStep({ free, pausedFor: after(3) })).toBe('end');
   });
 
   it('ends at once when hardly anything is left', () => {
-    expect(nextStep({ free: 7 * GIGABYTE, pausedFor: undefined })).toBe('stop');
+    for (const pausedFor of [undefined, after(1)]) expect(nextStep({ free: 8 * GIGABYTE - 1, pausedFor })).toBe('end');
+  });
+
+  it('gets a job more only after five minutes with room for one, and never more than it may', () => {
+    const run = { lowest: 16 * GIGABYTE, runFor: TRY_MORE_AFTER, jobs: 2, most: 6 };
+    expect(mayTryMore(run)).toBe(true);
+    for (const other of [{ lowest: 16 * GIGABYTE - 1 }, { runFor: TRY_MORE_AFTER - 1 }, { jobs: 6 }]) expect(mayTryMore({ ...run, ...other })).toBe(false);
+  });
+});
+
+describe('the start of a build', () => {
+  const free = TO_START;
+
+  it('counts the smaller one of what Windows can promise and the free chips', () => {
+    expect(freeOf('85169764 22034276\r')).toBe(22034276 * 1024);
+    expect(freeOf('20000000 22034276')).toBe(20000000 * 1024);
+    for (const line of ['', '85169764', 'Get-CimInstance : no']) expect(freeOf(line)).toBeUndefined();
+  });
+
+  it('waits for two minutes without a break', () => {
+    const since = steadySince({ free, youngest: undefined, since: undefined, now: 1000 });
+    expect(since).toBe(1000);
+    expect(steadySince({ free, youngest: undefined, since, now: 1000 + STEADY_FOR })).toBe(1000);
+    expect(steadySince({ free: free - 1, youngest: undefined, since, now: 5000 })).toBeUndefined();
+  });
+
+  it('waits for a test container that has not taken its memory yet, as on the day the computer crashed', () => {
+    expect(steadySince({ free, youngest: 25_000, since: 1000, now: 200_000 })).toBeUndefined();
+    expect(steadySince({ free, youngest: 3 * 60_000, since: 1000, now: 200_000 })).toBe(1000);
+  });
+
+  it('takes the age of the newest container, and of one that was made and not started', () => {
+    const now = Date.parse('2026-12-26T23:50:00Z');
+    const old = { Created: '2026-12-26T23:00:00.123456789Z', State: { StartedAt: '2026-12-26T23:01:00Z' } };
+    expect(youngestAge([], now)).toBeUndefined();
+    expect(youngestAge([old, { Created: '2026-12-26T23:49:35Z', State: { StartedAt: '0001-01-01T00:00:00Z' } }], now)).toBe(25_000);
+    expect(youngestAge([{ ...old, State: { StartedAt: '2026-12-26T23:49:00Z' } }], now)).toBe(60_000);
   });
 });
 
@@ -73,13 +110,13 @@ describe('the file cache of WSL', () => {
 });
 
 describe('the command line', () => {
-  it('starts with six jobs on the extended line', () => {
-    expect(readArguments(['compile'])).toMatchObject({ command: 'compile', line: 156, jobs: 6, system: 'linux' });
+  it('starts with two jobs on the extended line, and goes up to six', () => {
+    expect(readArguments(['compile'])).toMatchObject({ command: 'compile', line: 156, jobs: 2, most: 6, system: 'linux' });
   });
 
   it('takes at most half of the processors', () => {
     expect(readArguments(['compile', '--jobs', '16'], { processors: 32 }).jobs).toBe(16);
-    for (const option of ['--jobs', '--processors']) expect(() => readArguments(['compile', option, '17'], { processors: 32 })).toThrow('1 to 16');
+    for (const option of ['--jobs', '--most', '--processors']) expect(() => readArguments(['compile', option, '17'], { processors: 32 })).toThrow('1 to 16');
   });
 
   it.each([[[]], [['build']], [['fetch', '--line']], [['fetch', 'line', '156']], [['fetch', '--command', 'x']], [['fetch', '--line', '1']], [['commands', '--system', 'bsd']], [['compile', '--jobs', 'many']]])(
