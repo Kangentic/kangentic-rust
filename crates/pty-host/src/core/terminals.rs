@@ -8,6 +8,7 @@ use std::sync::Arc;
 use kangentic_core_link::TerminalOutput;
 use kangentic_pty_lifecycle::lifecycle::session_id_manager::SessionIdScanner;
 use kangentic_pty_output::buffer::grid::Grid;
+use kangentic_pty_output::buffer::headless_frame::HeadlessFrame;
 use kangentic_pty_output::buffer::manager::SessionStart;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_remote_link::node_error::stream_error;
@@ -19,6 +20,7 @@ use super::Core;
 use super::agent::{StreamParser, TerminalAgent};
 use super::input::Typing;
 use super::output::short;
+use super::questions::{Part, Questions};
 use super::roots::Root;
 use super::terminal::{
     LastOutput, StartFailure, StartedTerminal, Terminal, TerminalExit, TerminalFeed, TerminalListener,
@@ -94,20 +96,22 @@ impl SessionPty {
 }
 
 /// `RawPtyEntry`: a terminal that is no session.
-pub(super) struct RawPty {
+pub(super) struct RawPty<G> {
     pub pty_id: u64,
     pub root: Root,
+    /// What its program's questions are answered from. `None` where the console answers them.
+    pub screen: Option<RefCell<HeadlessFrame<G>>>,
 }
 
 /// A terminal whose start is answered. What it prints is read from here on.
-pub(super) enum Followed {
+pub(super) enum Followed<G> {
     Session {
         pty: Rc<SessionPty>,
         is_held: watch::Receiver<bool>,
         feed: TerminalFeed,
         typed: Option<Typed>,
     },
-    Raw(Rc<RawPty>, TerminalFeed),
+    Raw(Rc<RawPty<G>>, TerminalFeed),
 }
 
 /// `isWslRoot(file)`
@@ -129,12 +133,27 @@ fn error_of(failure: StartFailure) -> RemoteError {
 struct SessionListener<G> {
     core: Rc<Core<G>>,
     pty: Rc<SessionPty>,
+    /// `None` where the console or a window answers.
+    questions: Option<RefCell<Questions>>,
+}
+
+impl<G: Grid + 'static> SessionListener<G> {
+    fn read(&self, text: &str) {
+        let read = || self.core.on_pty_data(&self.pty, text);
+        self.core.deps.monitor.time_sync_work("pty:data", read);
+    }
 }
 
 impl<G: Grid + 'static> TerminalListener for SessionListener<G> {
     fn printed(&self, text: &str) {
-        let read = || self.core.on_pty_data(&self.pty, text);
-        self.core.deps.monitor.time_sync_work("pty:data", read);
+        let Some(questions) = &self.questions else {
+            self.read(text);
+            return;
+        };
+        questions.borrow_mut().cut(text, |part| match part {
+            Part::Text(text) => self.read(text),
+            Part::Question(question) => self.core.answer(&self.pty, question),
+        });
     }
 
     /// Those of the session's terminal of now. A terminal that was sent a kill waits for nobody, see
@@ -153,20 +172,50 @@ impl<G: Grid + 'static> TerminalListener for SessionListener<G> {
     }
 
     fn exited(&self, exit: TerminalExit) {
+        let rest = self
+            .questions
+            .as_ref()
+            .map(|questions| questions.borrow_mut().rest());
+        if let Some(rest) = rest.filter(|rest| !rest.is_empty()) {
+            self.read(&rest);
+        }
         self.core.on_pty_exit(&self.pty, exit);
     }
 }
 
 struct RawListener<G> {
     core: Rc<Core<G>>,
-    pty: Rc<RawPty>,
+    pty: Rc<RawPty<G>>,
+    questions: RefCell<Questions>,
+}
+
+impl<G: Grid + 'static> RawListener<G> {
+    fn tell(&self, text: &str) {
+        self.core.emit(HostEvent::RawData {
+            pty_id: self.pty.pty_id,
+            data: text.to_owned(),
+        });
+    }
 }
 
 impl<G: Grid + 'static> TerminalListener for RawListener<G> {
     fn printed(&self, text: &str) {
-        self.core.emit(HostEvent::RawData {
-            pty_id: self.pty.pty_id,
-            data: text.to_owned(),
+        let Some(screen) = &self.pty.screen else {
+            self.tell(text);
+            return;
+        };
+        self.questions.borrow_mut().cut(text, |part| match part {
+            Part::Text(text) => {
+                screen.borrow_mut().write(text);
+                self.tell(text);
+            }
+            Part::Question(question) => {
+                let answer = screen.borrow_mut().answer(question);
+                if let Some(answer) = answer {
+                    // One that takes no more input has ended.
+                    let _ = self.pty.root.terminal.write(&answer);
+                }
+            }
         });
     }
 
@@ -175,6 +224,10 @@ impl<G: Grid + 'static> TerminalListener for RawListener<G> {
     }
 
     fn exited(&self, exit: TerminalExit) {
+        let rest = self.questions.borrow_mut().rest();
+        if !rest.is_empty() {
+            self.tell(&rest);
+        }
         self.core.on_raw_exit(&self.pty, exit);
     }
 }
@@ -190,7 +243,7 @@ impl<G: Grid + 'static> Core<G> {
 
     /// `spawn(params)`. The terminal is followed once its answer is on its way, so nothing it prints comes
     /// before that.
-    pub(super) fn spawn(&self, params: SpawnParams) -> (SpawnAnswer, Option<Followed>) {
+    pub(super) fn spawn(&self, params: SpawnParams) -> (SpawnAnswer, Option<Followed<G>>) {
         let session_id = params.session_id.as_str();
         let carried_from = params
             .carryover_from_session_id
@@ -293,7 +346,7 @@ impl<G: Grid + 'static> Core<G> {
     }
 
     /// `spawnRaw(params)`
-    pub(super) fn spawn_raw(&self, params: &RawSpawnParams) -> (RawSpawnAnswer, Option<Followed>) {
+    pub(super) fn spawn_raw(&self, params: &RawSpawnParams) -> (RawSpawnAnswer, Option<Followed<G>>) {
         let spawned_at_ms = self.deps.clock.now_ms();
         let started = self.start_terminal(
             "pty:spawnRaw",
@@ -314,9 +367,14 @@ impl<G: Grid + 'static> Core<G> {
                 return (Outcome(Err(RawSpawnRefusal { error })), None);
             }
         };
+        let screen = terminal.asks_the_host().then(|| {
+            let buffers = self.buffers.borrow();
+            RefCell::new(buffers.new_screen(params.cols as usize, params.rows as usize))
+        });
         let pty = Rc::new(RawPty {
             pty_id: params.pty_id,
             root: Root::new(terminal, spawned_at_ms),
+            screen,
         });
         self.raw_ptys.borrow_mut().insert(params.pty_id, Rc::clone(&pty));
         self.pin_root_of(&pty.root);
@@ -327,7 +385,7 @@ impl<G: Grid + 'static> Core<G> {
         (answer, Some(Followed::Raw(pty, feed)))
     }
 
-    pub(super) fn follow(self: &Rc<Self>, followed: Followed) {
+    pub(super) fn follow(self: &Rc<Self>, followed: Followed<G>) {
         let core = Rc::clone(self);
         let last_output = LastOutput::of_system(self.on_windows());
         match followed {
@@ -340,12 +398,17 @@ impl<G: Grid + 'static> Core<G> {
                 if let Some(typed) = typed {
                     self.take_typing(&pty.session_id, typed);
                 }
-                let listener = SessionListener { core, pty };
+                let questions = pty.root.terminal.asks_the_host().then(RefCell::default);
+                let listener = SessionListener { core, pty, questions };
                 tokio::task::spawn_local(follow_terminal(feed, is_held, last_output, listener));
             }
             Followed::Raw(pty, feed) => {
                 let (never, held) = watch::channel(false);
-                let listener = RawListener { core, pty };
+                let listener = RawListener {
+                    core,
+                    pty,
+                    questions: RefCell::default(),
+                };
                 tokio::task::spawn_local(async move {
                     follow_terminal(feed, held, last_output, listener).await;
                     drop(never);
@@ -400,7 +463,7 @@ impl<G: Grid + 'static> Core<G> {
         }
     }
 
-    fn on_raw_exit(&self, pty: &RawPty, exit: TerminalExit) {
+    fn on_raw_exit(&self, pty: &RawPty<G>, exit: TerminalExit) {
         pty.root.has_exited.set(true);
         self.unpin_root(&pty.root);
         self.raw_ptys.borrow_mut().shift_remove(&pty.pty_id);

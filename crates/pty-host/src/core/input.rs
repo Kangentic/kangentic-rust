@@ -187,6 +187,22 @@ impl<G: Grid + 'static> Core<G> {
         if origin == WriteOrigin::User && write_carries_user_content(data) {
             self.report_user_input(session_id);
         }
+        Self::queue_write(pty, data);
+    }
+
+    /// Answers a question of the session's program. Nobody typed it, so nothing takes note of it.
+    pub(super) fn answer(&self, pty: &Rc<SessionPty>, question: &str) {
+        let answer = self.buffers.borrow_mut().answer(&pty.session_id, question);
+        if let Some(answer) = answer
+            && !pty.root.has_exited.get()
+            && !pty.typing.is_sealed.get()
+        {
+            Self::queue_write(pty, &answer);
+        }
+    }
+
+    /// In its turn, so that it never lands inside a paste.
+    fn queue_write(pty: &Rc<SessionPty>, data: &str) {
         let was_drained = pty.typing.is_drained();
         write_through_queue(pty, |queue, target| queue.enqueue(data, target));
         if was_drained && !pty.typing.is_drained() {

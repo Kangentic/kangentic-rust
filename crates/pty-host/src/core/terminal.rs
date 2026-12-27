@@ -73,6 +73,12 @@ pub trait Terminal {
     /// Lets go of what nobody needs once the program has ended: on Windows the input of its console. The console
     /// itself stays, for the programs that are still in it.
     fn release(&self);
+
+    /// Whether its programs' questions stand in the output and wait for an answer of the host. Elsewhere the windows
+    /// answer them, as in the original.
+    fn asks_the_host(&self) -> bool {
+        false
+    }
 }
 
 /// What the threads of a terminal send.

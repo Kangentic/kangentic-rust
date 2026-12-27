@@ -265,6 +265,7 @@ fn on_a_thread(name: &str, work: impl FnOnce() + Send + 'static) -> io::Result<(
 }
 
 struct ConsoleTerminal {
+    is_newer: bool,
     shell: Arc<Shell>,
     console: RefCell<Option<Console>>,
     input: RefCell<Option<std_mpsc::Sender<String>>>,
@@ -332,6 +333,10 @@ impl Terminal for ConsoleTerminal {
     fn release(&self) {
         self.close();
     }
+
+    fn asks_the_host(&self) -> bool {
+        self.is_newer
+    }
 }
 
 fn console_size(columns: u32, rows: u32) -> COORD {
@@ -390,6 +395,7 @@ pub fn start_terminal(start: &TerminalStart<'_>) -> Result<StartedTerminal, Star
     });
     // From here on, whatever goes wrong closes the console, because the terminal does when it is dropped.
     let terminal = ConsoleTerminal {
+        is_newer: console.asks_first(),
         shell: Arc::clone(&shell),
         console: RefCell::new(Some(console)),
         input: RefCell::new(Some(text)),

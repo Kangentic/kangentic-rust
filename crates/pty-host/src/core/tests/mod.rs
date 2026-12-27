@@ -10,6 +10,7 @@ mod history_view;
 mod in_process;
 mod output;
 mod ports;
+mod questions;
 mod reaps;
 mod roots;
 mod screen;
@@ -79,6 +80,7 @@ struct FakeTerminal {
     input_failed: Cell<Option<oneshot::Sender<io::Error>>>,
     /// Hears what is typed.
     on_write: RefCell<Option<OnWrite>>,
+    asks_the_host: bool,
 }
 
 impl FakeTerminal {
@@ -147,6 +149,10 @@ impl Terminal for FakeTerminal {
     fn release(&self) {
         self.called.borrow_mut().push("release".to_owned());
     }
+
+    fn asks_the_host(&self) -> bool {
+        self.asks_the_host
+    }
 }
 
 /// Starts a [`FakeTerminal`] each time.
@@ -156,6 +162,8 @@ struct FakeTerminals {
     starts: Rc<RefCell<Vec<Value>>>,
     started: Rc<RefCell<Vec<Rc<FakeTerminal>>>>,
     failure: Rc<RefCell<Option<StartFailure>>>,
+    /// Of the terminals from now on.
+    ask_the_host: Rc<Cell<bool>>,
 }
 
 impl TerminalStarter for FakeTerminals {
@@ -190,6 +198,7 @@ impl TerminalStarter for FakeTerminals {
             exited: Cell::new(Some(exited)),
             input_failed: Cell::new(Some(input_failed)),
             on_write: RefCell::default(),
+            asks_the_host: self.ask_the_host.get(),
         });
         started.push(Rc::clone(&terminal));
         Ok(StartedTerminal {

@@ -201,7 +201,7 @@ pub trait GridLine {
 /// - as many lines of history as the frame is told to keep,
 /// - the character widths of Unicode 11 (`activateUnicode11` in the original),
 /// - links left out (`OSC 8`). The original turns them off, because the frame could not write them back,
-/// - no answers to a program's questions, which another terminal gives.
+/// - no answers to a program's questions, which another terminal gives. Only [`Grid::answer`] has one.
 pub trait Grid {
     type Line<'a>: GridLine
     where
@@ -242,4 +242,10 @@ pub trait Grid {
     fn style(&self) -> Style;
 
     fn modes(&self) -> GridModes;
+
+    /// What a terminal in a window would say to this question of a program, a whole code. `None` when it would say
+    /// nothing. For a console that leaves its programs' questions to the app, which the original has none of.
+    fn answer(&mut self, _question: &str) -> Option<String> {
+        None
+    }
 }

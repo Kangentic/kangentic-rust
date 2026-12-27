@@ -7,7 +7,7 @@ use kangentic_pty_output::buffer::headless_frame::GridSize;
 use kangentic_pty_output::buffer::mode_reset::TerminalCursor;
 use kangentic_terminal_view::model::buffer::Buffer;
 use kangentic_terminal_view::model::line::Line;
-use kangentic_terminal_view::model::{MouseProtocol, Options, Terminal};
+use kangentic_terminal_view::model::{Event, MouseProtocol, Options, Terminal};
 
 /// A terminal without a window.
 pub struct ScreenGrid {
@@ -49,6 +49,18 @@ impl Grid for ScreenGrid {
         self.terminal.take_events();
         self.terminal.take_activity();
         self.terminal.take_dirty();
+    }
+
+    fn answer(&mut self, question: &str) -> Option<String> {
+        self.terminal.write(question);
+        let events = self.terminal.take_events().into_iter();
+        let answer: String = events
+            .filter_map(|event| match event {
+                Event::Reply(text) => Some(text),
+                _ => None,
+            })
+            .collect();
+        Some(answer).filter(|answer| !answer.is_empty())
     }
 
     fn resize(&mut self, columns: usize, rows: usize) {

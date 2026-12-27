@@ -6,6 +6,7 @@
 //! - [`terminals`] starts terminals and sees them end.
 //! - [`output`] reads what they print, and has every timer.
 //! - [`input`] is what somebody or the app types, and the ports of the windows of a helper.
+//! - [`questions`] is what programs ask their terminal, where the console leaves that to the host.
 //! - [`windows`] is what the windows on this computer see and type.
 //! - [`roots`] is what runs under a terminal's shell: held on to, listed, ended.
 //! - [`requests`] takes the commands and requests of the app.
@@ -24,6 +25,7 @@ pub mod history_view;
 mod input;
 mod news;
 mod output;
+mod questions;
 mod requests;
 mod roots;
 pub mod terminal;
@@ -192,7 +194,7 @@ pub(crate) struct Core<G> {
     sessions: Sessions,
     /// The terminals of the sessions, until they end.
     ptys: RefCell<IndexMap<u64, Rc<SessionPty>>>,
-    raw_ptys: RefCell<IndexMap<u64, Rc<RawPty>>>,
+    raw_ptys: RefCell<IndexMap<u64, Rc<RawPty<G>>>>,
 
     attention: Rc<Attention>,
     /// The sessions each window shows.

@@ -428,6 +428,9 @@ impl<G: Grid + 'static> Core<G> {
     fn resize_pty(&self, pty_id: u64, cols: u32, rows: u32) {
         if let Some(raw) = self.raw_ptys.borrow().get(&pty_id) {
             let _ = raw.root.terminal.resize(cols, rows);
+            if let Some(screen) = &raw.screen {
+                screen.borrow_mut().resize(cols as usize, rows as usize);
+            }
             return;
         }
         let Some(pty) = self.running_pty(pty_id) else {

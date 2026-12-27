@@ -780,6 +780,16 @@ impl<G: Grid, L: OutputListener> BufferManager<G, L> {
             .map_or_else(Vec::new, |session| session.screen.screen_rows())
     }
 
+    /// What the session's screen says to a question of its program. See [`Grid::answer`].
+    pub fn answer(&mut self, session_id: &str, question: &str) -> Option<String> {
+        self.sessions.get_mut(session_id)?.screen.answer(question)
+    }
+
+    /// A screen for a terminal that is no session.
+    pub fn new_screen(&self, columns: usize, rows: usize) -> HeadlessFrame<G> {
+        HeadlessFrame::new(&self.new_grid, columns, rows, 0)
+    }
+
     /// Forgets the session, and drops what still waited to be sent. A wait for its redraw ends the next time
     /// it is looked at.
     pub fn remove_session(&mut self, session_id: &str) {

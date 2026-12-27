@@ -54,6 +54,11 @@ impl<G: Grid> HeadlessFrame<G> {
         self.grid.write(text);
     }
 
+    /// See [`Grid::answer`].
+    pub fn answer(&mut self, question: &str) -> Option<String> {
+        self.grid.answer(question)
+    }
+
     pub fn resize(&mut self, columns: usize, rows: usize) {
         self.grid.resize(columns.max(MIN_COLUMNS), rows.max(MIN_ROWS));
         self.grid.cut_alternate_lines();
