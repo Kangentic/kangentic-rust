@@ -108,6 +108,9 @@ pub enum PaneAct {
     Hide,
     Raise,
     Focus,
+    TabInto {
+        backward: bool,
+    },
     MoveTo(Place),
     WindowMoved,
     Close,

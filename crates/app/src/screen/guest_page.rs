@@ -35,6 +35,7 @@ impl PaneTells {
             | Self::Close
             | Self::Focus
             | Self::Blur
+            | Self::TabbedOut { .. }
             | Self::Destroyed => return None,
         })
     }

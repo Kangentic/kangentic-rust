@@ -83,8 +83,12 @@ pub enum PageAct {
     Forward,
     Wheel(Wheel),
     Zoom(f64),
-    /// The user went to the page by a key.
     Focus,
+    /// The user came to the page with Tab, or with Shift+Tab.
+    #[serde(rename_all = "camelCase")]
+    TabInto {
+        backward: bool,
+    },
     Close,
 }
 
@@ -196,4 +200,8 @@ pub enum PaneTells {
     Destroyed,
     Focus,
     Blur,
+    /// The user went past the page's last control with Tab, or before its first. The app's page has the keyboard again.
+    TabbedOut {
+        backward: bool,
+    },
 }

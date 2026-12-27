@@ -25,7 +25,7 @@ use kangentic_ui_stores_board::{Running, Subscription};
 use serde_json::{Value, json};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{future_to_promise, spawn_local};
-use web_sys::{Element, MouseEvent};
+use web_sys::{Element, HtmlElement, KeyboardEvent, MouseEvent};
 
 use crate::pane_messages::{
     ActOnPane, CapturePane, LoadInPane, OnPane, OpenPane, OpenedPane, PageAct, PagePanePlace, PagePaneTint,
@@ -35,6 +35,9 @@ use crate::pane_messages::{
 /// The mouse has left the app's page for a pane when it was at most this far from the pane.
 const POINTER_REACH: f64 = 4.0;
 
+/// The focus moves in the same turn as the key that moves it.
+const ONE_KEY_MS: f64 = 100.0;
+
 const NOT_READY: &str = "The WebView must be attached to the DOM and the dom-ready event emitted before this method \
                          can be called.";
 
@@ -43,6 +46,47 @@ type Hears = Rc<dyn Fn(&PaneTells)>;
 
 /// Whoever hears something, by a number of its own.
 type Listeners<T> = RefCell<Vec<(u64, T)>>;
+
+/// What the Tab key stops at.
+const TAB_STOPS: &str = "a[href], button, input, select, textarea, summary, iframe, webview, [tabindex], \
+                         [contenteditable]:not([contenteditable=\"false\"])";
+
+/// Gives the keyboard to the control beside a pane in the app's page, or to the one at the other end after the last.
+fn focus_beside(pane: &Element, backward: bool) {
+    let Some(document) = page::document() else { return };
+    let Some(stops) = document.query_selector_all(TAB_STOPS).ok() else {
+        return;
+    };
+    let stops: Vec<Element> = (0..stops.length())
+        .filter_map(|at| stops.get(at)?.dyn_into().ok())
+        .collect();
+    let Some(at) = stops.iter().position(|stop| stop == pane) else {
+        return;
+    };
+    let (before, from_pane) = stops.split_at(at);
+    let after = from_pane.get(1..).unwrap_or_default();
+    let takes = |stop: &&Element| takes_tab(stop);
+    let next = if backward {
+        before.iter().rev().chain(after.iter().rev()).find(takes)
+    } else {
+        after.iter().chain(before).find(takes)
+    };
+    if let Some(next) = next {
+        page::focus(next);
+    }
+}
+
+fn takes_tab(element: &Element) -> bool {
+    let Some(control) = element.dyn_ref::<HtmlElement>() else {
+        return false;
+    };
+    let is_off = element.matches(":disabled, [inert], [inert] *").unwrap_or(true);
+    let is_seen = page::window()
+        .and_then(|window| window.get_computed_style(element).ok().flatten())
+        .and_then(|style| style.get_property_value("visibility").ok())
+        .is_some_and(|visibility| visibility == "visible");
+    !is_off && control.tab_index() >= 0 && is_seen && element.get_client_rects().length() > 0
+}
 
 /// Opens pages.
 #[derive(Clone)]
@@ -291,6 +335,48 @@ impl PagePane {
         }
     }
 
+    /// The page is the control of the app that has the keyboard, as the original's element is while its page has it.
+    /// Dictation finds the page by that.
+    fn is_focused(&self) {
+        let element = self.element.borrow().clone();
+        if let Some(element) = element
+            && page::focused().as_ref() != Some(&element)
+        {
+            page::focus(&element);
+        }
+    }
+
+    /// The Tab key stops at the page as at the original's element, and goes into it.
+    fn follow_tab(&self, element: &Element) {
+        let Some(control) = element.dyn_ref::<HtmlElement>() else {
+            return;
+        };
+        control.set_tab_index(0);
+        // The page lies over it, and has marks of its own.
+        // Fails only for a name that no style has.
+        let _ = control.style().set_property("outline", "none");
+        let Some(document) = page::document() else { return };
+        // Only the key goes in. The app takes the keyboard from a page for an agent, and the focus is still here then.
+        let tab = Rc::new(Cell::new(None));
+        let is_tab = Rc::clone(&tab);
+        let pressed = Listener::capture(&document, "keydown", move |event| {
+            let key = event.dyn_ref::<KeyboardEvent>().filter(|key| key.key() == "Tab");
+            is_tab.set(key.map(|key| (key.shift_key(), key.time_stamp())));
+        });
+        let this = Weak::clone(&self.this);
+        let focused = Listener::bubble(element, "focus", move |event| {
+            let Some((backward, pressed_at)) = tab.take() else {
+                return;
+            };
+            if event.time_stamp() - pressed_at < ONE_KEY_MS
+                && let Some(pane) = this.upgrade()
+            {
+                pane.act(PageAct::TabInto { backward });
+            }
+        });
+        self.keep((pressed, focused));
+    }
+
     fn told(&self, told: OnPane) {
         if self.is_closed.get() {
             return;
@@ -313,6 +399,13 @@ impl PagePane {
                 }
             }
             PaneTells::RenderProcessGone { .. } => self.is_crashed.set(true),
+            PaneTells::Focus => self.is_focused(),
+            PaneTells::TabbedOut { backward } => {
+                let element = self.element.borrow().clone();
+                if let Some(element) = element {
+                    focus_beside(&element, *backward);
+                }
+            }
             PaneTells::Destroyed if self.is_crashed.get() => {
                 self.has_lost_browser.set(true);
                 return;
@@ -594,6 +687,7 @@ impl Webview for PagePane {
     fn attach(&self, element: &Element) {
         self.element.replace(Some(element.clone()));
         self.name_element();
+        self.follow_tab(element);
         // Dictation finds the pane that has the focus by its element, and writes into the page through it.
         let this = Weak::clone(&self.this);
         let runs = Closure::<dyn FnMut(String) -> Promise>::new(move |script: String| {

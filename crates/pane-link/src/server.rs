@@ -341,6 +341,7 @@ impl PaneServer {
             PaneAct::Hide => pane.hide(),
             PaneAct::Raise => pane.raise(),
             PaneAct::Focus => pane.focus(),
+            PaneAct::TabInto { backward } => pane.tab_into(backward),
             PaneAct::MoveTo(place) => match self.place_here(place) {
                 Ok(place) => pane.move_to(place),
                 Err(error) => Reply::ready(Err(error)),

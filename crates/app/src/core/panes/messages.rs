@@ -108,6 +108,7 @@ fn act(shown: &ShownPane, act: PageAct) {
         PageAct::Wheel(wheel) => drop(pane.send(None, "Input.dispatchMouseEvent", turned(wheel))),
         PageAct::Zoom(factor) => shown.guest.page.set_zoom_factor(factor),
         PageAct::Focus => drop(pane.focus()),
+        PageAct::TabInto { backward } => drop(pane.tab_into(backward)),
         PageAct::Close => shown.close(),
     }
 }

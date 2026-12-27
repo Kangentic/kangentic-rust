@@ -51,7 +51,8 @@ impl PaneTells {
             | Self::DidFrameNavigate { .. }
             | Self::HistoryChanged
             | Self::Focus
-            | Self::Blur => return None,
+            | Self::Blur
+            | Self::TabbedOut { .. } => return None,
         })
     }
 }

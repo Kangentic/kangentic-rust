@@ -394,6 +394,10 @@ impl Pane for RemotePane {
         self.act(PaneAct::Focus)
     }
 
+    fn tab_into(&self, backward: bool) -> Reply<()> {
+        self.act(PaneAct::TabInto { backward })
+    }
+
     fn move_to(&self, place: Place) -> Reply<()> {
         self.act(PaneAct::MoveTo(place))
     }
