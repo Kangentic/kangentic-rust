@@ -8,6 +8,7 @@ use std::{env, fs};
 use serde_json::Value;
 
 const PIN: &str = "chromium.json";
+const LOCK: &str = "../../Cargo.lock";
 
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");
@@ -43,7 +44,8 @@ fn check(system: &str, folder: &Path) -> Result<(), Box<dyn Error>> {
     if folder.as_os_str().is_empty() {
         return Err("CEF_PATH names no folder with Chromium".into());
     }
-    let lock = fs::read_to_string("../../Cargo.lock")?;
+    println!("cargo::rerun-if-changed={LOCK}");
+    let lock = fs::read_to_string(LOCK)?;
     let version = version_in(&lock).ok_or("Cargo.lock names no version of the framework")?;
     let record = folder
         .join(version)

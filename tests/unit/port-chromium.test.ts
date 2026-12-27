@@ -6,7 +6,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SYSTEMS, archiveIn, crateVersion, fitsCrate, newestOf, pinOf, readArguments, readPin, unpack } from '../../scripts/port-chromium.mjs';
 import { FILES, mediaArguments } from '../../scripts/port-chromium/media.mjs';
-import { readChecks } from '../../scripts/port-box/chromium.mjs';
+import { outputsOf, readChecks } from '../../scripts/port-box/chromium.mjs';
 
 const lock = fs.readFileSync(path.join(__dirname, '..', '..', 'Cargo.lock'), 'utf8');
 
@@ -66,6 +66,12 @@ describe('an archive', () => {
     await expect(archiveIn(folder, pinned, gives('right'))).rejects.toThrow('another checksum');
   });
 
+  it('leaves no half when the download breaks off', async () => {
+    const breaksOff = async (_name: string, file: string) => { fs.writeFileSync(file, 'ri'); throw new Error('the line is gone'); };
+    await expect(archiveIn(folder, { name, sha1: sha1('right') }, breaksOff)).rejects.toThrow('the line is gone');
+    expect(fs.readdirSync(folder)).toEqual([]);
+  });
+
   it.each([['Linux', true], ['macOS, which has no Resources', false]])('is unpacked as the crate wants it for %s', (_system, hasResources) => {
     const whole = path.join(folder, 'whole');
     fs.mkdirSync(path.join(whole, 'Release', 'inner'), { recursive: true });
@@ -95,7 +101,7 @@ describe('the command line', () => {
     expect(readArguments(['pin', '156.0.36'])).toEqual({ command: 'pin', version: '156.0.36' });
   });
 
-  it.each([[[]], [['build']], [['pin']], [['pin', '156']], [['get', 'windows_x86_64']], [['get', '--to']], [['get', '--to', '--from']]])('refuses %j', (words: string[]) => {
+  it.each([[[]], [['build']], [['pin']], [['pin', '156']], [['get', 'windows_x86_64']], [['get', 'constructor']], [['get', '--to']], [['get', '--to', '--from']]])('refuses %j', (words: string[]) => {
     expect(() => readArguments(words)).toThrow('port-chromium: use');
   });
 
@@ -103,6 +109,11 @@ describe('the command line', () => {
     expect(readChecks([])).toContain('soak');
     expect(readChecks(['media'])).toEqual(['media']);
     for (const words of [['media; true'], ['electron', 'media']]) expect(() => readChecks(words)).toThrow('no check');
+  });
+
+  it('keeps the answers of the pane when Electron plays the same files', () => {
+    expect(outputsOf(['electron'])).toEqual(['results.txt', 'electron.txt', 'seen-electron']);
+    expect(outputsOf(['lint', 'media'])).toEqual(['results.txt', 'lint.txt', 'media.txt', 'seen']);
   });
 });
 
