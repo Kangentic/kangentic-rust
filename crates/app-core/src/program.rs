@@ -58,8 +58,8 @@ use crate::quit::routes::BeforeQuit;
 use crate::quit::{QuitCause, ShutdownFlag};
 use crate::relaunch::RelaunchContext;
 use crate::start::{
-    ActivateState, BootSettle, DeveloperFlagKey, SecondInstanceAction, SecondInstanceState, StartupGate,
-    StartupTimer, decide_second_instance_action, should_create_window_on_activate,
+    ActivateState, BootSettle, BootWork, DeveloperFlagKey, SecondInstanceAction, SecondInstanceState,
+    StartupGate, StartupTimer, decide_second_instance_action, should_create_window_on_activate,
 };
 
 /// What the program works with. The app shares the same ones with its other parts.
@@ -132,6 +132,8 @@ pub struct Program {
     previous_run_logged: Cell<bool>,
     activation_scheduled: Cell<bool>,
     activation_timer: Cell<Option<TimerId>>,
+    /// The start is not over before the other projects are open.
+    activation_work: Cell<Option<BootWork>>,
     has_tool_server: Cell<bool>,
     /// It runs, or it failed to.
     tool_server_settled: Cell<bool>,
@@ -175,6 +177,7 @@ impl Program {
             previous_run_logged: Cell::default(),
             activation_scheduled: Cell::default(),
             activation_timer: Cell::default(),
+            activation_work: Cell::default(),
             has_tool_server: Cell::default(),
             tool_server_settled: Cell::default(),
             heartbeat_timer: Cell::default(),

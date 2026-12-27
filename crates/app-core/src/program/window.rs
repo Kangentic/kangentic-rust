@@ -33,7 +33,8 @@ const MIN_SIZE: (f64, f64) = (964.0, 600.0);
 const TRAFFIC_LIGHT_POSITION: (f64, f64) = (12.0, 12.0);
 /// How long a window has to stand still before its place is saved.
 const BOUNDS_SAVE_DELAY: Duration = Duration::from_millis(500);
-/// The other projects open this long after the page of the first window has loaded.
+/// The other projects open once the first one has its agents back, and this long after the page of the first window
+/// has loaded at the latest. The original always waits as long.
 const ACTIVATE_ALL_PROJECTS_DELAY: Duration = Duration::from_millis(5000);
 
 /// What happens to the main window.
@@ -614,25 +615,41 @@ impl Program {
         if self.activation_scheduled.replace(true) {
             return;
         }
-        let boot_work = self.boot_settle.track_work();
+        let first_opened = self.boot_settle.first_work_done();
+        self.activation_work.set(Some(self.boot_settle.track_work()));
         let program = self.this.clone();
         let timer = self.timers.after(ACTIVATE_ALL_PROJECTS_DELAY, move || {
-            let Some(program) = program.upgrade() else {
-                return;
-            };
-            program.activation_timer.set(None);
-            program.startup_timer.phase("activateAllProjects");
-            let activated = program.app.begin(&program, Work::ActivateAllProjects);
-            let tasks = program.tasks.clone();
-            tasks.spawn(Box::pin(async move {
-                if let Err(error) = activated.await {
-                    tracing::error!("[APP] Failed to activate all projects: {error}");
-                }
-                program.startup_timer.end_phase("activateAllProjects");
-                drop(boot_work);
-            }));
+            if let Some(program) = program.upgrade() {
+                program.activate_all_projects();
+            }
         });
         self.activation_timer.set(Some(timer));
+        let program = self.this.clone();
+        self.tasks.spawn(Box::pin(async move {
+            first_opened.await;
+            if let Some(program) = program.upgrade() {
+                program.activate_all_projects();
+            }
+        }));
+    }
+
+    /// The second call does nothing, and none does once the app quits.
+    fn activate_all_projects(&self) {
+        let Some(timer) = self.activation_timer.take() else {
+            return;
+        };
+        self.timers.clear(timer);
+        let boot_work = self.activation_work.take();
+        let program = self.this();
+        self.startup_timer.phase("activateAllProjects");
+        let activated = self.app.begin(&program, Work::ActivateAllProjects);
+        self.tasks.spawn(Box::pin(async move {
+            if let Err(error) = activated.await {
+                tracing::error!("[APP] Failed to activate all projects: {error}");
+            }
+            program.startup_timer.end_phase("activateAllProjects");
+            drop(boot_work);
+        }));
     }
 
     pub(super) fn track_app_error(&self, source: &str, message: &str) {

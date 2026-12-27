@@ -455,6 +455,28 @@ impl ProjectMessages {
     /// A refusal when there is no such project, or its folder is gone. Otherwise why the projects cannot be
     /// written.
     pub fn open(&self, project_id: &str) -> Result<(), Failure> {
+        let parts = Rc::clone(&self.parts);
+        self.open_with(project_id, move |project, work| parts.go_on(project, work))
+    }
+
+    /// The project that is open when the app starts. As in `openProjectByPath`, the launch has not settled before
+    /// its agents are back.
+    ///
+    /// # Errors
+    /// As [`open`](Self::open).
+    pub fn open_at_start(&self, project_id: &str) -> Result<(), Failure> {
+        let parts = Rc::clone(&self.parts);
+        self.open_with(project_id, move |project, work| {
+            let work = with_project_log(log_of(project), work);
+            parts.started.run_boot_work(Box::pin(work));
+        })
+    }
+
+    fn open_with(
+        &self,
+        project_id: &str,
+        run: impl FnOnce(&Project, LocalBoxFuture<'static, ()>),
+    ) -> Result<(), Failure> {
         let parts = &self.parts;
         let project = self.to_open(project_id)?;
         let is_warm = parts.opened.is_recovered(project_id);
@@ -469,7 +491,7 @@ impl ProjectMessages {
         parts.opened.add_recovered(project_id);
         let messages = self.clone();
         let opened = project.clone();
-        parts.go_on(&project, async move {
+        let work = async move {
             let parts = &messages.parts;
             let opening = async {
                 parts.open_database(&opened.id)?;
@@ -482,7 +504,8 @@ impl ProjectMessages {
             if let Err(error) = opening.await {
                 parts.started.uncaught(&error);
             }
-        });
+        };
+        run(&project, Box::pin(work));
         Ok(())
     }
 

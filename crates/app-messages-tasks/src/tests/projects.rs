@@ -1,6 +1,6 @@
 //! `fixtures/record/projects.ts`
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::error::Error;
 use std::future::ready;
@@ -88,6 +88,8 @@ struct Desk {
     disk: Arc<FakeDisk>,
     shown: RefCell<Option<(String, String)>>,
     opened: OpenedProjects,
+    /// Counts the work of a start, in a play that opens each project as the app's start does.
+    at_start: RefCell<Option<Rc<Cell<usize>>>>,
 }
 
 fn typed<T: DeserializeOwned>(answer: Value) -> T {
@@ -535,7 +537,10 @@ impl OpenedProjectParts for Desk {
 
     fn run_boot_work(&self, work: LocalBoxFuture<'static, ()>) {
         use kangentic_workflow_core::agent_app::Background as _;
-        self.fake.bench.log(json!(["boot-work"]));
+        match &*self.at_start.borrow() {
+            Some(count) => count.set(count.get() + 1),
+            None => self.fake.bench.log(json!(["boot-work"])),
+        }
         self.fake.bench.spawn(work);
     }
 
@@ -1071,6 +1076,7 @@ fn app(bench: &Rc<Bench>, given: ProjectWorld) -> App {
     let desk = Rc::new(Desk {
         shown: RefCell::new(fake.id().zip(fake.path())),
         opened: OpenedProjects::default(),
+        at_start: RefCell::default(),
         fake: fake.clone(),
         disk: disk.clone(),
     });
@@ -1232,7 +1238,12 @@ impl App {
                 later(async move { messages.create(&input).await })
             }
             "project:open" => {
-                let opened = messages.open(&id());
+                let is_at_start = self.desk.at_start.borrow().is_some();
+                let opened = if is_at_start {
+                    messages.open_at_start(&id())
+                } else {
+                    messages.open(&id())
+                };
                 later(async { opened })
             }
             "project:openByPath" => {
@@ -1354,6 +1365,18 @@ fn says_what_a_folder_is() {
 #[test]
 fn opens_a_project() {
     replay("projects-opened", app, App::call);
+}
+
+#[test]
+fn opens_the_first_project_the_same_way_and_the_launch_waits_for_it() {
+    let count = Rc::<Cell<usize>>::default();
+    let at_start = |bench: &Rc<Bench>, given: ProjectWorld| {
+        let app = app(bench, given);
+        app.desk.at_start.replace(Some(Rc::clone(&count)));
+        app
+    };
+    replay("projects-opened", at_start, App::call);
+    assert!(count.get() > 0);
 }
 
 #[test]

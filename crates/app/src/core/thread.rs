@@ -827,7 +827,7 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
             registry.after_the_board(OPEN_PROJECT, move || {
                 // A person may have opened another one meanwhile, or closed this one.
                 if open_now.id().as_deref() == Some(&*first)
-                    && let Err(error) = projects.open(&first)
+                    && let Err(error) = projects.open_at_start(&first)
                 {
                     tracing::error!("[start] the project did not open: {error}");
                 }

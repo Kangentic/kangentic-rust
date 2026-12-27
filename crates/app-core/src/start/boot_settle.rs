@@ -24,11 +24,15 @@ struct Boot {
     window_loaded_at: Option<f64>,
     last_agent_start_at: Option<f64>,
     pending_work: usize,
+    /// Whether some tracked work is over.
+    has_done_work: bool,
     quiet_timer: Option<TimerId>,
     cap_timer: Option<TimerId>,
     settled: bool,
     disposed: bool,
     waiters: Vec<oneshot::Sender<()>>,
+    /// Who waits for the first tracked work to end.
+    work_waiters: Vec<oneshot::Sender<()>>,
 }
 
 /// The one start of this app. It has settled from the first moment where nobody called [`begin`](Self::begin).
@@ -63,8 +67,14 @@ pub struct BootWork(Option<Rc<BootSettle>>);
 impl Drop for BootWork {
     fn drop(&mut self) {
         if let Some(settle) = self.0.take() {
-            if let Some(boot) = settle.boot.borrow_mut().as_mut() {
+            let waiters = settle.boot.borrow_mut().as_mut().map(|boot| {
                 boot.pending_work -= 1;
+                boot.has_done_work = true;
+                std::mem::take(&mut boot.work_waiters)
+            });
+            for waiter in waiters.into_iter().flatten() {
+                // One that no longer waits needs no answer.
+                let _ = waiter.send(());
             }
             settle.evaluate();
         }
@@ -97,11 +107,13 @@ impl BootSettle {
             window_loaded_at: None,
             last_agent_start_at: None,
             pending_work: 0,
+            has_done_work: false,
             quiet_timer: None,
             cap_timer: Some(cap_timer),
             settled: false,
             disposed: false,
             waiters: Vec::new(),
+            work_waiters: Vec::new(),
         });
         self.settled.send_replace(false);
     }
@@ -193,6 +205,25 @@ impl BootSettle {
         BootWork(is_tracked.then(|| self.clone()))
     }
 
+    /// Ends with the first work that [`track_work`](Self::track_work) counted, which is the opening of the first
+    /// project. It never ends when none is counted, or once the app quits.
+    pub fn first_work_done(&self) -> impl Future<Output = ()> + 'static + use<> {
+        let mut boot = self.boot.borrow_mut();
+        let (done, wait) = oneshot::channel();
+        if let Some(boot) = boot.as_mut().filter(|boot| !boot.disposed) {
+            if boot.has_done_work {
+                let _ = done.send(());
+            } else {
+                boot.work_waiters.push(done);
+            }
+        }
+        async move {
+            if wait.await.is_err() {
+                std::future::pending::<()>().await;
+            }
+        }
+    }
+
     /// `noteAgentStarting()`
     pub fn note_agent_starting(self: &Rc<Self>) {
         if self.change(|boot, now| boot.last_agent_start_at = Some(now)) {
@@ -240,6 +271,7 @@ impl BootSettle {
                 self.timers.clear(timer);
             }
             boot.waiters.clear();
+            boot.work_waiters.clear();
         }
     }
 }
