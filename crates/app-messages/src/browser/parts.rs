@@ -364,9 +364,9 @@ impl BrowserStores for AppBrowser {
     fn empty_partition(&self, partition: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
         let name = partition.strip_prefix("persist:").unwrap_or(partition);
         let emptying = ProfileName::from_jar(name).map(|profile| self.panes.clear_profile(&profile));
-        let (jars, partition) = (self.jars.clone(), partition.to_owned());
+        let (jars, seeder, partition) = (self.jars.clone(), self.seeder.clone(), partition.to_owned());
         Box::pin(async move {
-            emptying?.await?;
+            seeder.empty(&partition, emptying?).await?;
             jars.forget(&partition);
             Ok(())
         })

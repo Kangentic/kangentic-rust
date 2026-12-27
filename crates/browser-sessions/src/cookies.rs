@@ -70,13 +70,18 @@ pub trait CookieJar: Send + Sync {
     /// Whether a page uses this jar now, so that reading it opens nothing.
     fn is_open(&self) -> bool;
     fn cookies(&self) -> JarReply<Vec<Cookie>>;
+    /// Answers once the browser has the question, with the answer still to come. What a page changes after that is not
+    /// in it, so a page can load without waiting for it.
+    fn ask_cookies(&self) -> JarReply<JarReply<Vec<Cookie>>> {
+        let cookies = self.cookies();
+        Box::pin(async move {
+            let cookies = cookies.await;
+            Ok(Box::pin(std::future::ready(cookies)) as JarReply<_>)
+        })
+    }
     fn set(&self, details: CookieDetails) -> JarReply<()>;
     /// Writes what is in memory to disk, where the browser lets an app ask for that.
     fn flush(&self) -> JarReply<()>;
-    /// Makes the next question quick. A jar that no page uses has to be opened first, which takes the browser some 50 ms.
-    fn open_ahead(&self) -> JarReply<()> {
-        Box::pin(std::future::ready(Ok(())))
-    }
 }
 
 /// The domain with no dot in front.
@@ -184,6 +189,16 @@ pub async fn copy_cookies(
     now_seconds: i64,
 ) -> Result<CookieCopyResult, CookieJarError> {
     let all = source.cookies().await?;
+    Ok(write_cookies(all, target, filter, now_seconds).await)
+}
+
+/// The writing half of [`copy_cookies`].
+pub(crate) async fn write_cookies(
+    all: Vec<Cookie>,
+    target: &dyn CookieJar,
+    filter: &CookieCopyFilter,
+    now_seconds: i64,
+) -> CookieCopyResult {
     let source_total = all.len();
     let mut skipped = Vec::new();
     let mut copied = 0;
@@ -218,9 +233,9 @@ pub async fn copy_cookies(
     }
     // The copies serve this run also when they do not reach the disk now.
     let _ = target.flush().await;
-    Ok(CookieCopyResult {
+    CookieCopyResult {
         source_total,
         copied,
         skipped,
-    })
+    }
 }
