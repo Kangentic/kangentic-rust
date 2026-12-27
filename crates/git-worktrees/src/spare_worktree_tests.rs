@@ -537,7 +537,7 @@ async fn a_spare_that_git_does_not_move_stays_and_is_the_tasks() {
         .git(&["worktree", "lock", &fixture.path_of(&spare)]);
     let claimed = fixture.pool.claim(claim(TASK)).await.unwrap().unwrap();
     assert_eq!(claimed.result.worktree_folder, spare);
-    assert_eq!(fixture.spares(), [spare.clone()]);
+    assert_eq!(fixture.spares(), std::slice::from_ref(&spare));
     let branch = git_in(&fixture.path_of(&spare), &["branch", "--show-current"]);
     assert_eq!(branch.trim(), BRANCH);
 
