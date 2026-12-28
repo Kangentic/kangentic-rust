@@ -8,7 +8,6 @@ pub mod app;
 pub mod canvas_arrange;
 pub mod canvas_card_heights;
 pub mod earlier_releases;
-pub mod flow;
 pub mod lazy_workflows_view;
 mod motion;
 pub mod new_workflow_menu;

@@ -3,15 +3,31 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_flow_canvas::geometry::{Side, bezier_path};
+use kangentic_flow_canvas::{ConnectionLineView, EdgeView, FlowEdge};
 use kangentic_shared_types::Number;
 use kangentic_ui_board::workflow_links_geometry::{
     ARROWHEAD_PATH, ARROWHEAD_STROKES, arrowhead_length,
 };
 
-use crate::flow::FlowEdge;
-use crate::flow::geometry::{Side, bezier_path};
-use crate::flow::state::WorkflowLinkRelation;
 use crate::workflow_layout::{PORT_OFFSET_Y, Point, smooth_path};
+
+/// How a line stands to the card that is selected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WorkflowLinkRelation {
+    Blocker,
+    Dependent,
+    Muted,
+}
+
+/// What the line of a link shows.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WorkflowEdgeData {
+    pub waypoints: Vec<Point>,
+    pub satisfied: bool,
+    pub relation: Option<WorkflowLinkRelation>,
+    pub fresh: bool,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum MarkerColor {
@@ -122,11 +138,19 @@ const fn relation_name(relation: Option<WorkflowLinkRelation>) -> &'static str {
     }
 }
 
+/// What the canvas draws a line with.
+pub fn workflow_edge(view: EdgeView<WorkflowEdgeData>) -> Element {
+    rsx! {
+        WorkflowEdge { edge: view.edge, start: view.start, end: view.end }
+    }
+}
+
 #[component]
-pub fn WorkflowEdge(edge: Rc<FlowEdge>, start: Point, end: Point) -> Element {
-    let look = look_of(edge.satisfied, edge.relation, edge.fresh);
+pub fn WorkflowEdge(edge: Rc<FlowEdge<WorkflowEdgeData>>, start: Point, end: Point) -> Element {
+    let data = &edge.data;
+    let look = look_of(data.satisfied, data.relation, data.fresh);
     let mut points = vec![start];
-    points.extend(&edge.waypoints);
+    points.extend(&data.waypoints);
     points.push(end);
     let path = smooth_path(&points, arrowhead_length(look.width));
     let class = if look.flowing {
@@ -140,7 +164,7 @@ pub fn WorkflowEdge(edge: Rc<FlowEdge>, start: Point, end: Point) -> Element {
             id: edge.id.clone(),
             marker_end: "url(#workflow-link-{look.color.name()})",
             "data-link-state": look.state,
-            "data-link-relation": relation_name(edge.relation),
+            "data-link-relation": relation_name(data.relation),
             style: "stroke: {look.color.color()}; stroke-width: {width}; stroke-linecap: round; opacity: {opacity};",
             d: path.clone(),
             fill: "none",
@@ -157,6 +181,19 @@ pub fn WorkflowEdge(edge: Rc<FlowEdge>, start: Point, end: Point) -> Element {
 }
 
 const PORT_RADIUS: f64 = 5.0;
+
+/// What the canvas draws the line of a new link with.
+pub fn workflow_connection_line(view: ConnectionLineView) -> Element {
+    rsx! {
+        WorkflowConnectionLine {
+            start: view.start,
+            start_side: view.start_side,
+            end: view.end,
+            end_side: view.end_side,
+            card: view.card,
+        }
+    }
+}
 
 /// The line of a link that is being drawn. `card` is the corner of the card it may end at.
 #[component]

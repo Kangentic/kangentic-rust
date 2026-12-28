@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 
 use indexmap::IndexMap;
+pub use kangentic_flow_canvas::geometry::Point;
 use kangentic_shared_types::{Number, WorkflowViewLink};
 use serde::{Deserialize, Serialize};
 
@@ -29,12 +30,6 @@ pub struct LayoutTask {
     /// Where a person put the card. Both, or it is placed by itself.
     pub canvas_x: Option<f64>,
     pub canvas_y: Option<f64>,
-}
-
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
-pub struct Point {
-    pub x: f64,
-    pub y: f64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

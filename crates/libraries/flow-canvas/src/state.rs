@@ -5,23 +5,21 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
+use std::ops::Deref;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_shared_types::{Number, WorkflowBoardEnds};
-use kangentic_ui_common::page::{self, ElementRef, Frame};
-use kangentic_ui_stores_board::Shared;
+use kangentic_page::page::{self, ElementRef, Frame};
+use kangentic_shared_types::Number;
 use wasm_bindgen::JsCast;
 use web_sys::{Element as WebElement, HtmlElement};
 
 use super::geometry::{
-    CardPorts, Glide, HandleBounds, HandleType, MAX_ZOOM, MIN_ZOOM, Rect, Side, Size, Viewport,
-    bounds_of, ease_in_out, is_in_view, viewport_for_bounds,
+    CardPorts, Glide, HandleBounds, HandleType, MAX_ZOOM, MIN_ZOOM, Point, Rect, Side, Size,
+    Viewport, bounds_of, ease_in_out, is_in_view, viewport_for_bounds,
 };
 use super::gestures::{CanvasHold, CardHold, LinkHold, SwallowedClick, has_touch_screen};
 use super::touches::TouchesEnded;
-use crate::workflow_layout::Point;
-use crate::workflow_task_node::WorkflowNodeData;
 
 /// The room around the cards when all of them are shown, in percent of the canvas.
 const FIT_PADDING_PERCENT: f64 = 6.5;
@@ -29,9 +27,6 @@ const FIT_PADDING_PERCENT: f64 = 6.5;
 const FIT_MAX_ZOOM: f64 = 1.0;
 /// What the original takes for a canvas without a size.
 const FALLBACK_LENGTH: f64 = 500.0;
-
-/// What a card shows. The same one as long as nothing it shows has changed.
-pub type NodeData = Shared<WorkflowNodeData>;
 
 /// The size and the ports of a card, as the page has them.
 #[derive(Debug, Clone, PartialEq)]
@@ -41,23 +36,47 @@ pub struct MeasuredCard {
     pub handles: Vec<HandleBounds>,
 }
 
-pub type Measured = Shared<MeasuredCard>;
+/// What a card measured. A clone is the same one, and only the same one is equal, so two are compared at once.
+#[derive(Debug, Clone)]
+pub struct Measured(Rc<MeasuredCard>);
 
-/// A card on the canvas.
+impl Measured {
+    #[must_use]
+    pub fn new(card: MeasuredCard) -> Self {
+        Self(Rc::new(card))
+    }
+}
+
+impl PartialEq for Measured {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Deref for Measured {
+    type Target = MeasuredCard;
+
+    fn deref(&self) -> &MeasuredCard {
+        &self.0
+    }
+}
+
+/// A card on the canvas. `Data` is what it shows. It is compared at every change of a card, so it should be quick
+/// to compare.
 #[derive(Debug, Clone, PartialEq)]
-pub struct FlowNode {
+pub struct FlowNode<Data> {
     pub id: Rc<str>,
     pub position: Point,
     pub selected: bool,
     pub hidden: bool,
     pub draggable: bool,
-    pub data: NodeData,
+    pub data: Data,
     /// `None` until the card was drawn.
     pub measured: Option<Measured>,
     pub dragging: bool,
 }
 
-impl FlowNode {
+impl<Data> FlowNode<Data> {
     /// A card without a size yet has none here either.
     #[must_use]
     pub fn rect(&self) -> Rect {
@@ -93,28 +112,18 @@ impl FlowNode {
     }
 }
 
-/// How a line stands to the card that is selected.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WorkflowLinkRelation {
-    Blocker,
-    Dependent,
-    Muted,
-}
-
-/// A line between two cards.
+/// A line between two cards. `Data` is what it shows.
 #[derive(Debug, Clone, PartialEq)]
-pub struct FlowEdge {
+pub struct FlowEdge<Data> {
     pub id: String,
     /// What a screen reader says of it.
     pub label: Option<String>,
     pub source: Rc<str>,
     pub target: Rc<str>,
     pub hidden: bool,
-    pub is_arranging: bool,
-    pub waypoints: Vec<Point>,
-    pub satisfied: bool,
-    pub relation: Option<WorkflowLinkRelation>,
-    pub fresh: bool,
+    /// A class of the caller's own.
+    pub class: Option<&'static str>,
+    pub data: Data,
 }
 
 /// A port, by its card.
@@ -162,8 +171,10 @@ pub struct FlowEvents {
 }
 
 /// What the canvas holds. Only the canvas itself reads and changes it.
-pub struct FlowState {
-    pub(super) nodes: Signal<Vec<FlowNode>>,
+pub struct FlowState<Data: 'static> {
+    pub(super) nodes: Signal<Vec<FlowNode<Data>>>,
+    /// How far a pointer goes before it drags a card or the canvas.
+    pub(super) drag_threshold_px: f64,
     pub(super) connection: Signal<Option<Connection>>,
     /// Goes up when the canvas moves under a link that is being drawn.
     pub(super) moved_under_link: Signal<u32>,
@@ -198,29 +209,35 @@ pub struct FlowState {
 }
 
 /// The canvas. A clone is the same one.
-#[derive(Clone)]
-pub struct Flow(Rc<FlowState>);
+pub struct Flow<Data: 'static>(Rc<FlowState<Data>>);
 
-impl PartialEq for Flow {
+impl<Data> Clone for Flow<Data> {
+    fn clone(&self) -> Self {
+        Self(Rc::clone(&self.0))
+    }
+}
+
+impl<Data> PartialEq for Flow<Data> {
     fn eq(&self, other: &Self) -> bool {
         Rc::ptr_eq(&self.0, &other.0)
     }
 }
 
-impl std::ops::Deref for Flow {
-    type Target = FlowState;
+impl<Data> Deref for Flow<Data> {
+    type Target = FlowState<Data>;
 
-    fn deref(&self) -> &FlowState {
+    fn deref(&self) -> &FlowState<Data> {
         &self.0
     }
 }
 
-impl Flow {
-    /// Makes the canvas of the component that is being drawn.
+impl<Data: Clone + PartialEq + 'static> Flow<Data> {
+    /// Makes the canvas of the component that is being drawn. A pointer drags after it went `drag_threshold_px`.
     #[must_use]
-    pub fn new(nodes: Vec<FlowNode>) -> Self {
+    pub fn new(nodes: Vec<FlowNode<Data>>, drag_threshold_px: f64) -> Self {
         Self(Rc::new(FlowState {
             nodes: Signal::new(nodes),
+            drag_threshold_px,
             connection: Signal::new(None),
             moved_under_link: Signal::new(0),
             is_panning: Signal::new(false),
@@ -266,11 +283,11 @@ impl Flow {
 
     /// The cards as they are now. What is drawn from them is not drawn again when they change.
     #[must_use]
-    pub fn peek_nodes(&self) -> Vec<FlowNode> {
+    pub fn peek_nodes(&self) -> Vec<FlowNode<Data>> {
         self.nodes.peek().clone()
     }
 
-    pub(super) fn peek_node(&self, id: &str) -> Option<FlowNode> {
+    pub(super) fn peek_node(&self, id: &str) -> Option<FlowNode<Data>> {
         self.nodes
             .peek()
             .iter()
@@ -284,7 +301,7 @@ impl Flow {
     }
 
     /// Changes the cards, and tells nobody when nothing is another.
-    pub fn change_nodes(&self, change: impl FnOnce(&[FlowNode]) -> Vec<FlowNode>) {
+    pub fn change_nodes(&self, change: impl FnOnce(&[FlowNode<Data>]) -> Vec<FlowNode<Data>>) {
         let next = change(&self.nodes.peek());
         if *self.nodes.peek() != next {
             let mut nodes = self.nodes;
@@ -292,7 +309,7 @@ impl Flow {
         }
     }
 
-    pub(super) fn change_node(&self, id: &str, change: impl FnOnce(&mut FlowNode)) {
+    pub(super) fn change_node(&self, id: &str, change: impl FnOnce(&mut FlowNode<Data>)) {
         let mut nodes = self.nodes;
         let place = nodes.peek().iter().position(|node| &*node.id == id);
         if let Some(place) = place
@@ -306,7 +323,7 @@ impl Flow {
     #[must_use]
     pub fn is_initialized(&self) -> bool {
         let nodes = self.nodes.read();
-        let is_known = |node: &FlowNode| node.hidden || node.measured.is_some();
+        let is_known = |node: &FlowNode<Data>| node.hidden || node.measured.is_some();
         !nodes.is_empty() && nodes.iter().all(is_known)
     }
 
@@ -347,7 +364,7 @@ impl Flow {
                 let is_other = node.measured.as_ref().map(|measured| measured.size) != Some(size);
                 if is_new || is_other {
                     let handles = handles_of(element, zoom);
-                    let measured = Shared::new(MeasuredCard { size, handles });
+                    let measured = Measured::new(MeasuredCard { size, handles });
                     found.push((Rc::clone(&node.id), measured, is_other));
                 }
             }
@@ -484,7 +501,7 @@ impl Flow {
 
     /// Shows all cards at once, or when the next card was measured while one has no size yet.
     pub fn fit_when_measured(&self) {
-        let is_measured = |node: &FlowNode| node.hidden || node.measured.is_some();
+        let is_measured = |node: &FlowNode<Data>| node.hidden || node.measured.is_some();
         let are_measured = self.nodes.peek().iter().all(is_measured);
         self.is_fit_waiting.set(!are_measured);
         if are_measured {
@@ -618,38 +635,19 @@ fn handles_of(card: &WebElement, zoom: f64) -> Vec<HandleBounds> {
     bounds.collect()
 }
 
-/// Whether two cards show the same, so that the older one can stay.
-///
-/// The original draws every card again when the workflow was read again. Here one with the same task in it stays.
-/// Without a new read, the original does not look at the name of the project, which is a text for a project that is
-/// gone: it stays in the old language after a language change. Kept.
+/// The cards after they were read again. One that shows the same by `is_same` stays the same card, and each keeps
+/// what it measured.
 #[must_use]
-pub fn is_same_data(one: &WorkflowNodeData, other: &WorkflowNodeData) -> bool {
-    let no_end = |ends: &WorkflowBoardEnds| ends.todo.is_none() && ends.done.is_none();
-    let same_ends = match (&one.ends, &other.ends) {
-        (Some(one), Some(other)) => one == other,
-        (Some(ends), None) | (None, Some(ends)) => no_end(ends),
-        (None, None) => true,
-    };
-    let is_same_read = one.view_task == other.view_task;
-    (is_same_read || (*one.view_task == *other.view_task && one.project_name == other.project_name))
-        && one.can_wait == other.can_wait
-        && one.can_block == other.can_block
-        && one.editable == other.editable
-        && one.done_color == other.done_color
-        && one.waiting == other.waiting
-        && same_ends
-}
-
-/// The cards after the workflow was read again. One that did not change stays the same card, and each keeps what
-/// it measured.
-#[must_use]
-pub fn reseeded(current: &[FlowNode], derived: &[FlowNode]) -> Vec<FlowNode> {
+pub fn reseeded<Data: Clone>(
+    current: &[FlowNode<Data>],
+    derived: &[FlowNode<Data>],
+    is_same: impl Fn(&Data, &Data) -> bool,
+) -> Vec<FlowNode<Data>> {
     let next = derived.iter().map(|node| {
         let Some(before) = current.iter().find(|before| before.id == node.id) else {
             return node.clone();
         };
-        let data = if is_same_data(&before.data, &node.data) {
+        let data = if is_same(&before.data, &node.data) {
             before.data.clone()
         } else {
             node.data.clone()

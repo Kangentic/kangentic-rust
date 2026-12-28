@@ -3,13 +3,12 @@
 use std::rc::Rc;
 
 use dioxus::prelude::*;
+use kangentic_flow_canvas::geometry::{HandleType, Side};
+use kangentic_flow_canvas::{Flow, Handle, NodeView};
 use kangentic_i18n::t;
 use kangentic_shared_types::{Number, WorkflowBoardEnds, WorkflowViewTask};
 use kangentic_ui_stores_board::Shared;
 
-use crate::flow::geometry::{HandleType, Side};
-use crate::flow::view::Handle;
-use crate::flow::{Flow, NodeData};
 use crate::workflow_canvas_card::{WorkflowCanvasCard, WorkflowWaiting};
 use crate::workflow_canvas_context::use_workflow_detail;
 use crate::workflow_graph::{find_task, link_refusal, task_label};
@@ -29,6 +28,32 @@ pub struct WorkflowNodeData {
     pub ends: Option<Rc<WorkflowBoardEnds>>,
 }
 
+/// The same one as long as nothing the card shows has changed.
+pub type NodeData = Shared<WorkflowNodeData>;
+
+/// Whether two cards show the same, so that the older one can stay.
+///
+/// The original draws every card again when the workflow was read again. Here one with the same task in it stays.
+/// Without a new read, the original does not look at the name of the project, which is a text for a project that is
+/// gone: it stays in the old language after a language change. Kept.
+#[must_use]
+pub fn is_same_data(one: &WorkflowNodeData, other: &WorkflowNodeData) -> bool {
+    let no_end = |ends: &WorkflowBoardEnds| ends.todo.is_none() && ends.done.is_none();
+    let same_ends = match (&one.ends, &other.ends) {
+        (Some(one), Some(other)) => one == other,
+        (Some(ends), None) | (None, Some(ends)) => no_end(ends),
+        (None, None) => true,
+    };
+    let is_same_read = one.view_task == other.view_task;
+    (is_same_read || (*one.view_task == *other.view_task && one.project_name == other.project_name))
+        && one.can_wait == other.can_wait
+        && one.can_block == other.can_block
+        && one.editable == other.editable
+        && one.done_color == other.done_color
+        && one.waiting == other.waiting
+        && same_ends
+}
+
 const IN_PORT_CLASS: &str =
     "workflow-port-in !w-2.5 !h-2.5 !rounded-full !border-2 !border-accent-fg !bg-surface";
 const HIDDEN_IN_PORT_CLASS: &str =
@@ -43,7 +68,7 @@ pub const LINK_HINT_CLASS: &str = "workflow-link-hint pointer-events-none whites
 
 /// What a release on this card would do, while a link is over it.
 #[component]
-fn LinkDropHint(flow: Flow, node_id: Rc<str>) -> Element {
+fn LinkDropHint(flow: Flow<NodeData>, node_id: Rc<str>) -> Element {
     let detail = use_workflow_detail();
     let hover = use_memo({
         let node_id = Rc::clone(&node_id);
@@ -108,8 +133,25 @@ fn LinkDropHint(flow: Flow, node_id: Rc<str>) -> Element {
     }
 }
 
+/// What the canvas draws a card with.
+pub fn workflow_task_node(view: NodeView<NodeData>) -> Element {
+    rsx! {
+        WorkflowTaskNode {
+            flow: view.flow,
+            id: view.id,
+            data: view.data,
+            selected: view.selected,
+        }
+    }
+}
+
 #[component]
-pub fn WorkflowTaskNode(flow: Flow, id: Rc<str>, data: NodeData, selected: bool) -> Element {
+pub fn WorkflowTaskNode(
+    flow: Flow<NodeData>,
+    id: Rc<str>,
+    data: NodeData,
+    selected: bool,
+) -> Element {
     let shows_target = data.editable && data.can_wait;
     let shows_source = data.editable && data.can_block;
     let in_class = if shows_target {

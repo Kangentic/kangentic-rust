@@ -1,0 +1,30 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":[{"x":0,"y":0,"width":256,"height":150},{"x":0,"y":0,"width":256,"height":150}],"output":38400},
+    {"input":[{"x":0,"y":0,"width":256,"height":150},{"x":-300,"y":40.5,"width":4000,"height":900}],"output":28032},
+    {"input":[{"x":0,"y":0,"width":256,"height":150},{"x":12,"y":-7,"width":900,"height":640.25}],"output":36600},
+    {"input":[{"x":0,"y":0,"width":256,"height":150},{"x":0,"y":0,"width":608,"height":5000}],"output":38400},
+    {"input":[{"x":0,"y":0,"width":256,"height":150},{"x":10000,"y":10000,"width":1100,"height":600}],"output":0},
+    {"input":[{"x":-300,"y":40.5,"width":4000,"height":900},{"x":0,"y":0,"width":256,"height":150}],"output":28032},
+    {"input":[{"x":-300,"y":40.5,"width":4000,"height":900},{"x":-300,"y":40.5,"width":4000,"height":900}],"output":3600000},
+    {"input":[{"x":-300,"y":40.5,"width":4000,"height":900},{"x":12,"y":-7,"width":900,"height":640.25}],"output":533475},
+    {"input":[{"x":-300,"y":40.5,"width":4000,"height":900},{"x":0,"y":0,"width":608,"height":5000}],"output":547200},
+    {"input":[{"x":-300,"y":40.5,"width":4000,"height":900},{"x":10000,"y":10000,"width":1100,"height":600}],"output":0},
+    {"input":[{"x":12,"y":-7,"width":900,"height":640.25},{"x":0,"y":0,"width":256,"height":150}],"output":36600},
+    {"input":[{"x":12,"y":-7,"width":900,"height":640.25},{"x":-300,"y":40.5,"width":4000,"height":900}],"output":533475},
+    {"input":[{"x":12,"y":-7,"width":900,"height":640.25},{"x":12,"y":-7,"width":900,"height":640.25}],"output":576225},
+    {"input":[{"x":12,"y":-7,"width":900,"height":640.25},{"x":0,"y":0,"width":608,"height":5000}],"output":377417},
+    {"input":[{"x":12,"y":-7,"width":900,"height":640.25},{"x":10000,"y":10000,"width":1100,"height":600}],"output":0},
+    {"input":[{"x":0,"y":0,"width":608,"height":5000},{"x":0,"y":0,"width":256,"height":150}],"output":38400},
+    {"input":[{"x":0,"y":0,"width":608,"height":5000},{"x":-300,"y":40.5,"width":4000,"height":900}],"output":547200},
+    {"input":[{"x":0,"y":0,"width":608,"height":5000},{"x":12,"y":-7,"width":900,"height":640.25}],"output":377417},
+    {"input":[{"x":0,"y":0,"width":608,"height":5000},{"x":0,"y":0,"width":608,"height":5000}],"output":3040000},
+    {"input":[{"x":0,"y":0,"width":608,"height":5000},{"x":10000,"y":10000,"width":1100,"height":600}],"output":0},
+    {"input":[{"x":10000,"y":10000,"width":1100,"height":600},{"x":0,"y":0,"width":256,"height":150}],"output":0},
+    {"input":[{"x":10000,"y":10000,"width":1100,"height":600},{"x":-300,"y":40.5,"width":4000,"height":900}],"output":0},
+    {"input":[{"x":10000,"y":10000,"width":1100,"height":600},{"x":12,"y":-7,"width":900,"height":640.25}],"output":0},
+    {"input":[{"x":10000,"y":10000,"width":1100,"height":600},{"x":0,"y":0,"width":608,"height":5000}],"output":0},
+    {"input":[{"x":10000,"y":10000,"width":1100,"height":600},{"x":10000,"y":10000,"width":1100,"height":600}],"output":660000}
+  ]
+}

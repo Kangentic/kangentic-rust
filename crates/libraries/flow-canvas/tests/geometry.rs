@@ -1,12 +1,11 @@
-//! The arithmetic of the canvas beside what the canvas library answers. `fixtures/record/flow.ts` has the inputs.
+//! The arithmetic of the canvas beside what the canvas library answers. `fixtures/record.ts` has the inputs.
 
+use kangentic_flow_canvas::geometry::{
+    CardPorts, Glide, HandleBounds, MIN_ZOOM, Point, Rect, Size, Viewport, Wheel, auto_pan,
+    bezier_path, closest_handle, ease_in_out, is_in_view, overlapping_area, viewport_for_bounds,
+};
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_domain::js;
-use kangentic_ui_workflows::flow::geometry::{
-    CardPorts, Glide, HandleBounds, MIN_ZOOM, Rect, Size, Viewport, Wheel, auto_pan, bezier_path,
-    closest_handle, ease_in_out, is_in_view, overlapping_area, viewport_for_bounds,
-};
-use kangentic_ui_workflows::workflow_layout::Point;
 use serde::Deserialize;
 use serde_json::json;
 

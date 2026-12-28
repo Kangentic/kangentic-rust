@@ -4,9 +4,9 @@ import type { HandleType, InternalNodeBase, Rect, Transform, XYPosition } from '
 import { interpolateZoom } from 'd3-interpolate';
 import { select } from 'd3-selection';
 import { zoom, zoomIdentity } from 'd3-zoom';
-import { createPanOnScrollHandler } from '../../../../../../node_modules/@xyflow/system/src/xypanzoom/eventhandler';
-import { getD3Transition } from '../../../../../../node_modules/@xyflow/system/src/xypanzoom/utils';
-import { getClosestHandle } from '../../../../../../node_modules/@xyflow/system/src/xyhandle/utils';
+import { createPanOnScrollHandler } from '../../../../node_modules/@xyflow/system/src/xypanzoom/eventhandler';
+import { getD3Transition } from '../../../../node_modules/@xyflow/system/src/xypanzoom/utils';
+import { getClosestHandle } from '../../../../node_modules/@xyflow/system/src/xyhandle/utils';
 
 interface View { x: number; y: number; zoom: number }
 interface Size { width: number; height: number }
@@ -98,7 +98,7 @@ const eased = (time: number) => {
 const sides = [Position.Left, Position.Right];
 const ends = [[at(0, 0), at(96, 0)], [at(256, 49), at(704, 210.5)], [at(300, 10), at(-20.25, 5)], [at(5, 5), at(5, 5)]];
 
-export const flow = {
+export default {
   'flow-fit': {
     call: (box: Rect, size: Size, maxZoom: number) => getViewportForBounds(box, size.width, size.height, 0.5, maxZoom, '6.5%'),
     inputs: bounds.flatMap((box) => sizes.flatMap((size) => [1, 2].map((maxZoom) => [box, size, maxZoom]))),

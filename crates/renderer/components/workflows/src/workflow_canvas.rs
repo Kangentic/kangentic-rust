@@ -7,6 +7,8 @@ use std::sync::Arc;
 
 use dioxus::prelude::*;
 use indexmap::IndexMap;
+use kangentic_flow_canvas::state::reseeded;
+use kangentic_flow_canvas::{Flow, FlowCanvas, FlowEdge, FlowEvents, FlowNode, FlowParts};
 use kangentic_i18n::{language_changes, t};
 use kangentic_shared_types::{
     AppConfigCardDensity, Number, WorkflowBoardEnds, WorkflowCanvasPosition, WorkflowDetail,
@@ -22,20 +24,25 @@ use kangentic_ui_kit::icon::{MAXIMIZE_2, PLUS, WAND};
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_utils_text::tooltip::tip_label;
+use kangentic_ui_window_manager::bridge::use_click_outside_to_close::CLICK_DRAG_THRESHOLD_PX;
 use wasm_bindgen::JsCast;
 
 use crate::canvas_arrange::{ArrangeChange, ArrangeStart, arrange_change, arrange_start};
 use crate::canvas_card_heights::{MeasuredHeights, estimated_card_height, with_measured_heights};
-use crate::flow::state::{WorkflowLinkRelation, reseeded};
-use crate::flow::{Flow, FlowCanvas, FlowEdge, FlowEvents, FlowNode, NodeData};
 use crate::motion::motion_reduced;
+use crate::workflow_aria_labels::{moved_text, node_description};
 use crate::workflow_canvas_context::{use_board_tasks_provider, use_workflow_detail_provider};
-use crate::workflow_edge::WorkflowEdgeMarkers;
+use crate::workflow_edge::{
+    WorkflowEdgeData, WorkflowEdgeMarkers, WorkflowLinkRelation, workflow_connection_line,
+    workflow_edge,
+};
 use crate::workflow_graph::{
     can_block, can_wait, find_task, link_refusal, other_board_done_color, task_label, waiting_of,
 };
 use crate::workflow_layout::{LayoutTask, Point, WorkflowLayout, layout_workflow};
-use crate::workflow_task_node::{LINK_HINT_CLASS, WorkflowNodeData};
+use crate::workflow_task_node::{
+    LINK_HINT_CLASS, NodeData, WorkflowNodeData, is_same_data, workflow_task_node,
+};
 
 /// A card that the arrow keys move is saved this long after the last key.
 const KEY_MOVE_SAVE_DELAY_MS: i32 = 400;
@@ -44,6 +51,18 @@ const CANVAS_MOTION_MS: i32 = 300;
 const ARRANGE_WAIT_MS: i32 = 3000;
 /// From the pointer to the hint beside it.
 const POINTER_HINT_OFFSET: Point = Point { x: 22.0, y: 16.0 };
+
+/// What the canvas draws a workflow with.
+const PARTS: FlowParts<NodeData, WorkflowEdgeData> = FlowParts {
+    node_type: "workflowTask",
+    node: workflow_task_node,
+    edge_type: "workflowLink",
+    edge: workflow_edge,
+    connection_line: workflow_connection_line,
+    dots_color: "var(--color-edge-input)",
+    node_description: || node_description(false),
+    moved_text,
+};
 
 /// Which workflow moved cards belong to. They are saved a moment later, when another one may be open.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -133,7 +152,7 @@ type Arranged = Shared<(ArrangeChange, bool)>;
 /// What a drawing itself can change, as React's state set while it renders. So it is no signal.
 #[derive(Default)]
 struct Drawing {
-    seeded_from: Option<Shared<Vec<FlowNode>>>,
+    seeded_from: Option<Shared<Vec<FlowNode<NodeData>>>>,
     arrange_from: Option<ArrangeFrom>,
     arranged: Option<Arranged>,
     /// The link that was drawn last, from its blocker to the task that waits.
@@ -175,7 +194,7 @@ struct CardsOf {
     language: u32,
 }
 
-fn cards(of: &CardsOf, view_tasks: &[Shared<WorkflowViewTask>]) -> Vec<FlowNode> {
+fn cards(of: &CardsOf, view_tasks: &[Shared<WorkflowViewTask>]) -> Vec<FlowNode<NodeData>> {
     let detail = &of.detail;
     let ends: HashMap<&str, Rc<WorkflowBoardEnds>> = detail
         .board_ends
@@ -225,7 +244,7 @@ struct LinesOf {
     language: u32,
 }
 
-fn lines(of: &LinesOf) -> Rc<Vec<Rc<FlowEdge>>> {
+fn lines(of: &LinesOf) -> Rc<Vec<Rc<FlowEdge<WorkflowEdgeData>>>> {
     let tasks: HashMap<&str, &WorkflowViewTask> = of
         .detail
         .tasks
@@ -257,22 +276,25 @@ fn lines(of: &LinesOf) -> Rc<Vec<Rc<FlowEdge>>> {
             hidden: ![blocker_key, blocked_key]
                 .into_iter()
                 .all(|key| is_seen(of.visible_keys.as_deref(), key)),
-            is_arranging: arranging
-                .is_some_and(|arranged| arranged.0.hidden_edge_ids.contains(&edge.id)),
-            waypoints: edge.waypoints.clone(),
-            satisfied: is_done,
-            relation: selected.map(|selected| {
-                if blocked_key == selected {
-                    WorkflowLinkRelation::Blocker
-                } else if blocker_key == selected {
-                    WorkflowLinkRelation::Dependent
-                } else {
-                    WorkflowLinkRelation::Muted
-                }
-            }),
-            fresh: fresh.is_some_and(|(blocker, blocked)| {
-                **blocker == *blocker_key && **blocked == *blocked_key
-            }),
+            class: arranging
+                .is_some_and(|arranged| arranged.0.hidden_edge_ids.contains(&edge.id))
+                .then_some("workflow-edge-arranging"),
+            data: WorkflowEdgeData {
+                waypoints: edge.waypoints.clone(),
+                satisfied: is_done,
+                relation: selected.map(|selected| {
+                    if blocked_key == selected {
+                        WorkflowLinkRelation::Blocker
+                    } else if blocker_key == selected {
+                        WorkflowLinkRelation::Dependent
+                    } else {
+                        WorkflowLinkRelation::Muted
+                    }
+                }),
+                fresh: fresh.is_some_and(|(blocker, blocked)| {
+                    **blocker == *blocker_key && **blocked == *blocked_key
+                }),
+            },
         })
     });
     Rc::new(edges.collect())
@@ -362,7 +384,7 @@ pub fn WorkflowCanvas(
     };
     let derived_nodes = use_memo_with(cards_of, |of| Shared::new(cards(of, &view_tasks)));
 
-    let flow = use_hook(|| Flow::new(derived_nodes.to_vec()));
+    let flow = use_hook(|| Flow::new(derived_nodes.to_vec(), CLICK_DRAG_THRESHOLD_PX));
     let drawing = use_hook(|| DrawingState {
         held: Rc::new(RefCell::new(Drawing {
             seeded_from: Some(derived_nodes.clone()),
@@ -376,7 +398,11 @@ pub fn WorkflowCanvas(
         if held.seeded_from.as_ref() != Some(&derived_nodes) {
             held.seeded_from = Some(derived_nodes.clone());
             // This component does not read the cards, so it is not drawn again for them.
-            flow.change_nodes(|current| reseeded(current, &derived_nodes));
+            flow.change_nodes(|current| {
+                reseeded(current, &derived_nodes, |one, other| {
+                    is_same_data(one, other)
+                })
+            });
             let places = || derived_nodes.iter().map(|node| (&*node.id, node.position));
             let from = held.arrange_from.clone();
             let change = from.and_then(|from| {
@@ -613,6 +639,7 @@ pub fn WorkflowCanvas(
             FlowCanvas {
                 flow: flow.clone(),
                 edges,
+                parts: PARTS,
                 has_dots: editable,
                 nodes_connectable: editable && !plan_held,
                 div { class: "react-flow__panel bottom left",
@@ -633,7 +660,7 @@ pub fn WorkflowCanvas(
 
 /// What a release would do, beside the pointer. A card under it says so itself.
 #[component]
-fn LinkPointerHint(flow: Flow, detail: Shared<WorkflowDetail>) -> Element {
+fn LinkPointerHint(flow: Flow<NodeData>, detail: Shared<WorkflowDetail>) -> Element {
     let Some(connection) = flow.connection() else {
         return VNode::empty();
     };

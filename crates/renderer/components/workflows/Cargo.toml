@@ -68,8 +68,8 @@ dioxus.workspace = true
 futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
-js-sys.workspace = true
 kangentic-artifact-viewer.workspace = true
+kangentic-flow-canvas.workspace = true
 kangentic-i18n.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
@@ -98,23 +98,17 @@ workspace = true
 features = [
     "Document",
     "DomRect",
-    "DomRectList",
     "DomTokenList",
     "Element",
     "Event",
     "EventTarget",
     "HtmlElement",
-    "HtmlHeadElement",
     "HtmlInputElement",
     "KeyboardEvent",
     "MediaQueryList",
     "MouseEvent",
     "Navigator",
     "Node",
-    "Touch",
-    "TouchEvent",
-    "TouchList",
-    "WheelEvent",
     "Window",
 ]
 
@@ -122,6 +116,7 @@ features = [
 # What an example page needs to run by itself.
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
+js-sys.workspace = true
 # What the app of the board's example page needs. `examples/pages` shows the workflows in it.
 kangentic-core-link.workspace = true
 kangentic-port-fixtures.workspace = true

@@ -1,10 +1,8 @@
 //! The arithmetic of the canvas, with no page and no signals: what `@xyflow/system` 1.0.2 and `d3-interpolate`
-//! work out for the options the Workflows canvas gives them.
+//! work out for the options the canvas has.
 
 use kangentic_shared_types::Number;
 use serde::{Deserialize, Serialize};
-
-use crate::workflow_layout::Point;
 
 pub const MIN_ZOOM: f64 = 0.5;
 pub const MAX_ZOOM: f64 = 2.0;
@@ -17,6 +15,13 @@ const AUTO_PAN_DISTANCE: f64 = 40.0;
 /// The speed of the wheel when it pans.
 const PAN_ON_SCROLL_SPEED: f64 = 0.5;
 const BEZIER_CURVATURE: f64 = 0.25;
+
+/// A place on the canvas or on the screen.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+pub struct Point {
+    pub x: f64,
+    pub y: f64,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Size {

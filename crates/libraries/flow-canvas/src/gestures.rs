@@ -7,18 +7,15 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use dioxus::prelude::{ReadableExt, WritableExt};
-use kangentic_ui_common::page::{self, Frame, Listener, Timeout};
-use kangentic_ui_window_manager::bridge::use_click_outside_to_close::CLICK_DRAG_THRESHOLD_PX;
+use kangentic_page::page::{self, Frame, Listener, Timeout};
 use wasm_bindgen::{JsCast, JsValue};
 use web_sys::{Element as WebElement, EventTarget, MouseEvent, TouchEvent, TouchList, WheelEvent};
 
 use super::geometry::{
-    HandleBounds, HandleType, MAX_ZOOM, MIN_ZOOM, Side, Size, Viewport, Wheel, auto_pan,
+    HandleBounds, HandleType, MAX_ZOOM, MIN_ZOOM, Point, Side, Size, Viewport, Wheel, auto_pan,
     closest_handle,
 };
 use super::state::{Connection, Flow, PortName};
-use crate::workflow_aria_labels::moved_text;
-use crate::workflow_layout::Point;
 
 /// How far a pointer goes before a link is drawn.
 const LINK_THRESHOLD_PX: f64 = 1.0;
@@ -230,7 +227,7 @@ fn is_mac_by(read: impl Fn(&web_sys::Navigator) -> Option<String>) -> bool {
     text.to_ascii_lowercase().contains("mac")
 }
 
-impl Flow {
+impl<Data: Clone + PartialEq + 'static> Flow<Data> {
     /// Hears the mouse until it is let go, before anybody else in the window does.
     fn mouse_listeners(
         &self,
@@ -426,7 +423,7 @@ impl Flow {
                 let down = pointers_down(event);
                 let first_now = down.iter().find(|(finger, _)| *finger == hold.first);
                 let is_near = first_now.is_some_and(|(_, client)| {
-                    distance(hold.start, *client) <= CLICK_DRAG_THRESHOLD_PX
+                    distance(hold.start, *client) <= self.drag_threshold_px
                 });
                 if is_near && down.len() < 2 {
                     return;
@@ -628,7 +625,7 @@ impl Flow {
                 hold.is_auto_panning = true;
                 starts_auto_pan = true;
             }
-            if !hold.is_moving && distance(hold.start, pointer) > CLICK_DRAG_THRESHOLD_PX {
+            if !hold.is_moving && distance(hold.start, pointer) > self.drag_threshold_px {
                 // The library looks for what it drags only now, and finds no card that has become fixed.
                 if node.as_ref().is_some_and(|node| !node.draggable) {
                     hold.is_aborted = true;
@@ -762,7 +759,13 @@ impl Flow {
     }
 
     /// Moves the selected card one step for an arrow key. `false` when it is no such key or no such card.
-    pub(super) fn step_card(&self, id: &str, key: &str, is_large: bool) -> bool {
+    pub(super) fn step_card(
+        &self,
+        id: &str,
+        key: &str,
+        is_large: bool,
+        moved_text: fn(&str, f64, f64) -> String,
+    ) -> bool {
         let (name, x, y) = match key {
             "ArrowUp" => ("up", 0.0, -1.0),
             "ArrowDown" => ("down", 0.0, 1.0),
@@ -990,7 +993,10 @@ pub(super) fn port_id(key: &str, id: Option<&str>, handle_type: HandleType) -> S
 }
 
 /// Listens to the canvas until what comes back is dropped.
-pub(super) fn listen(flow: &Flow, renderer: &WebElement) -> Vec<Listener> {
+pub(super) fn listen<Data: Clone + PartialEq + 'static>(
+    flow: &Flow<Data>,
+    renderer: &WebElement,
+) -> Vec<Listener> {
     let target: &EventTarget = renderer.as_ref();
     let is_space_held = Rc::new(Cell::new(false));
     let is_zoom_key_held = Rc::new(Cell::new(false));

@@ -1,6 +1,6 @@
 //! The library's own styles, which the app's styles build on.
 
-use kangentic_ui_common::page;
+use kangentic_page::page;
 
 const STYLES: &str = include_str!("flow.css");
 const STYLES_ID: &str = "workflow-flow-styles";

@@ -5794,6 +5794,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-flow-canvas"
+version = "0.74.0"
+dependencies = [
+ "dioxus",
+ "dioxus-ssr",
+ "js-sys",
+ "kangentic-page",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "kangentic-git-core"
 version = "0.74.0"
 dependencies = [
@@ -7966,6 +7983,7 @@ dependencies = [
  "js-sys",
  "kangentic-artifact-viewer",
  "kangentic-core-link",
+ "kangentic-flow-canvas",
  "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
