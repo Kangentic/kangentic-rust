@@ -69,6 +69,8 @@ describe('paths', () => {
     ['a path in a code block', '```\nsrc/main/git/diff.ts\n```', 'is of the Electron app'],
     ['one beside a paragraph about 0.74.0', 'So did 0.74.0.\n\nSee `src/main/git/diff.ts`.', 'is of the Electron app'],
     ['one in the row below such a row', '| 0.74.0 |\n| `src/main/git/diff.ts` |', 'is of the Electron app'],
+    ['a path that is nowhere in a sentence about 0.74.0', 'Unlike 0.74.0, see `crates/main/git/src/gone.rs`.', 'is not there'],
+    ['a file nobody has in one', 'Unlike 0.74.0, see `gone.rs`.', 'no file is called gone.rs'],
   ])('refuses %s', (_name, text, why) => {
     expect(found('paths', text)).toEqual([expect.stringContaining(why)]);
   });
@@ -113,6 +115,12 @@ describe('names', () => {
   it('refuses a name that only the Electron app has', () => {
     expect(found('names', 'It calls `makeDiff()`.')).toEqual([expect.stringContaining('makeDiff is a name of the Electron app')]);
     expect(found('names', 'At most `MAX_FILES`.')).toHaveLength(1);
+  });
+
+  it('refuses such a name in Rust spelling, beside 0.74.0 too', () => {
+    expect(found('names', 'It calls `make_diff`.')).toEqual([expect.stringContaining('make_diff is makeDiff of the Electron app in Rust spelling')]);
+    expect(found('names', 'As in 0.74.0 it calls `make_diff()`.')).toHaveLength(1);
+    expect(found('names', 'Codex sends `exec_begin`.')).toEqual([]);
   });
 
   it('allows a name of the Rust code in either spelling, and one of another program', () => {

@@ -7,7 +7,7 @@
 // that names it. The tests of the original that read the pages know only `src/`. This has what they check, for `crates/`:
 //
 //   paths      a file or folder a page names is there, and is not one of the Electron app
-//   names      a function, constant or type a page names is not one that only the Electron app has
+//   names      a function, constant or type a page names is not one that only the Electron app has, nor its Rust spelling when no crate has it
 //   commands   `npm run`, `node scripts/`, and the commands and flags of the app
 //   settings   each key of the settings and of the board file is on its page, and a key a page names is a key
 //   tabs       `Settings > X` names a tab
@@ -19,7 +19,8 @@
 //
 // Links between pages, headings and `sources:` are checked by tests/unit/okf-docs-conformance.test.ts.
 //
-// A page may name an Electron file where it speaks of 0.74.0: a paragraph with that number in it is not checked for paths and names.
+// A page may name files and names of the Electron app where it speaks of 0.74.0, in a paragraph with that number in it. What is
+// nowhere is refused there too.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -74,6 +75,8 @@ export const NOT_OURS = {
   'write-file.ts': 'of Qwen Code',
   'pasted-image-paths.ts': 'of Qwen Code',
   'localNotifier.ts': 'of the phone app',
+  list_agents: 'a tool of Codex',
+  parent_session_id: 'a column of Goose',
 };
 /** Paths in the source of other programs. Our own `packages/` has two folders. */
 const OTHER_PROJECTS = /^(crates\/(goose|oi-kit)[\w-]*|packages\/(?!launcher\b|protocol\b)[\w-]+)\//;
@@ -139,8 +142,8 @@ function spread(written) {
   return match ? match[2].split(',').flatMap((part) => spread(match[1] + part.trim() + match[3])) : [written];
 }
 
-/** What is wrong with a path a page names, or undefined. */
-function wrongPath(written, repo) {
+/** What is wrong with a path a page names, or undefined. `original` allows files of the Electron app. */
+function wrongPath(written, repo, original = false) {
   if (NOT_OURS[written] || OTHER_PROJECTS.test(written)) return undefined;
   for (const one of spread(written.replace(/[.,]+$/, ''))) {
     const open = one.search(/[*<{$[]|\.\.\./);
@@ -148,7 +151,7 @@ function wrongPath(written, repo) {
     // A path like `src/app.ts` is of somebody's own project.
     if (/^(src|tests|build|config|docs)\//.test(`${known}/`) && !repo.folders.has(known.split('/').slice(0, 2).join('/')) && !repo.files.has(known)) continue;
     if (!repo.files.has(known) && !repo.folders.has(known)) return `${one} is not there`;
-    if (ELECTRON_FOLDER.test(`${known}/`) && !Object.keys(ELECTRON_FILES).some((allowed) => `${known}/`.startsWith(allowed)) && !runsInPortCheck(known)) return `${one} is of the Electron app`;
+    if (!original && ELECTRON_FOLDER.test(`${known}/`) && !Object.keys(ELECTRON_FILES).some((allowed) => `${known}/`.startsWith(allowed)) && !runsInPortCheck(known)) return `${one} is of the Electron app`;
   }
   return undefined;
 }
@@ -162,11 +165,10 @@ export function paths(pages, repo) {
       if (wrong) found.push(`${page.path}: sources: ${wrong}`);
     }
     for (const line of linesOf(page.text)) {
-      if (line.original) continue;
       const targets = [...line.text.matchAll(/\]\((?:\.\.\/)+([^)\s#]+)/g)].map((match) => match[1]).filter((target) => /^(src|crates|scripts|tests|packages|port)\//.test(target));
       const written = [...line.text.matchAll(PATH)].map((match) => match[1]).filter((one) => one.length > 0);
       for (const one of new Set([...written, ...targets])) {
-        const wrong = wrongPath(one, repo);
+        const wrong = wrongPath(one, repo, line.original);
         if (wrong) found.push(`${page.path}:${line.line}: ${wrong}`);
       }
       if (line.fenced) continue;
@@ -175,7 +177,7 @@ export function paths(pages, repo) {
         if (!name || NOT_OURS[name]) continue;
         const places = repo.names.get(name);
         if (!places) found.push(`${page.path}:${line.line}: no file is called ${name}`);
-        else if (places.every((place) => ELECTRON_FOLDER.test(place) && !runsInPortCheck(place))) found.push(`${page.path}:${line.line}: ${name} is of the Electron app`);
+        else if (!line.original && places.every((place) => ELECTRON_FOLDER.test(place) && !runsInPortCheck(place))) found.push(`${page.path}:${line.line}: ${name} is of the Electron app`);
       }
     }
   }
@@ -183,6 +185,7 @@ export function paths(pages, repo) {
 }
 
 const snake = (name) => name.replace(/[A-Z]+(?![a-z])|[A-Z]/g, (letters, at) => (at > 0 ? '_' : '') + letters.toLowerCase());
+const camel = (name) => name.replace(/_([a-z0-9])/g, (_, letter) => letter.toUpperCase());
 
 /** The name in a piece of code that stands for something in ours, or undefined: `a.b()` is `b`, `A_B` and `AbCd` are themselves. */
 export function nameIn(code) {
@@ -195,10 +198,13 @@ export function names(pages, repo) {
   const found = [];
   for (const page of pages) {
     for (const line of linesOf(page.text)) {
-      if (line.fenced || line.original) continue;
+      if (line.fenced) continue;
       for (const code of codeOf(line)) {
         const name = nameIn(code);
-        if (name && repo.electronNames.has(name) && !repo.words.has(name) && !repo.words.has(snake(name))) found.push(`${page.path}:${line.line}: ${name} is a name of the Electron app, and nothing in crates/ has it`);
+        if (!name || NOT_OURS[name] || repo.words.has(name) || repo.words.has(snake(name))) continue;
+        if (repo.electronNames.has(name)) {
+          if (!line.original) found.push(`${page.path}:${line.line}: ${name} is a name of the Electron app, and nothing in crates/ has it`);
+        } else if (repo.electronNames.has(camel(name))) found.push(`${page.path}:${line.line}: ${name} is ${camel(name)} of the Electron app in Rust spelling, and nothing in crates/ is called so`);
       }
     }
   }
