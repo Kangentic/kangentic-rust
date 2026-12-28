@@ -160,6 +160,9 @@ test('only an open by a person lifts an idle pause, and two opens at once start 
       [taskId, project] as const,
     );
 
+    // The session runs before its agent has written down that it started.
+    await expect.poll(() => launches().length, { timeout: 30_000 }).toBe(1);
+
     await test.step('a pause the person made stays', async () => {
       await pause(page, taskId);
       // It answers once it has decided, so a start would be there by then.

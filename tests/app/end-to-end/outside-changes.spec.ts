@@ -236,8 +236,11 @@ test('a team file changed while closed is applied at start, and a folder that is
   const suite = 'outside-while-closed';
   const dataDir = getTestDataDir(suite);
   const lastDir = createTempProject(`${suite}-last`);
-  const movedDir = createTempProject(`${suite}-moved`);
-  let awayDir = '';
+  // The Rust app takes a project of a test only from this folder. The rig would leave a link where the project was, and
+  // then the folder would not be gone.
+  const movedDir = path.join(dataDir, 'test-projects', `${suite}-moved`);
+  const awayDir = `${movedDir}-away`;
+  fs.cpSync(createTempProject(`${suite}-moved`), movedDir, { recursive: true });
   writeAppConfig(dataDir, { skipBoardConfigConfirm: false, hasMigratedSkipBoardConfigConfirmDefault: true });
   let launched = await launchApp({ dataDir });
   try {
@@ -251,11 +254,7 @@ test('a team file changed while closed is applied at start, and a folder that is
     await closeAppAndWaitForExit(launched.app);
 
     addTeamColumn(lastDir, 'Pulled while closed');
-    // The Rust app has the folder in its own place for test projects, with a link where it was.
-    const realDir = fs.realpathSync(movedDir);
-    awayDir = `${realDir}-away`;
-    fs.rmSync(awayDir, { recursive: true, force: true });
-    fs.renameSync(realDir, awayDir);
+    fs.renameSync(movedDir, awayDir);
 
     launched = await launchApp({ dataDir });
     page = launched.page;
@@ -269,7 +268,7 @@ test('a team file changed while closed is applied at start, and a folder that is
     await expect(page.getByRole('heading', { name: 'Project Folder Not Found' })).toBeVisible({ timeout: 15_000 });
     expect(fs.existsSync(movedDir), 'a folder that is gone is not made again').toBe(false);
 
-    fs.renameSync(awayDir, realDir);
+    fs.renameSync(awayDir, movedDir);
     await page.reload();
     await waitForBoard(page);
     await switchByRow(page, movedId);
@@ -279,7 +278,6 @@ test('a team file changed while closed is applied at start, and a folder that is
     await closeApp(launched.app);
     cleanupTempProject(`${suite}-last`);
     cleanupTempProject(`${suite}-moved`);
-    if (awayDir) fs.rmSync(awayDir, { recursive: true, force: true });
     cleanupTestDataDir(suite);
   }
 });

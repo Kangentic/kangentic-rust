@@ -51,7 +51,7 @@ interface Run {
   projectPath: string;
   environment: Record<string, string>;
   transcripts: string;
-  /** Each start of an agent, in order. */
+  /** Each start of an agent, in order. A new terminal names no conversation, but each start names its settings. */
   launches: () => Launch[];
 }
 
@@ -95,7 +95,7 @@ function prepare(suite: string): Run {
     transcripts: path.join(REAL_CLAUDE_HOME, 'projects', folder),
     launches: () => fs.readFileSync(recordFile, 'utf8').split('\n').filter(Boolean)
       .map((line) => JSON.parse(line) as Launch)
-      .filter(({ args }) => args.includes('--session-id') || args.includes('--resume')),
+      .filter(({ args }) => args.includes('--settings') && !args.includes('--print') && !args.includes('-p')),
   };
 }
 
