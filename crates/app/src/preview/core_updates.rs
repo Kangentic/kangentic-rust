@@ -334,7 +334,8 @@ mod tests {
         assert_eq!(updates.built(true), Found::Nothing);
         assert!(updates.is_due() && !updates.is_newest(updates.newest()));
         assert!(updates.look(true, refuses).is_err() && updates.has_failed());
-        fs::write(&program, "of its own build").unwrap();
+        // Of another size, because a build goes by that and its millisecond.
+        fs::write(&program, "of its own build again").unwrap();
         assert!(!updates.runs_what_is_saved(), "it is a newer one");
         updates.built(true);
         assert!(updates.is_newest(&build_of(&program).unwrap()) && !updates.has_failed());

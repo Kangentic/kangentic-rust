@@ -588,7 +588,11 @@ pub(super) fn asks_disk<Done: 'static>(
     let runtime = runtime.clone();
     Box::pin(poll_fn(move |context| {
         let _entered = runtime.enter();
+        // The disk begins when the poll is over. A read that is done within it would let its work overtake the one before.
+        let (over, is_over) = mpsc::channel::<()>();
+        runtime.spawn_blocking(move || is_over.recv());
         let polled = work.poll_unpin(context);
+        drop(over);
         if polled.is_pending() {
             let (asked, answered) = mpsc::channel();
             runtime.spawn_blocking(move || asked.send(()).unwrap());
