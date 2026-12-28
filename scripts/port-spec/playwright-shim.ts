@@ -7,6 +7,7 @@
  *   that has its contexts only. A context has its own storage, permissions and pages, so nothing goes from one case to
  *   the next but the clipboard, which belongs to the browser.
  * - `_electron.launch` starts the program of `electron-launcher.ts`, and only for a file that may run here.
+ * - The screen tests live on one date, `clock.ts`, in the test and in its page.
  * - With `--webkit` a spec that asks for Chromium gets WebKit, which knows neither its switches nor its permissions.
  */
 import fs from 'node:fs';
@@ -15,6 +16,7 @@ import {
   chromium, errors, test, webkit,
   type Browser, type BrowserContext, type ConsoleMessage, type ElectronApplication, type Page,
 } from 'playwright/test';
+import { moveDate, shiftTo } from './clock';
 import type { LaunchOptions } from './electron-launcher';
 
 export * from 'playwright/test';
@@ -40,6 +42,10 @@ function keep(type: string, description: string): void {
 
 /** This process before any code of a spec ran in it, for `givenBySpec` of the launcher. A spec imports this file first. */
 const AT_START: NodeJS.ProcessEnv = { ...process.env };
+
+/** How far the date of the screen tests is from the computer's. A whole program has the computer's own. */
+const dateShift = process.env.PORT_SPEC_DATE ? shiftTo(process.env.PORT_SPEC_DATE) : 0;
+if (dateShift !== 0) moveDate(dateShift);
 
 const drawnBefore = new Set<string>();
 
@@ -92,7 +98,11 @@ function watchContext(context: BrowserContext): BrowserContext {
 function watchBrowser(browser: Browser): Browser {
   const newContext = browser.newContext.bind(browser);
   // `newPage` makes its context through this one too.
-  browser.newContext = async (options) => watchContext(await newContext(options));
+  browser.newContext = async (options) => {
+    const context = watchContext(await newContext(options));
+    if (dateShift !== 0) await context.addInitScript(moveDate, dateShift);
+    return context;
+  };
   return browser;
 }
 
