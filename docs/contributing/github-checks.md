@@ -1,0 +1,90 @@
+---
+type: Guide
+title: Checks on GitHub
+description: How the workflow that checks the Rust app on GitHub is built, what each of its jobs runs and how to run the same job on your own computer, how the screen tests are split by measured seconds, what the caches hold and who may write them, how to start only a part by hand, and what to keep when you change it.
+tags: [contributing, testing, github, ci]
+sources:
+  - resource: .github/workflows/rust-ci.yml
+  - resource: .github/actions/rust-setup/action.yml
+  - resource: scripts/port-ci.mjs
+  - resource: scripts/port-ci/steps.mjs
+  - resource: scripts/port-ci/gate.mjs
+---
+# Checks on GitHub
+
+`.github/workflows/rust-ci.yml` checks the whole Rust app. For now it starts by hand only, and the board still tests on this
+computer ([board test gate](board-test-gate.md)). The lines that start it for a pull request and for `main` stand in the file as a
+comment.
+
+The file says where a job runs and what it waits for. What the job does is one command of `scripts/port-ci.mjs` or
+`scripts/port-box.mjs`, and that command does the same on your computer.
+
+## The jobs
+
+| Job | Command | Waits for |
+|---|---|---|
+| Format, licenses, scripts and docs | `node scripts/port-ci.mjs checks`, then `desktop` | |
+| Clippy | `node scripts/port-ci.mjs clippy` | |
+| Tests, two groups on Linux and on Windows | `node scripts/port-ci.mjs tests screens`, or `core` | |
+| Page of the screen tests | `node scripts/port-ci.mjs page` | |
+| Pages of the app | `node scripts/port-ci.mjs app-page` | |
+| Container, tests that start agents | `node scripts/port-box.mjs ignored` | |
+| Screens, in parts | `node scripts/port-ci.mjs screens 1/6` | the page |
+| Container, end to end | `node scripts/port-box.mjs specs end-to-end` | the pages of the app |
+| Rust app | `node scripts/port-ci/gate.mjs` | all |
+
+`page` and `app-page` need Linux, because their tools are fetched for Linux. On another system `node scripts/port-spec.mjs <file>`
+and `cargo run -p kangentic-app -- screens` build the same pages.
+
+- **`Rust app` is the one check a merge needs.** It asks each job how it ended. A job that should have run and was skipped is red,
+  because GitHub itself counts a skipped job as passed. Keep the name: the skills and `scripts/tested-tree.mjs` look for it.
+- **A step that fails does not hide the next one.** Each job ends on the names of the tests that failed, and on the memory, disk and
+  minutes it used. A computer of GitHub has 4 processors, 16 GB of memory and 14 GB of disk.
+- **Tests that start agents or end processes run in the container only,** on GitHub as anywhere else. No command of `port-ci.mjs`
+  passes `--ignored` on.
+- **The recordings of the original are played again on Windows only,** by the job of the group `screens`. They were made there, and the
+  original answers some questions differently on Linux. The tests of the crates compare with the recordings on both.
+- **The merge with the desktop repo never fails.** It warns with the names of the files in conflict.
+- **No test gets a second try.**
+
+## Which crate is in which group
+
+`GROUPS` in `scripts/port-ci/steps.mjs` names folders. A crate goes to the group with the longest folder that holds it, and to `core`
+when none does, so a new crate needs no entry. Each job compiles its own group: with the outside libraries from the cache that is less
+work than one job that compiles everything and hands gigabytes of test programs to the others.
+
+## How the screen tests are split
+
+By seconds and not by number of files, with the cut of `scripts/ui-shard-plan.mjs`. The seconds are in `scripts/port-ci/seconds.json`. They
+come from runs on GitHub, because another computer gets the proportions wrong. Each screen job keeps its times for a week as
+`screens-<n>`. Get all their `cases.jsonl` files and write the list anew:
+
+```
+node scripts/port-ci.mjs seconds screens-*/cases.jsonl
+```
+
+Do that when one part takes a quarter longer than the others. A file that the list does not know is weighed by its number of cases.
+
+## The caches
+
+- **Only a push to `main` saves one.** The job `libraries` does, on Linux and on Windows. A pull request cannot read what another one
+  saved, so a cache saved there would only take room of the 10 GB.
+- **It holds the outside libraries and none of our crates.** A stand-in for the compiler refuses our crates
+  (`scripts/port-ci/only-libraries.rs`), so Cargo builds what lies below them and nothing else.
+- **Its name has the system, its version, the lockfile and the scripts that say how to build.** With another lockfile a job begins with
+  the newest one of `main` and compiles what differs.
+
+## Starting a part by hand
+
+The workflow takes `run` (`everything`, `crates`, `screens`, `container` or `end-to-end`), `names` for the crates or files, and
+`system` for crates. A run of a part ends on the check `Chosen part only`, so it can never pass for the whole.
+
+## Changing it
+
+`tests/unit/port-ci.test.ts` holds what is easy to break: actions of others by their full hash, a token that only reads, no text
+of a person inside a command, every job in the last one, and the same cache name on both sides. `actionlint` finds mistakes in the file
+itself. It is not part of the check, so run it by hand after a change.
+
+The head of the workflow says how many jobs a pull request starts and how many the account runs at once. Before you add a job, measure
+what the slowest one spends its time on: that job alone decides how long a pull request waits. A job runs on a standard computer, by its
+plain name. A larger one costs money in a public repo too, and `tests/unit/port-workflow-computers.test.ts` refuses it.

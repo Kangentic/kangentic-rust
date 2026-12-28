@@ -1,0 +1,53 @@
+// Fetches the two programs that build the page, to where scripts/port-spec/build-page.mjs looks for them.
+//
+// By their hashes: a release on GitHub can be changed by whoever owns it. `dx` as its makers built it can report its use to them.
+// build-page.mjs turns that off for each build. On a computer of a person the one of `cargo install` is used.
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+export const DX_VERSION = '0.7.10';
+export const TAILWIND_VERSION = '4.3.5';
+
+export const DOWNLOADS = {
+  linux: {
+    dx: {
+      url: `https://github.com/DioxusLabs/dioxus/releases/download/v${DX_VERSION}/dx-x86_64-unknown-linux-gnu.tar.gz`,
+      sha256: '4363e4ed2a3f1eb7f4d38d2d59aed59ce43271c44c16b425e92c89a64761fbe7',
+    },
+    tailwind: {
+      url: `https://github.com/tailwindlabs/tailwindcss/releases/download/v${TAILWIND_VERSION}/tailwindcss-linux-x64`,
+      sha256: 'e47695cee3f0d90623a91f3939b08bdee610eb5ad99340adff9d4145b284d6cc',
+    },
+  },
+};
+
+async function fetched({ url, sha256 }) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url} answered ${response.status}`);
+  const bytes = Buffer.from(await response.arrayBuffer());
+  const found = createHash('sha256').update(bytes).digest('hex');
+  if (found !== sha256) throw new Error(`${url} is not the file it was: its hash is ${found}`);
+  return bytes;
+}
+
+export async function fetchTools(environment = process.env) {
+  if (process.platform !== 'linux') throw new Error('The page is built on Linux in the workflow. Here `cargo run -p kangentic-app -- screens` says how to get the tools.');
+  const data = environment.XDG_DATA_HOME || path.join(os.homedir(), '.local', 'share');
+  const folder = path.join(data, 'kangentic-port', 'tools');
+  const dx = path.join(folder, 'bin', 'dx');
+  const tailwind = path.join(folder, `tailwindcss-${TAILWIND_VERSION}`, 'tailwindcss');
+  for (const file of [dx, tailwind]) fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (!fs.existsSync(dx)) {
+    const packed = path.join(folder, 'dx.tar.gz');
+    fs.writeFileSync(packed, await fetched(DOWNLOADS.linux.dx));
+    const { status } = spawnSync('tar', ['-xzf', packed, '-C', path.dirname(dx)], { stdio: 'inherit' });
+    fs.rmSync(packed);
+    if (status !== 0 || !fs.existsSync(dx)) throw new Error('dx could not be unpacked');
+  }
+  if (!fs.existsSync(tailwind)) fs.writeFileSync(tailwind, await fetched(DOWNLOADS.linux.tailwind));
+  for (const file of [dx, tailwind]) fs.chmodSync(file, 0o755);
+  return folder;
+}

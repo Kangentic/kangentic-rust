@@ -1,0 +1,362 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { chosenCommands, linuxPackages, play, rustVersion } from '../../scripts/port-ci.mjs';
+import { conflictsIn } from '../../scripts/port-ci/desktop.mjs';
+import { judge, ONLY_CHOSEN, ONLY_ON_MAIN } from '../../scripts/port-ci/gate.mjs';
+import { brokenLibraries, librarySteps } from '../../scripts/port-ci/libraries.mjs';
+import { groupMemory, openMeter } from '../../scripts/port-ci/meter.mjs';
+import { BUILDS_ITS_PAGE, screenShards, screenSpecs, secondsFrom } from '../../scripts/port-ci/screens.mjs';
+import { buildEnvironment, checkSteps, clippySteps, cratesIn, cratesOf, GROUPS, groupOf, groupsOf, namedCrates, PLAYS_RECORDINGS, recordingSteps, testSteps } from '../../scripts/port-ci/steps.mjs';
+import { DX_VERSION, TAILWIND_VERSION } from '../../scripts/port-ci/tools.mjs';
+import { readWorkflow } from './helpers/read-workflow';
+
+// The jobs of rust-ci.yml, and the scripts that hold what each one does. The YAML is read as text, because no YAML parser is a
+// direct dependency. Tier: Unit.
+
+const ROOT = path.resolve(__dirname, '../..');
+const read = (file: string): string => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n');
+const workflow = readWorkflow('rust-ci.yml');
+const setupAction = read('.github/actions/rust-setup/action.yml');
+const treeAction = read('.github/actions/tested-tree/action.yml');
+
+interface Job { id: string; body: string; needs: string[]; condition: string }
+
+const jobs: Job[] = workflow.slice(workflow.indexOf('\njobs:\n') + '\njobs:\n'.length)
+  .replace(/^ *#.*\n/gm, '')
+  .split(/\n(?= {2}[a-z][\w-]*:\n)/)
+  .map((body) => ({
+    id: /^\s*([\w-]+):/.exec(body)![1],
+    body,
+    needs: (/^ {4}needs: \[(.*)\]$/m.exec(body)?.[1] ?? '').split(', ').filter(Boolean),
+    condition: /^ {4}if: (.*)$/m.exec(body)?.[1] ?? '',
+  }));
+const jobOf = (id: string): Job => jobs.find((job) => job.id === id)!;
+
+/** How many jobs a matrix makes of one. */
+function copiesOf({ body }: Job): number {
+  const matrix = /^ {6}matrix:\n((?: {8}.*\n?)+)/m.exec(body)?.[1] ?? '';
+  return [...matrix.matchAll(/^ {8}\w+: \[(.*)\]$/gm)].reduce((total, [, values]) => total * values.split(',').length, 1);
+}
+
+const setup = read('scripts/port-box/setup.sh');
+
+const crate = (folder: string, more: Partial<ReturnType<typeof cratesOf>[number]> = {}) => ({
+  name: `kangentic-${folder.split('/').slice(1).join('-')}`, folder, drawsScreens: false, runsInPage: false, hasLibrary: true, examples: [] as string[], ...more,
+});
+const CRATES = [
+  crate('crates/app', { drawsScreens: true, examples: ['page'] }),
+  crate('crates/renderer/board', { drawsScreens: true }),
+  crate('crates/main/git/core', { examples: ['helper'] }),
+  crate('crates/shared/types', { runsInPage: true }),
+  crate('crates/new-part'),
+];
+
+describe('the workflow file', () => {
+  it('is read whole', () => {
+    expect(jobs.map(({ id }) => id)).toEqual([
+      'tested-tree', 'libraries', 'checks', 'clippy', 'tests', 'page', 'app-page', 'screens', 'container', 'end-to-end', 'chosen-linux', 'chosen-windows', 'gate',
+    ]);
+    expect(copiesOf(jobOf('tests'))).toBe(4);
+  });
+
+  it('names each action of others by its full hash', () => {
+    const used = [workflow, setupAction, treeAction].flatMap((text) => [...text.matchAll(/uses: (\S+)/g)].map((match) => match[1]));
+    expect(used.length).toBeGreaterThan(15);
+    expect(used.filter((name) => !name.startsWith('./') && !/^[\w-]+\/[\w./-]+@[0-9a-f]{40}$/.test(name))).toEqual([]);
+  });
+
+  it('has a token that only reads, and no secret', () => {
+    const levels = [...workflow.matchAll(/^ *(?:contents|checks|pull-requests|actions|packages|id-token|issues): (\w+)$/gm)].map((match) => match[1]);
+    expect(levels.length).toBeGreaterThan(0);
+    expect(levels.filter((level) => level !== 'read' && level !== 'none')).toEqual([]);
+    expect(workflow).toMatch(/^permissions:\n {2}contents: read\n\S*\n?/m);
+    expect(`${workflow}${setupAction}`).not.toMatch(/\bsecrets\b\./);
+    // The comment says why it is never used, so only a key counts.
+    expect(workflow).not.toMatch(/^\s*pull_request_target:/m);
+  });
+
+  it('hands what a person typed to a command as a variable, never as its text', () => {
+    const commands = [workflow, setupAction].flatMap((text) => [...text.matchAll(/^ *(?:- )?run: (?:\|\n((?: {8,}.*\n)+)|(.*))$/gm)].map((match) => match[1] ?? match[2]));
+    expect(commands.length).toBeGreaterThan(15);
+    expect(commands.filter((command) => /\$\{\{(?! matrix\.)/.test(command))).toEqual([]);
+  });
+
+  it('gives each job a time limit and a fixed system', () => {
+    for (const { id, body } of jobs) {
+      expect(body, `${id} has no time limit`).toMatch(/^ {4}timeout-minutes: \d+$/m);
+      expect(body, `${id} runs on a system that changes by itself`).toMatch(/^ {4}runs-on: (ubuntu-24\.04|windows-2025|\$\{\{ matrix\.os \}\})$/m);
+    }
+  });
+
+  it('says in its head how many jobs run at once', () => {
+    const onPullRequest = jobs.filter(({ id }) => ![...ONLY_ON_MAIN, ...ONLY_CHOSEN, 'gate'].includes(id));
+    const count = (those: Job[]): number => those.reduce((total, job) => total + copiesOf(job), 0);
+    const first = onPullRequest.filter(({ needs }) => needs.every((id) => id === 'tested-tree'));
+    const [, together, later, account] = /^# Jobs at once: (\d+) start together, and (\d+) more wait .* The account has (\d+) /m.exec(workflow)!.map(Number);
+    expect([count(first), count(onPullRequest) - count(first)]).toEqual([together, later]);
+    expect(count(onPullRequest) * 3, 'three pull requests at once no longer fit').toBeLessThanOrEqual(account);
+  });
+
+  it('runs every job after a skipped one all the same', () => {
+    // GitHub skips a job when any before it was skipped, unless its condition asks for a status. On a pull request tested-tree is.
+    const after = jobs.filter(({ needs }) => needs.length > 0);
+    expect(after.length).toBeGreaterThan(7);
+    for (const { id, condition, needs } of after) {
+      expect(condition, id).toMatch(/!cancelled\(\)|always\(\)/);
+      if (id === 'gate') continue;
+      expect(condition, id).toContain("needs.tested-tree.outputs.tested != 'true'");
+      for (const other of needs.filter((name) => name !== 'tested-tree')) expect(condition, id).toContain(`needs.${other}.result == 'success'`);
+    }
+  });
+
+  it('reads the cache under the name that main saved it with', () => {
+    const files = (text: string): string[] => [...text.matchAll(/^ *key: rust-libraries-.*?(hashFiles\(.*\))/gm)].map((match) => match[1]);
+    expect(files(workflow)).toHaveLength(1);
+    expect(files(setupAction)).toEqual(files(workflow));
+    for (const [, name] of files(workflow)[0].matchAll(/'([^']+)'/g)) expect(fs.existsSync(path.join(ROOT, name)), name).toBe(true);
+    // And of the same folders, which are part of the name for GitHub.
+    const folders = [...`${workflow}\n${setupAction}`.matchAll(/^ *path: \|\n((?: +[~\w].*\n)+?)(?= +(?:key|restore-keys):)/gm)].map((match) => match[1].replace(/^ +/gm, ''));
+    expect(folders).toHaveLength(3);
+    expect(new Set(folders).size).toBe(1);
+  });
+
+  it('saves a cache on main only', () => {
+    expect(jobs.filter(({ body }) => /cache\/save@|uses: actions\/cache@/.test(body)).map(({ id }) => id)).toEqual(['libraries']);
+    expect(jobOf('libraries').condition).toBe("github.event_name == 'push'");
+    expect(setupAction).not.toContain('cache/save@');
+  });
+});
+
+describe('the check that a merge needs', () => {
+  const gate = jobOf('gate');
+
+  it('waits for every other job', () => {
+    expect([...gate.needs].sort()).toEqual(jobs.map(({ id }) => id).filter((id) => id !== 'gate').sort());
+    expect(gate.condition).toBe('${{ always() }}');
+  });
+
+  it('has the name that tested-tree looks for, and another one for a part', () => {
+    expect(gate.body).toContain("&& 'Rust app' || 'Chosen part only' }}");
+    expect(/^ {10}required: (.*)$/m.exec(jobOf('tested-tree').body)?.[1]).toBe('Rust app');
+  });
+
+  it('knows which jobs do not always run', () => {
+    for (const id of ONLY_ON_MAIN) expect(jobOf(id).condition).toBe("github.event_name == 'push'");
+    for (const id of ONLY_CHOSEN) expect(jobOf(id).condition).toContain("github.event_name == 'workflow_dispatch'");
+  });
+
+  const results = (changed: Record<string, string> = {}): Record<string, { result: string }> => Object.fromEntries(gate.needs.map((id) => [
+    id, { result: changed[id] ?? ([...ONLY_ON_MAIN, ...ONLY_CHOSEN].includes(id) ? 'skipped' : 'success') },
+  ]));
+
+  it('is green when all jobs of a pull request are', () => {
+    expect(judge(results(), { isChosen: false, isTested: false }).isGreen).toBe(true);
+  });
+
+  it.each(['failure', 'cancelled', 'skipped'])('is red when a job ended as %s', (result) => {
+    for (const id of gate.needs.filter((name) => ![...ONLY_ON_MAIN, ...ONLY_CHOSEN].includes(name))) {
+      expect(judge(results({ [id]: result }), { isChosen: false, isTested: false }).isGreen, id).toBe(false);
+    }
+  });
+
+  it('takes a skipped job for a passed one only when the same files were tested before', () => {
+    const skipped = Object.fromEntries(gate.needs.map((id) => [id, 'skipped']));
+    expect(judge(results(skipped), { isChosen: false, isTested: true }).isGreen).toBe(true);
+    expect(judge(results({ ...skipped, clippy: 'failure' }), { isChosen: false, isTested: true }).isGreen).toBe(false);
+  });
+
+  it('judges a run for a part by that part', () => {
+    const skipped = Object.fromEntries(gate.needs.map((id) => [id, 'skipped']));
+    expect(judge(results(skipped), { isChosen: true, isTested: false }).isGreen).toBe(false);
+    expect(judge(results({ ...skipped, 'chosen-linux': 'success' }), { isChosen: true, isTested: false }).isGreen).toBe(true);
+    expect(judge(results({ ...skipped, 'chosen-linux': 'success', 'chosen-windows': 'failure' }), { isChosen: true, isTested: false }).isGreen).toBe(false);
+  });
+});
+
+describe('the groups of crates', () => {
+  it('hold each crate once, a new one too', () => {
+    expect(groupsOf(CRATES).flat().map(({ name }) => name).sort()).toEqual(CRATES.map(({ name }) => name).sort());
+    expect(groupOf('crates/new-part')).toBe('core');
+    expect(groupOf('crates/application')).toBe('core');
+    expect(groupOf('crates/app')).toBe('screens');
+  });
+
+  it('are those of the workflow', () => {
+    expect(/^ {8}group: \[(.*)\]$/m.exec(jobOf('tests').body)![1].split(', ')).toEqual(Object.keys(GROUPS));
+    expect(() => cratesIn('app', CRATES)).toThrow(/There are screens, core/);
+  });
+
+  it('name folders that are there', () => {
+    for (const folder of Object.values(GROUPS).flat()) expect(fs.existsSync(path.join(ROOT, folder)), folder).toBe(true);
+  });
+});
+
+describe('the commands of a job', () => {
+  const words = ({ args }: { args: string[] }): string => args.join(' ');
+
+  it('never start a test that starts agents or ends processes', () => {
+    const all = [...groupsOf(CRATES).flatMap((group) => testSteps(group)), ...recordingSteps(CRATES, () => true, 'win32'), ...clippySteps(CRATES), ...checkSteps(CRATES, ['port-a.test.ts']), ...librarySteps(CRATES, 'linux')];
+    expect(all.length).toBeGreaterThan(15);
+    expect(all.map(words).filter((text) => /--(include-)?ignored/.test(text))).toEqual([]);
+  });
+
+  it('build the examples of a crate without screens, and stop when nothing compiles', () => {
+    const steps = testSteps(CRATES);
+    expect(steps[0].stopsTheRest).toBe(true);
+    expect(steps.map(words).filter((text) => text.includes('--example '))).toEqual([expect.stringContaining('--example helper')]);
+    expect(steps.map(words).join('\n')).not.toContain('--example page');
+    expect(() => testSteps([])).toThrow();
+  });
+
+  it('play the recordings where they were made, under a home that none of them names', () => {
+    expect(recordingSteps(CRATES, () => true, 'linux')).toEqual([]);
+    expect(Object.keys(GROUPS)).toContain(PLAYS_RECORDINGS);
+    const recordings = recordingSteps([CRATES[2]], () => true, 'win32');
+    expect(recordings).toHaveLength(1);
+    expect(recordings[0].args).toEqual(['scripts/port-record.mjs', 'crates/main/git/core/fixtures/record.ts', '--check']);
+    expect(recordings[0].environment.HOME).toBe(recordings[0].environment.USERPROFILE);
+    expect(path.basename(recordings[0].environment.HOME)).toBe('port-ci-nobody');
+  });
+
+  it('take the tests of the scripts and the workflows, and none of the frozen app', () => {
+    const steps = checkSteps(CRATES, ['port-ci.test.ts', 'ci-workflow-hygiene.test.ts', 'board-store.test.ts', 'port-notes.md']);
+    const tests = steps.at(-1)!.args.filter((word: string) => word.startsWith('tests/'));
+    expect(tests).toEqual(['tests/unit/port-ci.test.ts', 'tests/unit/ci-workflow-hygiene.test.ts']);
+  });
+
+  it('build without what only a quick rebuild needs, and let a caller change that', () => {
+    expect(buildEnvironment({})).toMatchObject({ CARGO_INCREMENTAL: '0', CARGO_PROFILE_DEV_DEBUG: '0' });
+    expect(buildEnvironment({ CARGO_BUILD_JOBS: '2' }).CARGO_BUILD_JOBS).toBe('2');
+  });
+
+  it('find a crate by its name and by its folder', () => {
+    expect(namedCrates(['main-git-core', 'crates/app', 'renderer/board'], CRATES).map(({ folder }) => folder)).toEqual(['crates/main/git/core', 'crates/app', 'crates/renderer/board']);
+    expect(() => namedCrates(['nothing'], CRATES)).toThrow('There is no crate nothing');
+    expect(() => namedCrates([], CRATES)).toThrow();
+  });
+});
+
+describe('what a person asks for', () => {
+  it('becomes a command', () => {
+    expect(chosenCommands({ RUN: 'crates', NAMES: ' git-core  app ' })).toEqual([['scripts/port-ci.mjs', 'crates', 'git-core', 'app']]);
+    expect(chosenCommands({ RUN: 'container', NAMES: 'a b' })).toEqual([['scripts/port-box.mjs', 'ignored', 'a'], ['scripts/port-box.mjs', 'ignored', 'b']]);
+    expect(chosenCommands({ RUN: 'end-to-end' })).toEqual([['scripts/port-box.mjs', 'specs', 'end-to-end']]);
+  });
+
+  it.each(['--ignored', 'a;b', '$(id)', '-x', 'a --config=x'])('refuses %j, which is no name', (names) => {
+    expect(() => chosenCommands({ RUN: 'crates', NAMES: names })).toThrow(/is no name/);
+  });
+
+  it('refuses a kind it does not know', () => {
+    expect(() => chosenCommands({ RUN: 'everything' })).toThrow();
+  });
+
+  it('is offered by the workflow', () => {
+    const options = /options: \[(everything.*)\]/.exec(workflow)![1].split(', ').slice(1);
+    for (const run of options) expect(chosenCommands({ RUN: run, NAMES: 'one' }).length, run).toBeGreaterThan(0);
+  });
+});
+
+describe('the outside libraries', () => {
+  it('are built the way the jobs build them, and each build once', () => {
+    const steps = librarySteps(CRATES, 'linux').map(({ args }) => args.join(' '));
+    expect(new Set(steps).size).toBe(steps.length);
+    expect(steps.every((text) => /^(build|check) .*--keep-going$/.test(text))).toBe(true);
+    expect(steps.some((text) => text.startsWith('check --workspace --all-targets'))).toBe(true);
+    expect(librarySteps(CRATES, 'win32').every(({ args }) => args[0] === 'build')).toBe(true);
+  });
+
+  it('are broken when one does not compile, and not when ours are refused', () => {
+    const ours = new Set(['kangentic-app']);
+    expect(brokenLibraries('error: could not compile `kangentic-app` (lib) due to 1 error\n', ours)).toEqual([]);
+    expect(brokenLibraries('error: could not compile `kangentic-app` (lib)\nerror: could not compile `serde` (lib)\n', ours)).toEqual(['serde']);
+    expect(brokenLibraries('error: failed to parse the lockfile\n', ours)).toEqual(['the build itself']);
+  });
+});
+
+describe('the parts of the screen tests', () => {
+  const total = Number(/shardIndex: \[(.*)\]/.exec(jobOf('screens').body)![1].split(', ').length);
+
+  it('hold each file once', () => {
+    const files = screenShards(ROOT, total).flatMap((shard: { files: string[] }) => shard.files);
+    expect(files.length).toBeGreaterThan(10);
+    expect([...files].sort()).toEqual([...screenSpecs(ROOT)].sort());
+    expect(files).not.toContain(BUILDS_ITS_PAGE);
+  });
+
+  it('are as many as the job says', () => {
+    expect(jobOf('screens').body).toContain(`matrix.shardIndex }}/${total}\n`);
+  });
+
+  it('are weighed by the last time of each file', () => {
+    const line = (spec: string, ...times: number[]): string => JSON.stringify({ spec, cases: times.map((ms) => ({ ms })) });
+    expect(secondsFrom([`${line('ui/b.spec.ts', 9000)}\n${line('e2e/c.spec.ts', 1)}\n`, `${line('ui/a.spec.ts', 1000, 250)}\n${line('ui/b.spec.ts', 2000)}`]))
+      .toEqual({ files: { 'ui/a.spec.ts': { seconds: 1.3, tests: 2 }, 'ui/b.spec.ts': { seconds: 2, tests: 1 } } });
+  });
+});
+
+describe('what the computers of GitHub get', () => {
+  it('is what the test container has', () => {
+    expect(rustVersion(setup)).toMatch(/^1\.\d+\.\d+$/);
+    const packages = linuxPackages(setup);
+    expect(packages.length).toBeGreaterThan(5);
+    expect(packages.filter((name: string) => !/^[a-z0-9][a-z0-9.+-]+$/.test(name))).toEqual([]);
+    expect(() => rustVersion('')).toThrow();
+    expect(() => linuxPackages('')).toThrow();
+  });
+
+  it('are the page tools that the app asks for', () => {
+    const live = read('crates/app/src/live.rs');
+    expect(live).toContain(`const DX_VERSION: &str = "${DX_VERSION}";`);
+    expect(live).toContain(`const TAILWIND_VERSION: &str = "${TAILWIND_VERSION}";`);
+  });
+});
+
+describe('a job', () => {
+  const quiet = { say: () => undefined, now: () => 0 };
+  const step = (label: string, more = {}) => ({ label, command: 'x', args: [], ...more });
+  const failing = (...labels: string[]) => async ({ label }: { label: string }) => ({ status: labels.includes(label) ? 1 : 0, text: label });
+
+  it('goes on after a step that failed, and stops after a build that did', async () => {
+    expect(await play([step('a'), step('b'), step('c')], { ...quiet, runStep: failing('a', 'c') })).toEqual([{ label: 'a', text: 'a' }, { label: 'c', text: 'c' }]);
+    expect(await play([step('a', { stopsTheRest: true }), step('b')], { ...quiet, runStep: failing('a', 'b') })).toEqual([{ label: 'a', text: 'a' }]);
+  });
+
+  it('runs neighbours at once, up to the number of processors', async () => {
+    let running = 0;
+    let most = 0;
+    const runStep = async () => {
+      running += 1;
+      most = Math.max(most, running);
+      await Promise.resolve();
+      running -= 1;
+      return { status: 0, text: '' };
+    };
+    expect(await play(Array.from({ length: 7 }, (_, index) => step(String(index), { besideOthers: true })), { ...quiet, atOnce: 3, runStep })).toEqual([]);
+    expect(most).toBe(3);
+  });
+
+  it('says its highest memory and its least free disk', () => {
+    const gigabyte = 1024 ** 3;
+    const memory = [1, 5, 2];
+    const disk = [10, 9, 4, 8];
+    const times = [0, 120_000];
+    const meter = openMeter('.', { memory: () => memory.shift()! * gigabyte, freeDisk: () => disk.shift()! * gigabyte, now: () => times.shift()!, every: 1_000_000 });
+    meter.look();
+    expect(meter.end()).toEqual({ minutes: 2, peakMemory: 5, usedDisk: 6, freeDisk: 4 });
+  });
+
+  it('counts what the programs of a container hold, and not the files Linux keeps', () => {
+    const files: Record<string, string> = { '/sys/fs/cgroup/memory.max': '1\n', '/sys/fs/cgroup/memory.stat': 'anon 70\nfile 900\nshmem 5\nanon_thp 3\n' };
+    expect(groupMemory((file: string) => files[file])).toBe(75);
+    expect(groupMemory(() => { throw new Error('ENOENT'); })).toBeUndefined();
+  });
+});
+
+describe('the merge with the desktop repo', () => {
+  it('names each file in conflict once', () => {
+    expect(conflictsIn('4b825dc\nREADME.md\nsrc/a.ts\nsrc/a.ts\n\nAuto-merging README.md\nCONFLICT (content)')).toEqual(['README.md', 'src/a.ts']);
+    expect(conflictsIn('4b825dc')).toEqual([]);
+  });
+});

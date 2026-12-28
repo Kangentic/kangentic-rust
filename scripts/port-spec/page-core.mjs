@@ -14,7 +14,7 @@ export function coreScript(table, shapes) {
   return `(${installCore.toString()})(${JSON.stringify(table)}, ${JSON.stringify(shapes)}, ${makeFill.toString()});`;
 }
 
-/* global window, document, console, setTimeout, btoa, atob, Element, EventTarget, MessageEvent, MouseEvent, MutationObserver, TextEncoder */
+/* global window, document, console, CanvasRenderingContext2D, setTimeout, btoa, atob, Element, EventTarget, MessageEvent, MouseEvent, MutationObserver, TextEncoder */
 function installCore(table, shapes, makeFill) {
   // A spec that needs no core, or a page that is not the app's.
   if (window.__TAURI__) return;
@@ -371,6 +371,23 @@ function installCore(table, shapes, makeFill) {
     };
     window.requestAnimationFrame(showRows);
   }
+
+  // The fonts of the computer. The original's page asks its preload, which is the mock here. The port's page asks the browser and
+  // measures each font. So the browser names those of the mock and gives them one width for each letter, on any computer.
+  let mockFonts = null;
+  window.queryLocalFonts = async () => {
+    const isFirst = mockFonts === null;
+    mockFonts = await (window.electronAPI?.font?.getAvailable?.() ?? []);
+    if (isFirst) {
+      const measureText = CanvasRenderingContext2D.prototype.measureText;
+      CanvasRenderingContext2D.prototype.measureText = function measured(words) {
+        // `32px "<font>", serif` is how `crates/artifact-viewer/src/bridge/local_fonts.rs` measures, and nothing else does.
+        const [, family] = /^32px "?([^",]+)"?, (?:sans-)?serif$/.exec(this.font) ?? [];
+        return mockFonts.includes(family) ? { width: words.length * 16 } : measureText.call(this, words);
+      };
+    }
+    return mockFonts.map((family) => ({ family }));
+  };
 
   // Where a dropped file is. The port's page asks the browser around it (`window_files.rs` of `crates/app`), and
   // hears the answer a moment later. The original asks its preload.

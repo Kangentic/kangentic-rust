@@ -1,0 +1,1548 @@
+{
+ "files": {
+  "ui/activity-log-first-frame.spec.ts": {
+   "seconds": 0,
+   "tests": 1
+  },
+  "ui/activity-marks-gaps.spec.ts": {
+   "seconds": 4.5,
+   "tests": 3
+  },
+  "ui/activity-marks.spec.ts": {
+   "seconds": 18.4,
+   "tests": 14
+  },
+  "ui/add-project-flow.spec.ts": {
+   "seconds": 17.1,
+   "tests": 8
+  },
+  "ui/add-remote-project.spec.ts": {
+   "seconds": 25.1,
+   "tests": 23
+  },
+  "ui/agent-auth-warning.spec.ts": {
+   "seconds": 9.7,
+   "tests": 10
+  },
+  "ui/agent-driven-invalidation.spec.ts": {
+   "seconds": 22.3,
+   "tests": 16
+  },
+  "ui/agent-monitor.spec.ts": {
+   "seconds": 84.4,
+   "tests": 55
+  },
+  "ui/agent-open-pane-focus.spec.ts": {
+   "seconds": 4.3,
+   "tests": 5
+  },
+  "ui/agent-open-pane-hosting.spec.ts": {
+   "seconds": 6.4,
+   "tests": 5
+  },
+  "ui/agent-tab-auth-warning.spec.ts": {
+   "seconds": 17.7,
+   "tests": 8
+  },
+  "ui/agent-tab-force-refresh.spec.ts": {
+   "seconds": 7.2,
+   "tests": 3
+  },
+  "ui/agent-tab-remote-execution.spec.ts": {
+   "seconds": 24.8,
+   "tests": 10
+  },
+  "ui/agent-tab-wsl-status.spec.ts": {
+   "seconds": 6.7,
+   "tests": 4
+  },
+  "ui/announcements.spec.ts": {
+   "seconds": 3.2,
+   "tests": 12
+  },
+  "ui/app-rail.spec.ts": {
+   "seconds": 11,
+   "tests": 3
+  },
+  "ui/app.spec.ts": {
+   "seconds": 12.3,
+   "tests": 36
+  },
+  "ui/archived-context-menu.spec.ts": {
+   "seconds": 15.9,
+   "tests": 12
+  },
+  "ui/archived-lazy-load.spec.ts": {
+   "seconds": 3.5,
+   "tests": 5
+  },
+  "ui/artifacts-image-message-outcomes.spec.ts": {
+   "seconds": 2.5,
+   "tests": 1
+  },
+  "ui/artifacts-pop-out-saved-view.spec.ts": {
+   "seconds": 5,
+   "tests": 4
+  },
+  "ui/artifacts-view.spec.ts": {
+   "seconds": 137.7,
+   "tests": 55
+  },
+  "ui/asana-auth.spec.ts": {
+   "seconds": 13.5,
+   "tests": 7
+  },
+  "ui/attachment-add-failure.spec.ts": {
+   "seconds": 1.7,
+   "tests": 2
+  },
+  "ui/attachment-open-failure.spec.ts": {
+   "seconds": 3.2,
+   "tests": 5
+  },
+  "ui/auto-name-from-prompt.spec.ts": {
+   "seconds": 3.7,
+   "tests": 6
+  },
+  "ui/automation-run-again-toast.spec.ts": {
+   "seconds": 15.5,
+   "tests": 11
+  },
+  "ui/automation-user-message-unsupported.spec.ts": {
+   "seconds": 1.4,
+   "tests": 1
+  },
+  "ui/backlog-dialog-ux.spec.ts": {
+   "seconds": 16.8,
+   "tests": 23
+  },
+  "ui/backlog-list-columns.spec.ts": {
+   "seconds": 5.3,
+   "tests": 1
+  },
+  "ui/backlog-mcp-push.spec.ts": {
+   "seconds": 3.6,
+   "tests": 2
+  },
+  "ui/backlog.spec.ts": {
+   "seconds": 40.5,
+   "tests": 23
+  },
+  "ui/base-ref-picker.spec.ts": {
+   "seconds": 15.7,
+   "tests": 15
+  },
+  "ui/bitbucket-connect.spec.ts": {
+   "seconds": 2.2,
+   "tests": 1
+  },
+  "ui/board-collapse.spec.ts": {
+   "seconds": 17.8,
+   "tests": 15
+  },
+  "ui/board-config-save-refusals.spec.ts": {
+   "seconds": 6.7,
+   "tests": 4
+  },
+  "ui/board-config.spec.ts": {
+   "seconds": 2.6,
+   "tests": 2
+  },
+  "ui/board-cross-column-drop-gap.spec.ts": {
+   "seconds": 26.2,
+   "tests": 16
+  },
+  "ui/board-drag-skips-card-content.spec.ts": {
+   "seconds": 4.4,
+   "tests": 2
+  },
+  "ui/board-filter.spec.ts": {
+   "seconds": 2.6,
+   "tests": 12
+  },
+  "ui/board-gaps-cards.spec.ts": {
+   "seconds": 18.9,
+   "tests": 12
+  },
+  "ui/board-gaps-columns.spec.ts": {
+   "seconds": 12.7,
+   "tests": 12
+  },
+  "ui/board-gaps-projects.spec.ts": {
+   "seconds": 10.3,
+   "tests": 8
+  },
+  "ui/board-keyboard-drag-intent.spec.ts": {
+   "seconds": 13.5,
+   "tests": 14
+  },
+  "ui/board-manager-agent-gate.spec.ts": {
+   "seconds": 4,
+   "tests": 2
+  },
+  "ui/board-manager-automations.spec.ts": {
+   "seconds": 40,
+   "tests": 38
+  },
+  "ui/board-manager-dialog-ext.spec.ts": {
+   "seconds": 20.7,
+   "tests": 27
+  },
+  "ui/board-manager-dialog.spec.ts": {
+   "seconds": 16.1,
+   "tests": 19
+  },
+  "ui/board-manager-legacy-role.spec.ts": {
+   "seconds": 1.8,
+   "tests": 2
+  },
+  "ui/board-manager-profiles.spec.ts": {
+   "seconds": 18.3,
+   "tests": 12
+  },
+  "ui/board-pick-box.spec.ts": {
+   "seconds": 0.1,
+   "tests": 1
+  },
+  "ui/board-prompts-settings.spec.ts": {
+   "seconds": 25.1,
+   "tests": 9
+  },
+  "ui/board-prompts.spec.ts": {
+   "seconds": 62.1,
+   "tests": 30
+  },
+  "ui/browser-annotations.spec.ts": {
+   "seconds": 29,
+   "tests": 17
+  },
+  "ui/browser-crashed-marks.spec.ts": {
+   "seconds": 4.9,
+   "tests": 2
+  },
+  "ui/browser-download-toast.spec.ts": {
+   "seconds": 0.3,
+   "tests": 3
+  },
+  "ui/browser-empty-state.spec.ts": {
+   "seconds": 3.6,
+   "tests": 6
+  },
+  "ui/browser-offscreen-surface.spec.ts": {
+   "seconds": 15.7,
+   "tests": 8
+  },
+  "ui/browser-pane-active.spec.ts": {
+   "seconds": 7.1,
+   "tests": 10
+  },
+  "ui/browser-pane-agent-input-focus.spec.ts": {
+   "seconds": 64.2,
+   "tests": 19
+  },
+  "ui/browser-pane-close.spec.ts": {
+   "seconds": 10.4,
+   "tests": 5
+  },
+  "ui/browser-pane-crashed.spec.ts": {
+   "seconds": 0.5,
+   "tests": 1
+  },
+  "ui/browser-pane-hold-on-hide.spec.ts": {
+   "seconds": 10.7,
+   "tests": 9
+  },
+  "ui/browser-pane-jar-sync-gate.spec.ts": {
+   "seconds": 9.9,
+   "tests": 5
+  },
+  "ui/browser-pane-park-on-close.spec.ts": {
+   "seconds": 17.4,
+   "tests": 12
+  },
+  "ui/browser-pane-refetch-guard.spec.ts": {
+   "seconds": 1.9,
+   "tests": 1
+  },
+  "ui/browser-pane-registration.spec.ts": {
+   "seconds": 5.8,
+   "tests": 10
+  },
+  "ui/browser-pane-request-bridge.spec.ts": {
+   "seconds": 3.5,
+   "tests": 7
+  },
+  "ui/browser-pane-shortcuts.spec.ts": {
+   "seconds": 15.5,
+   "tests": 14
+  },
+  "ui/browser-pane-viewport-chip.spec.ts": {
+   "seconds": 7.3,
+   "tests": 7
+  },
+  "ui/browser-pill-gate.spec.ts": {
+   "seconds": 3.3,
+   "tests": 3
+  },
+  "ui/browser-pop-out-pane.spec.ts": {
+   "seconds": 9.2,
+   "tests": 12
+  },
+  "ui/bulk-delete-failures.spec.ts": {
+   "seconds": 6.2,
+   "tests": 5
+  },
+  "ui/bulk-delete-progress.spec.ts": {
+   "seconds": 1.3,
+   "tests": 1
+  },
+  "ui/card-link-row-fit.spec.ts": {
+   "seconds": 3.5,
+   "tests": 2
+  },
+  "ui/card-pill-settings.spec.ts": {
+   "seconds": 4.2,
+   "tests": 2
+  },
+  "ui/card-start-blocked.spec.ts": {
+   "seconds": 4.1,
+   "tests": 2
+  },
+  "ui/changes-blame-gutter.spec.ts": {
+   "seconds": 6.9,
+   "tests": 4
+  },
+  "ui/changes-commit-selection-bar.spec.ts": {
+   "seconds": 11.3,
+   "tests": 5
+  },
+  "ui/changes-diff-scroll-memory.spec.ts": {
+   "seconds": 23.8,
+   "tests": 8
+  },
+  "ui/changes-file-history.spec.ts": {
+   "seconds": 1.9,
+   "tests": 1
+  },
+  "ui/changes-file-popout.spec.ts": {
+   "seconds": 4.9,
+   "tests": 11
+  },
+  "ui/changes-gaps.spec.ts": {
+   "seconds": 18.8,
+   "tests": 8
+  },
+  "ui/changes-history-section.spec.ts": {
+   "seconds": 3.2,
+   "tests": 3
+  },
+  "ui/changes-line-comment.spec.ts": {
+   "seconds": 6.1,
+   "tests": 7
+  },
+  "ui/changes-missing-folder-message.spec.ts": {
+   "seconds": 0.3,
+   "tests": 1
+  },
+  "ui/changes-panel-base-label.spec.ts": {
+   "seconds": 2.7,
+   "tests": 4
+  },
+  "ui/changes-panel-branch-header.spec.ts": {
+   "seconds": 1.3,
+   "tests": 2
+  },
+  "ui/changes-panel-collapse-unchanged.spec.ts": {
+   "seconds": 2.3,
+   "tests": 1
+  },
+  "ui/changes-panel-diffviewer-copy.spec.ts": {
+   "seconds": 4,
+   "tests": 6
+  },
+  "ui/changes-panel-fetch-guard.spec.ts": {
+   "seconds": 0.5,
+   "tests": 1
+  },
+  "ui/changes-panel-file-actions.spec.ts": {
+   "seconds": 0.9,
+   "tests": 1
+  },
+  "ui/changes-panel-file-list.spec.ts": {
+   "seconds": 4.9,
+   "tests": 3
+  },
+  "ui/changes-panel-keyboard-nav.spec.ts": {
+   "seconds": 2,
+   "tests": 2
+  },
+  "ui/changes-panel-remote-refresh.spec.ts": {
+   "seconds": 1,
+   "tests": 1
+  },
+  "ui/changes-panel-scope.spec.ts": {
+   "seconds": 2,
+   "tests": 3
+  },
+  "ui/changes-panel-viewed.spec.ts": {
+   "seconds": 0.8,
+   "tests": 1
+  },
+  "ui/changes-pull-request-section.spec.ts": {
+   "seconds": 14,
+   "tests": 11
+  },
+  "ui/changes-staging-groups.spec.ts": {
+   "seconds": 8.7,
+   "tests": 6
+  },
+  "ui/changes-stale-selection.spec.ts": {
+   "seconds": 3.9,
+   "tests": 3
+  },
+  "ui/collect-page-errors.spec.ts": {
+   "seconds": 0.2,
+   "tests": 3
+  },
+  "ui/column-agent-limit.spec.ts": {
+   "seconds": 44.8,
+   "tests": 30
+  },
+  "ui/column-icon-catalog.spec.ts": {
+   "seconds": 44.3,
+   "tests": 10
+  },
+  "ui/column-run-order.spec.ts": {
+   "seconds": 13.9,
+   "tests": 4
+  },
+  "ui/combobox-current-row-check.spec.ts": {
+   "seconds": 38.8,
+   "tests": 5
+  },
+  "ui/combobox-escape-layering.spec.ts": {
+   "seconds": 9.9,
+   "tests": 4
+  },
+  "ui/combobox-portal-clipping.spec.ts": {
+   "seconds": 9.9,
+   "tests": 6
+  },
+  "ui/command-terminal-branch.spec.ts": {
+   "seconds": 2.9,
+   "tests": 3
+  },
+  "ui/command-terminal-browser.spec.ts": {
+   "seconds": 38.3,
+   "tests": 24
+  },
+  "ui/command-terminal-earlier.spec.ts": {
+   "seconds": 14.3,
+   "tests": 8
+  },
+  "ui/command-terminal-gaps.spec.ts": {
+   "seconds": 8.5,
+   "tests": 8
+  },
+  "ui/command-terminal-launch-overlay.spec.ts": {
+   "seconds": 5.7,
+   "tests": 3
+  },
+  "ui/command-terminal-rail.spec.ts": {
+   "seconds": 45.1,
+   "tests": 16
+  },
+  "ui/command-terminal-rename.spec.ts": {
+   "seconds": 21.9,
+   "tests": 12
+  },
+  "ui/command-terminal-shell.spec.ts": {
+   "seconds": 2.1,
+   "tests": 1
+  },
+  "ui/command-terminal.spec.ts": {
+   "seconds": 264.9,
+   "tests": 158
+  },
+  "ui/commit-detail-selection.spec.ts": {
+   "seconds": 4.1,
+   "tests": 4
+  },
+  "ui/commit-graph-hash-link.spec.ts": {
+   "seconds": 3.5,
+   "tests": 2
+  },
+  "ui/commit-graph-panel.spec.ts": {
+   "seconds": 4.4,
+   "tests": 6
+  },
+  "ui/completed-task-changes.spec.ts": {
+   "seconds": 20.3,
+   "tests": 15
+  },
+  "ui/completed-task-tabs-scroll.spec.ts": {
+   "seconds": 2.2,
+   "tests": 2
+  },
+  "ui/completed-task-view.spec.ts": {
+   "seconds": 81.7,
+   "tests": 62
+  },
+  "ui/config-write-failed-toast.spec.ts": {
+   "seconds": 2,
+   "tests": 2
+  },
+  "ui/context-bar-effort.spec.ts": {
+   "seconds": 6.6,
+   "tests": 6
+  },
+  "ui/context-bar-fold.spec.ts": {
+   "seconds": 3.8,
+   "tests": 3
+  },
+  "ui/context-bar-popover.spec.ts": {
+   "seconds": 8.5,
+   "tests": 13
+  },
+  "ui/context-bar-shell-pill.spec.ts": {
+   "seconds": 2.6,
+   "tests": 2
+  },
+  "ui/context-bar-tool-breakdown.spec.ts": {
+   "seconds": 8.4,
+   "tests": 19
+  },
+  "ui/context-bar-version-pill.spec.ts": {
+   "seconds": 0.9,
+   "tests": 1
+  },
+  "ui/controls-have-names.spec.ts": {
+   "seconds": 10.9,
+   "tests": 4
+  },
+  "ui/conversation-auto-follow.spec.ts": {
+   "seconds": 3.2,
+   "tests": 1
+  },
+  "ui/conversation-expired-toast.spec.ts": {
+   "seconds": 0.9,
+   "tests": 1
+  },
+  "ui/conversation-open-position.spec.ts": {
+   "seconds": 1.8,
+   "tests": 2
+  },
+  "ui/conversation-paging.spec.ts": {
+   "seconds": 31.9,
+   "tests": 19
+  },
+  "ui/conversation-pill-disabled-state.spec.ts": {
+   "seconds": 5.1,
+   "tests": 5
+  },
+  "ui/conversation-pill-session-flips.spec.ts": {
+   "seconds": 2,
+   "tests": 2
+  },
+  "ui/conversation-route-tabs.spec.ts": {
+   "seconds": 27.7,
+   "tests": 23
+  },
+  "ui/conversation-scrollbar.spec.ts": {
+   "seconds": 2,
+   "tests": 2
+  },
+  "ui/conversation-search.spec.ts": {
+   "seconds": 9.1,
+   "tests": 6
+  },
+  "ui/conversation-viewer.spec.ts": {
+   "seconds": 31.3,
+   "tests": 22
+  },
+  "ui/conversation-window-workspace-restore.spec.ts": {
+   "seconds": 3.2,
+   "tests": 3
+  },
+  "ui/cross-project-pages-command-terminal.spec.ts": {
+   "seconds": 5.5,
+   "tests": 1
+  },
+  "ui/cursor-context-bar.spec.ts": {
+   "seconds": 4.5,
+   "tests": 4
+  },
+  "ui/cycle-shortcuts.spec.ts": {
+   "seconds": 21.3,
+   "tests": 17
+  },
+  "ui/delete-task-optimistic.spec.ts": {
+   "seconds": 10.3,
+   "tests": 7
+  },
+  "ui/description-editor-file-mentions.spec.ts": {
+   "seconds": 16.2,
+   "tests": 20
+  },
+  "ui/design-agent-work-on-task.spec.ts": {
+   "seconds": 2.1,
+   "tests": 1
+  },
+  "ui/design-guide-settings.spec.ts": {
+   "seconds": 3.5,
+   "tests": 1
+  },
+  "ui/dev-restart.spec.ts": {
+   "seconds": 39.6,
+   "tests": 9
+  },
+  "ui/dialog-save-hotkey.spec.ts": {
+   "seconds": 45,
+   "tests": 21
+  },
+  "ui/dictation-live-chip.spec.ts": {
+   "seconds": 8.2,
+   "tests": 9
+  },
+  "ui/dictation-mouse-hold.spec.ts": {
+   "seconds": 18,
+   "tests": 11
+  },
+  "ui/dictation-note-input.spec.ts": {
+   "seconds": 60.1,
+   "tests": 47
+  },
+  "ui/dictation-pop-out.spec.ts": {
+   "seconds": 26.1,
+   "tests": 12
+  },
+  "ui/dictation-settings-models.spec.ts": {
+   "seconds": 46.8,
+   "tests": 18
+  },
+  "ui/dictation-settings-search.spec.ts": {
+   "seconds": 6.5,
+   "tests": 4
+  },
+  "ui/dictation-stop-failure.spec.ts": {
+   "seconds": 1.2,
+   "tests": 1
+  },
+  "ui/dictation-tap-window.spec.ts": {
+   "seconds": 5,
+   "tests": 4
+  },
+  "ui/dictation-worker-unavailable.spec.ts": {
+   "seconds": 2.7,
+   "tests": 5
+  },
+  "ui/diff-file-switch-no-flash.spec.ts": {
+   "seconds": 13.7,
+   "tests": 3
+  },
+  "ui/diff-laid-out-state.spec.ts": {
+   "seconds": 10.3,
+   "tests": 2
+  },
+  "ui/diff-swap-stale-view-model.spec.ts": {
+   "seconds": 7.3,
+   "tests": 4
+  },
+  "ui/diff-view-mode-preference.spec.ts": {
+   "seconds": 2.1,
+   "tests": 2
+  },
+  "ui/diff-viewer-theme-preview.spec.ts": {
+   "seconds": 1.1,
+   "tests": 2
+  },
+  "ui/display-language.spec.ts": {
+   "seconds": 24.4,
+   "tests": 17
+  },
+  "ui/done-card-labels.spec.ts": {
+   "seconds": 7.7,
+   "tests": 2
+  },
+  "ui/drag-and-drop.spec.ts": {
+   "seconds": 12.4,
+   "tests": 6
+  },
+  "ui/drag-coalesce.spec.ts": {
+   "seconds": 0.4,
+   "tests": 1
+  },
+  "ui/drag-prefetch-remotes.spec.ts": {
+   "seconds": 1.4,
+   "tests": 2
+  },
+  "ui/edit-automation-condition-list.spec.ts": {
+   "seconds": 24.4,
+   "tests": 9
+  },
+  "ui/edit-automation-guards.spec.ts": {
+   "seconds": 59.9,
+   "tests": 42
+  },
+  "ui/embedding-model-picker.spec.ts": {
+   "seconds": 27.5,
+   "tests": 24
+  },
+  "ui/feature-usage-telemetry.spec.ts": {
+   "seconds": 10.6,
+   "tests": 7
+  },
+  "ui/git-actions-dialogs.spec.ts": {
+   "seconds": 60.6,
+   "tests": 17
+  },
+  "ui/git-hold-prompt-setting.spec.ts": {
+   "seconds": 8.9,
+   "tests": 5
+  },
+  "ui/git-pull-pull-request.spec.ts": {
+   "seconds": 2.1,
+   "tests": 2
+  },
+  "ui/git-state-and-actions.spec.ts": {
+   "seconds": 61.7,
+   "tests": 26
+  },
+  "ui/gitlab-import.spec.ts": {
+   "seconds": 28.4,
+   "tests": 14
+  },
+  "ui/graphics-recovery.spec.ts": {
+   "seconds": 25,
+   "tests": 13
+  },
+  "ui/handoff-suspend-preserves-spawn-label.spec.ts": {
+   "seconds": 2.7,
+   "tests": 2
+  },
+  "ui/hotkeys-settings.spec.ts": {
+   "seconds": 12.2,
+   "tests": 12
+  },
+  "ui/idle-hint-activity-log.spec.ts": {
+   "seconds": 0.1,
+   "tests": 4
+  },
+  "ui/idle-timeout-toast.spec.ts": {
+   "seconds": 4.2,
+   "tests": 2
+  },
+  "ui/idle-toast.spec.ts": {
+   "seconds": 15.5,
+   "tests": 11
+  },
+  "ui/image-compression.spec.ts": {
+   "seconds": 4.2,
+   "tests": 3
+  },
+  "ui/import-connect-dialog.spec.ts": {
+   "seconds": 21.6,
+   "tests": 9
+  },
+  "ui/import-filter.spec.ts": {
+   "seconds": 68.9,
+   "tests": 24
+  },
+  "ui/import-sources.spec.ts": {
+   "seconds": 20.9,
+   "tests": 9
+  },
+  "ui/jira-import.spec.ts": {
+   "seconds": 103.8,
+   "tests": 36
+  },
+  "ui/kebab-menu-escape-guard.spec.ts": {
+   "seconds": 2,
+   "tests": 1
+  },
+  "ui/kimi-subagent-activity-log.spec.ts": {
+   "seconds": 0.1,
+   "tests": 4
+  },
+  "ui/knowledge-graph.spec.ts": {
+   "seconds": 184.1,
+   "tests": 101
+  },
+  "ui/label-input.spec.ts": {
+   "seconds": 5.6,
+   "tests": 3
+  },
+  "ui/languages-gaps.spec.ts": {
+   "seconds": 3.2,
+   "tests": 1
+  },
+  "ui/launch-overlay-terminal-surface.spec.ts": {
+   "seconds": 5.8,
+   "tests": 5
+  },
+  "ui/layout-change-hold-then-draw.spec.ts": {
+   "seconds": 0,
+   "tests": 8
+  },
+  "ui/leftover-processes.spec.ts": {
+   "seconds": 41.1,
+   "tests": 19
+  },
+  "ui/linear-import.spec.ts": {
+   "seconds": 38.3,
+   "tests": 19
+  },
+  "ui/mcp-connection-row.spec.ts": {
+   "seconds": 7.6,
+   "tests": 6
+  },
+  "ui/mobile-devices-settings.spec.ts": {
+   "seconds": 57.3,
+   "tests": 59
+  },
+  "ui/model-picker-aliases.spec.ts": {
+   "seconds": 67.8,
+   "tests": 35
+  },
+  "ui/monitor-card-priority.spec.ts": {
+   "seconds": 2,
+   "tests": 4
+  },
+  "ui/monitor-confirm-and-detail-writes.spec.ts": {
+   "seconds": 19.8,
+   "tests": 12
+  },
+  "ui/monitor-writes-reach-board.spec.ts": {
+   "seconds": 21.3,
+   "tests": 11
+  },
+  "ui/move-stale-reload-no-lane-flash.spec.ts": {
+   "seconds": 1.7,
+   "tests": 1
+  },
+  "ui/move-to-done-archives.spec.ts": {
+   "seconds": 4.6,
+   "tests": 2
+  },
+  "ui/move-to-done-completion-store.spec.ts": {
+   "seconds": 3.6,
+   "tests": 2
+  },
+  "ui/move-to-done-confirm-animation.spec.ts": {
+   "seconds": 1.9,
+   "tests": 1
+  },
+  "ui/move-to-done-confirm.spec.ts": {
+   "seconds": 22.3,
+   "tests": 12
+  },
+  "ui/move-to-done-continuous-visibility.spec.ts": {
+   "seconds": 3.3,
+   "tests": 1
+  },
+  "ui/move-to-done-cross-project.spec.ts": {
+   "seconds": 1.1,
+   "tests": 1
+  },
+  "ui/move-to-done-no-snapback.spec.ts": {
+   "seconds": 7.9,
+   "tests": 3
+  },
+  "ui/move-to-done-reload-no-source-flash.spec.ts": {
+   "seconds": 4.5,
+   "tests": 2
+  },
+  "ui/move-to-done-worktree-await-no-source-flash.spec.ts": {
+   "seconds": 2.9,
+   "tests": 1
+  },
+  "ui/move-to-done-worktree-rect-fallback.spec.ts": {
+   "seconds": 2,
+   "tests": 1
+  },
+  "ui/move-to-todo-confirm.spec.ts": {
+   "seconds": 14.7,
+   "tests": 6
+  },
+  "ui/new-task-dialog.spec.ts": {
+   "seconds": 19.6,
+   "tests": 28
+  },
+  "ui/no-motion-tailwind-variant.spec.ts": {
+   "seconds": 0.9,
+   "tests": 3
+  },
+  "ui/non-done-drop-settle.spec.ts": {
+   "seconds": 1.2,
+   "tests": 1
+  },
+  "ui/notification-events.spec.ts": {
+   "seconds": 3.4,
+   "tests": 3
+  },
+  "ui/notifications-tab.spec.ts": {
+   "seconds": 18.7,
+   "tests": 8
+  },
+  "ui/obsidian-import.spec.ts": {
+   "seconds": 22.6,
+   "tests": 12
+  },
+  "ui/onboarding-walkthrough.spec.ts": {
+   "seconds": 49.9,
+   "tests": 28
+  },
+  "ui/onboarding-welcome-screen.spec.ts": {
+   "seconds": 10.5,
+   "tests": 14
+  },
+  "ui/overlay-exit-fallback.spec.ts": {
+   "seconds": 2.7,
+   "tests": 3
+  },
+  "ui/pattern-lines-field.spec.ts": {
+   "seconds": 14.4,
+   "tests": 9
+  },
+  "ui/plan-approval-controls.spec.ts": {
+   "seconds": 9.6,
+   "tests": 7
+  },
+  "ui/popout-loading-states.spec.ts": {
+   "seconds": 6.3,
+   "tests": 5
+  },
+  "ui/popout-terminal-webgl-unavailable.spec.ts": {
+   "seconds": 0.6,
+   "tests": 1
+  },
+  "ui/popout-window-frame-escape.spec.ts": {
+   "seconds": 0.3,
+   "tests": 7
+  },
+  "ui/popover-clipping-promote-restore-shortcuts.spec.ts": {
+   "seconds": 12.8,
+   "tests": 10
+  },
+  "ui/popover-first-open-alignment.spec.ts": {
+   "seconds": 23.3,
+   "tests": 12
+  },
+  "ui/popover-viewport-flip.spec.ts": {
+   "seconds": 2.8,
+   "tests": 1
+  },
+  "ui/pr-link-badge.spec.ts": {
+   "seconds": 5.2,
+   "tests": 14
+  },
+  "ui/pr-link-resolve-toast.spec.ts": {
+   "seconds": 6.2,
+   "tests": 8
+  },
+  "ui/pr-url.spec.ts": {
+   "seconds": 7.7,
+   "tests": 4
+  },
+  "ui/project-groups.spec.ts": {
+   "seconds": 58.6,
+   "tests": 27
+  },
+  "ui/project-move.spec.ts": {
+   "seconds": 2.6,
+   "tests": 7
+  },
+  "ui/project-open-not-found.spec.ts": {
+   "seconds": 1.8,
+   "tests": 2
+  },
+  "ui/project-session-scope.spec.ts": {
+   "seconds": 13.3,
+   "tests": 14
+  },
+  "ui/project-sidebar-actions.spec.ts": {
+   "seconds": 30.1,
+   "tests": 16
+  },
+  "ui/project-sidebar-search.spec.ts": {
+   "seconds": 8.6,
+   "tests": 6
+  },
+  "ui/project-switch-warm-cache.spec.ts": {
+   "seconds": 17,
+   "tests": 6
+  },
+  "ui/rate-limits-pill-tick.spec.ts": {
+   "seconds": 3.9,
+   "tests": 3
+  },
+  "ui/rate-limits-sync.spec.ts": {
+   "seconds": 8.5,
+   "tests": 9
+  },
+  "ui/reduced-motion-animate-pulse.spec.ts": {
+   "seconds": 2.5,
+   "tests": 2
+  },
+  "ui/remember-active-task.spec.ts": {
+   "seconds": 5,
+   "tests": 5
+  },
+  "ui/renderer-failure-reports.spec.ts": {
+   "seconds": 25,
+   "tests": 18
+  },
+  "ui/restore-from-done-shows-progress.spec.ts": {
+   "seconds": 1.6,
+   "tests": 2
+  },
+  "ui/search-palette.spec.ts": {
+   "seconds": 26.8,
+   "tests": 18
+  },
+  "ui/segmented-control.spec.ts": {
+   "seconds": 7.7,
+   "tests": 10
+  },
+  "ui/session-fork-toast.spec.ts": {
+   "seconds": 0.5,
+   "tests": 5
+  },
+  "ui/session-pause-move.spec.ts": {
+   "seconds": 3,
+   "tests": 3
+  },
+  "ui/session-resume-self-heal-toast.spec.ts": {
+   "seconds": 1.4,
+   "tests": 2
+  },
+  "ui/setting-text-input-commit.spec.ts": {
+   "seconds": 18,
+   "tests": 8
+  },
+  "ui/settings-accounts-flows.spec.ts": {
+   "seconds": 34.6,
+   "tests": 11
+  },
+  "ui/settings-accounts-own-login.spec.ts": {
+   "seconds": 3.3,
+   "tests": 1
+  },
+  "ui/settings-accounts.spec.ts": {
+   "seconds": 59.5,
+   "tests": 23
+  },
+  "ui/settings-artifacts.spec.ts": {
+   "seconds": 4,
+   "tests": 2
+  },
+  "ui/settings-drawer-chrome.spec.ts": {
+   "seconds": 4.5,
+   "tests": 2
+  },
+  "ui/settings-panel-scroll.spec.ts": {
+   "seconds": 2.4,
+   "tests": 1
+  },
+  "ui/settings-panel.spec.ts": {
+   "seconds": 82.7,
+   "tests": 63
+  },
+  "ui/settings-pausing-agents.spec.ts": {
+   "seconds": 11.4,
+   "tests": 6
+  },
+  "ui/settings-project-target.spec.ts": {
+   "seconds": 13.5,
+   "tests": 8
+  },
+  "ui/settings-shortcuts.spec.ts": {
+   "seconds": 17.3,
+   "tests": 7
+  },
+  "ui/settings-stay-awake.spec.ts": {
+   "seconds": 4,
+   "tests": 2
+  },
+  "ui/settings-tab-rail.spec.ts": {
+   "seconds": 6,
+   "tests": 3
+  },
+  "ui/sidebar-command-terminals.spec.ts": {
+   "seconds": 18.6,
+   "tests": 20
+  },
+  "ui/sidebar-divider.spec.ts": {
+   "seconds": 3.9,
+   "tests": 6
+  },
+  "ui/sidebar-paused-count.spec.ts": {
+   "seconds": 4.3,
+   "tests": 4
+  },
+  "ui/spawn-blocked-toast.spec.ts": {
+   "seconds": 3.1,
+   "tests": 4
+  },
+  "ui/spawn-stall-toast.spec.ts": {
+   "seconds": 6.5,
+   "tests": 7
+  },
+  "ui/ssh-host-removal-next-project.spec.ts": {
+   "seconds": 6.9,
+   "tests": 2
+  },
+  "ui/ssh-settings.spec.ts": {
+   "seconds": 25.8,
+   "tests": 35
+  },
+  "ui/status-bar-agent-not-found.spec.ts": {
+   "seconds": 3.5,
+   "tests": 3
+  },
+  "ui/stop-script-setting.spec.ts": {
+   "seconds": 25.3,
+   "tests": 13
+  },
+  "ui/task-activity-indicators.spec.ts": {
+   "seconds": 34.3,
+   "tests": 37
+  },
+  "ui/task-artifacts.spec.ts": {
+   "seconds": 41.7,
+   "tests": 27
+  },
+  "ui/task-attachments.spec.ts": {
+   "seconds": 7.7,
+   "tests": 17
+  },
+  "ui/task-automations-disabled.spec.ts": {
+   "seconds": 24.4,
+   "tests": 21
+  },
+  "ui/task-card-agent-trail.spec.ts": {
+   "seconds": 0.3,
+   "tests": 9
+  },
+  "ui/task-card-context-window.spec.ts": {
+   "seconds": 3.5,
+   "tests": 4
+  },
+  "ui/task-card-display-id.spec.ts": {
+   "seconds": 0.1,
+   "tests": 3
+  },
+  "ui/task-card-priority.spec.ts": {
+   "seconds": 2.4,
+   "tests": 12
+  },
+  "ui/task-create-hotkey.spec.ts": {
+   "seconds": 0.8,
+   "tests": 3
+  },
+  "ui/task-detail-archived-no-resume.spec.ts": {
+   "seconds": 1.9,
+   "tests": 2
+  },
+  "ui/task-detail-attachments.spec.ts": {
+   "seconds": 2.1,
+   "tests": 2
+  },
+  "ui/task-detail-changes-diffviewer-toolbar.spec.ts": {
+   "seconds": 14.6,
+   "tests": 13
+  },
+  "ui/task-detail-changes-image-diff.spec.ts": {
+   "seconds": 34.9,
+   "tests": 29
+  },
+  "ui/task-detail-changes-markdown-document.spec.ts": {
+   "seconds": 6.4,
+   "tests": 6
+  },
+  "ui/task-detail-changes-markdown-links.spec.ts": {
+   "seconds": 7.7,
+   "tests": 8
+  },
+  "ui/task-detail-changes-panel.spec.ts": {
+   "seconds": 1,
+   "tests": 1
+  },
+  "ui/task-detail-changes-popout-close.spec.ts": {
+   "seconds": 3.7,
+   "tests": 2
+  },
+  "ui/task-detail-close-on-pause.spec.ts": {
+   "seconds": 21.5,
+   "tests": 10
+  },
+  "ui/task-detail-description-limit.spec.ts": {
+   "seconds": 2.2,
+   "tests": 5
+  },
+  "ui/task-detail-description-peek.spec.ts": {
+   "seconds": 8.5,
+   "tests": 11
+  },
+  "ui/task-detail-header-overflow.spec.ts": {
+   "seconds": 8.1,
+   "tests": 5
+  },
+  "ui/task-detail-launch-overlay.spec.ts": {
+   "seconds": 3.7,
+   "tests": 3
+  },
+  "ui/task-detail-maximize.spec.ts": {
+   "seconds": 103.5,
+   "tests": 28
+  },
+  "ui/task-detail-move-column-hotkeys.spec.ts": {
+   "seconds": 7.7,
+   "tests": 12
+  },
+  "ui/task-detail-prespawn-layout.spec.ts": {
+   "seconds": 0.3,
+   "tests": 1
+  },
+  "ui/task-detail-save-hotkey.spec.ts": {
+   "seconds": 13.7,
+   "tests": 18
+  },
+  "ui/task-detail-shell-pane.spec.ts": {
+   "seconds": 2.6,
+   "tests": 1
+  },
+  "ui/task-detail-split-divider.spec.ts": {
+   "seconds": 10.8,
+   "tests": 15
+  },
+  "ui/task-detail-suspended-self-heal.spec.ts": {
+   "seconds": 1.4,
+   "tests": 4
+  },
+  "ui/task-detail-update-from-base.spec.ts": {
+   "seconds": 7.4,
+   "tests": 6
+  },
+  "ui/task-detail-view-state-persistence.spec.ts": {
+   "seconds": 3,
+   "tests": 2
+  },
+  "ui/task-issue-links.spec.ts": {
+   "seconds": 13.4,
+   "tests": 11
+  },
+  "ui/task-level-overrides.spec.ts": {
+   "seconds": 52.4,
+   "tests": 55
+  },
+  "ui/task-menu-session-toggle-hosts.spec.ts": {
+   "seconds": 26.2,
+   "tests": 18
+  },
+  "ui/task-menu-session-toggle.spec.ts": {
+   "seconds": 11.3,
+   "tests": 9
+  },
+  "ui/task-move-revert-on-spawn-failure.spec.ts": {
+   "seconds": 1.9,
+   "tests": 2
+  },
+  "ui/task-priority-field.spec.ts": {
+   "seconds": 1.4,
+   "tests": 1
+  },
+  "ui/task-resume-on-open.spec.ts": {
+   "seconds": 9.1,
+   "tests": 9
+  },
+  "ui/task-window-gaps.spec.ts": {
+   "seconds": 13.8,
+   "tests": 9
+  },
+  "ui/task-window-write-then-close.spec.ts": {
+   "seconds": 9.3,
+   "tests": 5
+  },
+  "ui/task-worktree-refusal-toast.spec.ts": {
+   "seconds": 5.7,
+   "tests": 3
+  },
+  "ui/template-text-field.spec.ts": {
+   "seconds": 13,
+   "tests": 17
+  },
+  "ui/terminal-arrival-focus-hidden.spec.ts": {
+   "seconds": 3.5,
+   "tests": 2
+  },
+  "ui/terminal-arrival-focus.spec.ts": {
+   "seconds": 12.9,
+   "tests": 4
+  },
+  "ui/terminal-ctrl-c-interrupt.spec.ts": {
+   "seconds": 2.2,
+   "tests": 2
+  },
+  "ui/terminal-dispose-mouse-tracking.spec.ts": {
+   "seconds": 2.2,
+   "tests": 2
+  },
+  "ui/terminal-find-bar.spec.ts": {
+   "seconds": 70.5,
+   "tests": 33
+  },
+  "ui/terminal-gaps.spec.ts": {
+   "seconds": 6.5,
+   "tests": 6
+  },
+  "ui/terminal-held-grid-conform.spec.ts": {
+   "seconds": 13.2,
+   "tests": 7
+  },
+  "ui/terminal-host-file-place.spec.ts": {
+   "seconds": 0.9,
+   "tests": 1
+  },
+  "ui/terminal-image-paste-reference.spec.ts": {
+   "seconds": 30,
+   "tests": 12
+  },
+  "ui/terminal-init-timing-trace.spec.ts": {
+   "seconds": 2.3,
+   "tests": 1
+  },
+  "ui/terminal-link-click.spec.ts": {
+   "seconds": 43.8,
+   "tests": 23
+  },
+  "ui/terminal-link-task-window.spec.ts": {
+   "seconds": 13.7,
+   "tests": 6
+  },
+  "ui/terminal-no-flash-on-switch.spec.ts": {
+   "seconds": 10,
+   "tests": 7
+  },
+  "ui/terminal-osc52-copy.spec.ts": {
+   "seconds": 5.9,
+   "tests": 3
+  },
+  "ui/terminal-panel-collapsed-focus.spec.ts": {
+   "seconds": 2.1,
+   "tests": 1
+  },
+  "ui/terminal-panel-gaps.spec.ts": {
+   "seconds": 21.1,
+   "tests": 11
+  },
+  "ui/terminal-panel-hidden-webgl.spec.ts": {
+   "seconds": 3.9,
+   "tests": 2
+  },
+  "ui/terminal-panel-reveal.spec.ts": {
+   "seconds": 21.8,
+   "tests": 14
+  },
+  "ui/terminal-query-replies.spec.ts": {
+   "seconds": 1.1,
+   "tests": 1
+  },
+  "ui/terminal-replay-veil.spec.ts": {
+   "seconds": 2.5,
+   "tests": 2
+  },
+  "ui/terminal-reset.spec.ts": {
+   "seconds": 10.8,
+   "tests": 5
+  },
+  "ui/terminal-resize-echo-reassert.spec.ts": {
+   "seconds": 20.6,
+   "tests": 7
+  },
+  "ui/terminal-tab-marks.spec.ts": {
+   "seconds": 1.6,
+   "tests": 3
+  },
+  "ui/terminal-webgl-retry.spec.ts": {
+   "seconds": 4.9,
+   "tests": 1
+  },
+  "ui/terminal-webgl-subpixel-font.spec.ts": {
+   "seconds": 3.1,
+   "tests": 2
+  },
+  "ui/terminal-webgl-unavailable.spec.ts": {
+   "seconds": 0.9,
+   "tests": 1
+  },
+  "ui/theme-swatch-grid.spec.ts": {
+   "seconds": 19.2,
+   "tests": 16
+  },
+  "ui/toast-behavior.spec.ts": {
+   "seconds": 22.2,
+   "tests": 14
+  },
+  "ui/toast-click-through.spec.ts": {
+   "seconds": 13.9,
+   "tests": 10
+  },
+  "ui/todo-reset-no-ghost-session.spec.ts": {
+   "seconds": 1.3,
+   "tests": 1
+  },
+  "ui/todo-stale-exited-row-opens-edit.spec.ts": {
+   "seconds": 4.6,
+   "tests": 4
+  },
+  "ui/toggle-card.spec.ts": {
+   "seconds": 12.8,
+   "tests": 23
+  },
+  "ui/toolbar-collapse-remeasure.spec.ts": {
+   "seconds": 2.8,
+   "tests": 1
+  },
+  "ui/toolbar-narrow-window.spec.ts": {
+   "seconds": 49.1,
+   "tests": 20
+  },
+  "ui/tooltip-behaviour.spec.ts": {
+   "seconds": 56.7,
+   "tests": 20
+  },
+  "ui/tooltip.spec.ts": {
+   "seconds": 27.1,
+   "tests": 11
+  },
+  "ui/trello-import.spec.ts": {
+   "seconds": 51,
+   "tests": 24
+  },
+  "ui/turn-retrying-activity-log.spec.ts": {
+   "seconds": 0.1,
+   "tests": 4
+  },
+  "ui/unarchive-task-optimistic.spec.ts": {
+   "seconds": 7.2,
+   "tests": 5
+  },
+  "ui/updates-page.spec.ts": {
+   "seconds": 17.3,
+   "tests": 12
+  },
+  "ui/usage-dashboard.spec.ts": {
+   "seconds": 46.9,
+   "tests": 32
+  },
+  "ui/use-value-pulse-reset-key.spec.ts": {
+   "seconds": 4.3,
+   "tests": 3
+  },
+  "ui/view-toggle-no-cross-fade.spec.ts": {
+   "seconds": 4.8,
+   "tests": 3
+  },
+  "ui/views-gaps.spec.ts": {
+   "seconds": 16.4,
+   "tests": 11
+  },
+  "ui/window-auto-close-on-done.spec.ts": {
+   "seconds": 0.3,
+   "tests": 1
+  },
+  "ui/window-click-outside-close.spec.ts": {
+   "seconds": 24.3,
+   "tests": 21
+  },
+  "ui/window-drag-free-move.spec.ts": {
+   "seconds": 11,
+   "tests": 8
+  },
+  "ui/window-geometry-gaps.spec.ts": {
+   "seconds": 27.6,
+   "tests": 15
+  },
+  "ui/window-hidden-on-backlog.spec.ts": {
+   "seconds": 1.2,
+   "tests": 1
+  },
+  "ui/window-light-dismiss-terminal-panel.spec.ts": {
+   "seconds": 6.3,
+   "tests": 4
+  },
+  "ui/window-no-entrance-animation-on-restore.spec.ts": {
+   "seconds": 2.1,
+   "tests": 2
+  },
+  "ui/window-park-reveal.spec.ts": {
+   "seconds": 3.7,
+   "tests": 2
+  },
+  "ui/window-reveal-grid-width.spec.ts": {
+   "seconds": 3.4,
+   "tests": 1
+  },
+  "ui/workflow-agent-pane.spec.ts": {
+   "seconds": 48.7,
+   "tests": 33
+  },
+  "ui/workflow-agent-prompt-setting.spec.ts": {
+   "seconds": 8.7,
+   "tests": 4
+  },
+  "ui/workflow-back-guards.spec.ts": {
+   "seconds": 11.7,
+   "tests": 5
+  },
+  "ui/workflow-complete-toast.spec.ts": {
+   "seconds": 2.6,
+   "tests": 3
+  },
+  "ui/workflow-planned-task-form.spec.ts": {
+   "seconds": 11.8,
+   "tests": 7
+  },
+  "ui/workflow-stalled-toast.spec.ts": {
+   "seconds": 1.5,
+   "tests": 2
+  },
+  "ui/workflows-board.spec.ts": {
+   "seconds": 68.8,
+   "tests": 51
+  },
+  "ui/workflows-canvas-card-fit.spec.ts": {
+   "seconds": 14,
+   "tests": 6
+  },
+  "ui/workflows-canvas-gestures.spec.ts": {
+   "seconds": 45.1,
+   "tests": 28
+  },
+  "ui/workflows-canvas.spec.ts": {
+   "seconds": 12.9,
+   "tests": 10
+  },
+  "ui/workflows-detail-layer.spec.ts": {
+   "seconds": 3.7,
+   "tests": 2
+  },
+  "ui/workflows-page-reconcile.spec.ts": {
+   "seconds": 2.3,
+   "tests": 3
+  },
+  "ui/workflows-page.spec.ts": {
+   "seconds": 15.4,
+   "tests": 9
+  },
+  "ui/workflows-view.spec.ts": {
+   "seconds": 124.8,
+   "tests": 59
+  },
+  "ui/write-batcher-integration.spec.ts": {
+   "seconds": 4.7,
+   "tests": 5
+  }
+ }
+}

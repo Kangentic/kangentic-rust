@@ -1,0 +1,41 @@
+// Builds the outside libraries of all jobs of one system, and none of our crates. The workflow saves that as the cache of `main`,
+// which every pull request reads. `only-libraries.rs` says how our crates are kept out.
+//
+// So nothing has to be taken out of `target` before it is saved, and what is saved was built to the end.
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { clippySteps, groupsOf, testSteps } from './steps.mjs';
+
+/** The builds of the jobs, each once. Only Linux has clippy. */
+export function librarySteps(crates, platform = process.platform) {
+  const jobs = [...groupsOf(crates).flatMap((group) => testSteps(group)), ...(platform === 'linux' ? clippySteps(crates) : [])];
+  const builds = jobs.filter(({ command, args }) => command === 'cargo' && !args.includes('--doc') && !args.includes('--example'))
+    .map(({ label, args }) => {
+      const words = args.includes('--') ? args.slice(0, args.indexOf('--')) : args;
+      // Clippy takes the place of the compiler for our crates only. For a library it is `cargo check`.
+      const command = words[0] === 'clippy' ? 'check' : 'build';
+      const rest = words.slice(1).filter((word) => !['--no-fail-fast', '--keep-going'].includes(word));
+      return { label: `libraries of: ${label}`, command: 'cargo', args: [command, ...rest, '--keep-going'] };
+    });
+  const seen = new Set();
+  return builds.filter(({ args }) => !seen.has(args.join(' ')) && seen.add(args.join(' ')));
+}
+
+/** Compiles the stand-in, and gives back its place. */
+export function makeRefuser(root) {
+  const program = path.join(root, 'dist', 'port-ci', `only-libraries${process.platform === 'win32' ? '.exe' : ''}`);
+  fs.mkdirSync(path.dirname(program), { recursive: true });
+  execFileSync('rustc', ['--edition', '2024', path.join(root, 'scripts', 'port-ci', 'only-libraries.rs'), '-o', program], { stdio: 'inherit' });
+  return program;
+}
+
+/**
+ * The outside libraries that did not compile. Our crates are refused, so Cargo always ends with an error and its status says
+ * nothing. A text without one refusal is an error too: then the build stopped before it began.
+ */
+export function brokenLibraries(text, ours) {
+  const failed = [...text.matchAll(/^error: could not compile `([^`]+)`/gm)].map(([, name]) => name);
+  if (failed.length === 0) return ['the build itself'];
+  return [...new Set(failed.filter((name) => !ours.has(name)))];
+}

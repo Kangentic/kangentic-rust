@@ -1,0 +1,249 @@
+// Runs one job of .github/workflows/rust-ci.yml. The same command plays a failed job again on a computer of a person.
+//
+//   node scripts/port-ci.mjs checks            format, licenses, and the tests of the scripts, rules, docs and workflows
+//   node scripts/port-ci.mjs clippy            for the programs, for the page, and with the tools for developers
+//   node scripts/port-ci.mjs tests <group>     the tests of a group of crates: screens or core. On Windows `screens` plays all recordings too
+//   node scripts/port-ci.mjs page              builds the page of the screen tests, and puts it in dist/port-ci/page
+//   node scripts/port-ci.mjs screens <2/6>     the second of six parts of the screen tests, on that page
+//   node scripts/port-ci.mjs app-page          builds the app's own pages into dist/port-ci/app-page, for the end to end tests
+//   node scripts/port-ci.mjs desktop           says whether the desktop repo's main still merges. It never fails
+//
+//   node scripts/port-ci.mjs crates <names>    clippy and the tests of a few crates
+//   node scripts/port-ci.mjs specs <files>     a few screen files. It builds the page when there is none
+//   node scripts/port-ci.mjs chosen            what a run by hand asks for, from RUN and NAMES
+//
+//   node scripts/port-ci.mjs libraries         builds the outside libraries of all jobs, and nothing of ours, for the cache
+//   node scripts/port-ci.mjs rust              installs the compiler that the test container has
+//   node scripts/port-ci.mjs tools             fetches what builds the page, on Linux
+//   node scripts/port-ci.mjs packages          prints the Linux packages that the test container has too
+//   node scripts/port-ci.mjs seconds <files>   writes scripts/port-ci/seconds.json from cases.jsonl files of port-spec.mjs
+//
+// The last job, which waits for all others, is scripts/port-ci/gate.mjs.
+//
+// The tests with #[ignore] and the end to end tests are not here: they start agents, so they run in the test container with
+// `node scripts/port-box.mjs ignored` and `specs`. No command here passes --ignored on.
+//
+// A step that failed does not stop the others, but for a build that the rest needs. Why it failed comes at the end.
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { isEntrypoint } from './lib/is-entrypoint.mjs';
+import { testCount, whyItFailed } from './port-check-output.mjs';
+import { desktopMerge } from './port-ci/desktop.mjs';
+import { brokenLibraries, librarySteps, makeRefuser } from './port-ci/libraries.mjs';
+import { computerLine, meterLine, openMeter } from './port-ci/meter.mjs';
+import { BUILDS_ITS_PAGE, screenShards, writeSeconds } from './port-ci/screens.mjs';
+import { buildEnvironment, checkSteps, clippyOf, clippySteps, cratesIn, cratesOf, namedCrates, PLAYS_RECORDINGS, recordingSteps, testSteps } from './port-ci/steps.mjs';
+import { fetchTools } from './port-ci/tools.mjs';
+import { parseShardArgument } from './ui-shard-plan.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PAGE = path.join(ROOT, 'dist', 'port-ci', 'page');
+const APP_PAGE = path.join(ROOT, 'dist', 'port-ci', 'app-page');
+
+/** The packages that setup.sh of the test container installs, so there is one list. */
+export function linuxPackages(setup) {
+  const block = /^apt-get install (?:.*\\\n)+.*$/m.exec(setup.replaceAll('\r\n', '\n'));
+  const words = block ? block[0].replaceAll('\\\n', ' ').split(/\s+/).slice(2).filter((word) => word !== '' && !word.startsWith('-')) : [];
+  if (words.length === 0) throw new Error('scripts/port-box/setup.sh no longer has its list of packages in the shape this reads');
+  return words;
+}
+
+/** The compiler of the test container, so there is one version. */
+export function rustVersion(setup) {
+  const version = /^RUST=(\d+\.\d+\.\d+)\r?$/m.exec(setup)?.[1];
+  if (!version) throw new Error('scripts/port-box/setup.sh no longer says RUST=<version>');
+  return version;
+}
+
+const readSetup = () => fs.readFileSync(path.join(ROOT, 'scripts', 'port-box', 'setup.sh'), 'utf8');
+const hasRecorder = (file) => fs.existsSync(path.join(ROOT, file));
+
+function crates() {
+  const metadata = execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  return cratesOf(JSON.parse(metadata).packages, ROOT);
+}
+
+/** Runs a program and gives back its status and what it printed. `isQuiet` keeps that for the end. */
+function run({ command, args, environment = {} }, isQuiet) {
+  return new Promise((resolve) => {
+    const program = command === 'node' ? process.execPath : command;
+    const child = spawn(program, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: { ...buildEnvironment(), ...environment } });
+    let text = '';
+    for (const [stream, out] of [[child.stdout, process.stdout], [child.stderr, process.stderr]]) {
+      stream.setEncoding('utf8');
+      stream.on('data', (piece) => {
+        text += piece;
+        if (!isQuiet) out.write(piece);
+      });
+    }
+    child.on('error', (error) => resolve({ status: null, text: `${text}${error.message}\n` }));
+    child.on('close', (status) => resolve({ status, text }));
+  });
+}
+
+/** Runs the steps in their order. Neighbours that say `besideOthers` run several at once. Gives back those that failed. */
+export async function play(steps, { runStep = run, say = console.log, atOnce = os.availableParallelism(), now = Date.now } = {}) {
+  const failures = [];
+  const one = async (step) => {
+    say(`== ${step.label}`);
+    const started = now();
+    const { status, text } = await runStep(step, step.besideOthers === true);
+    say(`== ${step.label}: ${status === 0 ? 'passed' : 'FAILED'} in ${Math.round((now() - started) / 1000)} s${testCount(text)}`);
+    if (status !== 0) failures.push({ label: step.label, text });
+    return status === 0;
+  };
+  for (let place = 0; place < steps.length;) {
+    if (!steps[place].besideOthers) {
+      const passed = await one(steps[place]);
+      if (!passed && steps[place].stopsTheRest) return failures;
+      place += 1;
+      continue;
+    }
+    const waiting = [];
+    while (steps[place]?.besideOthers) waiting.push(steps[place++]);
+    const work = async () => { while (waiting.length > 0) await one(waiting.shift()); };
+    await Promise.all(Array.from({ length: Math.max(1, atOnce) }, work));
+  }
+  return failures;
+}
+
+const hasPage = () => fs.existsSync(path.join(PAGE, 'index.html'));
+
+const playScreens = (label, files) => play([{
+  label,
+  command: 'node',
+  args: ['scripts/port-spec.mjs', ...files, '--whole', '--devtools'],
+  // The list of what is left out asks which page this is. port-spec.mjs sets it only when it builds one itself.
+  environment: { PORT_SPEC_PAGE: PAGE, CARGO_PROFILE_WASM_CHECK_DEBUG_ASSERTIONS: 'true' },
+}]);
+
+async function screens(words) {
+  const { shardIndex, shardTotal } = parseShardArgument(words[0]);
+  const { files, seconds } = screenShards(ROOT, shardTotal)[shardIndex - 1];
+  if (files.length === 0) throw new Error(`Part ${words[0]} has no file, and a run with nothing in it would pass.`);
+  if (!hasPage()) throw new Error('There is no page in dist/port-ci/page. Run: node scripts/port-ci.mjs page');
+  console.log(`== ${files.length} files, about ${Math.round(seconds)} seconds of cases`);
+  return playScreens(`screen tests, part ${words[0]}`, files);
+}
+
+async function specs(words) {
+  if (words.length === 0) throw new Error('Name at least one screen file');
+  const failures = hasPage() ? [] : await page();
+  return failures.length > 0 ? failures : playScreens('screen tests', words);
+}
+
+/** The page with the tools for developers, which the terminal files and `npm run test:screens` play. */
+const page = () => play([{ label: 'the page of the screen tests', command: 'node', args: ['scripts/port-ci/page.mjs', PAGE], stopsTheRest: true }]);
+
+/** The two pages the program itself shows, in the folder that port-box.mjs takes them from, and the file that plays one of them. */
+async function appPage() {
+  const failures = await play([{ label: 'the pages of the app', command: 'cargo', args: ['run', '-p', 'kangentic-app', '--', 'screens'], stopsTheRest: true }]);
+  if (failures.length > 0) return failures;
+  fs.rmSync(APP_PAGE, { recursive: true, force: true });
+  const own = path.join(ROOT, 'crates', 'app', 'screens');
+  fs.cpSync(own, path.join(APP_PAGE, 'screens'), { recursive: true });
+  fs.cpSync(path.join(ROOT, 'target', 'debug', 'artifact-viewer'), path.join(APP_PAGE, 'viewer'), { recursive: true });
+  return play([{ label: 'the page for canvases', command: 'node', args: ['scripts/port-spec.mjs', BUILDS_ITS_PAGE, '--whole'], environment: { PORT_SPEC_PAGE: own } }]);
+}
+
+const crateSteps = (those) => [...clippyOf(those), ...testSteps(those), ...recordingSteps(those, hasRecorder)];
+
+function groupSteps(group) {
+  const all = crates();
+  return [...testSteps(cratesIn(group, all)), ...(group === PLAYS_RECORDINGS ? recordingSteps(all, hasRecorder) : [])];
+}
+
+/** Its steps always end with an error, because every crate of ours is refused. What counts is that no library failed. */
+async function libraries() {
+  const all = crates();
+  const ours = new Set(all.map(({ name }) => name));
+  const environment = { RUSTC_WORKSPACE_WRAPPER: makeRefuser(ROOT) };
+  const runStep = async (step) => {
+    const { text } = await run({ ...step, environment }, true);
+    const broken = brokenLibraries(text, ours);
+    return broken.length === 0 ? { status: 0, text: '' } : { status: 1, text: `${text}\nThese did not compile: ${broken.join(', ')}\n` };
+  };
+  return play(librarySteps(all), { runStep });
+}
+
+/** One command of a run by hand. The names come from outside, so each has to look like a crate or a file, and never like an option. */
+export function chosenCommands({ RUN: what, NAMES: names = '' }) {
+  const words = names.split(/\s+/).filter(Boolean);
+  const odd = words.find((word) => !/^[\w][\w./-]*$/.test(word));
+  if (odd !== undefined) throw new Error(`${JSON.stringify(odd)} is no name of a crate or a file`);
+  if (what === 'crates') return [['scripts/port-ci.mjs', 'crates', ...words]];
+  if (what === 'screens') return [['scripts/port-ci.mjs', 'specs', ...words]];
+  if (what === 'container') return words.length === 0 ? [['scripts/port-box.mjs', 'ignored']] : words.map((word) => ['scripts/port-box.mjs', 'ignored', word]);
+  if (what === 'end-to-end') return [['scripts/port-box.mjs', 'specs', ...(words.length === 0 ? ['end-to-end'] : words)]];
+  throw new Error(`Nobody can run ${JSON.stringify(what)}`);
+}
+
+/** Each command says itself what failed, so only the last status counts here. */
+function chosen() {
+  const statuses = chosenCommands(process.env).map((args) => spawnSync(process.execPath, args, { cwd: ROOT, stdio: 'inherit', env: { ...buildEnvironment(), ...process.env } }).status);
+  return statuses.every((status) => status === 0) ? 0 : 1;
+}
+
+function installRust() {
+  const version = rustVersion(readSetup());
+  const rustup = (...args) => execFileSync('rustup', args, { stdio: 'inherit' });
+  rustup('toolchain', 'install', version, '--profile', 'minimal', '--component', 'clippy', '--component', 'rustfmt', '--target', 'wasm32-unknown-unknown', '--no-self-update');
+  rustup('default', version);
+}
+
+const JOBS = {
+  checks: () => play(checkSteps(crates(), fs.readdirSync(path.join(ROOT, 'tests', 'unit')))),
+  clippy: () => play(clippySteps(crates())),
+  tests: ([group]) => play(groupSteps(group)),
+  crates: (words) => play(crateSteps(namedCrates(words, crates()))),
+  page,
+  'app-page': appPage,
+  screens,
+  specs,
+  libraries,
+};
+
+async function main() {
+  const [job, ...words] = process.argv.slice(2);
+  if (job === 'packages') {
+    console.log(linuxPackages(readSetup()).join(' '));
+    return 0;
+  }
+  if (job === 'rust') {
+    installRust();
+    return 0;
+  }
+  if (job === 'chosen') return chosen();
+  if (job === 'tools') {
+    console.log(`The tools are in ${await fetchTools()}`);
+    return 0;
+  }
+  if (job === 'seconds') {
+    console.log(`${writeSeconds(ROOT, words)} files`);
+    return 0;
+  }
+  if (job === 'desktop') {
+    console.log(desktopMerge(ROOT));
+    return 0;
+  }
+  if (!Object.hasOwn(JOBS, job)) throw new Error(`port-ci: use ${[...Object.keys(JOBS), 'desktop', 'chosen', 'rust', 'tools', 'packages', 'seconds'].join(', ')}`);
+  console.log(`== ${computerLine(ROOT)}`);
+  const meter = openMeter(ROOT);
+  const failures = await JOBS[job](words);
+  console.log(whyItFailed(failures, { most: 400, log: 'the output above' }).join('\n'));
+  console.log(`\n== ${[job, ...words].join(' ')}: ${meterLine(meter.end())}`);
+  console.log(`Job: ${failures.length === 0 ? 'passed' : `failed: ${failures.map(({ label }) => label).join(', ')}`}`);
+  return failures.length === 0 ? 0 : 1;
+}
+
+if (isEntrypoint(import.meta.url)) {
+  try {
+    process.exitCode = await main();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 2;
+  }
+}
