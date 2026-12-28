@@ -67,7 +67,7 @@ jiff.workspace = true
 # By the Rust project, with 235 million downloads in 90 days as of December 2026.
 libm.workspace = true
 # JavaScript's own regular expressions, so the original's patterns stand here as they were written.
-regress = { workspace = true, features = ["utf16"] }
+regress.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

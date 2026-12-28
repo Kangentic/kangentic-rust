@@ -35,8 +35,9 @@ name = "all"
 path = "tests/main.rs"
 
 [dependencies]
-futures-util = { workspace = true, features = ["sink", "std"] }
+futures-util.workspace = true
 http.workspace = true
+hyper-util.workspace = true
 indexmap.workspace = true
 kangentic-analytics.workspace = true
 kangentic-db-repositories.workspace = true
@@ -51,15 +52,11 @@ serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
-tokio-tungstenite = { workspace = true, features = ["handshake"] }
+tokio-tungstenite.workspace = true
 tower-service = "0.3"
 tracing.workspace = true
 url.workspace = true
 webpki-roots = "1"
-
-[dependencies.hyper-util]
-workspace = true
-features = ["client-legacy", "client-proxy", "client-proxy-system", "http1", "tokio"]
 
 [dev-dependencies]
 jiff.workspace = true

@@ -38,12 +38,12 @@ aes-gcm.workspace = true
 async-trait.workspace = true
 base64.workspace = true
 cbc = { version = "0.2", features = ["alloc"] }
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 getrandom.workspace = true
 hkdf.workspace = true
 http-body-util.workspace = true
-hyper = { workspace = true, features = ["http1", "server"] }
-hyper-util = { workspace = true, features = ["default", "tokio"] }
+hyper.workspace = true
+hyper-util.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common.workspace = true
@@ -51,7 +51,7 @@ kangentic-i18n.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
-p256 = { workspace = true, features = ["ecdh"] }
+p256.workspace = true
 pbkdf2 = { version = "0.13", features = ["hmac"] }
 regex.workspace = true
 reqwest.workspace = true
@@ -66,7 +66,7 @@ url.workspace = true
 uuid.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-windows = { workspace = true, features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+windows.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 secret-service = { version = "6", features = ["crypto-rust"] }

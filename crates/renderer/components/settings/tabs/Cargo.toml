@@ -84,27 +84,12 @@ serde_json.workspace = true
 tracing.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
-
-[dependencies.web-sys]
-workspace = true
-features = [
-    "Clipboard",
-    "Document",
-    "Element",
-    "EventTarget",
-    "HtmlElement",
-    "HtmlInputElement",
-    "KeyboardEvent",
-    "Navigator",
-    "Node",
-    "Window",
-]
+web-sys.workspace = true
 
 [dev-dependencies]
-dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
-dioxus-html = { workspace = true, features = ["serialize"] }
+dioxus-html.workspace = true
 dioxus-ssr.workspace = true
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 js-sys.workspace = true
 kangentic-core-link.workspace = true
 kangentic-port-fixtures.workspace = true

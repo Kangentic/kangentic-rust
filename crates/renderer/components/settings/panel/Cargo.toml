@@ -70,41 +70,17 @@ kangentic-ui-utils-text.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 wasm-bindgen.workspace = true
-
-[dependencies.web-sys]
-workspace = true
-features = [
-    "CssStyleDeclaration",
-    "Document",
-    "DomRect",
-    "DomRectList",
-    "DomTokenList",
-    "Element",
-    "Event",
-    "EventTarget",
-    "HtmlElement",
-    "HtmlSelectElement",
-    "KeyboardEvent",
-    "MediaQueryList",
-    "Node",
-    "PointerEvent",
-    "Window",
-]
+web-sys.workspace = true
 
 [dev-dependencies]
-dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 # In the workspace through `dioxus`. Its `serialize` has typing that no browser made.
-dioxus-html = { workspace = true, features = ["serialize"] }
+dioxus-html.workspace = true
 dioxus-ssr.workspace = true
 # For the answers of the window in the example pages, whose type it is.
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 jiff.workspace = true
 kangentic-port-fixtures.workspace = true
 serde.workspace = true
-
-[dev-dependencies.web-sys]
-workspace = true
-features = ["console", "Location"]
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 proptest.workspace = true

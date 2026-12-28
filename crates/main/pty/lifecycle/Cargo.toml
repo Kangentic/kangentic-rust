@@ -50,7 +50,7 @@ workspace = true
 
 [dependencies]
 base64.workspace = true
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-activity-tracking.workspace = true
@@ -70,8 +70,8 @@ reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["rt", "sync", "time"] }
-tokio-util = { workspace = true, features = ["default"] }
+tokio.workspace = true
+tokio-util.workspace = true
 tracing.workspace = true
 url.workspace = true
 uuid.workspace = true
@@ -80,4 +80,4 @@ uuid.workspace = true
 kangentic-port-fixtures.workspace = true
 proptest.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
+tokio = { workspace = true, features = ["test-util"] }

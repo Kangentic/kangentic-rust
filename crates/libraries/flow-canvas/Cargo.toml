@@ -25,33 +25,9 @@ kangentic-page.workspace = true
 kangentic-shared-types.workspace = true
 serde.workspace = true
 wasm-bindgen.workspace = true
-
-[dependencies.web-sys]
-workspace = true
-features = [
-    "Document",
-    "DomRect",
-    "DomRectList",
-    "DomTokenList",
-    "Element",
-    "Event",
-    "EventTarget",
-    "HtmlElement",
-    "HtmlHeadElement",
-    "KeyboardEvent",
-    "MouseEvent",
-    "Navigator",
-    "Node",
-    "Touch",
-    "TouchEvent",
-    "TouchList",
-    "WheelEvent",
-    "Window",
-]
+web-sys.workspace = true
 
 [dev-dependencies]
-# What an example page needs to run by itself.
-dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true
 kangentic-shared-domain.workspace = true

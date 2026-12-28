@@ -1,0 +1,361 @@
+// Which features Cargo turns on in each library from outside, for any choice of our crates, without building anything.
+//
+// Cargo decides it by the crates a command names with -p. Two commands that come to different features build the library
+// twice, and with it every library above it. This works the features out from `cargo metadata`, the way Cargo's
+// resolver "3" does: what runs on the computer that builds is apart from what is built, a target that is not built
+// asks for nothing, and dev-dependencies count only for the crates that are named.
+//
+//   node scripts/port-check-features.mjs           fails when a library has other features in one of our crates than in another
+//   node scripts/port-check-features.mjs --write   writes the lists of crates/port-tools/library-features again
+//
+// A feature that a crate of ours asks for stands in [workspace.dependencies], for all of them. What only libraries ask of
+// each other stands in library-features, which the lowest of our crates depend on. The cards build on Windows, so its
+// features count, and those of the page. A crate of crates/libraries knows nothing of ours, so when it is built alone it
+// may come to other features. With a crate that uses it, it does not.
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const NATIVE = 'x86_64-pc-windows-msvc';
+export const PAGE = 'wasm32-unknown-unknown';
+
+/** What Cargo says of a build for one system: the crates, and the conditions that hold there and on the computer that builds. */
+export function readMetadata(root, triple) {
+  const ask = (program, args) => execFileSync(program, args, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
+  const metadata = JSON.parse(ask('cargo', ['metadata', '--format-version', '1', ...[...new Set([triple, NATIVE])].flatMap((one) => ['--filter-platform', one])]));
+  const systemOf = (one) => ({ triple: one, conditions: new Set(ask('rustc', ['--print', 'cfg', '--target', one]).split(/\r?\n/).filter(Boolean)) });
+  return { ...metadata, systems: { target: systemOf(triple), host: systemOf(NATIVE) } };
+}
+
+/** Whether `cfg(all(unix, not(target_os = "macos")))`, or the name of a system, holds. No condition always does. */
+export function holds(target, { triple, conditions }) {
+  if (!target) return true;
+  if (!target.startsWith('cfg(')) return target === triple;
+  const tokens = target.match(/"[^"]*"|[A-Za-z_][\w-]*|[(),=]/g);
+  let at = 0;
+  const single = () => {
+    const name = tokens[at++];
+    if (tokens[at] === '(') {
+      const parts = [];
+      for (at += 1; tokens[at] !== ')';) {
+        parts.push(single());
+        if (tokens[at] === ',') at += 1;
+      }
+      at += 1;
+      if (name === 'not') return !parts[0];
+      return name === 'any' ? parts.some(Boolean) : parts.every(Boolean);
+    }
+    if (tokens[at] !== '=') return name === 'true' || conditions.has(name);
+    at += 2;
+    return conditions.has(`${name}=${tokens[at - 1]}`);
+  };
+  return single();
+}
+
+const numbers = (version) => version.split(/[-+]/)[0].split('.').map(Number);
+
+/** Whether a version fits `1.2`, `^1.2`, `~1.2` or `=1.2.3`. It only has to tell apart versions that one crate uses side by side. */
+export function fits(version, requirement) {
+  const has = numbers(version);
+  return requirement.split(',').every((part) => {
+    const [, sign, wanted] = /^\s*([=^~<>]*)\s*(.*)$/.exec(part);
+    if (/[<>*]/.test(sign + wanted)) return true;
+    const asked = numbers(wanted);
+    if (sign === '=') return asked.every((number, index) => has[index] === number);
+    if (sign === '~') return asked.slice(0, 2).every((number, index) => has[index] === number);
+    const first = asked.findIndex((number) => number > 0);
+    return asked.slice(0, first + 1).every((number, index) => has[index] === number);
+  });
+}
+
+/** What does not change between two questions about the same system. */
+export function readGraph(metadata) {
+  const packages = new Map(metadata.packages.map((entry) => [entry.id, entry]));
+  const nodes = new Map(metadata.resolve.nodes.map((node) => [node.id, node]));
+  const edges = new Map();
+  for (const [id, entry] of packages) {
+    const node = nodes.get(id);
+    edges.set(id, !node ? [] : entry.dependencies.flatMap((dependency) => {
+      const sides = ['target', 'host'].filter((side) => holds(dependency.target, metadata.systems[side]));
+      if (sides.length === 0) return [];
+      const found = node.deps
+        .filter((one) => packages.get(one.pkg).name === dependency.name
+          && one.dep_kinds.some((kind) => kind.kind === dependency.kind && kind.target === dependency.target))
+        .filter((one, _, all) => all.length === 1 || fits(packages.get(one.pkg).version, dependency.req));
+      return found.slice(0, 1).map((one) => ({
+        to: one.pkg,
+        // The name that the crate's own features call it by.
+        name: dependency.rename ?? dependency.name,
+        kind: dependency.kind ?? 'normal',
+        sides,
+        optional: dependency.optional,
+        features: dependency.features,
+        withDefault: dependency.uses_default_features,
+      }));
+    }));
+  }
+  const isMacro = (id) => packages.get(id).targets.some((target) => target.kind.includes('proc-macro'));
+  return { packages, edges, macros: new Set([...packages.keys()].filter(isMacro)), members: metadata.workspace_members };
+}
+
+/**
+ * The features of every library for the crates `named`, by `<id> target` and `<id> host`. With `tests` the
+ * dev-dependencies of those crates count. `asked` is what `--features` says, by the id of the crate.
+ */
+export function featuresFor(graph, named, { tests = false, asked = new Map() } = {}) {
+  const units = new Map();
+  const waiting = [];
+  const unitOf = (id, side) => {
+    const key = `${id} ${side}`;
+    if (!units.has(key)) {
+      units.set(key, { id, side, features: new Set(), taken: new Set(), later: new Map() });
+      waiting.push(key);
+    }
+    return units.get(key);
+  };
+  const again = (unit) => waiting.push(`${unit.id} ${unit.side}`);
+  function turnOn(unit, feature) {
+    if (unit.features.has(feature)) return;
+    const { features } = graph.packages.get(unit.id);
+    if (!(feature in features)) return;
+    unit.features.add(feature);
+    again(unit);
+    for (const value of features[feature]) apply(unit, value);
+  }
+  const take = (unit, name) => {
+    if (unit.taken.has(name)) return;
+    unit.taken.add(name);
+    again(unit);
+  };
+  function apply(unit, value) {
+    if (value.startsWith('dep:')) return take(unit, value.slice(4));
+    const slash = value.indexOf('/');
+    if (slash < 0) return turnOn(unit, value);
+    const weak = value[slash - 1] === '?';
+    const name = value.slice(0, weak ? slash - 1 : slash);
+    if (!unit.later.has(name)) unit.later.set(name, new Set());
+    unit.later.get(name).add(value.slice(slash + 1));
+    if (!weak) {
+      const optional = graph.edges.get(unit.id).some((edge) => edge.name === name && edge.optional);
+      if (optional) {
+        take(unit, name);
+        turnOn(unit, name);
+      }
+    }
+    return again(unit);
+  }
+  const isNamed = new Set(named);
+  for (const id of named) {
+    const unit = unitOf(id, 'target');
+    turnOn(unit, 'default');
+    for (const feature of asked.get(id) ?? []) apply(unit, feature);
+  }
+  while (waiting.length > 0) {
+    const unit = units.get(waiting.pop());
+    for (const edge of graph.edges.get(unit.id)) {
+      if (edge.kind === 'dev' && !(tests && unit.side === 'target' && isNamed.has(unit.id))) continue;
+      if (edge.optional && !unit.taken.has(edge.name)) continue;
+      // A condition is about the system that the crate itself is built for, a build script included.
+      if (!edge.sides.includes(unit.side)) continue;
+      const side = unit.side === 'host' || edge.kind === 'build' || graph.macros.has(edge.to) ? 'host' : 'target';
+      const next = unitOf(edge.to, side);
+      if (edge.withDefault) turnOn(next, 'default');
+      for (const feature of [...edge.features, ...(unit.later.get(edge.name) ?? [])]) apply(next, feature);
+    }
+  }
+  return new Map([...units].map(([key, unit]) => [key, [...unit.features].sort().join(',')]));
+}
+
+/** What only a test may ask for. In the program it would change what runs, so such a library has a second build for tests. */
+export const ONLY_TESTS = { tokio: ['test-util'], rusqlite: ['hooks', 'wal'], tauri: ['test', 'wry', 'x11'] };
+
+const CARRIER = 'kangentic-library-features';
+const CARRIER_FILE = 'crates/port-tools/library-features/Cargo.toml';
+const LIBRARIES = /[\\/]crates[\\/]libraries[\\/]/;
+
+const splitKey = (key) => ({ id: key.slice(0, key.lastIndexOf(' ')), side: key.slice(key.lastIndexOf(' ') + 1) });
+
+/** Whether a crate of ours comes to library-features, by itself or through another. */
+const reaches = (graph, id) => [...featuresFor(graph, [id]).keys()].some((key) => graph.packages.get(splitKey(key).id).name === CARRIER);
+
+/** Our crates that have to come to library-features and do not. */
+export function without(graph) {
+  return graph.members.map((id) => graph.packages.get(id)).filter(({ id, manifest_path: file }) => !LIBRARIES.test(file) && !reaches(graph, id)).map(({ name }) => name);
+}
+
+/** Our crates that the system of this graph builds with library-features: all of them, or those that a page is made of. */
+export function cratesOf(graph, triple) {
+  const members = graph.members.filter((id) => reaches(graph, id));
+  const isOfPage = (id) => graph.packages.get(id).dependencies.some(({ name }) => name === 'dioxus' || name === 'kangentic-ui-kit' || name === 'wasm-bindgen');
+  return triple === PAGE ? members.filter(isOfPage) : members;
+}
+
+/** Each library that has other features in one of our crates than in another: its key, and who comes to which features. */
+export function differing(graph, crates) {
+  const found = new Map();
+  for (const tests of [false, true]) {
+    for (const id of crates) {
+      for (const [key, features] of featuresFor(graph, [id], { tests })) {
+        const library = graph.packages.get(splitKey(key).id);
+        if (library.source === null) continue;
+        const left = features.split(',').filter((one) => !ONLY_TESTS[library.name]?.includes(one)).join(',');
+        if (!found.has(key)) found.set(key, new Map());
+        const sets = found.get(key);
+        if (!sets.has(left)) sets.set(left, new Set());
+        sets.get(left).add(graph.packages.get(id).name);
+      }
+    }
+  }
+  return new Map([...found].filter(([, sets]) => sets.size > 1));
+}
+
+/** Lines for people: the library, and the crates that come to another set than most do. */
+export function describe(graph, found) {
+  return [...found].map(([key, sets]) => {
+    const { id, side } = splitKey(key);
+    const { name, version } = graph.packages.get(id);
+    const [, ...fewer] = [...sets].sort((a, b) => b[1].size - a[1].size);
+    const who = [...new Set(fewer.flatMap(([, crates]) => [...crates]))];
+    return `${name} ${version}${side === 'host' ? ' of build scripts and macros' : ''}: ${sets.size} sets. Not as most: ${who.slice(0, 4).join(', ')}${who.length > 4 ? ` and ${who.length - 4} more` : ''}`;
+  });
+}
+
+/**
+ * What library-features has to ask for on one system: all features of each library that differs. One name can change
+ * another, so it goes on until nothing new comes.
+ */
+export function wantedFeatures(metadata, triple) {
+  const chosen = new Map();
+  const crates = cratesOf(readGraph(metadata), triple);
+  const bare = structuredClone(metadata);
+  const { id } = bare.packages.find((one) => one.name === CARRIER);
+  for (;;) {
+    const data = structuredClone(bare);
+    const carrier = data.packages.find((one) => one.id === id);
+    carrier.dependencies = [];
+    const deps = new Map();
+    for (const [key, features] of chosen) {
+      const { id: to, side } = splitKey(key);
+      const kind = side === 'host' ? 'build' : null;
+      const library = data.packages.find((one) => one.id === to);
+      carrier.dependencies.push({ name: library.name, req: `=${library.version}`, kind, optional: false, uses_default_features: false, features: [...features], target: null });
+      if (!deps.has(to)) deps.set(to, { name: library.name, pkg: to, dep_kinds: [] });
+      deps.get(to).dep_kinds.push({ kind, target: null });
+    }
+    data.resolve.nodes = [...data.resolve.nodes.filter((node) => node.id !== id), { id, deps: [...deps.values()] }];
+    const graph = readGraph(data);
+    let grew = false;
+    for (const [key, sets] of differing(graph, crates)) {
+      if (!chosen.has(key)) chosen.set(key, new Set());
+      for (const feature of [...sets.keys()].flatMap((one) => one.split(',')).filter(Boolean)) {
+        if (chosen.get(key).has(feature)) continue;
+        chosen.get(key).add(feature);
+        grew = true;
+      }
+    }
+    if (!grew) return new Map([...chosen].map(([key, features]) => [key, { library: data.packages.find((one) => one.id === splitKey(key).id), features: [...features].sort() }]));
+  }
+}
+
+/** All features of a library that these turn on in it. */
+function closure(library, features) {
+  const on = new Set();
+  const open = [...features];
+  while (open.length > 0) {
+    const feature = open.pop();
+    if (on.has(feature) || !(feature in library.features)) continue;
+    on.add(feature);
+    open.push(...library.features[feature].filter((one) => !/[:/]/.test(one)));
+  }
+  return on;
+}
+
+/** The fewest of these features that turn on all of them, beside those that are on already. */
+function fewest(library, features, already = []) {
+  let left = features.filter((one) => !closure(library, already).has(one));
+  for (const one of left) {
+    const without = left.filter((other) => other !== one);
+    if (closure(library, [...already, ...without]).has(one)) left = without;
+  }
+  return left;
+}
+
+/** What [workspace.dependencies] says of each library, by its name. */
+function readRoot(root) {
+  const text = fs.readFileSync(path.join(root, 'Cargo.toml'), 'utf8');
+  const lines = text.slice(text.indexOf('[workspace.dependencies]'), text.indexOf('[workspace.lints')).matchAll(/^([\w-]+) = ("[^"]+"|\{[^}]*\})/gm);
+  return new Map([...lines].filter(([, , value]) => !value.includes('path =')).map(([, name, value]) => [name, {
+    version: /^"([^"]+)"/.exec(value)?.[1] ?? /version = "([^"]+)"/.exec(value)[1],
+    features: [...(/default-features = false/.test(value) ? [] : ['default']), ...[.../features = \[([^\]]*)\]/.exec(value)?.[1].matchAll(/"([^"]+)"/g) ?? []].map((one) => one[1])],
+  }]));
+}
+
+/** The sections of library-features for one system, as TOML. A library has the same name in all of them. */
+function sections(wanted, target, inRoot, several) {
+  const listOf = (side) => [...wanted].filter(([key]) => splitKey(key).side === side).map(([, library]) => library)
+    .sort((a, b) => (a.library.name < b.library.name ? -1 : a.library.name > b.library.name ? 1 : numbers(a.library.version)[0] - numbers(b.library.version)[0]));
+  return [['dependencies', listOf('target')], ['build-dependencies', listOf('host')]].map(([kind, list]) => {
+    const rows = list.map(({ library, features }) => {
+      const { name, version } = library;
+      const [major, minor] = numbers(version);
+      const short = major > 0 ? `${major}` : `0.${minor}`;
+      const shared = inRoot.get(name);
+      const isShared = shared && !several.has(name) && fits(version, shared.version);
+      const left = fewest(library, features, isShared ? shared.features : []);
+      if (isShared && left.length === 0) return `${name}.workspace = true`;
+      const key = several.has(name) ? `${name}-${short.replace('.', '-')}` : name;
+      const from = isShared ? 'workspace = true' : `${several.has(name) ? `package = "${name}", ` : ''}version = "${short}", default-features = false`;
+      const line = `${key} = { ${from}, features = [${left.map((one) => `"${one}"`).join(', ')}] }`;
+      if (line.length <= 120) return line;
+      const lines = [];
+      for (const feature of left) {
+        if (lines.length === 0 || lines.at(-1).length + feature.length + 5 > 110) lines.push('   ');
+        lines[lines.length - 1] += ` "${feature}",`;
+      }
+      return `${key} = { ${from}, features = [\n${lines.join('\n')}\n] }`;
+    });
+    return rows.length > 0 ? `[target.'${target}'.${kind}]\n${rows.join('\n')}` : undefined;
+  }).filter(Boolean);
+}
+
+const MARK = '# Everything below is written by `node scripts/port-check-features.mjs --write`.';
+
+function main(root, isToWrite) {
+  const systems = [[NATIVE, 'cfg(windows)'], [PAGE, 'cfg(target_family = "wasm")']].map(([triple, target]) => ({ triple, target, metadata: readMetadata(root, triple) }));
+  if (isToWrite) {
+    const file = path.join(root, CARRIER_FILE);
+    const head = fs.readFileSync(file, 'utf8').split(MARK)[0];
+    const wanted = systems.map(({ triple, target, metadata }) => ({ target, libraries: wantedFeatures(metadata, triple) }));
+    const versions = new Map();
+    for (const { library } of wanted.flatMap(({ libraries }) => [...libraries.values()])) versions.set(library.name, (versions.get(library.name) ?? new Set()).add(library.version));
+    const several = new Set([...versions].filter(([, all]) => all.size > 1).map(([name]) => name));
+    const inRoot = readRoot(root);
+    const lists = wanted.flatMap(({ target, libraries }) => sections(libraries, target, inRoot, several));
+    fs.writeFileSync(file, `${head}${MARK}\n\n${lists.join('\n\n')}\n`);
+    console.log(`port-check-features: wrote ${CARRIER_FILE}`);
+    return 0;
+  }
+  let failed = 0;
+  const lacking = without(readGraph(systems[0].metadata));
+  if (lacking.length > 0) {
+    console.error(`port-check-features: take ${CARRIER}.workspace = true in ${lacking.join(', ')}`);
+    return 1;
+  }
+  for (const { triple, metadata } of systems) {
+    const graph = readGraph(metadata);
+    const found = differing(graph, cratesOf(graph, triple));
+    for (const line of describe(graph, found)) console.error(`port-check-features: ${triple === PAGE ? 'page' : 'core'}: ${line}`);
+    failed += found.size;
+  }
+  if (failed > 0) {
+    console.error('port-check-features: each of these is compiled again when another crate is built. Move a feature that a crate of ours asks for to [workspace.dependencies]. If that is done, run: node scripts/port-check-features.mjs --write');
+    return 1;
+  }
+  console.log('port-check-features: every library has one set of features, whichever of our crates are built');
+  return 0;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = main(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), process.argv.includes('--write'));
+}

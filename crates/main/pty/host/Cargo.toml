@@ -49,7 +49,7 @@ name = "all"
 path = "tests/main.rs"
 
 [dependencies]
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 kangentic-activity-tracking.workspace = true
 kangentic-agent-common.workspace = true
@@ -70,25 +70,14 @@ kangentic-shared-types.workspace = true
 regex.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
-serde_json = { workspace = true, features = ["raw_value"] }
+serde_json.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["net", "rt", "sync", "time"] }
+tokio.workspace = true
 tracing.workspace = true
-tracing-subscriber = { workspace = true, features = ["registry", "std"] }
+tracing-subscriber.workspace = true
 
-[target."cfg(windows)".dependencies.windows]
-workspace = true
-features = [
-    "Win32_Foundation",
-    "Win32_Networking_WinSock",
-    "Win32_Security",
-    "Win32_Storage_FileSystem",
-    "Win32_System_Console",
-    "Win32_System_IO",
-    "Win32_System_LibraryLoader",
-    "Win32_System_Pipes",
-    "Win32_System_Threading",
-]
+[target."cfg(windows)".dependencies]
+windows.workspace = true
 
 [target."cfg(unix)".dependencies]
 libc.workspace = true
@@ -101,11 +90,7 @@ kangentic-speed-kit.workspace = true
 kangentic-terminal-view = { workspace = true, features = ["default"] }
 proptest.workspace = true
 tempfile.workspace = true
-
-[dev-dependencies.tokio]
-workspace = true
-features = ["io-std", "io-util", "macros", "rt", "rt-multi-thread", "test-util"]
+tokio = { workspace = true, features = ["test-util"] }
 
 # For `examples/host_replay.rs`, which asks Windows for its own memory.
 [target."cfg(windows)".dev-dependencies]
-windows = { workspace = true, features = ["Win32_System_ProcessStatus"] }

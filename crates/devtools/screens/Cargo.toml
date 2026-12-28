@@ -32,7 +32,7 @@ workspace = true
 # Its page has the screens, and what the server reads in it.
 [dependencies]
 dioxus.workspace = true
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 js-sys.workspace = true
@@ -51,35 +51,9 @@ kangentic-ui-utils-text.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
-tracing-subscriber = { workspace = true, features = ["registry", "std"] }
+tracing-subscriber.workspace = true
 wasm-bindgen.workspace = true
-
-[dependencies.web-sys]
-workspace = true
-features = [
-    "CanvasRenderingContext2d",
-    "Document",
-    "DomRect",
-    "Element",
-    "Event",
-    "EventTarget",
-    "HtmlCanvasElement",
-    "HtmlElement",
-    "MouseEvent",
-    "MutationObserver",
-    "MutationObserverInit",
-    "MutationRecord",
-    "Node",
-    "NodeList",
-    "Performance",
-    "PerformanceObserver",
-    "PerformanceObserverEntryList",
-    "PerformanceObserverInit",
-    "PointerEvent",
-    "Storage",
-    "Window",
-    "console",
-]
+web-sys.workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 async-trait.workspace = true
@@ -101,15 +75,10 @@ tokio.workspace = true
 url.workspace = true
 
 [dev-dependencies]
-dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 # In the workspace through `dioxus`. Its `serialize` has clicks that no browser made.
-dioxus-html = { workspace = true, features = ["serialize"] }
+dioxus-html.workspace = true
 dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true
-
-[dev-dependencies.web-sys]
-workspace = true
-features = ["DomTokenList", "Location"]
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 kangentic-remote-hosts.workspace = true

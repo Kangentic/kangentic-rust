@@ -40,7 +40,7 @@ path = "tests/main.rs"
 
 [dependencies]
 dioxus.workspace = true
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 js-sys.workspace = true
 kangentic-artifact-viewer.workspace = true
@@ -63,36 +63,9 @@ tracing.workspace = true
 url.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
-
-[dependencies.web-sys]
-workspace = true
-features = [
-    "CanvasRenderingContext2d",
-    "CssStyleDeclaration",
-    "Document",
-    "DomRect",
-    "Element",
-    "Event",
-    "EventTarget",
-    "FocusOptions",
-    "HtmlCanvasElement",
-    "HtmlElement",
-    "HtmlImageElement",
-    "HtmlInputElement",
-    "MouseEvent",
-    "MutationObserver",
-    "MutationObserverInit",
-    "MutationRecord",
-    "Node",
-    "PointerEvent",
-    "Storage",
-    "WheelEvent",
-    "Window",
-]
+web-sys.workspace = true
 
 [dev-dependencies]
-# What an example page needs to run by itself.
-dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 futures-channel.workspace = true
 kangentic-port-fixtures.workspace = true

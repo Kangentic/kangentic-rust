@@ -26,6 +26,7 @@ icu_plurals = "2.4"
 # Named for its feature alone: with it a formatter can be made once and kept for every thread.
 icu_provider = { version = "2.4", features = ["sync"] }
 jiff.workspace = true
+kangentic-library-features.workspace = true
 # Every language but the one that is shown stays packed. mobile-protocol has it too.
 miniz_oxide.workspace = true
 serde.workspace = true

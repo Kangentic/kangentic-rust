@@ -25,7 +25,7 @@ workspace = true
 
 [dependencies]
 async-trait.workspace = true
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 kangentic-boards-shared.workspace = true
 kangentic-i18n.workspace = true
@@ -42,6 +42,6 @@ aes-gcm.workspace = true
 hkdf.workspace = true
 jiff.workspace = true
 kangentic-port-fixtures.workspace = true
-p256 = { workspace = true, features = ["ecdh"] }
+p256.workspace = true
 sha2.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

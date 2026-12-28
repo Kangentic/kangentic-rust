@@ -37,7 +37,7 @@ open = []
 workspace = true
 
 [dependencies]
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common.workspace = true
@@ -54,10 +54,10 @@ serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 tracing.workspace = true
-tracing-subscriber = { workspace = true, features = ["registry", "std"] }
+tracing-subscriber.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-windows = { workspace = true, features = ["Win32_System_SystemInformation"] }
+windows.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

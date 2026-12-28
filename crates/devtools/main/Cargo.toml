@@ -48,11 +48,11 @@ workspace = true
 async-trait.workspace = true
 base64.workspace = true
 bytes.workspace = true
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 http.workspace = true
 http-body-util.workspace = true
-hyper = { workspace = true, features = ["http1", "server"] }
-hyper-util = { workspace = true, features = ["default", "tokio"] }
+hyper.workspace = true
+hyper-util.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-claude.workspace = true
@@ -86,7 +86,7 @@ serde_json.workspace = true
 sha1.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-tokio-util = { workspace = true, features = ["default"] }
+tokio-util.workspace = true
 tracing.workspace = true
 url.workspace = true
 uuid.workspace = true

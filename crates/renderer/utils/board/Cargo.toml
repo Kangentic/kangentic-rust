@@ -68,7 +68,7 @@ workspace = true
 
 [dependencies]
 # Already in the workspace through other libraries. For a request that several callers wait for.
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-i18n.workspace = true

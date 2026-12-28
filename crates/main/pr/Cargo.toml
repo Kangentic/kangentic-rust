@@ -51,7 +51,7 @@ open = []
 workspace = true
 
 [dependencies]
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common.workspace = true
@@ -91,6 +91,6 @@ base64.workspace = true
 kangentic-activity-tracking.workspace = true
 kangentic-agent-launch.workspace = true
 kangentic-port-fixtures.workspace = true
-parking_lot = { workspace = true, features = ["arc_lock"] }
+parking_lot.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

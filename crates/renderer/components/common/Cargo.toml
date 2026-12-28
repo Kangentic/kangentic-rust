@@ -104,7 +104,7 @@ path = "tests/small_parts.rs"
 [dependencies]
 base64.workspace = true
 dioxus.workspace = true
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 js-sys.workspace = true
 kangentic-core-link.workspace = true
@@ -124,61 +124,10 @@ thiserror.workspace = true
 tracing.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
-
-[dependencies.web-sys]
-workspace = true
-features = [
-    "AddEventListenerOptions",
-    "AnimationEvent",
-    "Blob",
-    "ClipboardEvent",
-    "Comment",
-    "CssStyleDeclaration",
-    "CustomEvent",
-    "CustomEventInit",
-    "DataTransfer",
-    "Document",
-    "DomRect",
-    "DragEvent",
-    "Element",
-    "Event",
-    "EventTarget",
-    "File",
-    "FilePropertyBag",
-    "FocusEvent",
-    "FontFaceSet",
-    "HtmlButtonElement",
-    "HtmlDocument",
-    "HtmlElement",
-    "SvgElement",
-    "HtmlTextAreaElement",
-    "ImageBitmap",
-    "ImageEncodeOptions",
-    "KeyboardEvent",
-    "Location",
-    "MouseEvent",
-    "Node",
-    "NodeList",
-    "OffscreenCanvas",
-    "OffscreenCanvasRenderingContext2d",
-    "Performance",
-    "PointerEvent",
-    "ResizeObserver",
-    "ResizeObserverEntry",
-    "ResizeObserverSize",
-    "ScrollIntoViewOptions",
-    "ScrollLogicalPosition",
-    "ScrollToOptions",
-    "UiEvent",
-    "WheelEvent",
-    "Window",
-]
+web-sys.workspace = true
 
 [dev-dependencies]
-# What an example page needs to run by itself.
-dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
-dioxus-html = { workspace = true, features = ["serialize"] }
+dioxus-html.workspace = true
 dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true
 serde_json.workspace = true
-web-sys = { workspace = true, features = ["FileList", "HtmlInputElement"] }

@@ -64,7 +64,7 @@ path = "tests/main.rs"
 
 [dependencies]
 dioxus.workspace = true
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 js-sys.workspace = true
@@ -88,33 +88,10 @@ serde_json.workspace = true
 tracing.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
-
-[dependencies.web-sys]
-workspace = true
-features = [
-    "Blob",
-    "Clipboard",
-    "ClipboardEvent",
-    "DataTransfer",
-    "DataTransferItem",
-    "DataTransferItemList",
-    "DomRect",
-    "DragEvent",
-    "Element",
-    "Event",
-    "EventTarget",
-    "File",
-    "FileList",
-    "HtmlElement",
-    "Navigator",
-    "Node",
-    "Window",
-]
+web-sys.workspace = true
 
 [dev-dependencies]
-# What an example page needs to run by itself.
-dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 # In the workspace through `dioxus`. Its `serialize` has a click that no browser made.
-dioxus-html = { workspace = true, features = ["serialize"] }
+dioxus-html.workspace = true
 dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true

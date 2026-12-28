@@ -70,7 +70,7 @@ path = "tests/main.rs"
 
 [dependencies]
 dioxus.workspace = true
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-artifact-viewer.workspace = true
@@ -97,29 +97,9 @@ serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 wasm-bindgen.workspace = true
-
-[dependencies.web-sys]
-workspace = true
-features = [
-    "Document",
-    "DomRect",
-    "DomTokenList",
-    "Element",
-    "Event",
-    "EventTarget",
-    "HtmlElement",
-    "HtmlInputElement",
-    "KeyboardEvent",
-    "MediaQueryList",
-    "MouseEvent",
-    "Navigator",
-    "Node",
-    "Window",
-]
+web-sys.workspace = true
 
 [dev-dependencies]
-# What an example page needs to run by itself.
-dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 js-sys.workspace = true
 # What the app of the board's example page needs. `examples/pages` shows the workflows in it.

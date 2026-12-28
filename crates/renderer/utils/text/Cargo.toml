@@ -89,7 +89,7 @@ workspace = true
 [dependencies]
 base64.workspace = true
 futures-channel.workspace = true
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 kangentic-i18n.workspace = true
 kangentic-markdown.workspace = true

@@ -31,65 +31,7 @@ kangentic-shared-types.workspace = true
 memchr = "2"
 thiserror = { workspace = true, optional = true }
 wasm-bindgen = { workspace = true, optional = true }
-
-[dependencies.web-sys]
-workspace = true
-optional = true
-features = [
-    "AddEventListenerOptions",
-    "CanvasPattern",
-    "CanvasRenderingContext2d",
-    "ClipboardEvent",
-    "CompositionEvent",
-    "CssStyleDeclaration",
-    "DataTransfer",
-    "Document",
-    "DomMatrix",
-    "DomRect",
-    "DomTokenList",
-    "Element",
-    "Event",
-    "EventTarget",
-    "FocusOptions",
-    "HtmlCanvasElement",
-    "HtmlElement",
-    "HtmlTextAreaElement",
-    "ImageData",
-    "InputEvent",
-    "IntersectionObserver",
-    "IntersectionObserverEntry",
-    "KeyboardEvent",
-    "MediaQueryList",
-    "MessageChannel",
-    "MessagePort",
-    "MouseEvent",
-    "Navigator",
-    "Node",
-    "Path2d",
-    "Performance",
-    "PointerEvent",
-    "ResizeObserver",
-    "ResizeObserverBoxOptions",
-    "ResizeObserverEntry",
-    "ResizeObserverOptions",
-    "ResizeObserverSize",
-    "TextMetrics",
-    "Touch",
-    "TouchEvent",
-    "TouchList",
-    "Url",
-    "WebGl2RenderingContext",
-    "WebGlBuffer",
-    "WebGlContextAttributes",
-    "WebGlProgram",
-    "WebGlShader",
-    "WebGlTexture",
-    "WebGlUniformLocation",
-    "WebGlVertexArrayObject",
-    "WebglLoseContext",
-    "WheelEvent",
-    "Window",
-]
+web-sys = { workspace = true, optional = true }
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

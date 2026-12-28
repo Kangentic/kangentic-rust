@@ -50,7 +50,7 @@ kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 
 base64.workspace = true
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 getrandom.workspace = true
 indexmap.workspace = true
 rusqlite.workspace = true

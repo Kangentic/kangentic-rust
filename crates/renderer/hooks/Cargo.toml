@@ -68,10 +68,10 @@ workspace = true
 [dependencies]
 base64.workspace = true
 dioxus.workspace = true
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 # js: in the page, the clock and the time zone come from the browser. It changes nothing elsewhere.
-jiff = { workspace = true, features = ["js"] }
+jiff.workspace = true
 js-sys.workspace = true
 kangentic-i18n.workspace = true
 kangentic-shared-content.workspace = true
@@ -88,47 +88,7 @@ serde_json.workspace = true
 tracing.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
-
-[dependencies.web-sys]
-workspace = true
-features = [
-    "AddEventListenerOptions",
-    "AudioContext",
-    "AudioContextOptions",
-    "AudioDestinationNode",
-    "AudioNode",
-    "AudioWorklet",
-    "AudioWorkletNode",
-    "BaseAudioContext",
-    "Blob",
-    "BlobPropertyBag",
-    "CssStyleDeclaration",
-    "Document",
-    "DomRect",
-    "DomRectReadOnly",
-    "Element",
-    "Event",
-    "EventTarget",
-    "HtmlElement",
-    "KeyboardEvent",
-    "MediaDevices",
-    "MediaQueryList",
-    "MediaStream",
-    "MediaStreamAudioSourceNode",
-    "MediaStreamConstraints",
-    "MediaStreamTrack",
-    "MediaTrackConstraints",
-    "MessageEvent",
-    "MessagePort",
-    "MouseEvent",
-    "Navigator",
-    "PointerEvent",
-    "ResizeObserver",
-    "ResizeObserverEntry",
-    "Url",
-    "Window",
-    "Worklet",
-]
+web-sys.workspace = true
 
 [dev-dependencies]
 dioxus-ssr.workspace = true

@@ -23,7 +23,8 @@ path = "tests/main.rs"
 [dependencies]
 base64.workspace = true
 indexmap.workspace = true
-serde = { workspace = true, features = ["rc"] }
+kangentic-library-features.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 

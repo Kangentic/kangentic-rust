@@ -105,12 +105,12 @@ bytes.workspace = true
 # 0.51 and later need finl_unicode, whose license is not cleared.
 comrak.workspace = true
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 http.workspace = true
 http-body-util.workspace = true
-hyper = { workspace = true, features = ["http1", "server"] }
-hyper-util = { workspace = true, features = ["default", "tokio"] }
-image = { workspace = true, features = ["jpeg"] }
+hyper.workspace = true
+hyper-util.workspace = true
+image.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common.workspace = true
@@ -140,7 +140,7 @@ serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-tokio-util = { workspace = true, features = ["default"] }
+tokio-util.workspace = true
 tracing.workspace = true
 url.workspace = true
 uuid.workspace = true
@@ -150,10 +150,10 @@ zip = { version = "9.10", default-features = false, features = ["deflate-flate2"
 kangentic-browser-pane.workspace = true
 kangentic-port-fixtures.workspace = true
 kangentic-run-guard.workspace = true
-miniz_oxide = { workspace = true, features = ["with-alloc"] }
+miniz_oxide.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
-tracing-subscriber = { workspace = true, features = ["registry", "std"] }
+tracing-subscriber.workspace = true
 
 [target.'cfg(windows)'.dev-dependencies]
 junction.workspace = true

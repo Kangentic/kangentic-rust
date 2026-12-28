@@ -54,7 +54,7 @@ path = "tests/development.rs"
 
 [dependencies]
 brotli = "9"
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-activity-tracking.workspace = true
@@ -82,7 +82,7 @@ sha1.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
-tracing-subscriber = { workspace = true, features = ["registry", "std"] }
+tracing-subscriber.workspace = true
 
 [dev-dependencies]
 async-trait.workspace = true

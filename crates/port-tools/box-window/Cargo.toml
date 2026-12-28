@@ -14,15 +14,15 @@ sources = []
 workspace = true
 
 [dependencies]
-futures-util = { workspace = true, features = ["sink", "std"] }
+futures-util.workspace = true
 kangentic-browser-pane.workspace = true
 kangentic-browser-pane-link.workspace = true
 kangentic-core-link.workspace = true
 kangentic-run-guard.workspace = true
 serde.workspace = true
-serde_json = { workspace = true, features = ["raw_value"] }
-tokio = { workspace = true, features = ["io-std"] }
-tokio-tungstenite = { workspace = true, features = ["handshake"] }
+serde_json.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

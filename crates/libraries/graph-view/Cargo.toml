@@ -19,38 +19,7 @@ js-sys.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
 wasm-bindgen.workspace = true
-
-[dependencies.web-sys]
-workspace = true
-features = [
-    "AddEventListenerOptions",
-    "CssStyleDeclaration",
-    "Document",
-    "DomRect",
-    "DomRectReadOnly",
-    "Element",
-    "Event",
-    "EventTarget",
-    "HtmlCanvasElement",
-    "HtmlElement",
-    "MouseEvent",
-    "Navigator",
-    "Node",
-    "PointerEvent",
-    "ResizeObserver",
-    "ResizeObserverEntry",
-    "WebGl2RenderingContext",
-    "WebGlBuffer",
-    "WebGlContextAttributes",
-    "WebGlPowerPreference",
-    "WebGlProgram",
-    "WebGlShader",
-    "WebGlUniformLocation",
-    "WebGlVertexArrayObject",
-    "WebglLoseContext",
-    "WheelEvent",
-    "Window",
-]
+web-sys.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

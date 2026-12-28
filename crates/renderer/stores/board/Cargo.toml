@@ -46,7 +46,7 @@ path = "tests/main.rs"
 [dependencies]
 dioxus.workspace = true
 # Already in the workspace through other libraries. For work that waits for two answers at once.
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-core-link.workspace = true

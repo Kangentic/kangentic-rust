@@ -44,7 +44,7 @@ kangentic-shared-types.workspace = true
 base64.workspace = true
 # One ask for the fonts, shared by all who ask at once.
 # By the Rust project, with 405 million downloads in 90 days as of December 2026.
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 # `fma`, so a glide is the number V8 gives on every system, WebAssembly included.
 # By the Rust project, with 235 million downloads in 90 days as of December 2026.
@@ -59,47 +59,7 @@ thiserror.workspace = true
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 js-sys.workspace = true
 wasm-bindgen.workspace = true
-
-[target.'cfg(target_arch = "wasm32")'.dependencies.web-sys]
-workspace = true
-features = [
-    "AddEventListenerOptions",
-    "CanvasRenderingContext2d",
-    "CssStyleDeclaration",
-    "Document",
-    "DomRect",
-    "Element",
-    "ErrorEvent",
-    "Event",
-    "EventTarget",
-    "FocusOptions",
-    "HtmlCollection",
-    "HtmlElement",
-    "HtmlButtonElement",
-    "HtmlCanvasElement",
-    "HtmlIFrameElement",
-    "HtmlImageElement",
-    "KeyboardEvent",
-    "Location",
-    "MediaQueryList",
-    "MessageEvent",
-    "MouseEvent",
-    "Node",
-    "Performance",
-    "PointerEvent",
-    "PromiseRejectionEvent",
-    "RequestCache",
-    "RequestInit",
-    "ResizeObserver",
-    "Response",
-    "Text",
-    "TextMetrics",
-    "Url",
-    "UrlSearchParams",
-    "WheelEvent",
-    "Window",
-    "css",
-]
+web-sys.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

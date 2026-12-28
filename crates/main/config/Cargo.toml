@@ -67,7 +67,7 @@ kangentic-run-guard.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
-parking_lot = { workspace = true, features = ["arc_lock"] }
+parking_lot.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -76,25 +76,18 @@ thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 
-[target.'cfg(windows)'.dependencies.windows]
-workspace = true
-features = [
-    "Win32_Foundation",
-    "Win32_System_Power",
-    "Win32_System_SystemServices",
-    "Win32_System_Threading",
-    "Win32_UI_WindowsAndMessaging",
-]
+[target.'cfg(windows)'.dependencies]
+windows.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true
-objc2-core-foundation = { workspace = true, features = ["std", "CFString"] }
-objc2-foundation = { workspace = true, features = ["std", "NSProcessInfo", "NSString"] }
+objc2-core-foundation.workspace = true
+objc2-foundation.workspace = true
 objc2-io-kit = { version = "0.3", default-features = false, features = ["std", "pwr_mgt"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-futures-util = { workspace = true, features = ["std"] }
-zbus = { workspace = true, features = ["proxy", "tokio"] }
+futures-util.workspace = true
+zbus.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

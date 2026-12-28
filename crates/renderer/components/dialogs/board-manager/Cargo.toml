@@ -31,7 +31,7 @@ workspace = true
 [dependencies]
 dioxus.workspace = true
 indexmap.workspace = true
-jiff = { workspace = true, features = ["js"] }
+jiff.workspace = true
 kangentic-color-picker.workspace = true
 kangentic-i18n.workspace = true
 kangentic-shared-content.workspace = true
@@ -48,28 +48,11 @@ kangentic-ui-utils-board.workspace = true
 kangentic-ui-utils-text.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-uuid = { workspace = true, features = ["js"] }
+uuid.workspace = true
 wasm-bindgen.workspace = true
-
-[dependencies.web-sys]
-workspace = true
-features = [
-    "ClipboardEvent",
-    "DataTransfer",
-    "Document",
-    "Element",
-    "Event",
-    "EventTarget",
-    "HtmlElement",
-    "HtmlInputElement",
-    "HtmlTextAreaElement",
-    "DomRect",
-    "KeyboardEvent",
-    "Node",
-    "Window",
-]
+web-sys.workspace = true
 
 [dev-dependencies]
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 kangentic-port-fixtures.workspace = true
 kangentic-ui-pop-out.workspace = true

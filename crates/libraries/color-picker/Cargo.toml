@@ -19,21 +19,4 @@ js-sys.workspace = true
 kangentic-page.workspace = true
 kangentic-shared-domain.workspace = true
 wasm-bindgen.workspace = true
-
-[dependencies.web-sys]
-workspace = true
-features = [
-    "Document",
-    "DomRect",
-    "Element",
-    "Event",
-    "HtmlElement",
-    "HtmlHeadElement",
-    "KeyboardEvent",
-    "MouseEvent",
-    "Node",
-    "Touch",
-    "TouchEvent",
-    "TouchList",
-    "Window",
-]
+web-sys.workspace = true

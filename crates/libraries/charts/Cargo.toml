@@ -18,23 +18,7 @@ dioxus.workspace = true
 kangentic-page.workspace = true
 kangentic-shared-domain.workspace = true
 wasm-bindgen.workspace = true
-
-[dependencies.web-sys]
-workspace = true
-features = [
-    "CssStyleDeclaration",
-    "Document",
-    "DomRect",
-    "DomRectList",
-    "DomTokenList",
-    "Element",
-    "Event",
-    "EventTarget",
-    "HtmlElement",
-    "Node",
-    "PointerEvent",
-    "Window",
-]
+web-sys.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

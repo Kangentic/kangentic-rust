@@ -21,32 +21,7 @@ kangentic-page.workspace = true
 kangentic-shared-domain.workspace = true
 serde.workspace = true
 wasm-bindgen.workspace = true
-
-[dependencies.web-sys]
-workspace = true
-features = [
-    "AddEventListenerOptions",
-    "CssStyleDeclaration",
-    "Document",
-    "DomRect",
-    "Element",
-    "Event",
-    "EventTarget",
-    "FocusOptions",
-    "HtmlCollection",
-    "HtmlElement",
-    "KeyboardEvent",
-    "Node",
-    "PointerEvent",
-    "ResizeObserver",
-    "ResizeObserverEntry",
-    "ScrollBehavior",
-    "ScrollIntoViewOptions",
-    "ScrollLogicalPosition",
-    "ScrollToOptions",
-    "Selection",
-    "Window",
-]
+web-sys.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

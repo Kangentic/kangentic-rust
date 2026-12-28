@@ -23,7 +23,7 @@ workspace = true
 [dependencies]
 dioxus.workspace = true
 indexmap.workspace = true
-jiff = { workspace = true, features = ["js"] }
+jiff.workspace = true
 kangentic-artifact-viewer.workspace = true
 kangentic-i18n.workspace = true
 kangentic-shared-domain.workspace = true

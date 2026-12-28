@@ -57,7 +57,7 @@ name = "write_hold"
 path = "tests/write_hold.rs"
 
 [dependencies]
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common.workspace = true

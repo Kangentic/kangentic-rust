@@ -5393,6 +5393,7 @@ dependencies = [
  "base64 0.23.1",
  "indexmap",
  "jiff",
+ "kangentic-library-features",
  "kangentic-port-fixtures",
  "proptest",
  "regex",
@@ -5409,6 +5410,7 @@ dependencies = [
 name = "kangentic-browser-pane"
 version = "0.74.0"
 dependencies = [
+ "kangentic-library-features",
  "kangentic-run-guard",
  "proptest",
  "serde",
@@ -5919,6 +5921,7 @@ dependencies = [
  "icu_plurals",
  "icu_provider",
  "jiff",
+ "kangentic-library-features",
  "kangentic-port-fixtures",
  "miniz_oxide 0.9.1",
  "proptest",
@@ -6165,6 +6168,103 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-library-features"
+version = "0.74.0"
+dependencies = [
+ "aead",
+ "bitflags 2.13.2",
+ "brotli",
+ "bytes",
+ "cc",
+ "chacha20",
+ "cipher",
+ "crossbeam-utils",
+ "crypto-common 0.2.2",
+ "ctutils",
+ "digest 0.11.3",
+ "dioxus-html",
+ "either",
+ "euclid",
+ "fallible-iterator",
+ "foldhash",
+ "futures-channel",
+ "futures-core",
+ "futures-executor",
+ "futures-sink",
+ "futures-task",
+ "futures-util",
+ "getrandom 0.3.4",
+ "getrandom 0.4.4",
+ "hashbrown 0.17.2",
+ "hybrid-array",
+ "hyper",
+ "hyper-util",
+ "icu_locale_core",
+ "icu_normalizer",
+ "icu_properties",
+ "icu_provider",
+ "image",
+ "indexmap",
+ "inout",
+ "js-sys",
+ "keyboard-types 0.7.0",
+ "libc",
+ "litemap",
+ "lock_api",
+ "memchr",
+ "miniz_oxide 0.9.1",
+ "num-traits",
+ "once_cell",
+ "parking_lot",
+ "percent-encoding",
+ "phf 0.14.0",
+ "phf_shared 0.14.0",
+ "potential_utf",
+ "proc-macro2",
+ "quote",
+ "rand 0.10.5",
+ "regex-automata",
+ "regex-syntax",
+ "semver",
+ "serde",
+ "serde_core",
+ "serde_json",
+ "sha2",
+ "signature",
+ "simd-adler32",
+ "slab",
+ "smallvec",
+ "stable_deref_trait",
+ "subtle",
+ "syn 2.0.119",
+ "syn 3.0.10",
+ "sync_wrapper",
+ "tauri-utils",
+ "tinystr",
+ "tokio",
+ "tokio-rustls",
+ "tokio-util",
+ "tracing-subscriber",
+ "typenum",
+ "url",
+ "uuid",
+ "wasm-bindgen",
+ "wasmparser",
+ "web-sys",
+ "winapi",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
+ "windows-sys 0.101.0",
+ "windows-sys 0.61.2",
+ "writeable",
+ "yoke",
+ "zerofrom",
+ "zeroize",
+ "zerotrie",
+ "zerovec",
+]
+
+[[package]]
 name = "kangentic-markdown"
 version = "0.74.0"
 dependencies = [
@@ -6334,6 +6434,7 @@ dependencies = [
 name = "kangentic-page-patch"
 version = "0.74.0"
 dependencies = [
+ "kangentic-library-features",
  "quote",
  "syn 2.0.119",
  "tempfile",
@@ -6371,6 +6472,7 @@ dependencies = [
 name = "kangentic-port-fixtures"
 version = "0.74.0"
 dependencies = [
+ "kangentic-library-features",
  "serde",
  "serde_json",
 ]
@@ -6433,6 +6535,7 @@ dependencies = [
  "hkdf",
  "indexmap",
  "jiff",
+ "kangentic-library-features",
  "kangentic-port-fixtures",
  "miniz_oxide 0.9.1",
  "proptest",
@@ -6773,6 +6876,7 @@ name = "kangentic-run-guard"
 version = "0.74.0"
 dependencies = [
  "junction",
+ "kangentic-library-features",
  "libc",
  "tempfile",
  "thiserror 2.0.24",
@@ -6822,6 +6926,7 @@ version = "0.74.0"
 dependencies = [
  "base64 0.23.1",
  "indexmap",
+ "kangentic-library-features",
  "kangentic-port-fixtures",
  "proptest",
  "serde",
@@ -6866,6 +6971,7 @@ dependencies = [
 name = "kangentic-speed-kit"
 version = "0.74.0"
 dependencies = [
+ "kangentic-library-features",
  "mimalloc",
  "serde_json",
  "windows 0.101.0",

@@ -46,7 +46,7 @@ open = []
 workspace = true
 
 [dependencies]
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 junction.workspace = true
@@ -69,7 +69,7 @@ serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-tokio-util = { workspace = true, features = ["default"] }
+tokio-util.workspace = true
 tracing.workspace = true
 uuid.workspace = true
 

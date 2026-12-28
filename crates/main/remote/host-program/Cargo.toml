@@ -21,7 +21,7 @@ path = "src/main.rs"
 [dependencies]
 kangentic-run-guard.workspace = true
 kangentic-shared-types.workspace = true
-tokio = { workspace = true, features = ["io-std", "rt-multi-thread", "time"] }
+tokio.workspace = true
 
 # Its sockets have a name and no file, which only Linux has.
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -34,4 +34,4 @@ kangentic-pty-sessions.workspace = true
 kangentic-remote-link.workspace = true
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["macros", "test-util"] }
+tokio = { workspace = true, features = ["test-util"] }

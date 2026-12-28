@@ -50,7 +50,7 @@ kangentic-shared-types.workspace = true
 kangentic-transition-engine.workspace = true
 
 # A promise more than one caller waits for. It is a dependency of tokio-util and reqwest already.
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 # A lock that the thread that holds it can take again. app-config has it for the same.

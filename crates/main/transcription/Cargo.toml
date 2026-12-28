@@ -45,16 +45,16 @@ kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 libloading = "0.9"
-reqwest = { workspace = true, features = ["multipart"] }
+reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sysinfo = { workspace = true, features = ["system"] }
+sysinfo.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-windows = { workspace = true, features = ["Win32_Graphics_Dxgi"] }
+windows.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

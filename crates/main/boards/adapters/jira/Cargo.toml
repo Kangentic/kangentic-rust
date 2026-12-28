@@ -29,7 +29,7 @@ workspace = true
 [dependencies]
 async-trait.workspace = true
 base64.workspace = true
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 jiff.workspace = true
 kangentic-analytics.workspace = true
 kangentic-boards-shared.workspace = true

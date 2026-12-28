@@ -30,13 +30,12 @@ kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 kangentic-workflows.workspace = true
 serde_json.workspace = true
-tokio = { workspace = true, features = ["sync"] }
+tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 kangentic-port-fixtures.workspace = true
 kangentic-speed-kit.workspace = true
 serde.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["macros", "rt", "time"] }

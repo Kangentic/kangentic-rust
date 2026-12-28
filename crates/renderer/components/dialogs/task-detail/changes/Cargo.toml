@@ -36,7 +36,7 @@ spec-page = []
 
 [dependencies]
 dioxus.workspace = true
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 indexmap.workspace = true
 js-sys.workspace = true
 kangentic-artifact-viewer.workspace = true
@@ -64,41 +64,10 @@ serde_json.workspace = true
 tracing.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
-
-[dependencies.web-sys]
-workspace = true
-features = [
-    "Blob",
-    "CssStyleDeclaration",
-    "CustomEvent",
-    "Document",
-    "DomRect",
-    "DomTokenList",
-    "Element",
-    "Event",
-    "EventTarget",
-    "HtmlElement",
-    "HtmlImageElement",
-    "HtmlTextAreaElement",
-    "ImageBitmap",
-    "ImageBitmapOptions",
-    "ImageData",
-    "ImageEncodeOptions",
-    "OffscreenCanvas",
-    "OffscreenCanvasRenderingContext2d",
-    "ResizeQuality",
-    "Response",
-    "MouseEvent",
-    "Node",
-    "NodeList",
-    "Window",
-]
+web-sys.workspace = true
 
 [dev-dependencies]
 base64.workspace = true
-# What an example page needs to run by itself.
-dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
-dioxus-html = { workspace = true, features = ["serialize"] }
 dioxus-ssr.workspace = true
 jiff.workspace = true
 kangentic-port-fixtures.workspace = true

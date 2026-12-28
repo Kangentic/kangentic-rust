@@ -14,7 +14,7 @@ sources = []
 workspace = true
 
 [dependencies]
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 kangentic-browser-pane.workspace = true
 serde.workspace = true
 serde_json.workspace = true

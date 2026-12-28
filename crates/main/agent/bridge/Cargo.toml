@@ -20,7 +20,7 @@ name = "all"
 path = "tests/main.rs"
 
 [dependencies]
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 kangentic-accounts.workspace = true
 kangentic-activity-tracking.workspace = true
 kangentic-agent-aider.workspace = true
@@ -53,10 +53,9 @@ kangentic-shared-content.workspace = true
 kangentic-shared-types.workspace = true
 kangentic-transition-engine.workspace = true
 regex.workspace = true
-tokio = { workspace = true, features = ["rt", "sync"] }
+tokio.workspace = true
 
 [dev-dependencies]
 jiff.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["macros", "time"] }

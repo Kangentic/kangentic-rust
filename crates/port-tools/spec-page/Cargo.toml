@@ -18,7 +18,7 @@ workspace = true
 devtools = ["kangentic-app/devtools"]
 
 [dependencies]
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 kangentic-devtools-screens.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
@@ -32,7 +32,7 @@ thiserror.workspace = true
 
 [target.'cfg(target_family = "wasm")'.dependencies]
 base64.workspace = true
-dioxus = { workspace = true, features = ["launch", "web"] }
+dioxus.workspace = true
 indexmap.workspace = true
 js-sys.workspace = true
 kangentic-app = { workspace = true, features = ["spec-page"] }
@@ -46,4 +46,4 @@ kangentic-ui-utils-board.workspace = true
 kangentic-ui-utils-text.workspace = true
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
-web-sys = { workspace = true, features = ["File", "Window", "console"] }
+web-sys.workspace = true

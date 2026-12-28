@@ -102,16 +102,16 @@ kangentic-transition-engine.workspace = true
 kangentic-workflows.workspace = true
 
 async-trait.workspace = true
-futures-util = { workspace = true, features = ["std"] }
+futures-util.workspace = true
 http-body-util.workspace = true
 # The relay posts to the app's own server on this computer. It needs no TLS, proxy or pool, and the hook program
 # stays small without them.
-hyper = { workspace = true, features = ["client", "http1"] }
-hyper-util = { workspace = true, features = ["default", "tokio"] }
+hyper.workspace = true
+hyper-util.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
 # JavaScript's own regular expressions: a directive carries a pattern for them.
-regress = { workspace = true, features = ["utf16"] }
+regress.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true

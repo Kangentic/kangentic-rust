@@ -50,29 +50,13 @@ kangentic-ui-utils-board.workspace = true
 kangentic-ui-utils-text.workspace = true
 serde.workspace = true
 wasm-bindgen.workspace = true
-
-[dependencies.web-sys]
-workspace = true
-features = [
-    "Document",
-    "Element",
-    "Event",
-    "EventTarget",
-    "HtmlElement",
-    "HtmlInputElement",
-    "DomRect",
-    "KeyboardEvent",
-    "Node",
-    "Window",
-]
+web-sys.workspace = true
 
 [dev-dependencies]
-# What an example page needs to run by itself.
-dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
-dioxus-html = { workspace = true, features = ["serialize"] }
+dioxus-html.workspace = true
 dioxus-ssr.workspace = true
-futures-util = { workspace = true, features = ["std"] }
-jiff = { workspace = true, features = ["js"] }
+futures-util.workspace = true
+jiff.workspace = true
 js-sys.workspace = true
 kangentic-core-link.workspace = true
 kangentic-port-fixtures.workspace = true

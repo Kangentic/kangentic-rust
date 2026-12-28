@@ -100,7 +100,7 @@ indexmap.workspace = true
 jiff.workspace = true
 regex.workspace = true
 # JavaScript's own regular expressions, so the original's patterns stand here as they were written.
-regress = { workspace = true, features = ["utf16"] }
+regress.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 # A page of a conversation names its file by the hash the original uses.

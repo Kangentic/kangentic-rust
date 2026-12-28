@@ -17,35 +17,4 @@ workspace = true
 dioxus.workspace = true
 js-sys.workspace = true
 wasm-bindgen.workspace = true
-
-[dependencies.web-sys]
-workspace = true
-features = [
-    "AddEventListenerOptions",
-    "AnimationEvent",
-    "ClipboardEvent",
-    "CssStyleDeclaration",
-    "Document",
-    "DomRect",
-    "DragEvent",
-    "Element",
-    "Event",
-    "EventTarget",
-    "FocusEvent",
-    "HtmlElement",
-    "HtmlTextAreaElement",
-    "KeyboardEvent",
-    "Location",
-    "MouseEvent",
-    "Node",
-    "NodeList",
-    "Performance",
-    "PointerEvent",
-    "ResizeObserver",
-    "ResizeObserverEntry",
-    "ResizeObserverSize",
-    "ScrollIntoViewOptions",
-    "ScrollLogicalPosition",
-    "WheelEvent",
-    "Window",
-]
+web-sys.workspace = true
