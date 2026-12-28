@@ -43,6 +43,7 @@ kangentic-artifact-viewer.workspace = true
 kangentic-core-link.workspace = true
 kangentic-diff-editor.workspace = true
 kangentic-i18n.workspace = true
+kangentic-pixelmatch.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true

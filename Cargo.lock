@@ -6277,6 +6277,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-pixelmatch"
+version = "0.74.0"
+
+[[package]]
 name = "kangentic-pop-out"
 version = "0.74.0"
 dependencies = [
@@ -7241,6 +7245,7 @@ dependencies = [
  "kangentic-core-link",
  "kangentic-diff-editor",
  "kangentic-i18n",
+ "kangentic-pixelmatch",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
  "kangentic-shared-domain",

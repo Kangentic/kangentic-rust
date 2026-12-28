@@ -21,5 +21,4 @@ pub mod open_file_window;
 pub mod pixel_diff_canvas;
 pub mod pixel_diff_client;
 pub mod pixel_diff_worker;
-pub mod pixelmatch;
 pub mod use_line_comments;

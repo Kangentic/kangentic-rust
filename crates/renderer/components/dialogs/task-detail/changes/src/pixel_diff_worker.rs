@@ -3,7 +3,7 @@
 //! The original does it in a worker. A screen of the port has no threads, so here it is done a row at a time, and
 //! `pixel_diff_client` lets the page go on between rows.
 
-use crate::pixelmatch::{Pair, Pixel, PixelMatch};
+use kangentic_pixelmatch::{Pair, Pixel, PixelMatch};
 
 /// One picture, drawn from the top left of the canvas both share.
 pub struct Picture {
