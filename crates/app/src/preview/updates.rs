@@ -608,7 +608,7 @@ mod tests {
         }
 
         /// The window has the newest page and program.
-        fn open() -> Self {
+        fn up_to_date() -> Self {
             let mut preview = Self::with(FakePages {
                 has_page: true,
                 is_on_screen: true,
@@ -748,7 +748,7 @@ mod tests {
 
     #[test]
     fn a_program_that_does_not_build_is_still_a_failure_in_the_next_window() {
-        let mut preview = Preview::open();
+        let mut preview = Preview::up_to_date();
         preview.saved(&[CORE]);
         preview.look();
         preview.ends(None);
@@ -762,7 +762,7 @@ mod tests {
     #[test]
     fn a_program_of_unknown_sources_needs_a_restart_when_the_build_is_another_one() {
         for (is_other, text) in [(true, "second"), (false, "first")] {
-            let mut preview = Preview::open();
+            let mut preview = Preview::up_to_date();
             let later = SystemTime::now() + LONG_AGO;
             let source = fs::File::options()
                 .append(true)
@@ -789,7 +789,7 @@ mod tests {
     /// The program waits for the page while a window is open. With none, both would wait for each other.
     #[test]
     fn a_closed_window_waits_for_the_program_and_not_for_the_page() {
-        let mut preview = Preview::open();
+        let mut preview = Preview::up_to_date();
         preview.updates.core = {
             let program = preview.program();
             let sources = [CARD].map(|name| preview.checkout.path().join(name));
@@ -812,7 +812,7 @@ mod tests {
     /// The build brings the very program that did not answer.
     #[test]
     fn a_core_that_did_not_answer_is_not_there_because_the_next_build_is_the_same() {
-        let mut preview = Preview::open();
+        let mut preview = Preview::up_to_date();
         preview.saved(&[CORE]);
         preview.look();
         assert_eq!(preview.ends(Some("second")), Next::NewCore);
@@ -831,7 +831,7 @@ mod tests {
 
     #[test]
     fn a_restart_waits_for_the_repair_and_not_for_a_program_that_has_failed() {
-        let mut preview = Preview::open();
+        let mut preview = Preview::up_to_date();
         preview.saved(&[CORE]);
         preview.look();
         preview.asks("1", true);
@@ -868,7 +868,7 @@ mod tests {
 
     #[test]
     fn only_a_window_that_stays_open_has_not_closed() {
-        let mut preview = Preview::open();
+        let mut preview = Preview::up_to_date();
         preview.asks("1", true);
         assert_eq!(preview.look(), Next::Restart);
         preview.updates.window_is_gone();
@@ -916,7 +916,7 @@ mod tests {
 
     #[test]
     fn everybody_who_asks_gets_an_answer() {
-        let mut preview = Preview::open();
+        let mut preview = Preview::up_to_date();
         preview.updates.files.ask("1", false).unwrap();
         preview.updates.files.ask("2", false).unwrap();
         assert!(
@@ -965,7 +965,7 @@ mod tests {
 
     #[test]
     fn a_manifest_of_the_page_starts_its_builder_again() {
-        let mut preview = Preview::open();
+        let mut preview = Preview::up_to_date();
         preview.saved(&["crates/renderer/components/board/Cargo.toml"]);
         assert_eq!(preview.updates.pages.starts, 1);
         let state = preview.state();
@@ -977,7 +977,7 @@ mod tests {
 
     #[test]
     fn what_is_read_only_at_the_start_needs_a_new_preview() {
-        let mut preview = Preview::open();
+        let mut preview = Preview::up_to_date();
         preview.saved(&[".cargo/config.toml"]);
         let state = preview.state();
         assert!(
@@ -988,7 +988,7 @@ mod tests {
 
     #[test]
     fn nothing_is_up_to_date_when_nobody_tells_of_a_save() {
-        let mut preview = Preview::open();
+        let mut preview = Preview::up_to_date();
         let core = CoreUpdates::new(
             preview.program(),
             build_of(&preview.program()).unwrap(),
@@ -1007,13 +1007,13 @@ mod tests {
 
     #[test]
     fn the_tools_are_told_of_an_earlier_page_and_of_a_save_that_settles() {
-        let mut preview = Preview::open();
+        let mut preview = Preview::up_to_date();
         assert!(!preview.report().is_page_behind);
         preview.updates.pages.why_earlier = Some("card.rs differs in it");
         preview.updates.screen.page_failed("error: no".to_owned());
         let report = preview.report();
         assert!(matches!(report.state, State::Failed { .. }) && report.is_page_behind);
-        let mut preview = Preview::open();
+        let mut preview = Preview::up_to_date();
         fs::write(preview.checkout.path().join(CARD), "saved").unwrap();
         let end = Instant::now() + Duration::from_secs(5);
         while !preview.updates.is_settling() && Instant::now() < end {
@@ -1025,7 +1025,7 @@ mod tests {
     /// Any command of the app writes the same file.
     #[test]
     fn a_program_that_somebody_else_has_replaced_is_built_again() {
-        let mut preview = Preview::open();
+        let mut preview = Preview::up_to_date();
         preview.asks("1", true);
         assert_eq!(preview.look(), Next::Restart);
         preview.updates.program_was_replaced();

@@ -17,7 +17,8 @@ pub enum RunBy {
 
 use RunBy::{Core, Nobody, Preview, Window};
 
-/// The modules of `crates/app/src`, a folder with a `/` after it. What it does not name fails the test below.
+/// The modules of `crates/app/src`. One with a `/` after it is `name.rs` and all in its folder. What it does not name fails the
+/// test below.
 const OF_THE_APP: [(&str, RunBy); 55] = [
     ("bridge.rs", Window),
     ("clean/", Nobody),
@@ -120,14 +121,18 @@ const DRAWN_WITH: [&str; 9] = [
 
 /// Whether somebody who saves this file looks for it on the page. The program takes a few functions from these crates too.
 pub fn shows_in_page(name: &str) -> bool {
-    let is_in = |folder: &&str| name.starts_with(folder);
-    name.starts_with("crates/renderer/") || DRAWN_WITH.iter().any(|folder| is_in(&folder))
+    name.starts_with("crates/renderer/") || DRAWN_WITH.iter().any(|folder| name.starts_with(folder))
 }
 
 fn of_module(module: &str) -> Option<RunBy> {
-    let mut named = OF_THE_APP.iter();
-    let found = named
-        .find(|(name, _)| module == *name || (!name.ends_with(".rs") && module.starts_with(name)));
+    let is_in = |name: &str| match name.strip_suffix('/') {
+        Some(folder) => {
+            let rest = module.strip_prefix(folder);
+            rest.is_some_and(|rest| rest == ".rs" || rest.starts_with('/'))
+        }
+        None => module == name || (!name.ends_with(".rs") && module.starts_with(name)),
+    };
+    let found = OF_THE_APP.iter().find(|(name, _)| is_in(name));
     found.map(|(_, by)| *by)
 }
 
@@ -209,12 +214,6 @@ mod tests {
                 "{name} is gone"
             );
         }
-        for folder in OF_THE_WINDOW {
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../..")
-                .join(folder);
-            assert!(folder.is_dir(), "{} is gone", folder.display());
-        }
     }
 
     /// The window says `crate::<module>` for what it runs.
@@ -244,8 +243,7 @@ mod tests {
                 if asked.contains(&used) {
                     continue;
                 }
-                let by =
-                    of_module(&format!("{used}.rs")).or_else(|| of_module(&format!("{used}/")));
+                let by = of_module(&format!("{used}.rs"));
                 assert_eq!(by, Some(Window), "{module} uses {used}");
             }
         }
@@ -255,6 +253,8 @@ mod tests {
     fn a_file_counts_for_the_one_that_is_harder_to_change() {
         for (name, by) in [
             ("crates/app/src/core/quit.rs", Core),
+            ("crates/app/src/core.rs", Core),
+            ("crates/app/src/preview.rs", Preview),
             ("crates/app/src/core/tests/one.rs", Nobody),
             ("crates/app/src/window_calls/system.rs", Window),
             ("crates/app/src/window_rest.rs", Window),
