@@ -324,9 +324,11 @@ impl Inner {
     ) -> Result<Arc<AgentInfo>, Caught> {
         let path = overrides.get(adapter.name()).and_then(Option::as_deref);
         let allow_remembered = !force_refresh && self.parts.store.is_enabled();
-        adapter
-            .detect(path, DetectOptions { allow_remembered })
-            .await
+        let options = DetectOptions {
+            allow_remembered,
+            ..DetectOptions::default()
+        };
+        adapter.detect(path, options).await
     }
 
     async fn read_from_cli(

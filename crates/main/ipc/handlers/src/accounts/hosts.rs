@@ -92,6 +92,7 @@ impl AccountOutside {
         // A list starts no CLI, so it may have the answer of an earlier launch.
         let options = DetectOptions {
             allow_remembered: is_for_list,
+            ..DetectOptions::default()
         };
         let detection = self.agents.detect(agent, chosen.as_deref(), options);
         Box::pin(async move {

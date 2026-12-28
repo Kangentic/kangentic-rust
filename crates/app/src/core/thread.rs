@@ -41,6 +41,7 @@ use tokio::task::LocalSet;
 
 use kangentic_pty_host::client::transport::HostTransport;
 
+use super::agent_ahead;
 use super::agent_parts::AgentParts;
 use super::agents::AgentSide;
 use super::app_program::{
@@ -62,7 +63,7 @@ use super::program_answers;
 use super::projects::{NothingRuns, tools_file};
 use super::pushes::{Pushes, values_of};
 use super::quit::{EndingRuns, LastNumbers, Quit};
-use super::services::{OPEN_PROJECT, PROGRAM, TOOL_SERVER};
+use super::services::{AGENT_AHEAD, OPEN_PROJECT, PROGRAM, TOOL_SERVER};
 use super::shared::{AppProjects, OnTheDesk, Shared};
 use super::starting::Starting;
 use super::stretches;
@@ -854,6 +855,16 @@ fn make(guard: &RunGuard, link: Handle, timers: &Rc<Timers>, of_core: OfCore) ->
         }
         Err(why) | Ok(Some((Err(why), _))) => desk.pushes.no_project(why),
         Ok(Some((Ok(_), first))) => {
+            if has_sessions {
+                let (agents, configs, project) = (
+                    Arc::clone(&known.registry),
+                    desk.configs.clone(),
+                    first.clone(),
+                );
+                registry.after_the_board(AGENT_AHEAD, move || {
+                    agent_ahead::look(&agents, &configs, &project)
+                });
+            }
             let first = first.id;
             let open_now = desk.open_now.clone();
             registry.after_the_board(OPEN_PROJECT, move || {

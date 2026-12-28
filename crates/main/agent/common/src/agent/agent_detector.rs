@@ -14,7 +14,7 @@ use kangentic_shared_types::StoredCliTarget;
 
 use super::agent_probe_store::AgentProbeStore;
 use super::cli_identity::{CliIdentities, CliIdentitySinceDetection};
-use super::cli_target::{CliTargets, ReadEnvironment};
+use super::cli_target::{CliTargets, ReadEnvironment, parse_wsl_cli_path};
 use super::exec_version::VersionLaunch;
 use super::npm_shim_target::NpmShims;
 use super::which::{ProgramLookup, look_up_on_path};
@@ -53,6 +53,9 @@ pub struct AgentInfo {
 pub struct DetectOptions {
     /// An answer of an earlier launch will do, such as for a list.
     pub allow_remembered: bool,
+    /// Nobody uses the agent yet. The CLI is asked now, so that its first start need not wait for that, and the answer
+    /// given here says nothing. The original has no such look.
+    pub ahead: bool,
 }
 
 /// Reads the version out of what a CLI printed. `None` for the output of another tool.
@@ -204,6 +207,8 @@ struct State {
     /// Looks at the disk that run, each for an answer found before. The original looks without waiting, so
     /// whoever asks meanwhile waits for the look.
     looks: HashMap<String, (u64, SharedAnswer<()>)>,
+    /// The look before anybody used the agent, and whether it found a CLI. The first detection takes it.
+    ahead: HashMap<String, SharedAnswer<bool>>,
     /// Starts that wait for an update, with the answer from before it.
     update_waits: HashMap<String, (u64, Arc<Detected>, Answer)>,
     started: u64,
@@ -265,6 +270,10 @@ impl AgentDetector {
             wait().await;
         }
         let key = override_path.unwrap_or_default();
+        if options.ahead {
+            self.detector.look_ahead(key).await;
+            return Arc::default();
+        }
         let detected = self.detector.detect(key, options.allow_remembered).await;
         Arc::clone(&detected.info)
     }
@@ -502,6 +511,36 @@ impl Detector {
         true
     }
 
+    /// Asks the CLI before anybody uses the agent. What it says goes to the store with the files it came from, and
+    /// the first detection takes it from there when they are still the same files. Nobody hears that an agent is in use.
+    async fn look_ahead(self: &Arc<Self>, key: &str) {
+        // Without the store there is no place for the answer. A look into a distro would start it.
+        if !self.services.store.is_enabled()
+            || parse_wsl_cli_path(Some(key), self.services.platform).is_some()
+        {
+            return;
+        }
+        let looking = {
+            let mut state = lock(&self.state);
+            if state.cached.contains_key(key)
+                || state.inflight.contains_key(key)
+                || state.ahead.contains_key(key)
+            {
+                return;
+            }
+            let (detector, own_key) = (Arc::clone(self), key.to_owned());
+            let looking = share(async move {
+                let detected = detector
+                    .perform_detection(&own_key, &mut Walk::default())
+                    .await;
+                detected.info.found
+            });
+            state.ahead.insert(key.to_owned(), looking.clone());
+            looking
+        };
+        looking.await;
+    }
+
     fn start_detection(
         self: &Arc<Self>,
         state: &mut State,
@@ -510,12 +549,24 @@ impl Detector {
     ) -> Answer {
         let (id, generation) = (state.next_id(), state.generation);
         let (detector, own_key) = (Arc::clone(self), key.to_owned());
+        let ahead = state.ahead.remove(key).filter(|_| !after_replacement);
         let answer = share(async move {
+            let looked_ahead = match ahead {
+                Some(looking) => looking.await,
+                None => false,
+            };
             let mut walk = Walk {
+                allow_remembered: looked_ahead,
+                looked_ahead,
                 after_replacement,
                 ..Walk::default()
             };
-            let detected = detector.perform_detection(&own_key, &mut walk).await;
+            let mut detected = detector.perform_detection(&own_key, &mut walk).await;
+            if walk.used_memory && !detected.info.found {
+                detected = detector
+                    .perform_detection(&own_key, &mut Walk::default())
+                    .await;
+            }
             let was_remembered = {
                 let mut state = lock(&detector.state);
                 let is_current = generation == state.generation;

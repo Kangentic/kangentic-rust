@@ -36,7 +36,9 @@ const REPLACED_NOT_CACHED_NOTE: &str = "The CLI found earlier changed on disk, a
 #[derive(Default)]
 pub(super) struct Walk {
     pub(super) allow_remembered: bool,
-    /// Whether an answer of an earlier launch was taken.
+    /// The answers in the store are of this launch.
+    pub(super) looked_ahead: bool,
+    /// Whether an answer of the store was taken.
     pub(super) used_memory: bool,
     pub(super) after_replacement: bool,
 }
@@ -615,7 +617,7 @@ impl Detector {
                 return match stored.outcome {
                     RememberedProbeOutcome::Version { version, .. } => Ok(Answered {
                         version,
-                        remembered: true,
+                        remembered: !walk.looked_ahead,
                     }),
                     RememberedProbeOutcome::Failure { detail, .. } => Err(Unanswered {
                         reason: FailureReason::UnrecognizedOutput,

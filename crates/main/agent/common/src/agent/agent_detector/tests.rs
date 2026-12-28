@@ -306,9 +306,15 @@ fn strict(name: &str) -> AgentDetectorConfig {
 
 const LIVE: DetectOptions = DetectOptions {
     allow_remembered: false,
+    ahead: false,
 };
 const LIST: DetectOptions = DetectOptions {
     allow_remembered: true,
+    ahead: false,
+};
+const AHEAD: DetectOptions = DetectOptions {
+    allow_remembered: false,
+    ahead: true,
 };
 
 fn found(path: &str, version: &str) -> AgentInfo {
@@ -1261,6 +1267,101 @@ mod remembered {
         // Nothing had shown this one from memory.
         bench.detector(strict("testcli")).detect(None, LIVE).await;
         assert_eq!(*lock(&started), 1);
+    }
+
+    #[tokio::test]
+    async fn a_first_start_takes_the_look_ahead_and_nobody_heard_of_it() {
+        let bench = after_a_launch().await;
+        let started = Arc::new(Mutex::new(0));
+        let heard = Arc::clone(&started);
+        let listener: FirstLiveDetectionListener = Arc::new(move || *lock(&heard) += 1);
+        bench
+            .services
+            .set_first_live_detection_listener(Some(listener));
+        bench.prints(CLI, "2.0.0");
+        let detector = bench.detector(strict("testcli"));
+        assert_eq!(*detector.detect(None, LIST).await, remembered(CLI, "1.2.3"));
+
+        for _ in 0..2 {
+            assert_eq!(*detector.detect(None, AHEAD).await, AgentInfo::default());
+        }
+        assert_eq!((bench.times_asked(), *lock(&started)), (1, 0));
+        assert!(detector.live_found_paths().is_empty());
+        assert_eq!(*detector.detect(None, LIST).await, remembered(CLI, "1.2.3"));
+
+        assert_eq!(*detector.detect(None, LIVE).await, found(CLI, "2.0.0"));
+        assert_eq!((bench.times_asked(), *lock(&started)), (1, 1));
+        assert_eq!(detector.live_found_paths(), [CLI]);
+        detector.detect(None, AHEAD).await;
+        assert_eq!(bench.times_asked(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_first_start_waits_for_a_look_ahead_that_still_runs() {
+        let bench = after_a_launch().await;
+        let detector = bench.detector(strict("testcli"));
+        let release = bench.hold();
+        let own = detector.clone();
+        let ahead = tokio::spawn(async move { own.detect(None, AHEAD).await });
+        bench.until_asked(1).await;
+        let first = start(&detector, None);
+        assert!(still_waits(&first).await);
+        release.send("2.0.0".to_owned()).unwrap();
+        assert_eq!(*first.await.unwrap(), found(CLI, "2.0.0"));
+        ahead.await.unwrap();
+        assert_eq!(bench.times_asked(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_first_start_asks_again_what_a_look_ahead_cannot_say() {
+        // The CLI is another one by now.
+        let bench = after_a_launch().await;
+        let detector = bench.detector(strict("testcli"));
+        detector.detect(None, AHEAD).await;
+        bench.write(CLI, "a new build of the CLI");
+        bench.prints(CLI, "1.3.0");
+        assert_eq!(*detector.detect(None, LIVE).await, found(CLI, "1.3.0"));
+        assert_eq!(bench.times_asked(), 2);
+
+        // It did not answer as it should.
+        let bench = after_a_launch().await;
+        let detector = bench.detector(strict("testcli"));
+        bench.prints(CLI, "still installing");
+        detector.detect(None, AHEAD).await;
+        bench.prints(CLI, "1.3.0");
+        assert_eq!(*detector.detect(None, LIVE).await, found(CLI, "1.3.0"));
+
+        // Somebody asked for everything anew.
+        let bench = after_a_launch().await;
+        let detector = bench.detector(strict("testcli"));
+        detector.detect(None, AHEAD).await;
+        detector.invalidate_cache();
+        detector.detect(None, LIVE).await;
+        assert_eq!(bench.times_asked(), 2);
+    }
+
+    #[tokio::test]
+    async fn looks_ahead_only_where_the_answer_can_be_kept() {
+        let bench = a_cli();
+        let detector = bench.testcli();
+        detector.detect(Some(CLI), AHEAD).await;
+        assert_eq!(bench.times_asked(), 0);
+        let bench = Bench::new(Platform::Windows);
+        bench
+            .services
+            .store
+            .enable(r"C:\config\agent-probe-cache.json");
+        let mut config = strict("testcli");
+        config.supports_wsl_cli = true;
+        let in_a_distro = r"\\wsl.localhost\Ubuntu\home\dev\bin\testcli";
+        bench
+            .detector(config)
+            .detect(Some(in_a_distro), AHEAD)
+            .await;
+        assert_eq!(
+            (bench.times_asked(), bench.script().distro_reads.len()),
+            (0, 0)
+        );
     }
 
     #[tokio::test]

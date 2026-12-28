@@ -32,6 +32,8 @@ pub const PHONES: &str = "the phones";
 /// Which servers are GitLab's or Bitbucket's.
 pub const SIGN_INS: &str = "the sign-ins";
 pub const SEARCH_INDEX: &str = "the search index";
+/// The version of the agent that the project's cards start with. Only where `may_start.rs` lets agents start.
+pub const AGENT_AHEAD: &str = "the project's agent";
 /// Starts the tasks of the workflows, and looks for turns that hang. Only where `may_start.rs` lets agents start.
 pub const WORKFLOWS: &str = "the workflows";
 /// The server that agents ask.
@@ -61,6 +63,10 @@ pub const SERVICES: &[Service] = &[
     Service {
         name: OPEN_PROJECT,
         start: |desk| desk.start_service(OPEN_PROJECT),
+    },
+    Service {
+        name: AGENT_AHEAD,
+        start: |desk| desk.start_service(AGENT_AHEAD),
     },
     Service {
         name: WORKFLOWS,

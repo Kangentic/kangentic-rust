@@ -628,6 +628,7 @@ async fn asks_nothing_of_a_codex_it_did_not_find_now() {
     let second = CodexAdapter::new(first.services.clone());
     let list = DetectOptions {
         allow_remembered: true,
+        ..DetectOptions::default()
     };
     let found = second.detect(Some(CODEX), list).await;
     assert!(found.found && found.remembered, "{found:?}");

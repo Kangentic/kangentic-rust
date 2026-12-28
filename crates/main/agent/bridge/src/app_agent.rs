@@ -413,6 +413,7 @@ impl LaunchAgent for AppAgent {
     fn detect<'a>(&'a self, cli_path_override: Option<&'a str>) -> Asked<'a, AgentInfo> {
         let options = DetectOptions {
             allow_remembered: false,
+            ..DetectOptions::default()
         };
         let detected = self.adapter.detect(cli_path_override, options);
         Box::pin(async move { Ok(AgentInfo::clone(&*detected.await?)) })

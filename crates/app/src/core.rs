@@ -2,6 +2,7 @@
 //! when it is asked to.
 
 mod accounts;
+mod agent_ahead;
 mod agent_parts;
 mod agents;
 mod app_program;
