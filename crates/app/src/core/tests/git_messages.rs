@@ -83,7 +83,7 @@ impl Desktop {
         let works = async { work(Window::connect(&self.guard, Role::Core).await.unwrap()).await };
         tokio::select! {
             ended = serve(claim, &self.desk, "this build".to_owned()) => panic!("the core ended: {ended:?}"),
-            done = tokio::time::timeout(Duration::from_secs(60), works) => done.unwrap(),
+            done = tokio::time::timeout(Duration::from_mins(5), works) => done.unwrap(),
         }
     }
 }

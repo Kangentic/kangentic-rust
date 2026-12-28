@@ -3,7 +3,9 @@
 //! write a file, or end.
 
 use super::*;
-use crate::test_support::{FakeWorktrees, FaultyDisk, Repository, fake_worktrees, git_in};
+use crate::test_support::{
+    FakeWorktrees, FaultyDisk, LONG_ENOUGH, Repository, fake_worktrees, git_in, origin_waits_until,
+};
 use futures_util::FutureExt;
 use kangentic_git_core::error::PlainError;
 use serde_json::json;
@@ -1133,10 +1135,7 @@ async fn a_claim_that_is_called_off_during_the_fetch_leaves_the_spare_for_the_ne
         std::fs::read_to_string(fixture.repository.at(&path)).unwrap()
     };
     let before = record();
-    let waits = "until [ -e let-go ]; do sleep 0.02; done; git-upload-pack";
-    fixture
-        .repository
-        .git(&["config", "remote.origin.uploadpack", waits]);
+    origin_waits_until(&fixture.repository, "[ -e let-go ]");
     fixture.fake.clock.advance(60_000);
 
     let signal = CancellationToken::new();
@@ -1150,9 +1149,8 @@ async fn a_claim_that_is_called_off_during_the_fetch_leaves_the_spare_for_the_ne
         }
         signal.cancel();
     };
-    let limit = std::time::Duration::from_secs(60);
     let both = async { tokio::join!(fixture.pool.claim(claim), call_off) };
-    let (claimed, ()) = tokio::time::timeout(limit, both).await.unwrap();
+    let (claimed, ()) = tokio::time::timeout(LONG_ENOUGH, both).await.unwrap();
     fixture.repository.write("let-go", "");
     let Err(error) = claimed else {
         panic!("it was called off")
@@ -1185,12 +1183,8 @@ async fn a_spare_takes_the_branch_while_origin_is_asked_and_moves_to_what_it_bri
     fixture.repository.write(".env", "secret");
     fixture.build(&inputs()).await;
     let newest = origin.commit_file("on origin");
-    let answers = format!(
-        "until git rev-parse -q --verify refs/heads/{BRANCH}; do sleep 0.02; done >&2; git-upload-pack"
-    );
-    fixture
-        .repository
-        .git(&["config", "remote.origin.uploadpack", &answers]);
+    let has_branch = format!("git rev-parse -q --verify refs/heads/{BRANCH}");
+    origin_waits_until(&fixture.repository, &has_branch);
     fixture.fake.clock.advance(60_000);
     let outcomes = Arc::new(Mutex::new(Vec::new()));
     let told = Arc::clone(&outcomes);

@@ -17,7 +17,7 @@ use crate::git_spawn::{GitSpawnOptions, is_git_timeout_error};
 use crate::text_enum::text_enum;
 
 const FETCH_THROTTLE_MS: i64 = 30 * 1000;
-const FETCH_TIMEOUT: Duration = Duration::from_secs(15);
+pub(crate) const FETCH_TIMEOUT: Duration = Duration::from_secs(15);
 const ALL_REMOTES_SENTINEL: &str = "*all-remotes*";
 const PROBE_FETCH_TIMEOUT: Duration = Duration::from_secs(5);
 
@@ -213,7 +213,7 @@ impl Git {
             env: options
                 .non_interactive
                 .then(|| self.non_interactive_git_env()),
-            ..GitSpawnOptions::within(FETCH_TIMEOUT)
+            ..GitSpawnOptions::within(self.fetch_timeout())
         };
         let args = ["fetch", "--no-auto-gc", "origin", branch];
         match self
@@ -226,7 +226,7 @@ impl Git {
             }
             Err(error) => {
                 if is_git_timeout_error(&error) {
-                    let limit = FETCH_TIMEOUT.as_secs();
+                    let limit = self.fetch_timeout().as_secs();
                     tracing::warn!(
                         "[FETCH] timed out after {limit}s, falling back to local branch {branch}"
                     );

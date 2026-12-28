@@ -5,8 +5,9 @@
 
 use super::*;
 use crate::test_support::{
-    FakeWorktrees, FaultyDisk, Repository, Said, ScriptedRemote, TempFolder, fake_worktrees,
-    fake_worktrees_at_host, fake_worktrees_at_host_on, git_in, task,
+    FakeWorktrees, FaultyDisk, LONG_ENOUGH, Repository, Said, ScriptedRemote, TempFolder,
+    fake_worktrees, fake_worktrees_at_host, fake_worktrees_at_host_on, git_in, origin_waits_until,
+    task, waits_until,
 };
 use kangentic_agent_common::Platform;
 use kangentic_git_core::git_command_error::GitCommandError;
@@ -393,12 +394,6 @@ async fn sees_what_a_fetch_brought() {
     assert_eq!(*outcomes.lock().unwrap(), 0, "a tag needs no second fetch");
 }
 
-/// Lets origin answer only when `condition` of the shell holds.
-fn origin_waits_until(clone: &Repository, condition: &str) {
-    let answers = format!("until {condition}; do sleep 0.02; done; git-upload-pack");
-    clone.git(&["config", "remote.origin.uploadpack", &answers]);
-}
-
 /// 0.74.0 asks origin first. Then this would wait for ever, and the fetch would end after 15 seconds.
 #[tokio::test]
 async fn checks_out_while_origin_is_asked_and_moves_to_what_it_brings() {
@@ -463,7 +458,7 @@ async fn wait_for(is_so: impl Fn() -> bool) {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
     };
-    let waited = tokio::time::timeout(Duration::from_secs(60), waiting).await;
+    let waited = tokio::time::timeout(LONG_ENOUGH, waiting).await;
     waited.unwrap();
 }
 
@@ -1538,13 +1533,13 @@ async fn tells_every_half_minute_that_the_script_runs_until_it_is_called_off() {
         };
         // A shell of Linux or macOS can be done before the clock goes on, so there it waits to be told.
         let script = if cfg!(windows) {
-            "echo yes> ran.txt"
+            "echo yes> ran.txt".to_owned()
         } else {
-            "until [ -e told.txt ]; do sleep 0.02; done; echo yes> ran.txt"
+            format!("{}; echo yes> ran.txt", waits_until("[ -e told.txt ]"))
         };
         let run = project
             .manager
-            .run_worktree_init_script(&tree, Some(script), options);
+            .run_worktree_init_script(&tree, Some(&script), options);
         let (ran, ()) = tokio::join!(run, async {
             assert!(project.fake.worktrees.is_any_init_script_running());
             if is_called_off {

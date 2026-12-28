@@ -2,6 +2,7 @@
 
 use std::io;
 use std::sync::{Arc, RwLock};
+use std::time::Duration;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::ReadEnvironment;
@@ -17,7 +18,7 @@ use kangentic_remote_link::node_error;
 use tokio::task::JoinHandle;
 
 use crate::branch_adds_nothing::AddsNothing;
-use crate::fetch_throttle::Fetches;
+use crate::fetch_throttle::{FETCH_TIMEOUT, Fetches};
 use crate::git_read_queue::GitReadQueue;
 use crate::git_worktree_report::GIT_WORKTREE_SOURCE;
 use crate::line_count::line_count_client::{LineCountClient, StartLineCountWorker};
@@ -61,6 +62,7 @@ struct Inner {
     remote: RwLock<Option<RemoteGitResolver>>,
     reads: GitReadQueue,
     fetches: Fetches,
+    fetch_timeout: Duration,
     adds_nothing: AddsNothing,
     installed_version: CachedSingleton<String, ()>,
     reporter: Arc<ChokepointReporter>,
@@ -71,6 +73,13 @@ impl Git {
     /// Git over the app's own parts.
     #[must_use]
     pub fn new(parts: GitParts) -> Self {
+        Self::waiting_for_origin(parts, FETCH_TIMEOUT)
+    }
+
+    /// The same, where the fetch of a branch may take this long. The app's limit is a real 15 seconds, and a test
+    /// that starts a real git beside many others needs more.
+    #[must_use]
+    pub fn waiting_for_origin(parts: GitParts, fetch_timeout: Duration) -> Self {
         let reporter = Arc::new(ChokepointReporter::new(
             GIT_WORKTREE_SOURCE,
             Arc::clone(&parts.reports),
@@ -80,6 +89,7 @@ impl Git {
                 remote: RwLock::new(None),
                 reads: GitReadQueue::default(),
                 fetches: Fetches::default(),
+                fetch_timeout,
                 adds_nothing: AddsNothing::default(),
                 installed_version: CachedSingleton::new(),
                 line_counts: LineCountClient::new(
@@ -125,6 +135,10 @@ impl Git {
 
     pub(crate) fn fetches(&self) -> &Fetches {
         &self.inner.fetches
+    }
+
+    pub(crate) fn fetch_timeout(&self) -> Duration {
+        self.inner.fetch_timeout
     }
 
     pub(crate) fn adds_nothing(&self) -> &AddsNothing {
