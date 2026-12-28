@@ -553,7 +553,7 @@ pub fn with_the_texts_of_a_page_that_reloads(listed: Vec<Value>) -> Vec<Value> {
     let with_text = |mut tool: Value| {
         let name = tool["name"].as_str().unwrap().to_owned();
         if ["kangentic_browser_pop_out", "kangentic_browser_dock"].contains(&&*name) {
-            let original = described(&recorded, &name).expect("the original has the tool");
+            let original = described(&recorded, &name).unwrap();
             assert!(original.contains("RELOADS it"), "{name}: {original}");
             let ours = tool["description"].as_str().unwrap();
             assert!(ours.contains("MOVES the page as it is"), "{name}: {ours}");
