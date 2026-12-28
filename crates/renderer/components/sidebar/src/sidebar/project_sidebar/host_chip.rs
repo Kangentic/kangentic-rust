@@ -9,7 +9,7 @@ use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{CIRCLE_EXCLAMATION_POINT, LOADER_CIRCLE, SERVER};
 
-use crate::app::use_sidebar_app;
+use kangentic_ui_hooks::sidebar_app::use_sidebar_app;
 
 /// The host a project is on, and how the way to it is.
 #[component]

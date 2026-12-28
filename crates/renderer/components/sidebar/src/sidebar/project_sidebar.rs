@@ -60,7 +60,7 @@ use self::sidebar_drop::{DropSide, UNGROUPED_CONTAINER};
 use self::sidebar_drop_slot::SidebarDropSlot;
 use self::sidebar_footer_actions::SidebarFooterActions;
 use self::use_sidebar_drag_drop::{SidebarGrouping, use_sidebar_drag_drop};
-use crate::app::use_sidebar_app;
+use kangentic_ui_hooks::sidebar_app::use_sidebar_app;
 use crate::rich_text::with_strong;
 use crate::toasts::WindowToasts;
 

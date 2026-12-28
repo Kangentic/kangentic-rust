@@ -52,6 +52,7 @@ kangentic-ui-app = { path = "../renderer/app" }
 kangentic-ui-artifacts = { path = "../renderer/components/artifacts" }
 kangentic-ui-backlog = { path = "../renderer/components/backlog" }
 kangentic-ui-board = { path = "../renderer/components/board" }
+kangentic-ui-board-manager = { path = "../renderer/components/dialogs/board-manager" }
 kangentic-ui-browser = { path = "../renderer/components/browser" }
 kangentic-ui-changes = { path = "../renderer/components/dialogs/task-detail/changes" }
 kangentic-ui-changes-list = { path = "../renderer/components/dialogs/task-detail/changes-list" }

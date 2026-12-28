@@ -4906,6 +4906,7 @@ dependencies = [
  "kangentic-ui-artifacts",
  "kangentic-ui-backlog",
  "kangentic-ui-board",
+ "kangentic-ui-board-manager",
  "kangentic-ui-browser",
  "kangentic-ui-changes",
  "kangentic-ui-changes-list",
@@ -7110,6 +7111,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-ui-board-manager"
+version = "0.74.0"
+dependencies = [
+ "dioxus",
+ "futures-util",
+ "indexmap",
+ "jiff",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "kangentic-ui-backlog",
+ "kangentic-ui-common",
+ "kangentic-ui-dialogs",
+ "kangentic-ui-hooks",
+ "kangentic-ui-kit",
+ "kangentic-ui-pop-out",
+ "kangentic-ui-settings-panel",
+ "kangentic-ui-stores",
+ "kangentic-ui-stores-board",
+ "kangentic-ui-utils-board",
+ "kangentic-ui-utils-text",
+ "serde",
+ "serde_json",
+ "uuid",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "kangentic-ui-browser"
 version = "0.74.0"
 dependencies = [
@@ -7582,8 +7614,8 @@ dependencies = [
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
- "kangentic-ui-backlog",
  "kangentic-ui-board",
+ "kangentic-ui-board-manager",
  "kangentic-ui-common",
  "kangentic-ui-completed-tasks",
  "kangentic-ui-dialogs",
@@ -7598,7 +7630,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tracing",
- "uuid",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

@@ -1,3 +1,5 @@
+//! Texts whose translation has elements in it.
+
 use kangentic_i18n::{Piece, pieces};
 
 /// The text inside an element of a translation. A branch or a folder with a tag in its name shows without the tag,
@@ -12,6 +14,7 @@ pub(crate) fn text_inside(inside: Vec<Piece>) -> String {
 
 /// A text as `<Trans>` of the original shows it. It reads tags after the values are in, so a tag somebody typed is
 /// gone too.
-pub(crate) fn without_tags(text: &str) -> String {
+#[must_use]
+pub fn without_tags(text: &str) -> String {
     text_inside(pieces(text))
 }

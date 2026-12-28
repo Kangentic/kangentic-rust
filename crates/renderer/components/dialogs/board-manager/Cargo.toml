@@ -1,0 +1,58 @@
+[package]
+name = "kangentic-ui-board-manager"
+description = "The dialog that manages the columns of a board, their automations and the board's profiles"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/components/dialogs/BoardManagerDialog.tsx",
+    "src/renderer/components/dialogs/board-manager/AddAutomationPicker.tsx",
+    "src/renderer/components/dialogs/board-manager/AutomationTypePicker.tsx",
+    "src/renderer/components/dialogs/board-manager/AutomationsPane.tsx",
+    "src/renderer/components/dialogs/board-manager/ColumnRail.tsx",
+    "src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx",
+    "src/renderer/components/dialogs/board-manager/ConditionList.tsx",
+    "src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx",
+    "src/renderer/components/dialogs/board-manager/PatternLinesField.tsx",
+    "src/renderer/components/dialogs/board-manager/ProfileBar.tsx",
+    "src/renderer/components/dialogs/board-manager/ProfileNameDialog.tsx",
+    "src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx",
+    "src/renderer/components/dialogs/board-manager/automation-drafts.ts",
+    "src/renderer/components/dialogs/board-manager/automation-icons.tsx",
+    "src/renderer/components/dialogs/board-manager/form-layout.tsx",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+indexmap.workspace = true
+jiff = { workspace = true, features = ["js"] }
+kangentic-i18n = { path = "../../../../shared/i18n" }
+kangentic-shared-content = { path = "../../../../shared/content" }
+kangentic-shared-domain = { path = "../../../../shared/domain" }
+kangentic-shared-types = { path = "../../../../shared/types" }
+kangentic-ui-backlog = { path = "../../backlog" }
+kangentic-ui-common = { path = "../../common" }
+kangentic-ui-dialogs = { path = "../forms" }
+kangentic-ui-utils-board = { path = "../../../utils/board" }
+kangentic-ui-utils-text = { path = "../../../utils/text" }
+kangentic-ui-hooks = { path = "../../../hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-settings-panel = { path = "../../settings/panel" }
+kangentic-ui-stores = { path = "../../../stores/app" }
+kangentic-ui-stores-board = { path = "../../../stores/board" }
+serde.workspace = true
+serde_json.workspace = true
+uuid = { workspace = true, features = ["js"] }
+wasm-bindgen.workspace = true
+web-sys = { workspace = true, features = ["ClipboardEvent", "DataTransfer", "Document", "Element", "Event", "EventTarget", "HtmlElement", "HtmlInputElement", "HtmlTextAreaElement", "DomRect", "KeyboardEvent", "Node", "Window"] }
+
+[dev-dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+kangentic-port-fixtures.workspace = true
+kangentic-ui-pop-out = { path = "../../../pop-out" }

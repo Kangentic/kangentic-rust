@@ -21,7 +21,7 @@ pub mod model_combobox;
 pub mod new_task_dialog;
 pub mod project_path_missing_dialog;
 pub mod remote_directory;
-mod rich_text;
+pub mod rich_text;
 pub mod task_branch_row;
 pub mod task_changes_dialog;
 pub mod workflow_task_form;

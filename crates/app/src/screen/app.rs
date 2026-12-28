@@ -78,7 +78,7 @@ use kangentic_ui_settings_panel::app::{
     StatsAccountsApp, StatsAccountsParts, use_stats_accounts_app_provider,
 };
 use kangentic_ui_settings_tabs::app::{SettingsTabsApp, SettingsTabsParts, use_settings_tabs_app_provider};
-use kangentic_ui_sidebar::app::{SidebarApp, SidebarParts, use_sidebar_app_provider};
+use kangentic_ui_hooks::sidebar_app::{SidebarApp, SidebarParts, use_sidebar_app_provider};
 use kangentic_ui_pop_out::app::{PopOutApp, PopOutParts, use_pop_out_app_provider};
 use kangentic_ui_pop_out::page::{self as pop_out_page, PopOutPage};
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, Screens, show_store};

@@ -31,6 +31,7 @@ pub mod reactive;
 pub mod read_as_data_url;
 pub mod search_as_typed;
 pub mod session_update_coalescer;
+pub mod sidebar_app;
 pub mod stop_script_toast;
 pub mod task_split_ratio;
 pub mod update_notices;

@@ -5,7 +5,7 @@ use kangentic_ui_common::page::stop;
 use kangentic_ui_stores_board::sessions::CommandTerminalTone;
 
 use super::command_terminal_summary_label::command_terminal_summary_label;
-use crate::app::use_sidebar_app;
+use kangentic_ui_hooks::sidebar_app::use_sidebar_app;
 
 const fn tone_name(tone: CommandTerminalTone) -> &'static str {
     match tone {

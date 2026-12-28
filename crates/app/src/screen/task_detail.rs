@@ -35,7 +35,7 @@ use kangentic_ui_dialogs::task_branch_row;
 use kangentic_ui_knowledge_graph::open_knowledge_graph_settings::open_knowledge_graph_settings;
 use kangentic_ui_settings_panel::settings::shared as settings;
 use kangentic_ui_settings_tabs::index_sources::{SourceRequirementInput, source_requirements};
-use kangentic_ui_sidebar::board_manager::automation_icons::AutomationIcon;
+use kangentic_ui_board_manager::automation_icons::AutomationIcon;
 use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_ui_task_detail::elsewhere::{
     AdvancedOverrides, ArtifactsField, BranchName, CompletedConversation, DesignerState, Elsewhere,

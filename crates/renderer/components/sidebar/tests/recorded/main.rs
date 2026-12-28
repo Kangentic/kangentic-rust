@@ -5,12 +5,8 @@
     reason = "a test fails by panicking"
 )]
 
-mod automation_drafts;
-mod column_drafts;
-mod conditions;
 #[path = "../../../dialogs/forms/tests/drawn/mod.rs"]
 mod drawn;
-mod manager;
 mod markup;
 #[path = "../../../dialogs/forms/tests/send/mod.rs"]
 mod send;
