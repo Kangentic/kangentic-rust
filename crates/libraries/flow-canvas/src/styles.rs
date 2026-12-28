@@ -3,7 +3,7 @@
 use kangentic_page::page;
 
 const STYLES: &str = include_str!("flow.css");
-const STYLES_ID: &str = "workflow-flow-styles";
+const STYLES_ID: &str = "react-flow-styles";
 
 /// Puts the styles in the page, once. They go in before the canvas is drawn, because it measures its cards, and at
 /// the end of the head, because the layer they are in has to come after those of the app.

@@ -18,6 +18,9 @@ export function standsFor(place, folders) {
   return undefined;
 }
 
+/** Folders of the original that hold one folder for each part of the app. */
+const HOLDS_ALL = new Set(['src/main', 'src/renderer', 'src/renderer/components', 'src/main/agent/adapters', 'src/main/boards/adapters']);
+
 /** Every folder that holds an original, at any depth. */
 export function foldersOf(originals) {
   const folders = new Set();
@@ -27,8 +30,8 @@ export function foldersOf(originals) {
 
 /**
  * Which crates cover an original from outside the folder their place stands for. `exceptions` maps `<crate> <file or folder>` to its
- * reason. `wide` maps a crate whose place says no more than `src/main` or `src/renderer` to its reason, because such a place would
- * allow it everything.
+ * reason. `wide` maps a crate whose place says no more than one of the folders in `HOLDS_ALL` to its reason, because such a place
+ * would allow it everything.
  */
 export function misplaced(crates, originals, { exceptions, wide }) {
   const folders = foldersOf(originals);
@@ -37,9 +40,9 @@ export function misplaced(crates, originals, { exceptions, wide }) {
   for (const { name, place, sources } of crates) {
     if (sources.length === 0) continue;
     const folder = standsFor(place, folders);
-    if (folder === 'src/main' || folder === 'src/renderer') {
+    if (HOLDS_ALL.has(folder)) {
       if (Object.hasOwn(wide, name)) used.add(name);
-      else problems.push(`${name}: ${place} says no more than ${folder}, so it could cover everything. Give it a folder, or name it in WIDE of scripts/port-coverage.mjs`);
+      else problems.push(`${name}: ${place} says no more than ${folder}, so it could cover everything there. Give it a folder, or name it in WIDE of scripts/port-coverage.mjs`);
     }
     for (const source of sources) {
       if (folder !== undefined && source.startsWith(`${folder}/`)) continue;
@@ -54,15 +57,16 @@ export function misplaced(crates, originals, { exceptions, wide }) {
 }
 
 /**
- * Which crates of `libraries/` need something of the app. They may use each other and the helpers of `shared/`, but not the
- * app's texts. `forTests` are allowed as dev-dependencies. It asks for direct dependencies only.
+ * Which crates of `libraries/` need something of the app. They may use each other and the plain `helpers` of `shared/`. The app's
+ * texts and the way to its core lie in `shared/` too, and are none. `forTests` are allowed as dev-dependencies. It asks for
+ * direct dependencies only.
  */
-export function needsTheApp(crates, { texts, forTests }) {
+export function needsTheApp(crates, { helpers, forTests }) {
   const placeOf = new Map(crates.map(({ name, place }) => [name, place]));
   return crates.filter(({ place }) => place.startsWith(LIBRARIES)).flatMap(({ name, dependencies }) => dependencies.filter((one) => {
     const place = placeOf.get(one.name);
     if (place === undefined || (one.kind === 'dev' && forTests.includes(one.name))) return false;
-    return texts.includes(one.name) || !(place.startsWith(LIBRARIES) || place.startsWith('crates/shared/'));
+    return !place.startsWith(LIBRARIES) && !helpers.includes(one.name);
   }).map((one) => `${name}: a stand-in for a library knows nothing of the app, and it depends on ${one.name}. Whoever uses it hands that in`));
 }
 

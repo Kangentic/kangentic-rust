@@ -18,6 +18,7 @@ describe('a change of the root Cargo.toml', () => {
     ['a new profile for a program that is built on its own', `${real}\n[profile.ship]\ninherits = "release"\nlto = true\n`],
     ['another value in such a profile', changed('opt-level = "s"', 'opt-level = "z"')],
     ['a new shared dependency', changed('url = "2"', 'url = "2"\nurlencoding = "2"')],
+    ['a new crate', changed('    "crates/main/accounts",\n', '    "crates/main/accounts",\n    "crates/main/accounts-of-a-team",\n')],
   ])('checks only the changed crates after %s', (_name, after) => {
     expect(reachesEveryCrate(real, after)).toBe(false);
   });
@@ -28,6 +29,8 @@ describe('a change of the root Cargo.toml', () => {
     ['a profile of the tests that was not there', `${real}\n[profile.test]\nopt-level = 1\n`],
     ['another version of a shared dependency', changed('regex = "1"', 'regex = "2"')],
     ['a shared dependency that is gone', changed('url = "2"\n', '')],
+    ['a crate that is gone', changed('    "crates/main/accounts",\n', '')],
+    ['another resolver', changed('resolver = "3"', 'resolver = "2"')],
     ['a lint', changed('todo = "deny"', 'todo = "allow"')],
     ['the edition', changed('edition = "2024"', 'edition = "2027"')],
   ])('checks every crate after %s', (_name, after) => {

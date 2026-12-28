@@ -57,10 +57,11 @@ const ELSEWHERE = [
   ['ui-utils-text', ['src/renderer/addons/fit-addon.ts'], SMALL],
   ['ui-workflows', ['src/renderer/components/search', 'src/renderer/components/updates'], SMALL],
 ];
-/** Crates whose place says no more than `src/main` or `src/renderer`, so the check would allow them everything below it. */
+/** Crates whose place says no more than a folder that holds many parts, so the check would allow them everything below it. */
 const WIDE = {
   startup: 'the order of a start, which lies in single files of src/main',
   'ui-app': 'the root of the page, and hooks that would be a circle in renderer/hooks',
+  'ui-common': 'what many screens use, which lies right in src/renderer/components, and what would be a circle in the backlog',
 };
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -127,7 +128,8 @@ if (process.argv.includes('--open')) {
 if (process.argv.includes('--check')) {
   const full = (name) => `kangentic-${name}`;
   const crates = metadata.packages.map(({ name, manifest_path: manifest, metadata: own, dependencies }) => ({
-    name, place: path.relative(root, path.dirname(manifest)).replaceAll('\\', '/'), sources: own?.port?.sources ?? [], dependencies,
+    name, place: path.relative(root, path.dirname(manifest)).replaceAll('\\', '/'), dependencies,
+    sources: [...(own?.port?.sources ?? []), ...(own?.port?.partial ?? []).map((entry) => entry.path)],
   }));
   problems.push(...misplaced(crates, originals, {
     exceptions: Object.fromEntries(ELSEWHERE.flatMap(([name, places, why]) => places.map((place) => [`${full(name)} ${place}`, why]))),
@@ -135,7 +137,7 @@ if (process.argv.includes('--check')) {
   }));
   const files = execFileSync('git', ['-C', root, 'ls-files', '-z', '--', 'crates'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\0').filter(Boolean);
   problems.push(...strays(files, crates), ...nested(crates));
-  problems.push(...needsTheApp(crates, { texts: [full('i18n')], forTests: [full('port-fixtures'), full('speed-kit')] }));
+  problems.push(...needsTheApp(crates, { helpers: [full('shared-domain'), full('shared-types')], forTests: [full('port-fixtures'), full('speed-kit')] }));
 }
 if (problems.length > 0) {
   console.error(problems.map((problem) => `port-coverage: ${problem}`).join('\n'));

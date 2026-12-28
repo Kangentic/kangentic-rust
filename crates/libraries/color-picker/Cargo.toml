@@ -32,6 +32,8 @@ features = [
     "KeyboardEvent",
     "MouseEvent",
     "Node",
+    "Touch",
     "TouchEvent",
+    "TouchList",
     "Window",
 ]

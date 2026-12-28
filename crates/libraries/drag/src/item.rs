@@ -20,7 +20,7 @@ const TAKEN: &str = "dragItemTook";
 #[derive(Debug, Clone, PartialEq)]
 pub struct DragItemOptions {
     pub id: DragId,
-    /// Told to the screen with the id: a task, a column.
+    /// Told to the caller with the id: what sort of thing the item is.
     pub kind: Option<&'static str>,
     pub can_drag: bool,
     pub can_drop: bool,

@@ -6,7 +6,7 @@ use kangentic_shared_domain::js;
 
 use super::geometry::{Point, Rect};
 
-/// The id of a drag source or a drop target: a task id, `column:<id>`, a project id.
+/// The id of a drag source or a drop target, in the caller's own words.
 pub type DragId = Rc<str>;
 
 /// A drop target and where it is now.

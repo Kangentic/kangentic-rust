@@ -51,6 +51,11 @@ describe('dependencies', () => {
     expect(takeFromWorkspace(three, shared)).toBe('[dev-dependencies]\nkangentic-two.workspace = true\nwindows.workspace = true\n');
   });
 
+  it('leaves a row that asks for a newer version, or for no default features, when the root does not', () => {
+    const rows = ['serde = "1.5"', 'serde = "=1.0.9"', 'serde = { version = "1", default-features = false }'];
+    for (const row of rows) expect(takeFromWorkspace(`[dependencies]\n${row}\n`, shared)).toBe(`[dependencies]\n${row}\n`);
+  });
+
   it('knows which versions go together', () => {
     expect([goTogether('1', '1.2.3'), goTogether('=0.3.97', '0.3'), goTogether('0.62', '0.101'), goTogether('1', '2')]).toEqual([true, true, false, false]);
   });

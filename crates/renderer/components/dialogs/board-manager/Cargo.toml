@@ -37,7 +37,6 @@ kangentic-i18n.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
-kangentic-ui-backlog.workspace = true
 kangentic-ui-common.workspace = true
 kangentic-ui-dialogs.workspace = true
 kangentic-ui-hooks.workspace = true

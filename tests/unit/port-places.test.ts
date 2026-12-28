@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { misplaced, needsTheApp, nested, strays } from '../../scripts/port-places.mjs';
 
-const originals = ['src/main/git/a.ts', 'src/main/git/deep/b.ts', 'src/main/index.ts', 'src/main/notes/c.ts', 'packages/protocol/src/d.ts'];
+const originals = ['src/renderer/components/board/e.tsx', 'src/main/git/a.ts', 'src/main/git/deep/b.ts', 'src/main/index.ts', 'src/main/notes/c.ts', 'packages/protocol/src/d.ts'];
 const none = { exceptions: {}, wide: {} };
 const crate = (name: string, place: string, sources: string[]) => ({ name, place, sources });
 
@@ -27,6 +27,7 @@ describe('the place of a crate', () => {
     const crates = [crate('start', 'crates/main/start', ['src/main/index.ts'])];
     expect(misplaced(crates, originals, none)[0]).toContain('says no more than src/main');
     expect(misplaced(crates, originals, { exceptions: {}, wide: { start: 'why' } })).toEqual([]);
+    expect(misplaced([crate('new', 'crates/renderer/components/new', ['src/renderer/components/board/e.tsx'])], originals, none)[0]).toContain('says no more than src/renderer/components');
   });
 
   it('refuses an exception that nobody needs any more', () => {
@@ -48,7 +49,7 @@ it('refuses a crate in the folder of another one', () => {
 describe('a stand-in for a library', () => {
   const others = [crate('page', 'crates/libraries/page', []), crate('types', 'crates/shared/types', []), crate('texts', 'crates/shared/texts', []), crate('store', 'crates/renderer/stores', []), crate('recordings', 'crates/port-tools/recordings', [])]
     .map((one) => ({ ...one, dependencies: [] }));
-  const refused = (...dependencies: { name: string; kind: string | null }[]) => needsTheApp([{ ...crate('drag', 'crates/libraries/drag', []), dependencies }, ...others], { texts: ['texts'], forTests: ['recordings'] });
+  const refused = (...dependencies: { name: string; kind: string | null }[]) => needsTheApp([{ ...crate('drag', 'crates/libraries/drag', []), dependencies }, ...others], { helpers: ['types'], forTests: ['recordings'] });
 
   it('may use other stand-ins, helpers of shared/ and packages', () => {
     expect(refused({ name: 'page', kind: null }, { name: 'types', kind: null }, { name: 'serde', kind: null }, { name: 'recordings', kind: 'dev' })).toEqual([]);

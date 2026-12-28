@@ -1,7 +1,7 @@
 // Records what a TypeScript original returns, so its Rust port can be tested against the same answers.
 //
-//   node scripts/port-record.mjs crates/<name>/fixtures/record.ts           write the recordings
-//   node scripts/port-record.mjs crates/<name>/fixtures/record.ts --check   fail when they are out of date
+//   node scripts/port-record.mjs crates/<place>/fixtures/record.ts           write the recordings
+//   node scripts/port-record.mjs crates/<place>/fixtures/record.ts --check   fail when they are out of date
 //
 // record.ts imports the original and names one recording per function:
 //

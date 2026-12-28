@@ -9,7 +9,7 @@ keys, and draw a copy of the item under the pointer.
 - **The screen hands in** what an item looks like, what happens at the end, and a `DragHelp`: the words for a screen
   reader, and whether a person came to an item by keyboard.
 - **The recordings** in `fixtures/` hold what `@dnd-kit` answers. Play them with
-  `node scripts/port-record.mjs crates/libraries/drag/fixtures/record.ts`.
+  `node scripts/port-record.mjs crates/libraries/drag/fixtures/record.ts --check`.
 - **Example page:** the board of `cargo run -p kangentic-app -- live --pages kangentic-ui-kit`. It is drawn with the icons and the
   look of the app, so it lies with the kit.
 

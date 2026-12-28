@@ -101,6 +101,11 @@ fn reachable<T>(answer: DiskResult<T>) -> DiskResult<Option<T>> {
     }
 }
 
+/// `nocase` of `path.matchesGlob`
+fn ignores_case(platform: Platform) -> bool {
+    platform != Platform::Linux
+}
+
 fn join_relative(directory: &str, name: &str) -> String {
     if directory.is_empty() {
         name.to_owned()
@@ -232,9 +237,7 @@ impl Planner<'_> {
                 let glob = match &glob {
                     Some(glob) => glob,
                     None => {
-                        // `nocase`
-                        let ignore_case = self.platform != Platform::Linux;
-                        let read = Glob::new(text, ignore_case)
+                        let read = Glob::new(text, ignores_case(self.platform))
                             .map_err(|error| PlainError::new(error.to_string()))?;
                         glob.insert(read)
                     }
@@ -580,6 +583,12 @@ mod tests {
     use kangentic_agent_common::shared::abort_utils::AbortError;
     use std::sync::Arc;
     use std::time::{Duration, SystemTime};
+
+    #[test]
+    fn a_glob_minds_the_case_on_linux_only() {
+        let answers = [Platform::Windows, Platform::MacOs, Platform::Linux].map(ignores_case);
+        assert_eq!(answers, [true, true, false]);
+    }
 
     /// A project and its worktree beside each other in a temp folder.
     struct Setup {
