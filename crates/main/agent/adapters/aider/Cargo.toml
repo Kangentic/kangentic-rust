@@ -24,18 +24,18 @@ open = []
 workspace = true
 
 [dependencies]
-kangentic-agent-adapters-shared = { path = "../shared" }
-kangentic-agent-common = { path = "../../common" }
-kangentic-agent-launch = { path = "../../launch" }
-kangentic-shared-domain = { path = "../../../../shared/domain" }
-kangentic-shared-types = { path = "../../../../shared/types" }
+kangentic-agent-adapters-shared.workspace = true
+kangentic-agent-common.workspace = true
+kangentic-agent-launch.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-port-fixtures.workspace = true

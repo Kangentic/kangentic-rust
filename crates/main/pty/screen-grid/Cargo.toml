@@ -14,8 +14,8 @@ sources = []
 workspace = true
 
 [dependencies]
-kangentic-pty-output = { path = "../output" }
-kangentic-terminal-view = { path = "../../../libraries/terminal-view", default-features = false }
+kangentic-pty-output.workspace = true
+kangentic-terminal-view.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

@@ -31,8 +31,8 @@ uuid.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
-kangentic-speed-kit = { path = "../../../port-tools/speed-kit" }
+kangentic-speed-kit.workspace = true
 tempfile.workspace = true
 
 [target.'cfg(windows)'.dev-dependencies]
-junction = "1"
+junction.workspace = true

@@ -12,9 +12,9 @@ workspace = true
 [dependencies]
 fancy-regex.workspace = true
 js-sys.workspace = true
-kangentic-shared-domain = { path = "../../shared/domain" }
+kangentic-shared-domain.workspace = true
 # The same logarithm and power as V8, on every target. A tie between two scores depends on the last digit.
-libm = "0.2"
+libm.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true

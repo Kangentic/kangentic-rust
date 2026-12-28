@@ -16,17 +16,17 @@ open = []
 workspace = true
 
 [dependencies]
-kangentic-agent-common = { path = "../agent/common" }
-kangentic-config = { path = "../config" }
-kangentic-i18n = { path = "../../shared/i18n" }
-kangentic-shared-domain = { path = "../../shared/domain" }
-kangentic-shared-types = { path = "../../shared/types" }
+kangentic-agent-common.workspace = true
+kangentic-config.workspace = true
+kangentic-i18n.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 
 thiserror.workspace = true
 
 [dev-dependencies]
-kangentic-agent-adapters-shared = { path = "../agent/adapters/shared" }
-kangentic-agent-launch = { path = "../agent/launch" }
+kangentic-agent-adapters-shared.workspace = true
+kangentic-agent-launch.workspace = true
 serde_json.workspace = true
 kangentic-port-fixtures.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

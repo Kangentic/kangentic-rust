@@ -65,28 +65,28 @@ workspace = true
 
 [dependencies]
 dioxus.workspace = true
-futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 js-sys.workspace = true
-kangentic-artifact-viewer = { path = "../../artifact-viewer" }
+kangentic-artifact-viewer.workspace = true
 kangentic-core-link.workspace = true
-kangentic-i18n = { path = "../../shared/i18n" }
-kangentic-shared-content = { path = "../../shared/content" }
-kangentic-shared-domain = { path = "../../shared/domain" }
-kangentic-shared-types = { path = "../../shared/types" }
-kangentic-ui-artifacts = { path = "../components/artifacts" }
-kangentic-ui-backlog = { path = "../components/backlog" }
-kangentic-ui-board = { path = "../components/board" }
-kangentic-ui-browser = { path = "../components/browser" }
-kangentic-ui-common = { path = "../components/common" }
-kangentic-ui-utils-board = { path = "../utils/board" }
-kangentic-ui-utils-text = { path = "../utils/text" }
-kangentic-ui-hooks = { path = "../hooks" }
+kangentic-i18n.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+kangentic-ui-artifacts.workspace = true
+kangentic-ui-backlog.workspace = true
+kangentic-ui-board.workspace = true
+kangentic-ui-browser.workspace = true
+kangentic-ui-common.workspace = true
+kangentic-ui-utils-board.workspace = true
+kangentic-ui-utils-text.workspace = true
+kangentic-ui-hooks.workspace = true
 kangentic-ui-kit.workspace = true
-kangentic-ui-pop-out = { path = "../pop-out" }
-kangentic-ui-stores = { path = "../stores/app" }
-kangentic-ui-stores-board = { path = "../stores/board" }
-kangentic-ui-task-detail = { path = "../components/dialogs/task-detail/window" }
+kangentic-ui-pop-out.workspace = true
+kangentic-ui-stores.workspace = true
+kangentic-ui-stores-board.workspace = true
+kangentic-ui-task-detail.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
@@ -100,7 +100,7 @@ features = ["CssStyleDeclaration", "Document", "DomRect", "Element", "Event", "E
 # What an example page needs to run by itself.
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 # In the workspace through `dioxus`. Its `serialize` has a click that no browser made.
-dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
+dioxus-html = { workspace = true, features = ["serialize"] }
 dioxus-ssr.workspace = true
 jiff.workspace = true
 kangentic-port-fixtures.workspace = true

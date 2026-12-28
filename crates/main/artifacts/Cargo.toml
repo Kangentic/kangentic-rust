@@ -90,40 +90,40 @@ open = [
 workspace = true
 
 [dependencies]
-async-trait = "0.1"
+async-trait.workspace = true
 base64.workspace = true
-bytes = "1"
+bytes.workspace = true
 # 0.51 and later need finl_unicode, whose license is not cleared.
-comrak = { version = "0.50", default-features = false }
+comrak.workspace = true
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
-http = "1"
-http-body-util = "0.1"
-hyper = { version = "1", features = ["http1", "server"] }
-hyper-util = { version = "0.1", features = ["tokio"] }
-image = { version = "0.25", default-features = false, features = ["jpeg"] }
+futures-util = { workspace = true, features = ["std"] }
+http.workspace = true
+http-body-util.workspace = true
+hyper = { workspace = true, features = ["http1", "server"] }
+hyper-util = { workspace = true, features = ["default", "tokio"] }
+image = { workspace = true, features = ["jpeg"] }
 indexmap.workspace = true
 jiff.workspace = true
-kangentic-agent-common = { path = "../agent/common" }
-kangentic-agent-launch = { path = "../agent/launch" }
-kangentic-analytics = { path = "../analytics" }
-kangentic-artifact-viewer = { path = "../../artifact-viewer" }
-kangentic-browser-cdp = { path = "../browser/cdp" }
-kangentic-browser-sessions = { path = "../browser/sessions" }
-kangentic-database = { path = "../db/database" }
-kangentic-db-repositories = { path = "../db/repositories" }
-kangentic-diagnostics = { path = "../diagnostics" }
-kangentic-design-serve = { path = "../design-serve" }
-kangentic-git-core = { path = "../git/core" }
-kangentic-i18n = { path = "../../shared/i18n" }
-kangentic-mobile-bridge-relay = { path = "../mobile-bridge/relay" }
-kangentic-protocol = { path = "../../protocol" }
-kangentic-remote-hosts = { path = "../remote/hosts" }
-kangentic-remote-link = { path = "../remote/link" }
-kangentic-shared-content = { path = "../../shared/content" }
-kangentic-shared-domain = { path = "../../shared/domain" }
-kangentic-shared-types = { path = "../../shared/types" }
-png = "0.18"
+kangentic-agent-common.workspace = true
+kangentic-agent-launch.workspace = true
+kangentic-analytics.workspace = true
+kangentic-artifact-viewer.workspace = true
+kangentic-browser-cdp.workspace = true
+kangentic-browser-sessions.workspace = true
+kangentic-database.workspace = true
+kangentic-db-repositories.workspace = true
+kangentic-diagnostics.workspace = true
+kangentic-design-serve.workspace = true
+kangentic-git-core.workspace = true
+kangentic-i18n.workspace = true
+kangentic-mobile-bridge-relay.workspace = true
+kangentic-protocol.workspace = true
+kangentic-remote-hosts.workspace = true
+kangentic-remote-link.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+png.workspace = true
 regex.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
@@ -131,22 +131,22 @@ serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-tokio-util = "0.7"
+tokio-util = { workspace = true, features = ["default"] }
 tracing.workspace = true
 url.workspace = true
 uuid.workspace = true
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }
 
 [dev-dependencies]
-kangentic-browser-pane = { path = "../browser/pane" }
+kangentic-browser-pane.workspace = true
 kangentic-port-fixtures.workspace = true
 kangentic-run-guard.workspace = true
-miniz_oxide = { version = "0.9", features = ["with-alloc"] }
+miniz_oxide = { workspace = true, features = ["with-alloc"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
-tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+tracing-subscriber = { workspace = true, features = ["registry", "std"] }
 
 [target.'cfg(windows)'.dev-dependencies]
-junction = "1"
+junction.workspace = true
 # For examples/page_check, which nothing starts by itself.
-tauri = { version = "2.13", default-features = false, features = ["test", "wry"] }
+tauri = { workspace = true, features = ["test", "wry"] }

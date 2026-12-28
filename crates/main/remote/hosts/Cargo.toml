@@ -47,21 +47,21 @@ workspace = true
 
 [dependencies]
 base64.workspace = true
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
-kangentic-agent-common = { path = "../../agent/common" }
-kangentic-agent-launch = { path = "../../agent/launch" }
-kangentic-analytics = { path = "../../analytics" }
-kangentic-config = { path = "../../config" }
-kangentic-db-repositories = { path = "../../db/repositories" }
-kangentic-git-core = { path = "../../git/core" }
-kangentic-i18n = { path = "../../../shared/i18n" }
-kangentic-pty-lifecycle = { path = "../../pty/lifecycle" }
-kangentic-remote-link = { path = "../link" }
-kangentic-shared-content = { path = "../../../shared/content" }
-kangentic-shared-domain = { path = "../../../shared/domain" }
-kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-agent-common.workspace = true
+kangentic-agent-launch.workspace = true
+kangentic-analytics.workspace = true
+kangentic-config.workspace = true
+kangentic-db-repositories.workspace = true
+kangentic-git-core.workspace = true
+kangentic-i18n.workspace = true
+kangentic-pty-lifecycle.workspace = true
+kangentic-remote-link.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true

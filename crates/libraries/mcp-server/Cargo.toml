@@ -15,13 +15,13 @@ sources = []
 workspace = true
 
 [dependencies]
-bytes = "1"
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
-getrandom = "0.4"
-http = "1"
-http-body-util = "0.1"
-hyper = { version = "1", features = ["http1", "server"] }
-hyper-util = { version = "0.1", features = ["tokio"] }
+bytes.workspace = true
+futures-util = { workspace = true, features = ["std"] }
+getrandom.workspace = true
+http.workspace = true
+http-body-util.workspace = true
+hyper = { workspace = true, features = ["http1", "server"] }
+hyper-util = { workspace = true, features = ["default", "tokio"] }
 indexmap.workspace = true
 regex.workspace = true
 rmcp = { version = "3.17", default-features = false, features = ["server"] }
@@ -30,12 +30,12 @@ serde_json.workspace = true
 socket2 = "0.6"
 thiserror.workspace = true
 tokio.workspace = true
-tokio-util = "0.7"
+tokio-util = { workspace = true, features = ["default"] }
 tracing.workspace = true
 url.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
-kangentic-speed-kit = { path = "../../port-tools/speed-kit" }
+kangentic-speed-kit.workspace = true
 proptest.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

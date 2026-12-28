@@ -23,7 +23,7 @@ tokio.workspace = true
 
 # `webview2-com` and Tauri are both on `windows` 0.62. Handles of another version do not fit theirs.
 [target.'cfg(windows)'.dependencies]
-webview2-com = "0.39"
+webview2-com.workspace = true
 windows = { version = "0.62", features = [
   "Win32_Foundation",
   "Win32_Globalization",
@@ -42,7 +42,7 @@ tempfile.workspace = true
 
 # For `examples/pane_check`, which nothing starts by itself.
 [target.'cfg(windows)'.dev-dependencies]
-tauri = { version = "2.13", default-features = false, features = ["test", "wry"] }
+tauri = { workspace = true, features = ["test", "wry"] }
 windows = { version = "0.62", features = [
   "Win32_Storage_Xps",
   "Win32_System_ProcessStatus",

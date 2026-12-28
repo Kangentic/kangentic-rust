@@ -36,18 +36,18 @@ open = []
 workspace = true
 
 [dependencies]
-kangentic-agent-adapters-shared = { path = "../../shared" }
-kangentic-agent-claude = { path = "../adapter" }
-kangentic-agent-common = { path = "../../../common" }
-kangentic-agent-launch = { path = "../../../launch" }
-kangentic-config = { path = "../../../../config" }
-kangentic-i18n = { path = "../../../../../shared/i18n" }
-kangentic-pty-lifecycle = { path = "../../../../pty/lifecycle" }
-kangentic-shared-content = { path = "../../../../../shared/content" }
-kangentic-shared-domain = { path = "../../../../../shared/domain" }
-kangentic-shared-types = { path = "../../../../../shared/types" }
+kangentic-agent-adapters-shared.workspace = true
+kangentic-agent-claude.workspace = true
+kangentic-agent-common.workspace = true
+kangentic-agent-launch.workspace = true
+kangentic-config.workspace = true
+kangentic-i18n.workspace = true
+kangentic-pty-lifecycle.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 serde.workspace = true
@@ -57,8 +57,8 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-kangentic-boards-shared = { path = "../../../../boards/shared" }
-async-trait = "0.1"
+kangentic-boards-shared.workspace = true
+async-trait.workspace = true
 kangentic-port-fixtures.workspace = true
 rusqlite.workspace = true
 tempfile.workspace = true

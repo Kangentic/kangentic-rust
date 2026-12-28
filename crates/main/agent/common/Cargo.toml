@@ -66,13 +66,13 @@ workspace = true
 [dependencies]
 base64.workspace = true
 fancy-regex.workspace = true
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-run-guard.workspace = true
-kangentic-shared-content = { path = "../../../shared/content" }
-kangentic-shared-domain = { path = "../../../shared/domain" }
-kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -82,7 +82,7 @@ tracing.workspace = true
 uuid.workspace = true
 
 [target.'cfg(unix)'.dependencies]
-libc = "0.2"
+libc.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [

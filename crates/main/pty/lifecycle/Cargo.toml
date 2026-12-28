@@ -49,29 +49,29 @@ open = []
 workspace = true
 
 [dependencies]
-kangentic-activity-tracking = { path = "../../activity-engine/tracking" }
-kangentic-agent-common = { path = "../../agent/common" }
-kangentic-agent-launch = { path = "../../agent/launch" }
-kangentic-analytics = { path = "../../analytics" }
-kangentic-mobile-bridge-relay = { path = "../../mobile-bridge/relay" }
-kangentic-protocol = { path = "../../../protocol" }
-kangentic-pty-output = { path = "../output" }
-kangentic-remote-link = { path = "../../remote/link" }
-kangentic-shared-content = { path = "../../../shared/content" }
-kangentic-shared-domain = { path = "../../../shared/domain" }
-kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-activity-tracking.workspace = true
+kangentic-agent-common.workspace = true
+kangentic-agent-launch.workspace = true
+kangentic-analytics.workspace = true
+kangentic-mobile-bridge-relay.workspace = true
+kangentic-protocol.workspace = true
+kangentic-pty-output.workspace = true
+kangentic-remote-link.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 base64.workspace = true
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
-notify = "9"
+notify.workspace = true
 regex.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["rt", "sync", "time"] }
-tokio-util = "0.7"
+tokio-util = { workspace = true, features = ["default"] }
 tracing.workspace = true
 url.workspace = true
 uuid.workspace = true

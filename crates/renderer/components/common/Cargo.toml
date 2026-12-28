@@ -91,18 +91,18 @@ workspace = true
 [dependencies]
 base64.workspace = true
 # 0.51 and later need finl_unicode, whose Unicode-DFS-2016 license is not a cleared one.
-comrak = { version = "=0.50.0", default-features = false }
+comrak.workspace = true
 dioxus.workspace = true
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 js-sys.workspace = true
-kangentic-core-link = { path = "../../../shared/core-link" }
-kangentic-i18n = { path = "../../../shared/i18n" }
-kangentic-shared-content = { path = "../../../shared/content" }
-kangentic-shared-domain = { path = "../../../shared/domain" }
-kangentic-shared-types = { path = "../../../shared/types" }
-kangentic-ui-utils-board = { path = "../../utils/board" }
-kangentic-ui-utils-text = { path = "../../utils/text" }
+kangentic-core-link.workspace = true
+kangentic-i18n.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+kangentic-ui-utils-board.workspace = true
+kangentic-ui-utils-text.workspace = true
 kangentic-ui-kit.workspace = true
 qrcode = { version = "0.15", default-features = false, features = ["std"] }
 regex.workspace = true
@@ -164,7 +164,7 @@ features = [
 [dev-dependencies]
 # What an example page needs to run by itself.
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
-dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
+dioxus-html = { workspace = true, features = ["serialize"] }
 dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true
 serde_json.workspace = true

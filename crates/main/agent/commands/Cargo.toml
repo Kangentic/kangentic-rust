@@ -51,35 +51,35 @@ open = []
 workspace = true
 
 [dependencies]
-async-trait = "0.1"
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+async-trait.workspace = true
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
-kangentic-accounts = { path = "../../accounts" }
-kangentic-activity-tracking = { path = "../../activity-engine/tracking" }
-kangentic-agent-common = { path = "../common" }
-kangentic-agent-launch = { path = "../launch" }
-kangentic-config = { path = "../../config" }
-kangentic-artifacts = { path = "../../artifacts" }
-kangentic-automations = { path = "../../automations" }
-kangentic-database = { path = "../../db/database" }
-kangentic-db-repositories = { path = "../../db/repositories" }
-kangentic-design-serve = { path = "../../design-serve" }
-kangentic-git-core = { path = "../../git/core" }
-kangentic-git-worktrees = { path = "../../git/worktrees" }
-kangentic-i18n = { path = "../../../shared/i18n" }
-kangentic-protocol = { path = "../../../protocol" }
-kangentic-pty-host = { path = "../../pty/host" }
-kangentic-pr = { path = "../../pr" }
-kangentic-remote-hosts = { path = "../../remote/hosts" }
-kangentic-remote-link = { path = "../../remote/link" }
-kangentic-retrieval-index = { path = "../../retrieval/index" }
-kangentic-shared-content = { path = "../../../shared/content" }
-kangentic-shared-domain = { path = "../../../shared/domain" }
-kangentic-shared-types = { path = "../../../shared/types" }
-kangentic-transition-engine = { path = "../../transition-engine/engine" }
-kangentic-usage-stats = { path = "../../usage-stats" }
-kangentic-workflows = { path = "../../workflows" }
+kangentic-accounts.workspace = true
+kangentic-activity-tracking.workspace = true
+kangentic-agent-common.workspace = true
+kangentic-agent-launch.workspace = true
+kangentic-config.workspace = true
+kangentic-artifacts.workspace = true
+kangentic-automations.workspace = true
+kangentic-database.workspace = true
+kangentic-db-repositories.workspace = true
+kangentic-design-serve.workspace = true
+kangentic-git-core.workspace = true
+kangentic-git-worktrees.workspace = true
+kangentic-i18n.workspace = true
+kangentic-protocol.workspace = true
+kangentic-pty-host.workspace = true
+kangentic-pr.workspace = true
+kangentic-remote-hosts.workspace = true
+kangentic-remote-link.workspace = true
+kangentic-retrieval-index.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+kangentic-transition-engine.workspace = true
+kangentic-usage-stats.workspace = true
+kangentic-workflows.workspace = true
 regex.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
@@ -91,6 +91,6 @@ url.workspace = true
 
 [dev-dependencies]
 base64.workspace = true
-kangentic-analytics = { path = "../../analytics" }
+kangentic-analytics.workspace = true
 kangentic-port-fixtures.workspace = true
 tempfile.workspace = true

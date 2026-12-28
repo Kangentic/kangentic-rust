@@ -16,23 +16,23 @@ open = []
 workspace = true
 
 [dependencies]
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
-kangentic-agent-launch = { path = "../agent/launch" }
-kangentic-analytics = { path = "../analytics" }
-kangentic-git-core = { path = "../git/core" }
-kangentic-shared-domain = { path = "../../shared/domain" }
-kangentic-shared-types = { path = "../../shared/types" }
+kangentic-agent-launch.workspace = true
+kangentic-analytics.workspace = true
+kangentic-git-core.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 tokio.workspace = true
-tokio-util = "0.7"
+tokio-util = { workspace = true, features = ["default"] }
 uuid.workspace = true
 
 [dev-dependencies]
-kangentic-agent-common = { path = "../agent/common" }
+kangentic-agent-common.workspace = true
 kangentic-port-fixtures.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

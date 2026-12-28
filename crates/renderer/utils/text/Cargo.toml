@@ -93,15 +93,15 @@ workspace = true
 
 [dependencies]
 base64.workspace = true
-futures-channel = "0.3"
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-channel.workspace = true
+futures-util = { workspace = true, features = ["std"] }
 html5ever = "0.40"
 indexmap.workspace = true
-kangentic-i18n = { path = "../../../shared/i18n" }
-kangentic-shared-content = { path = "../../../shared/content" }
-kangentic-shared-domain = { path = "../../../shared/domain" }
-kangentic-shared-types = { path = "../../../shared/types" }
-kangentic-ui-utils-board = { path = "../board" }
+kangentic-i18n.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+kangentic-ui-utils-board.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true

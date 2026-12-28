@@ -35,12 +35,12 @@ open = []
 workspace = true
 
 [dependencies]
-kangentic-agent-common = { path = "../../common" }
-kangentic-agent-launch = { path = "../../launch" }
-kangentic-agent-adapters-shared = { path = "../shared" }
-kangentic-shared-content = { path = "../../../../shared/content" }
-kangentic-shared-domain = { path = "../../../../shared/domain" }
-kangentic-shared-types = { path = "../../../../shared/types" }
+kangentic-agent-common.workspace = true
+kangentic-agent-launch.workspace = true
+kangentic-agent-adapters-shared.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 
 indexmap.workspace = true
 serde_json.workspace = true
@@ -51,7 +51,7 @@ jiff.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-kangentic-agent-grok = { path = "../grok" }
+kangentic-agent-grok.workspace = true
 serde.workspace = true
 kangentic-port-fixtures.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

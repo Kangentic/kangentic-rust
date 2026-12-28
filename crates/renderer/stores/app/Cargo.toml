@@ -41,16 +41,16 @@ open = []
 workspace = true
 
 [dependencies]
-futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
-kangentic-i18n = { path = "../../../shared/i18n" }
-kangentic-shared-content = { path = "../../../shared/content" }
-kangentic-shared-domain = { path = "../../../shared/domain" }
-kangentic-shared-types = { path = "../../../shared/types" }
-kangentic-ui-utils-board = { path = "../../utils/board" }
-kangentic-ui-utils-text = { path = "../../utils/text" }
-kangentic-ui-stores-board = { path = "../board" }
+kangentic-i18n.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+kangentic-ui-utils-board.workspace = true
+kangentic-ui-utils-text.workspace = true
+kangentic-ui-stores-board.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

@@ -34,30 +34,30 @@ workspace = true
 
 [dependencies]
 aes = "0.9"
-aes-gcm = "0.11"
-async-trait = "0.1"
+aes-gcm.workspace = true
+async-trait.workspace = true
 base64.workspace = true
 cbc = { version = "0.2", features = ["alloc"] }
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
-getrandom = "0.4"
-hkdf = "0.13"
-http-body-util = "0.1"
-hyper = { version = "1", features = ["http1", "server"] }
-hyper-util = { version = "0.1", features = ["tokio"] }
+futures-util = { workspace = true, features = ["std"] }
+getrandom.workspace = true
+hkdf.workspace = true
+http-body-util.workspace = true
+hyper = { workspace = true, features = ["http1", "server"] }
+hyper-util = { workspace = true, features = ["default", "tokio"] }
 indexmap.workspace = true
 jiff.workspace = true
-kangentic-agent-common = { path = "../../agent/common" }
-kangentic-i18n = { path = "../../../shared/i18n" }
-kangentic-shared-content = { path = "../../../shared/content" }
-kangentic-shared-domain = { path = "../../../shared/domain" }
-kangentic-shared-types = { path = "../../../shared/types" }
-p256 = { version = "0.14", features = ["ecdh"] }
+kangentic-agent-common.workspace = true
+kangentic-i18n.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+p256 = { workspace = true, features = ["ecdh"] }
 pbkdf2 = { version = "0.13", features = ["hmac"] }
 regex.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sha1 = "0.11"
+sha1.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
@@ -66,7 +66,7 @@ url.workspace = true
 uuid.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.101", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+windows = { workspace = true, features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 secret-service = { version = "6", features = ["crypto-rust"] }

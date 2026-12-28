@@ -52,17 +52,17 @@ workspace = true
 [dependencies]
 indexmap.workspace = true
 # Only the words both say of App Nap and of a report. App-core connects its reporter to `ErrorReports`.
-kangentic-agent-common = { path = "../agent/common" }
-kangentic-analytics = { path = "../analytics" }
-kangentic-database = { path = "../db/database" }
-kangentic-db-repositories = { path = "../db/repositories" }
-kangentic-i18n = { path = "../../shared/i18n" }
-kangentic-protocol = { path = "../../protocol" }
+kangentic-agent-common.workspace = true
+kangentic-analytics.workspace = true
+kangentic-database.workspace = true
+kangentic-db-repositories.workspace = true
+kangentic-i18n.workspace = true
+kangentic-protocol.workspace = true
 kangentic-run-guard.workspace = true
-kangentic-shared-content = { path = "../../shared/content" }
-kangentic-shared-domain = { path = "../../shared/domain" }
-kangentic-shared-types = { path = "../../shared/types" }
-parking_lot = { version = "0.12", features = ["arc_lock"] }
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+parking_lot = { workspace = true, features = ["arc_lock"] }
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -72,7 +72,7 @@ tokio.workspace = true
 tracing.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.101", features = [
+windows = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_System_Power",
     "Win32_System_SystemServices",
@@ -81,24 +81,24 @@ windows = { version = "0.101", features = [
 ] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2 = "0.6"
-objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFString"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSProcessInfo", "NSString"] }
+objc2.workspace = true
+objc2-core-foundation = { workspace = true, features = ["std", "CFString"] }
+objc2-foundation = { workspace = true, features = ["std", "NSProcessInfo", "NSString"] }
 objc2-io-kit = { version = "0.3", default-features = false, features = ["std", "pwr_mgt"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
-zbus = { version = "6", default-features = false, features = ["proxy", "tokio"] }
+futures-util = { workspace = true, features = ["std"] }
+zbus = { workspace = true, features = ["proxy", "tokio"] }
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
-kangentic-speed-kit = { path = "../../port-tools/speed-kit" }
+kangentic-speed-kit.workspace = true
 rusqlite = { workspace = true, features = ["hooks"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 
 [target.'cfg(target_os = "linux")'.dev-dependencies]
-zbus = { version = "6", default-features = false, features = ["service"] }
+zbus = { workspace = true, features = ["service"] }
 
 [target.'cfg(windows)'.dev-dependencies]
-junction = "1"
+junction.workspace = true

@@ -30,14 +30,14 @@ open = []
 workspace = true
 
 [dependencies]
-async-trait = "0.1"
+async-trait.workspace = true
 base64.workspace = true
-getrandom = "0.4"
+getrandom.workspace = true
 indexmap.workspace = true
-kangentic-boards-shared = { path = "../../shared" }
-kangentic-i18n = { path = "../../../../shared/i18n" }
-kangentic-shared-domain = { path = "../../../../shared/domain" }
-kangentic-shared-types = { path = "../../../../shared/types" }
+kangentic-boards-shared.workspace = true
+kangentic-i18n.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true

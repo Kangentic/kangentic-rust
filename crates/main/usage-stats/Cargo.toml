@@ -25,9 +25,9 @@ workspace = true
 [dependencies]
 indexmap.workspace = true
 jiff.workspace = true
-kangentic-activity-tracking = { path = "../activity-engine/tracking" }
-kangentic-shared-domain = { path = "../../shared/domain" }
-kangentic-shared-types = { path = "../../shared/types" }
+kangentic-activity-tracking.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

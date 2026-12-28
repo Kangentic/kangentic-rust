@@ -37,27 +37,27 @@ open = []
 workspace = true
 
 [dependencies]
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
-kangentic-agent-common = { path = "../agent/common" }
-kangentic-analytics = { path = "../analytics" }
-kangentic-database = { path = "../db/database" }
-kangentic-db-repositories = { path = "../db/repositories" }
-kangentic-i18n = { path = "../../shared/i18n" }
-kangentic-pty-output = { path = "../pty/output" }
-kangentic-shared-domain = { path = "../../shared/domain" }
-kangentic-shared-types = { path = "../../shared/types" }
-libc = "0.2"
+kangentic-agent-common.workspace = true
+kangentic-analytics.workspace = true
+kangentic-database.workspace = true
+kangentic-db-repositories.workspace = true
+kangentic-i18n.workspace = true
+kangentic-pty-output.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+libc.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 tracing.workspace = true
-tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+tracing-subscriber = { workspace = true, features = ["registry", "std"] }
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.101", features = ["Win32_System_SystemInformation"] }
+windows = { workspace = true, features = ["Win32_System_SystemInformation"] }
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

@@ -36,9 +36,9 @@ workspace = true
 [dependencies]
 indexmap.workspace = true
 jiff.workspace = true
-kangentic-i18n = { path = "../../../shared/i18n" }
-kangentic-shared-domain = { path = "../../../shared/domain" }
-kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-i18n.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -48,7 +48,7 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-kangentic-database = { path = "../../db/database" }
+kangentic-database.workspace = true
 kangentic-port-fixtures.workspace = true
-kangentic-speed-kit = { path = "../../../port-tools/speed-kit" }
+kangentic-speed-kit.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

@@ -68,13 +68,13 @@ workspace = true
 
 [dependencies]
 # Already in the workspace through other libraries. For a request that several callers wait for.
-futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
-kangentic-i18n = { path = "../../../shared/i18n" }
-kangentic-shared-content = { path = "../../../shared/content" }
-kangentic-shared-domain = { path = "../../../shared/domain" }
-kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-i18n.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true

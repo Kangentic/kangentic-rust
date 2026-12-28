@@ -49,28 +49,28 @@ open = []
 workspace = true
 
 [dependencies]
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
-kangentic-agent-common = { path = "../../agent/common" }
-kangentic-analytics = { path = "../../analytics" }
-kangentic-db-repositories = { path = "../../db/repositories" }
-kangentic-remote-link = { path = "../../remote/link" }
-kangentic-shared-content = { path = "../../../shared/content" }
-kangentic-shared-domain = { path = "../../../shared/domain" }
-kangentic-shared-types = { path = "../../../shared/types" }
-notify = "9.0.1"
+kangentic-agent-common.workspace = true
+kangentic-analytics.workspace = true
+kangentic-db-repositories.workspace = true
+kangentic-remote-link.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+notify.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-tokio-util = "0.7"
+tokio-util = { workspace = true, features = ["default"] }
 tracing.workspace = true
 
 [dev-dependencies]
-kangentic-database = { path = "../../db/database" }
+kangentic-database.workspace = true
 kangentic-port-fixtures.workspace = true
-kangentic-speed-kit = { path = "../../../port-tools/speed-kit" }
+kangentic-speed-kit.workspace = true
 proptest.workspace = true
 rusqlite.workspace = true
 tempfile.workspace = true

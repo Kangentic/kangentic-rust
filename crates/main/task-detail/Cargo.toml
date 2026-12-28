@@ -17,8 +17,8 @@ open = []
 workspace = true
 
 [dependencies]
-kangentic-agent-common = { path = "../agent/common" }
-kangentic-shared-types = { path = "../../shared/types" }
+kangentic-agent-common.workspace = true
+kangentic-shared-types.workspace = true
 
 indexmap.workspace = true
 serde.workspace = true

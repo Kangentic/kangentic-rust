@@ -19,7 +19,7 @@ dioxus.workspace = true
 indexmap.workspace = true
 js-sys.workspace = true
 kangentic-core-link.workspace = true
-kangentic-shared-domain = { path = "../../shared/domain" }
+kangentic-shared-domain.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
@@ -58,7 +58,7 @@ features = [
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true
-kangentic-ui-utils-board = { path = "../utils/board" }
-png = "0.18"
+kangentic-ui-utils-board.workspace = true
+png.workspace = true
 sha2.workspace = true
 web-sys = { workspace = true, features = ["DomTokenList", "NodeList"] }

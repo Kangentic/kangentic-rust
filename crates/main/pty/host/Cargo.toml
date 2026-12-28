@@ -44,23 +44,23 @@ open = []
 workspace = true
 
 [dependencies]
-kangentic-activity-tracking = { path = "../../activity-engine/tracking" }
-kangentic-agent-common = { path = "../../agent/common" }
-kangentic-analytics = { path = "../../analytics" }
-kangentic-config = { path = "../../config" }
+kangentic-activity-tracking.workspace = true
+kangentic-agent-common.workspace = true
+kangentic-analytics.workspace = true
+kangentic-config.workspace = true
 kangentic-core-link.workspace = true
-kangentic-database = { path = "../../db/database" }
-kangentic-db-repositories = { path = "../../db/repositories" }
-kangentic-diagnostics = { path = "../../diagnostics" }
-kangentic-pty-lifecycle = { path = "../lifecycle" }
-kangentic-pty-output = { path = "../output" }
-kangentic-remote-hosts = { path = "../../remote/hosts" }
-kangentic-remote-link = { path = "../../remote/link" }
-kangentic-run-guard = { path = "../../run-guard" }
-kangentic-shared-content = { path = "../../../shared/content" }
-kangentic-shared-domain = { path = "../../../shared/domain" }
-kangentic-shared-types = { path = "../../../shared/types" }
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+kangentic-database.workspace = true
+kangentic-db-repositories.workspace = true
+kangentic-diagnostics.workspace = true
+kangentic-pty-lifecycle.workspace = true
+kangentic-pty-output.workspace = true
+kangentic-remote-hosts.workspace = true
+kangentic-remote-link.workspace = true
+kangentic-run-guard.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 regex.workspace = true
 rusqlite.workspace = true
@@ -69,10 +69,10 @@ serde_json = { workspace = true, features = ["raw_value"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["net", "rt", "sync", "time"] }
 tracing.workspace = true
-tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+tracing-subscriber = { workspace = true, features = ["registry", "std"] }
 
 [target."cfg(windows)".dependencies]
-windows = { version = "0.101", features = [
+windows = { workspace = true, features = [
   "Win32_Foundation",
   "Win32_Networking_WinSock",
   "Win32_Security",
@@ -85,18 +85,18 @@ windows = { version = "0.101", features = [
 ] }
 
 [target."cfg(unix)".dependencies]
-libc = "0.2"
+libc.workspace = true
 
 [dev-dependencies]
-kangentic-speed-kit = { path = "../../../port-tools/speed-kit" }
-bytes = "1"
+kangentic-speed-kit.workspace = true
+bytes.workspace = true
 kangentic-port-fixtures.workspace = true
-kangentic-pty-screen-grid = { path = "../screen-grid" }
-kangentic-terminal-view = { path = "../../../libraries/terminal-view" }
+kangentic-pty-screen-grid.workspace = true
+kangentic-terminal-view = { workspace = true, features = ["default"] }
 proptest.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "test-util"] }
 
 # For `examples/host_replay.rs`, which asks Windows for its own memory.
 [target."cfg(windows)".dev-dependencies]
-windows = { version = "0.101", features = ["Win32_System_ProcessStatus"] }
+windows = { workspace = true, features = ["Win32_System_ProcessStatus"] }

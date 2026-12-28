@@ -14,15 +14,15 @@ sources = []
 workspace = true
 
 [dependencies]
-futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
-kangentic-browser-pane = { path = "../../main/browser/pane" }
+futures-util = { workspace = true, features = ["sink", "std"] }
+kangentic-browser-pane.workspace = true
 kangentic-core-link.workspace = true
-kangentic-browser-pane-link = { path = "../../main/browser/pane-link" }
+kangentic-browser-pane-link.workspace = true
 kangentic-run-guard.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }
 tokio = { workspace = true, features = ["io-std"] }
-tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+tokio-tungstenite = { workspace = true, features = ["handshake"] }
 
 [dev-dependencies]
 tempfile.workspace = true

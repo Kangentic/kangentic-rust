@@ -35,20 +35,20 @@ name = "artifact-viewer-page"
 path = "src/main.rs"
 
 [dependencies]
-kangentic-core-link = { path = "../shared/core-link" }
-kangentic-i18n = { path = "../shared/i18n" }
-kangentic-shared-content = { path = "../shared/content" }
-kangentic-shared-domain = { path = "../shared/domain" }
-kangentic-shared-types = { path = "../shared/types" }
+kangentic-core-link.workspace = true
+kangentic-i18n.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 
 base64.workspace = true
 # One ask for the fonts, shared by all who ask at once.
 # By the Rust project, with 405 million downloads in 90 days as of December 2026.
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 # `fma`, so a glide is the number V8 gives on every system, WebAssembly included.
 # By the Rust project, with 235 million downloads in 90 days as of December 2026.
-libm = "0.2"
+libm.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
@@ -57,11 +57,11 @@ thiserror.workspace = true
 # of web-sys in 90 days as of December 2026. The versions are exact because `dx`, which builds the app's
 # screens, reads only what wasm-bindgen 0.2.120 writes, and one build has one wasm-bindgen.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
-js-sys = "=0.3.97"
-wasm-bindgen = "=0.2.120"
+js-sys.workspace = true
+wasm-bindgen.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies.web-sys]
-version = "=0.3.97"
+workspace = true
 features = [
     "AddEventListenerOptions",
     "CanvasRenderingContext2d",

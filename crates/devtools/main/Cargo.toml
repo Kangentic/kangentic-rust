@@ -45,54 +45,54 @@ sources = [
 workspace = true
 
 [dependencies]
-async-trait = "0.1"
+async-trait.workspace = true
 base64.workspace = true
-bytes = "1"
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
-http = "1"
-http-body-util = "0.1"
-hyper = { version = "1", features = ["http1", "server"] }
-hyper-util = { version = "0.1", features = ["tokio"] }
+bytes.workspace = true
+futures-util = { workspace = true, features = ["std"] }
+http.workspace = true
+http-body-util.workspace = true
+hyper = { workspace = true, features = ["http1", "server"] }
+hyper-util = { workspace = true, features = ["default", "tokio"] }
 indexmap.workspace = true
 jiff.workspace = true
-kangentic-agent-claude = { path = "../../main/agent/adapters/claude/adapter" }
-kangentic-agent-common = { path = "../../main/agent/common" }
-kangentic-analytics = { path = "../../main/analytics" }
-kangentic-config = { path = "../../main/config" }
-kangentic-artifacts = { path = "../../main/artifacts" }
-kangentic-browser-cdp = { path = "../../main/browser/cdp" }
-kangentic-browser-sessions = { path = "../../main/browser/sessions" }
-kangentic-database = { path = "../../main/db/database" }
-kangentic-db-repositories = { path = "../../main/db/repositories" }
-kangentic-diagnostics = { path = "../../main/diagnostics" }
-kangentic-git-core = { path = "../../main/git/core" }
-kangentic-i18n = { path = "../../shared/i18n" }
-kangentic-pty-host = { path = "../../main/pty/host" }
-kangentic-pty-output = { path = "../../main/pty/output" }
-kangentic-remote-hosts = { path = "../../main/remote/hosts" }
+kangentic-agent-claude.workspace = true
+kangentic-agent-common.workspace = true
+kangentic-analytics.workspace = true
+kangentic-config.workspace = true
+kangentic-artifacts.workspace = true
+kangentic-browser-cdp.workspace = true
+kangentic-browser-sessions.workspace = true
+kangentic-database.workspace = true
+kangentic-db-repositories.workspace = true
+kangentic-diagnostics.workspace = true
+kangentic-git-core.workspace = true
+kangentic-i18n.workspace = true
+kangentic-pty-host.workspace = true
+kangentic-pty-output.workspace = true
+kangentic-remote-hosts.workspace = true
 kangentic-run-guard.workspace = true
-kangentic-retrieval-index = { path = "../../main/retrieval/index" }
-kangentic-shared-content = { path = "../../shared/content" }
-kangentic-shared-domain = { path = "../../shared/domain" }
-kangentic-shared-types = { path = "../../shared/types" }
-kangentic-ui-utils-text = { path = "../../renderer/utils/text" }
+kangentic-retrieval-index.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+kangentic-ui-utils-text.workspace = true
 # The logarithm and the cosine V8 has, so a seeded vector is the same number everywhere.
-libm = "0.2"
+libm.workspace = true
 regex.workspace = true
 reqwest.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sha1 = "0.11"
+sha1.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-tokio-util = "0.7"
+tokio-util = { workspace = true, features = ["default"] }
 tracing.workspace = true
 url.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-kangentic-protocol = { path = "../../protocol" }
+kangentic-protocol.workspace = true
 kangentic-port-fixtures.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

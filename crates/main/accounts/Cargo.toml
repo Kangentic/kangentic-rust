@@ -35,26 +35,26 @@ open = []
 workspace = true
 
 [dependencies]
-kangentic-activity-tracking = { path = "../activity-engine/tracking" }
-kangentic-agent-common = { path = "../agent/common" }
-kangentic-agent-launch = { path = "../agent/launch" }
-kangentic-analytics = { path = "../analytics" }
-kangentic-config = { path = "../config" }
-kangentic-db-repositories = { path = "../db/repositories" }
-kangentic-git-core = { path = "../git/core" }
-kangentic-pty-host = { path = "../pty/host" }
-kangentic-pty-lifecycle = { path = "../pty/lifecycle" }
-kangentic-shared-content = { path = "../../shared/content" }
-kangentic-shared-domain = { path = "../../shared/domain" }
-kangentic-shared-types = { path = "../../shared/types" }
-kangentic-transition-engine = { path = "../transition-engine/engine" }
+kangentic-activity-tracking.workspace = true
+kangentic-agent-common.workspace = true
+kangentic-agent-launch.workspace = true
+kangentic-analytics.workspace = true
+kangentic-config.workspace = true
+kangentic-db-repositories.workspace = true
+kangentic-git-core.workspace = true
+kangentic-pty-host.workspace = true
+kangentic-pty-lifecycle.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+kangentic-transition-engine.workspace = true
 
 # A promise more than one caller waits for. It is a dependency of tokio-util and reqwest already.
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 # A lock that the thread that holds it can take again. app-config has it for the same.
-parking_lot = "0.12"
+parking_lot.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
@@ -65,10 +65,10 @@ uuid.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 # Links to folders that need no right of their own. Other crates here use it for the same.
-junction = "1"
+junction.workspace = true
 
 [dev-dependencies]
-kangentic-database = { path = "../db/database" }
+kangentic-database.workspace = true
 kangentic-port-fixtures.workspace = true
 rusqlite.workspace = true
 tempfile.workspace = true

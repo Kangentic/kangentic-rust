@@ -16,25 +16,25 @@ workspace = true
 # With what the board's example page takes, because its `app` folder is compiled in here.
 [dependencies]
 dioxus = { workspace = true, features = ["launch", "web"] }
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 js-sys.workspace = true
-kangentic-artifact-viewer = { path = "../../artifact-viewer" }
+kangentic-artifact-viewer.workspace = true
 kangentic-core-link.workspace = true
-kangentic-i18n = { path = "../../shared/i18n" }
-kangentic-shared-content = { path = "../../shared/content" }
-kangentic-shared-domain = { path = "../../shared/domain" }
-kangentic-shared-types = { path = "../../shared/types" }
-kangentic-ui-board = { path = "../../renderer/components/board" }
-kangentic-ui-common = { path = "../../renderer/components/common" }
-kangentic-ui-conversation = { path = "../../renderer/components/conversation" }
-kangentic-ui-utils-board = { path = "../../renderer/utils/board" }
-kangentic-ui-utils-text = { path = "../../renderer/utils/text" }
-kangentic-ui-hooks = { path = "../../renderer/hooks" }
+kangentic-i18n.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+kangentic-ui-board.workspace = true
+kangentic-ui-common.workspace = true
+kangentic-ui-conversation.workspace = true
+kangentic-ui-utils-board.workspace = true
+kangentic-ui-utils-text.workspace = true
+kangentic-ui-hooks.workspace = true
 kangentic-ui-kit.workspace = true
-kangentic-ui-stores = { path = "../../renderer/stores/app" }
-kangentic-ui-stores-board = { path = "../../renderer/stores/board" }
+kangentic-ui-stores.workspace = true
+kangentic-ui-stores-board.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 wasm-bindgen.workspace = true

@@ -36,10 +36,10 @@ workspace = true
 hmac = "0.13"
 indexmap.workspace = true
 jiff.workspace = true
-kangentic-protocol = { path = "../../protocol" }
-kangentic-shared-content = { path = "../../shared/content" }
-kangentic-shared-domain = { path = "../../shared/domain" }
-kangentic-shared-types = { path = "../../shared/types" }
+kangentic-protocol.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true

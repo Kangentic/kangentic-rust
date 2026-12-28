@@ -55,14 +55,14 @@ open = []
 workspace = true
 
 [dependencies]
-kangentic-analytics = { path = "../../analytics" }
-kangentic-artifact-viewer = { path = "../../../artifact-viewer" }
-kangentic-browser-cdp = { path = "../cdp" }
-kangentic-browser-pane = { path = "../pane" }
-kangentic-shared-content = { path = "../../../shared/content" }
-kangentic-shared-domain = { path = "../../../shared/domain" }
-kangentic-shared-types = { path = "../../../shared/types" }
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+kangentic-analytics.workspace = true
+kangentic-artifact-viewer.workspace = true
+kangentic-browser-cdp.workspace = true
+kangentic-browser-pane.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+futures-util = { workspace = true, features = ["std"] }
 jiff.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
@@ -81,4 +81,4 @@ tokio = { workspace = true, features = ["test-util"] }
 
 # For examples/session_check, which nothing starts by itself.
 [target.'cfg(windows)'.dev-dependencies]
-tauri = { version = "2.13", default-features = false, features = ["test", "wry"] }
+tauri = { workspace = true, features = ["test", "wry"] }

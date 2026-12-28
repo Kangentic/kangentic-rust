@@ -32,20 +32,20 @@ workspace = true
 dioxus.workspace = true
 indexmap.workspace = true
 jiff = { workspace = true, features = ["js"] }
-kangentic-i18n = { path = "../../../../shared/i18n" }
-kangentic-shared-content = { path = "../../../../shared/content" }
-kangentic-shared-domain = { path = "../../../../shared/domain" }
-kangentic-shared-types = { path = "../../../../shared/types" }
-kangentic-ui-backlog = { path = "../../backlog" }
-kangentic-ui-common = { path = "../../common" }
-kangentic-ui-dialogs = { path = "../forms" }
-kangentic-ui-utils-board = { path = "../../../utils/board" }
-kangentic-ui-utils-text = { path = "../../../utils/text" }
-kangentic-ui-hooks = { path = "../../../hooks" }
+kangentic-i18n.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+kangentic-ui-backlog.workspace = true
+kangentic-ui-common.workspace = true
+kangentic-ui-dialogs.workspace = true
+kangentic-ui-utils-board.workspace = true
+kangentic-ui-utils-text.workspace = true
+kangentic-ui-hooks.workspace = true
 kangentic-ui-kit.workspace = true
-kangentic-ui-settings-panel = { path = "../../settings/panel" }
-kangentic-ui-stores = { path = "../../../stores/app" }
-kangentic-ui-stores-board = { path = "../../../stores/board" }
+kangentic-ui-settings-panel.workspace = true
+kangentic-ui-stores.workspace = true
+kangentic-ui-stores-board.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 uuid = { workspace = true, features = ["js"] }
@@ -53,6 +53,6 @@ wasm-bindgen.workspace = true
 web-sys = { workspace = true, features = ["ClipboardEvent", "DataTransfer", "Document", "Element", "Event", "EventTarget", "HtmlElement", "HtmlInputElement", "HtmlTextAreaElement", "DomRect", "KeyboardEvent", "Node", "Window"] }
 
 [dev-dependencies]
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 kangentic-port-fixtures.workspace = true
-kangentic-ui-pop-out = { path = "../../../pop-out" }
+kangentic-ui-pop-out.workspace = true

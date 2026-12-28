@@ -19,11 +19,11 @@ open = []
 workspace = true
 
 [dependencies]
-async-trait = "0.1"
+async-trait.workspace = true
 jiff.workspace = true
-kangentic-boards-shared = { path = "../../shared" }
-kangentic-shared-domain = { path = "../../../../shared/domain" }
-kangentic-shared-types = { path = "../../../../shared/types" }
+kangentic-boards-shared.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true

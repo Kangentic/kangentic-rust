@@ -14,14 +14,14 @@ open = []
 workspace = true
 
 [dependencies]
-kangentic-agent-common = { path = "../../common" }
-kangentic-agent-launch = { path = "../../launch" }
-kangentic-boards-shared = { path = "../../../boards/shared" }
-kangentic-shared-content = { path = "../../../../shared/content" }
-kangentic-shared-domain = { path = "../../../../shared/domain" }
-kangentic-shared-types = { path = "../../../../shared/types" }
+kangentic-agent-common.workspace = true
+kangentic-agent-launch.workspace = true
+kangentic-boards-shared.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 rusqlite.workspace = true

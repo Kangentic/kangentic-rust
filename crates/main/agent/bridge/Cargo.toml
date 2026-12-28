@@ -15,38 +15,38 @@ sources = []
 workspace = true
 
 [dependencies]
-kangentic-accounts = { path = "../../accounts" }
-kangentic-activity-tracking = { path = "../../activity-engine/tracking" }
-kangentic-agent-claude = { path = "../adapters/claude/adapter" }
-kangentic-agent-droid = { path = "../adapters/droid" }
-kangentic-agent-warp = { path = "../adapters/warp" }
-kangentic-agent-claude-sessions = { path = "../adapters/claude/sessions" }
-kangentic-agent-ollama = { path = "../adapters/ollama" }
-kangentic-agent-kilo = { path = "../adapters/kilo" }
-kangentic-agent-common = { path = "../common" }
-kangentic-agent-core = { path = "../core" }
-kangentic-agent-launch = { path = "../launch" }
-kangentic-agent-antigravity = { path = "../adapters/antigravity" }
-kangentic-agent-qwen-code = { path = "../adapters/qwen-code" }
-kangentic-agent-codex = { path = "../adapters/codex" }
-kangentic-agent-aider = { path = "../adapters/aider" }
-kangentic-agent-copilot = { path = "../adapters/copilot" }
-kangentic-agent-cursor = { path = "../adapters/cursor" }
-kangentic-agent-kimi = { path = "../adapters/kimi" }
-kangentic-agent-gemini = { path = "../adapters/gemini" }
-kangentic-agent-grok = { path = "../adapters/grok" }
-kangentic-agent-opencode = { path = "../adapters/opencode" }
-kangentic-agent-goose = { path = "../adapters/goose" }
-kangentic-analytics = { path = "../../analytics" }
-kangentic-ipc-handlers = { path = "../../ipc/handlers" }
-kangentic-ipc-helpers = { path = "../../ipc/helpers" }
-kangentic-pty-host = { path = "../../pty/host" }
-kangentic-pty-lifecycle = { path = "../../pty/lifecycle" }
-kangentic-pty-sessions = { path = "../../pty/sessions" }
-kangentic-shared-content = { path = "../../../shared/content" }
-kangentic-shared-types = { path = "../../../shared/types" }
-kangentic-transition-engine = { path = "../../transition-engine/engine" }
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+kangentic-accounts.workspace = true
+kangentic-activity-tracking.workspace = true
+kangentic-agent-claude.workspace = true
+kangentic-agent-droid.workspace = true
+kangentic-agent-warp.workspace = true
+kangentic-agent-claude-sessions.workspace = true
+kangentic-agent-ollama.workspace = true
+kangentic-agent-kilo.workspace = true
+kangentic-agent-common.workspace = true
+kangentic-agent-core.workspace = true
+kangentic-agent-launch.workspace = true
+kangentic-agent-antigravity.workspace = true
+kangentic-agent-qwen-code.workspace = true
+kangentic-agent-codex.workspace = true
+kangentic-agent-aider.workspace = true
+kangentic-agent-copilot.workspace = true
+kangentic-agent-cursor.workspace = true
+kangentic-agent-kimi.workspace = true
+kangentic-agent-gemini.workspace = true
+kangentic-agent-grok.workspace = true
+kangentic-agent-opencode.workspace = true
+kangentic-agent-goose.workspace = true
+kangentic-analytics.workspace = true
+kangentic-ipc-handlers.workspace = true
+kangentic-ipc-helpers.workspace = true
+kangentic-pty-host.workspace = true
+kangentic-pty-lifecycle.workspace = true
+kangentic-pty-sessions.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-types.workspace = true
+kangentic-transition-engine.workspace = true
+futures-util = { workspace = true, features = ["std"] }
 regex.workspace = true
 tokio = { workspace = true, features = ["rt", "sync"] }
 

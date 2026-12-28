@@ -35,21 +35,21 @@ sources = [
 workspace = true
 
 [dependencies]
-kangentic-shared-content = { path = "../../shared/content" }
-kangentic-shared-domain = { path = "../../shared/domain" }
-kangentic-shared-types = { path = "../../shared/types" }
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 indexmap.workspace = true
 libloading = "0.9"
 reqwest = { workspace = true, features = ["multipart"] }
 serde.workspace = true
 serde_json.workspace = true
-sysinfo = { version = "0.38", default-features = false, features = ["system"] }
+sysinfo = { workspace = true, features = ["system"] }
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.101", features = ["Win32_Graphics_Dxgi"] }
+windows = { workspace = true, features = ["Win32_Graphics_Dxgi"] }
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

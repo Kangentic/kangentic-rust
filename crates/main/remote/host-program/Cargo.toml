@@ -20,18 +20,18 @@ path = "src/main.rs"
 
 [dependencies]
 kangentic-run-guard.workspace = true
-kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-shared-types.workspace = true
 tokio = { workspace = true, features = ["io-std", "rt-multi-thread", "time"] }
 
 # Its sockets have a name and no file, which only Linux has.
 [target.'cfg(target_os = "linux")'.dependencies]
-kangentic-agent-bridge = { path = "../../agent/bridge" }
-kangentic-agent-copilot = { path = "../../agent/adapters/copilot" }
-kangentic-pty-host = { path = "../../pty/host" }
-kangentic-pty-lifecycle = { path = "../../pty/lifecycle" }
-kangentic-pty-sessions = { path = "../../pty/sessions" }
-kangentic-remote-link = { path = "../link" }
-kangentic-pty-screen-grid = { path = "../../pty/screen-grid" }
+kangentic-agent-bridge.workspace = true
+kangentic-agent-copilot.workspace = true
+kangentic-pty-host.workspace = true
+kangentic-pty-lifecycle.workspace = true
+kangentic-pty-sessions.workspace = true
+kangentic-remote-link.workspace = true
+kangentic-pty-screen-grid.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "test-util"] }

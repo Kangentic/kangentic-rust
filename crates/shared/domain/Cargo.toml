@@ -92,9 +92,9 @@ workspace = true
 [dependencies]
 indexmap.workspace = true
 jiff.workspace = true
-kangentic-i18n = { path = "../i18n" }
-kangentic-protocol = { path = "../../protocol" }
-kangentic-shared-types = { path = "../types" }
+kangentic-i18n.workspace = true
+kangentic-protocol.workspace = true
+kangentic-shared-types.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -102,5 +102,5 @@ url.workspace = true
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
-kangentic-speed-kit = { path = "../../port-tools/speed-kit" }
+kangentic-speed-kit.workspace = true
 proptest.workspace = true

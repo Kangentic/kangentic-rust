@@ -65,29 +65,29 @@ workspace = true
 
 [dependencies]
 dioxus.workspace = true
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 js-sys.workspace = true
-kangentic-artifact-viewer = { path = "../../../artifact-viewer" }
-kangentic-i18n = { path = "../../../shared/i18n" }
-kangentic-shared-content = { path = "../../../shared/content" }
-kangentic-shared-domain = { path = "../../../shared/domain" }
-kangentic-shared-types = { path = "../../../shared/types" }
-kangentic-ui-backlog = { path = "../backlog" }
-kangentic-ui-board = { path = "../board" }
-kangentic-ui-common = { path = "../common" }
-kangentic-ui-dialogs = { path = "../dialogs/forms" }
-kangentic-ui-utils-board = { path = "../../utils/board" }
-kangentic-ui-utils-text = { path = "../../utils/text" }
-kangentic-ui-hooks = { path = "../../hooks" }
+kangentic-artifact-viewer.workspace = true
+kangentic-i18n.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+kangentic-ui-backlog.workspace = true
+kangentic-ui-board.workspace = true
+kangentic-ui-common.workspace = true
+kangentic-ui-dialogs.workspace = true
+kangentic-ui-utils-board.workspace = true
+kangentic-ui-utils-text.workspace = true
+kangentic-ui-hooks.workspace = true
 kangentic-ui-kit.workspace = true
-kangentic-ui-pop-out = { path = "../../pop-out" }
-kangentic-ui-settings-panel = { path = "../settings/panel" }
-kangentic-ui-stores = { path = "../../stores/app" }
-kangentic-ui-stores-board = { path = "../../stores/board" }
-kangentic-ui-task-detail = { path = "../dialogs/task-detail/window" }
-kangentic-ui-window-manager = { path = "../../window-manager" }
+kangentic-ui-pop-out.workspace = true
+kangentic-ui-settings-panel.workspace = true
+kangentic-ui-stores.workspace = true
+kangentic-ui-stores-board.workspace = true
+kangentic-ui-task-detail.workspace = true
+kangentic-ui-window-manager.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
@@ -123,6 +123,6 @@ features = [
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 # What the app of the board's example page needs. `examples/pages` shows the workflows in it.
-kangentic-core-link = { path = "../../../shared/core-link" }
+kangentic-core-link.workspace = true
 kangentic-port-fixtures.workspace = true
 wasm-bindgen-futures.workspace = true

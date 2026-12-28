@@ -53,50 +53,50 @@ workspace = true
 
 [dependencies]
 base64.workspace = true
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
-kangentic-accounts = { path = "../accounts" }
-kangentic-activity-tracking = { path = "../activity-engine/tracking" }
-kangentic-agent-common = { path = "../agent/common" }
-kangentic-agent-core = { path = "../agent/core" }
-kangentic-pop-out = { path = "../pop-out" }
-kangentic-analytics = { path = "../analytics" }
-kangentic-config = { path = "../config" }
-kangentic-ipc-handlers = { path = "../ipc/handlers" }
-kangentic-ipc-session-handlers = { path = "../ipc/session-handlers" }
-kangentic-ipc-task-handlers = { path = "../ipc/task-handlers" }
-kangentic-ipc-helpers = { path = "../ipc/helpers" }
-kangentic-artifacts = { path = "../artifacts" }
-kangentic-automations = { path = "../automations" }
-kangentic-boards-registry = { path = "../boards/registry" }
-kangentic-boards-bitbucket = { path = "../boards/adapters/bitbucket" }
-kangentic-boards-gitlab = { path = "../boards/adapters/gitlab" }
-kangentic-browser-pane = { path = "../browser/pane" }
-kangentic-browser-sessions = { path = "../browser/sessions" }
-kangentic-database = { path = "../db/database" }
-kangentic-db-repositories = { path = "../db/repositories" }
-kangentic-devtools = { path = "../../devtools/main" }
-kangentic-devtools-screens = { path = "../../devtools/screens" }
-kangentic-diagnostics = { path = "../diagnostics" }
-kangentic-transcription = { path = "../transcription" }
-kangentic-git-core = { path = "../git/core" }
-kangentic-git-worktrees = { path = "../git/worktrees" }
-kangentic-i18n = { path = "../../shared/i18n" }
-kangentic-mcp-server = { path = "../../libraries/mcp-server" }
-kangentic-pty-host = { path = "../pty/host" }
-kangentic-pty-lifecycle = { path = "../pty/lifecycle" }
-kangentic-pr = { path = "../pr" }
-kangentic-pty-sessions = { path = "../pty/sessions" }
-kangentic-remote-hosts = { path = "../remote/hosts" }
+kangentic-accounts.workspace = true
+kangentic-activity-tracking.workspace = true
+kangentic-agent-common.workspace = true
+kangentic-agent-core.workspace = true
+kangentic-pop-out.workspace = true
+kangentic-analytics.workspace = true
+kangentic-config.workspace = true
+kangentic-ipc-handlers.workspace = true
+kangentic-ipc-session-handlers.workspace = true
+kangentic-ipc-task-handlers.workspace = true
+kangentic-ipc-helpers.workspace = true
+kangentic-artifacts.workspace = true
+kangentic-automations.workspace = true
+kangentic-boards-registry.workspace = true
+kangentic-boards-bitbucket.workspace = true
+kangentic-boards-gitlab.workspace = true
+kangentic-browser-pane.workspace = true
+kangentic-browser-sessions.workspace = true
+kangentic-database.workspace = true
+kangentic-db-repositories.workspace = true
+kangentic-devtools.workspace = true
+kangentic-devtools-screens.workspace = true
+kangentic-diagnostics.workspace = true
+kangentic-transcription.workspace = true
+kangentic-git-core.workspace = true
+kangentic-git-worktrees.workspace = true
+kangentic-i18n.workspace = true
+kangentic-mcp-server.workspace = true
+kangentic-pty-host.workspace = true
+kangentic-pty-lifecycle.workspace = true
+kangentic-pr.workspace = true
+kangentic-pty-sessions.workspace = true
+kangentic-remote-hosts.workspace = true
 kangentic-run-guard.workspace = true
-kangentic-retrieval-index = { path = "../retrieval/index" }
-kangentic-shared-content = { path = "../../shared/content" }
-kangentic-shared-domain = { path = "../../shared/domain" }
-kangentic-shared-types = { path = "../../shared/types" }
-kangentic-agent-mcp-http = { path = "../agent/mcp-http" }
-kangentic-transition-engine = { path = "../transition-engine/engine" }
-kangentic-workflows = { path = "../workflows" }
+kangentic-retrieval-index.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+kangentic-agent-mcp-http.workspace = true
+kangentic-transition-engine.workspace = true
+kangentic-workflows.workspace = true
 regex.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
@@ -108,7 +108,7 @@ url.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
-kangentic-agent-launch = { path = "../agent/launch" }
+kangentic-agent-launch.workspace = true
 kangentic-port-fixtures.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "test-util", "time"] }

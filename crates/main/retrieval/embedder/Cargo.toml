@@ -38,20 +38,20 @@ open = []
 workspace = true
 
 [dependencies]
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
-kangentic-agent-common = { path = "../../agent/common" }
-kangentic-agent-launch = { path = "../../agent/launch" }
-kangentic-analytics = { path = "../../analytics" }
-kangentic-config = { path = "../../config" }
-kangentic-database = { path = "../../db/database" }
-kangentic-transcription = { path = "../../transcription" }
-kangentic-i18n = { path = "../../../shared/i18n" }
-kangentic-retrieval-index = { path = "../index" }
-kangentic-shared-content = { path = "../../../shared/content" }
-kangentic-shared-domain = { path = "../../../shared/domain" }
-kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-agent-common.workspace = true
+kangentic-agent-launch.workspace = true
+kangentic-analytics.workspace = true
+kangentic-config.workspace = true
+kangentic-database.workspace = true
+kangentic-transcription.workspace = true
+kangentic-i18n.workspace = true
+kangentic-retrieval-index.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 # No stable 2.0 exists yet, so exactly this one. `api-30` is the library the app ships, 1.30.0, which is
 # loaded by path at run time. The default features would download another one while building.
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["api-30", "directml", "load-dynamic", "std", "webgpu"] }
@@ -59,7 +59,7 @@ regex.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sha1 = "0.11"
+sha1.workspace = true
 thiserror.workspace = true
 # Not 1.0: it needs ICU 2.3 and crates/shared/i18n needs 2.4, which cargo cannot give both. No C library with these features.
 tokenizers = { version = "0.23.2", default-features = false, features = ["fancy-regex"] }
@@ -69,8 +69,8 @@ tracing.workspace = true
 [dev-dependencies]
 base64.workspace = true
 kangentic-port-fixtures.workspace = true
-kangentic-speed-kit = { path = "../../../port-tools/speed-kit" }
+kangentic-speed-kit.workspace = true
 sha2.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
-tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+tracing-subscriber = { workspace = true, features = ["registry", "std"] }

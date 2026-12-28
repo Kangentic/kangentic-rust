@@ -20,15 +20,15 @@ page = ["dep:js-sys", "dep:thiserror", "dep:wasm-bindgen", "dep:web-sys"]
 
 [dependencies]
 # js-sys and wasm-bindgen are exact: `dx`, which builds the app's screens, reads only what 0.2.120 writes.
-js-sys = { version = "=0.3.97", optional = true }
-kangentic-shared-domain = { path = "../../shared/domain" }
-kangentic-shared-types = { path = "../../shared/types" }
+js-sys = { workspace = true, optional = true }
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 memchr = "2"
 thiserror = { workspace = true, optional = true }
-wasm-bindgen = { version = "=0.2.120", optional = true }
+wasm-bindgen = { workspace = true, optional = true }
 
 [dependencies.web-sys]
-version = "0.3"
+workspace = true
 optional = true
 features = [
   "AddEventListenerOptions",
@@ -87,7 +87,7 @@ features = [
 ]
 
 [dev-dependencies]
-kangentic-speed-kit = { path = "../../port-tools/speed-kit" }
+kangentic-speed-kit.workspace = true
 serde.workspace = true
 kangentic-port-fixtures.workspace = true
 proptest.workspace = true

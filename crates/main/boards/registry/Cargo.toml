@@ -19,17 +19,17 @@ workspace = true
 
 [dependencies]
 indexmap.workspace = true
-kangentic-boards-github-issues = { path = "../adapters/github-issues" }
-kangentic-boards-import-script = { path = "../adapters/import-script" }
-kangentic-boards-linear = { path = "../adapters/linear" }
-kangentic-boards-obsidian = { path = "../adapters/obsidian" }
-kangentic-boards-shared = { path = "../shared" }
-kangentic-boards-trello = { path = "../adapters/trello" }
-kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-boards-github-issues.workspace = true
+kangentic-boards-import-script.workspace = true
+kangentic-boards-linear.workspace = true
+kangentic-boards-obsidian.workspace = true
+kangentic-boards-shared.workspace = true
+kangentic-boards-trello.workspace = true
+kangentic-shared-types.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
-async-trait = "0.1"
+async-trait.workspace = true
 jiff.workspace = true
 kangentic-port-fixtures.workspace = true
 serde.workspace = true

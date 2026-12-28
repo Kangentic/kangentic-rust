@@ -32,26 +32,26 @@ workspace = true
 # Its page has the screens, and what the server reads in it.
 [dependencies]
 dioxus.workspace = true
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 js-sys.workspace = true
-kangentic-core-link = { path = "../../shared/core-link" }
-kangentic-shared-content = { path = "../../shared/content" }
-kangentic-shared-domain = { path = "../../shared/domain" }
-kangentic-shared-types = { path = "../../shared/types" }
-kangentic-ui-common = { path = "../../renderer/components/common" }
-kangentic-ui-utils-board = { path = "../../renderer/utils/board" }
-kangentic-ui-utils-text = { path = "../../renderer/utils/text" }
-kangentic-ui-hooks = { path = "../../renderer/hooks" }
+kangentic-core-link.workspace = true
+kangentic-shared-content.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+kangentic-ui-common.workspace = true
+kangentic-ui-utils-board.workspace = true
+kangentic-ui-utils-text.workspace = true
+kangentic-ui-hooks.workspace = true
 kangentic-ui-kit.workspace = true
-kangentic-ui-settings-panel = { path = "../../renderer/components/settings/panel" }
-kangentic-ui-stores = { path = "../../renderer/stores/app" }
-kangentic-ui-stores-board = { path = "../../renderer/stores/board" }
+kangentic-ui-settings-panel.workspace = true
+kangentic-ui-stores.workspace = true
+kangentic-ui-stores-board.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
-tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+tracing-subscriber = { workspace = true, features = ["registry", "std"] }
 wasm-bindgen.workspace = true
 
 [dependencies.web-sys]
@@ -82,18 +82,18 @@ features = [
 ]
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-async-trait = "0.1"
-kangentic-agent-common = { path = "../../main/agent/common" }
-kangentic-analytics = { path = "../../main/analytics" }
-kangentic-browser-cdp = { path = "../../main/browser/cdp" }
-kangentic-database = { path = "../../main/db/database" }
-kangentic-devtools = { path = "../main" }
-kangentic-diagnostics = { path = "../../main/diagnostics" }
-kangentic-mcp-server = { path = "../../libraries/mcp-server" }
-kangentic-protocol = { path = "../../protocol" }
+async-trait.workspace = true
+kangentic-agent-common.workspace = true
+kangentic-analytics.workspace = true
+kangentic-browser-cdp.workspace = true
+kangentic-database.workspace = true
+kangentic-devtools.workspace = true
+kangentic-diagnostics.workspace = true
+kangentic-mcp-server.workspace = true
+kangentic-protocol.workspace = true
 kangentic-run-guard.workspace = true
-kangentic-retrieval-index = { path = "../../main/retrieval/index" }
-kangentic-agent-mcp-http = { path = "../../main/agent/mcp-http" }
+kangentic-retrieval-index.workspace = true
+kangentic-agent-mcp-http.workspace = true
 reqwest.workspace = true
 rusqlite.workspace = true
 thiserror.workspace = true
@@ -103,7 +103,7 @@ url.workspace = true
 [dev-dependencies]
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 # In the workspace through `dioxus`. Its `serialize` has clicks that no browser made.
-dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
+dioxus-html = { workspace = true, features = ["serialize"] }
 dioxus-ssr.workspace = true
 kangentic-port-fixtures.workspace = true
 
@@ -112,5 +112,5 @@ workspace = true
 features = ["DomTokenList", "Location"]
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
-kangentic-remote-hosts = { path = "../../main/remote/hosts" }
+kangentic-remote-hosts.workspace = true
 tempfile.workspace = true

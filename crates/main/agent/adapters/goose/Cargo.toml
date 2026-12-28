@@ -25,11 +25,11 @@ open = []
 workspace = true
 
 [dependencies]
-kangentic-agent-adapters-shared = { path = "../shared" }
-kangentic-agent-common = { path = "../../common" }
-kangentic-agent-launch = { path = "../../launch" }
-kangentic-shared-domain = { path = "../../../../shared/domain" }
-kangentic-shared-types = { path = "../../../../shared/types" }
+kangentic-agent-adapters-shared.workspace = true
+kangentic-agent-common.workspace = true
+kangentic-agent-launch.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 
 indexmap.workspace = true
 rusqlite.workspace = true
@@ -40,8 +40,8 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-kangentic-boards-shared = { path = "../../../boards/shared" }
-async-trait = "0.1"
+kangentic-boards-shared.workspace = true
+async-trait.workspace = true
 kangentic-port-fixtures.workspace = true
 proptest.workspace = true
 tempfile.workspace = true

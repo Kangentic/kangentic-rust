@@ -26,13 +26,13 @@ open = []
 workspace = true
 
 [dependencies]
-async-trait = "0.1"
+async-trait.workspace = true
 base64.workspace = true
-kangentic-boards-shared = { path = "../../shared" }
-kangentic-browser-cdp = { path = "../../../browser/cdp" }
-kangentic-i18n = { path = "../../../../shared/i18n" }
-kangentic-shared-domain = { path = "../../../../shared/domain" }
-kangentic-shared-types = { path = "../../../../shared/types" }
+kangentic-boards-shared.workspace = true
+kangentic-browser-cdp.workspace = true
+kangentic-i18n.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
 regex.workspace = true
 serde.workspace = true
 unicode-normalization = "0.1"
