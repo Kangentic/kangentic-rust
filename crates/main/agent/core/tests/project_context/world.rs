@@ -15,13 +15,13 @@ use kangentic_agent_core::project_context::{
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
 use kangentic_agent_mcp_http::context::{CallFacts, CommandResponse};
 use kangentic_agent_mcp_http::error::ToolError;
-use kangentic_analytics::mobile_bridge::push::notifier::BoardChanged;
 use kangentic_artifacts::error::ArtifactError;
 use kangentic_artifacts::outside::TaskLocks;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_config::config::{BoardFileError, PrunedReferences, Values};
 use kangentic_config::outside::Later;
 use kangentic_diagnostics::artifacts::outside::{Announcements, Projects, Settings};
+use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_pr::linking::{PrLinkRequest, PrLinkResult};
 use kangentic_remote_hosts::host_transfer::{HostAccess, HostCommandAccess};
 use kangentic_remote_link::protocol::messages::{

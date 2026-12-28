@@ -3,7 +3,7 @@
 use kangentic_automations::app::Failure;
 use kangentic_ipc_helpers::task_write_announce::{BoardEvents, TaskBoardChange};
 
-pub use kangentic_analytics::mobile_bridge::push::notifier::BoardChanged;
+pub use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 
 use crate::listeners::{Listeners, Listening};
 

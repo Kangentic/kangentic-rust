@@ -55,6 +55,7 @@ kangentic-agent-common = { path = "../../agent/common" }
 kangentic-analytics = { path = "../../analytics" }
 kangentic-config = { path = "../../config" }
 kangentic-database = { path = "../../db/database" }
+kangentic-mobile-bridge-relay = { path = "../../mobile-bridge/relay" }
 kangentic-protocol = { path = "../../../protocol" }
 kangentic-shared-content = { path = "../../../shared/content" }
 kangentic-shared-domain = { path = "../../../shared/domain" }

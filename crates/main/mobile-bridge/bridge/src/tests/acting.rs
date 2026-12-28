@@ -9,15 +9,13 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_agent_commands::CommandResponse;
 use kangentic_agent_common::agent::agent_cli_not_found::AgentCliNotFoundError;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::mobile_bridge::uploads::paste::{
-    PastePlace, PasteSessions, Pasting, SessionPathContext,
-};
-use kangentic_analytics::mobile_bridge::uploads::store::{
-    HostCopying, ProjectHosts, UploadStore, UploadStoreParts,
-};
 use kangentic_analytics::outside::Clock;
 use kangentic_git_worktrees::local_only_commits::LocalBranch;
 use kangentic_ipc_handlers::command_terminals::CommandTerminalStartError;
+use kangentic_mobile_bridge_relay::uploads::paste::{PastePlace, PasteSessions, Pasting, SessionPathContext};
+use kangentic_mobile_bridge_relay::uploads::store::{
+    HostCopying, ProjectHosts, UploadStore, UploadStoreParts,
+};
 use kangentic_protocol::crypto::random::{RandomError, RandomSource};
 use kangentic_protocol::wire::payloads::StartSessionOutcome;
 use kangentic_shared_types::{

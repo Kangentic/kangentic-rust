@@ -15,10 +15,6 @@ use kangentic_agent_common::files::{EntryKind, FileStat};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails, ReportLevel};
 use kangentic_analytics::analytics::run_state::Tags;
-use kangentic_analytics::mobile_bridge::uploads::files::UploadFiles;
-use kangentic_analytics::mobile_bridge::uploads::sweep::{
-    SweepOutside, VerifiedOwnership, sweep_expired_uploads,
-};
 use kangentic_config::databases::Databases;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{
@@ -30,6 +26,8 @@ use kangentic_git_core::worktree_folder::worktree_folder_from_path;
 use kangentic_git_worktrees::disk::DiskError;
 use kangentic_git_worktrees::error::caught as disk_caught;
 use kangentic_git_worktrees::project_ownership::set_aside::SetAsideKind;
+use kangentic_mobile_bridge_relay::uploads::files::UploadFiles;
+use kangentic_mobile_bridge_relay::uploads::sweep::{SweepOutside, VerifiedOwnership, sweep_expired_uploads};
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
 use kangentic_shared_types::{

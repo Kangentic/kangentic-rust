@@ -1,7 +1,7 @@
 //! `set-aside.ts`: where the sweep puts what no row names. That is a guess, and such a folder can hold work with
 //! no other copy, so it stays there for two weeks.
 
-use kangentic_analytics::mobile_bridge::uploads::sweep::TreeDeletion;
+use kangentic_mobile_bridge_relay::uploads::sweep::TreeDeletion;
 
 use super::VerifiedOwnership;
 use crate::removed_worktrees::{While, aside_time_of};

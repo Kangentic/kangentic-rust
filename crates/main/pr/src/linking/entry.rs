@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use kangentic_analytics::mobile_bridge::push::notifier::BoardChanged;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{RepositoryError, SwimlaneRepository, TaskRepository};
 use kangentic_diagnostics::artifacts::ArtifactError;
 use kangentic_diagnostics::project_log::carry_project_log;
+use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_types::{
     AppConfigGit, PRLinkStatus, Swimlane, SwimlaneRole, Task, TaskUpdateInput, ipc::TASK_PR_LINK_CHANGED,

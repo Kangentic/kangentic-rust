@@ -16,7 +16,7 @@ use kangentic_agent_common::agent::wsl_hook_transport::{WSL_HOOK_DIRECTORY_ENV, 
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_launch::hooks::{HookNode, HookNodeState};
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
-use kangentic_analytics::mobile_bridge::report::system_code;
+use kangentic_mobile_bridge_relay::report::system_code;
 use kangentic_pty_output::process_tag::tag::parse_wsl_shell_spec;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_shared_types::{

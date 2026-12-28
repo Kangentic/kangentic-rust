@@ -29,7 +29,6 @@ use super::native_crash::{
 use super::redact::{FolderPatterns, PathRedaction, UserFolders};
 use super::run_state::{RunState, Tags};
 use super::run_uptime::PreviousRun;
-use crate::mobile_bridge::transport::relay_client::{DialResult, RelayDialOutcome};
 use crate::outside::{BoxError, Clock, Platform};
 use crate::words::words;
 
@@ -100,6 +99,23 @@ words! {
         Warning = "warning",
         Info = "info",
     }
+}
+
+words! {
+    DialResult {
+        Opened = "opened",
+        Failed = "failed",
+        TimedOut = "timed_out",
+    }
+}
+
+/// How one dial ended. One this computer ended itself has none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RelayDialOutcome {
+    pub dial_id: String,
+    pub stack: &'static str,
+    pub outcome: DialResult,
 }
 
 #[derive(Debug, Clone)]

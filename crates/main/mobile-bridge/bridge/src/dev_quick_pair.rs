@@ -9,8 +9,8 @@ use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
-use kangentic_analytics::mobile_bridge::push::registration_store::GuardedWrites;
 use kangentic_analytics::outside::Files;
+use kangentic_mobile_bridge_relay::push::registration_store::GuardedWrites;
 use kangentic_protocol::capabilities::levels::MobileAccessLevel;
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_protocol::crypto::primitives::{bytes_to_hex, exact_length, hex_to_bytes};

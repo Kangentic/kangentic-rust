@@ -7,7 +7,7 @@ use std::task::{Context, Waker};
 use std::time::Duration;
 
 use futures_util::FutureExt;
-use kangentic_analytics::mobile_bridge::report::{BridgeReport, Failure};
+use kangentic_mobile_bridge_relay::report::{BridgeReport, Failure};
 use kangentic_protocol::capabilities::verbs::{CapabilitySet, CapabilityVerb};
 use kangentic_protocol::crypto::slot::derive_session_slot_id;
 use kangentic_protocol::transport::TransportState;

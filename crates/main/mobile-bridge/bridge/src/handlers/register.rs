@@ -4,7 +4,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::FutureExt;
-use kangentic_analytics::mobile_bridge::push::registration_store::PushRegistrationStore;
+use kangentic_mobile_bridge_relay::push::registration_store::PushRegistrationStore;
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use serde_json::Value;
 

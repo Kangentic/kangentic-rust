@@ -20,6 +20,7 @@ use kangentic_analytics::analytics::error_reporting::{
     Attachment, AttachmentData, Capture, CaptureLevel, Captured, ErrorReporting, ErrorSink, ErrorSinkOff,
     ReportSurroundings, ReportedApp, SDK_OPTIONS, SdkOptions, is_ignored_error,
 };
+use kangentic_analytics::analytics::error_reporting::{DialResult, RelayDialOutcome};
 use kangentic_analytics::analytics::event::ErrorEvent;
 use kangentic_analytics::analytics::focus_clock::FocusClock;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails, ReportLevel};
@@ -32,7 +33,6 @@ use kangentic_analytics::analytics::run_state::{
     MachineReadings, RunState, RunStateSource, Tags, Unreadable, WindowReading,
 };
 use kangentic_analytics::analytics::run_uptime::{PreviousRun, QuitBy, RunExit};
-use kangentic_analytics::mobile_bridge::transport::relay_client::{DialResult, RelayDialOutcome};
 use kangentic_analytics::outside::{BoxError, Clock, Platform};
 use kangentic_shared_content::error_reporting::breadcrumbs::Breadcrumb;
 use kangentic_shared_content::error_reporting::handled_error_copy::HandledErrorContexts;

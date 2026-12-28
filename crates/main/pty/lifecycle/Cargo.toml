@@ -53,6 +53,7 @@ kangentic-activity-tracking = { path = "../../activity-engine/tracking" }
 kangentic-agent-common = { path = "../../agent/common" }
 kangentic-agent-launch = { path = "../../agent/launch" }
 kangentic-analytics = { path = "../../analytics" }
+kangentic-mobile-bridge-relay = { path = "../../mobile-bridge/relay" }
 kangentic-protocol = { path = "../../../protocol" }
 kangentic-pty-output = { path = "../output" }
 kangentic-remote-link = { path = "../../remote/link" }

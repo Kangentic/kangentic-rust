@@ -21,10 +21,10 @@ use indexmap::IndexMap;
 use jiff::Timestamp;
 use kangentic_activity_tracking::{TimerId, Timers};
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::mobile_bridge::pairing::service::sanitize_device_name;
-use kangentic_analytics::mobile_bridge::push::registration_store::Registrations as _;
 use kangentic_automations::app::Failure;
 use kangentic_ipc_handlers::app::WatchedSessions;
+use kangentic_mobile_bridge_relay::pairing::service::sanitize_device_name;
+use kangentic_mobile_bridge_relay::push::registration_store::Registrations as _;
 use kangentic_protocol::capabilities::levels::{
     capabilities_for_level, level_for_capabilities, same_verb_set,
 };

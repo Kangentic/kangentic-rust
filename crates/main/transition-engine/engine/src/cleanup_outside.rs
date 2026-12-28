@@ -9,10 +9,10 @@ use futures_util::future::{BoxFuture, LocalBoxFuture};
 use indexmap::IndexMap;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOptions};
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::mobile_bridge::uploads::sweep::VerifiedOwnership;
 use kangentic_git_core::git_spawn::GitSpawnOptions;
 use kangentic_git_core::{Git, GitError};
 use kangentic_git_worktrees::project_ownership::set_aside::SetAsideKind;
+use kangentic_mobile_bridge_relay::uploads::sweep::VerifiedOwnership;
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_shared_types::{Session, Task};
 

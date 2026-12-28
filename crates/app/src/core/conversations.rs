@@ -10,11 +10,6 @@ use std::sync::Arc;
 
 use jiff::tz::TimeZone;
 use kangentic_activity_tracking::ActivityTotals;
-use kangentic_usage_stats::{
-    BackgroundCallGroupRow, DesignAgentGroupRow, GroupedTurnUsageRow, RepresentedSums, UsageCostGroupRow,
-    UsageProject, UsageReadError, UsageReader, UsageRollupRow, UsageStatsHost, UsageStatsService,
-    UsageWindow, UsageWindowTotals,
-};
 use kangentic_agent_common::clock::{Clock as _, SystemClock};
 use kangentic_agent_core::adapter::Feature;
 use kangentic_agent_core::project_context::AppAgents;
@@ -27,6 +22,11 @@ use kangentic_ipc_session_handlers::usage_stats::UsageStatsMessages;
 use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, call};
 use kangentic_retrieval_worker::worker::requests::{ReadUsage, UsageRead};
 use kangentic_shared_types::{Number, SubagentUsageTotals};
+use kangentic_usage_stats::{
+    BackgroundCallGroupRow, DesignAgentGroupRow, GroupedTurnUsageRow, RepresentedSums, UsageCostGroupRow,
+    UsageProject, UsageReadError, UsageReader, UsageRollupRow, UsageStatsHost, UsageStatsService,
+    UsageWindow, UsageWindowTotals,
+};
 use kangentic_workflows::app::Projects as _;
 use serde::de::DeserializeOwned;
 

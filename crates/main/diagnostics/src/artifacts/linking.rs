@@ -4,9 +4,9 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
-use kangentic_analytics::mobile_bridge::push::notifier::BoardChanged;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
+use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_types::{
     OrUnknown, Task, TaskArtifact, TaskArtifactChanges, TaskArtifactInput, TaskArtifactSource, ipc,

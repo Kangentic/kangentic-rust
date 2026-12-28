@@ -2,13 +2,13 @@
 //!
 //! It outlives the agent's own transcript, and a search index that is made anew does not touch it.
 
-use kangentic_usage_stats::GroupedTurnUsageRow;
 use kangentic_database::write_transaction;
 use kangentic_retrieval_index::connection::IndexError;
 use kangentic_shared_types::{
     ConversationTurnUsageRecord, Number, SubagentUsageTotals, TaskFanOut, TranscriptBlock, TranscriptEntry,
     TranscriptTurnUsage,
 };
+use kangentic_usage_stats::GroupedTurnUsageRow;
 use rusqlite::types::{Value, ValueRef};
 use rusqlite::{Connection, Row, params, params_from_iter};
 use serde::{Deserialize, Serialize};

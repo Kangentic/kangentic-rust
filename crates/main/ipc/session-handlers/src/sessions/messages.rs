@@ -3,7 +3,6 @@
 use std::rc::Rc;
 
 use indexmap::IndexMap;
-use kangentic_usage_stats::merge_tool_breakdowns;
 use kangentic_agent_commands::retrieval::SessionSummaries;
 use kangentic_agent_common::terminal_links::resolve_link_path::SessionLinkFacts;
 use kangentic_agent_launch::launch::resolve_execution_target;
@@ -19,6 +18,7 @@ use kangentic_shared_types::{
     TaskResolvePrResult, TaskUpdateInput,
 };
 use kangentic_transition_engine::session_lifecycle::{SessionEnd, SessionRows};
+use kangentic_usage_stats::merge_tool_breakdowns;
 
 use super::parts::{OwnCalls, PauseRequest, ResumeRequest, SessionPullRequests};
 use super::{AppSessions, ProjectRepos, RetrievalCalls};

@@ -8,19 +8,19 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use futures_util::FutureExt;
-use kangentic_analytics::mobile_bridge::push::notifier::{
-    AutomationNotice, EndedTurn, PushActivitySnapshot, PushNotifier, PushNotifierParts, PushTaskContext,
-    PushTaskPlacement, PushWorld, SendNotice, WorkflowCompleteNotice, WorkflowTaskNotice,
-    collect_connected_device_ids,
-};
-use kangentic_analytics::mobile_bridge::push::registration_store::Registrations;
-use kangentic_analytics::mobile_bridge::push::spawn_stall::SpawnStallWatcher;
-use kangentic_analytics::mobile_bridge::report::{BridgeReport, BridgeReports};
 use kangentic_analytics::outside::BoxError;
 use kangentic_automations::app::Failure;
 use kangentic_ipc_handlers::app::WatchedSessions;
 use kangentic_ipc_handlers::notifications::design_agent_hold::DesignAgentHold;
 use kangentic_ipc_session_handlers::app_thread::{AppThread, app_thread};
+use kangentic_mobile_bridge_relay::push::notifier::{
+    AutomationNotice, EndedTurn, PushActivitySnapshot, PushNotifier, PushNotifierParts, PushTaskContext,
+    PushTaskPlacement, PushWorld, SendNotice, WorkflowCompleteNotice, WorkflowTaskNotice,
+    collect_connected_device_ids,
+};
+use kangentic_mobile_bridge_relay::push::registration_store::Registrations;
+use kangentic_mobile_bridge_relay::push::spawn_stall::SpawnStallWatcher;
+use kangentic_mobile_bridge_relay::report::{BridgeReport, BridgeReports};
 use kangentic_protocol::crypto::push::PushSessionKind;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_shared_domain::command_terminal::command_terminal_display_name;

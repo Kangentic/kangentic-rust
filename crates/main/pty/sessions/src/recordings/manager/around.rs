@@ -6,7 +6,6 @@ use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_activity_tracking::Timers;
-use kangentic_usage_stats::ToolCallTotals;
 use kangentic_agent_launch::conversation::{TranscriptAnchor, TranscriptPositionSource};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_pty_lifecycle::remote_sessions::{
@@ -16,6 +15,7 @@ use kangentic_pty_lifecycle::spawn::start_error::{LiveRefusal, StartError};
 use kangentic_remote_hosts::live_spawn_refusal::sibling_host_removal;
 use kangentic_remote_link::error::RemoteError;
 use kangentic_shared_types::Session;
+use kangentic_usage_stats::ToolCallTotals;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;

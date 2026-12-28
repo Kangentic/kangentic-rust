@@ -40,7 +40,6 @@ use kangentic_ipc_session_handlers::workflows::{
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_pty_sessions::events::{EventKind, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
-use kangentic_workflows::workflow_engine_core::would_create_cycle;
 use kangentic_shared_types::{
     BoardProfile, LaunchStartPath, OrUnknown, SessionTarget, Swimlane, Task, WorkflowCompletedEvent,
     WorkflowReopenNoticeEvent, WorkflowStalledEvent, WorkflowStepPlan, ipc,
@@ -55,6 +54,7 @@ use kangentic_workflows::engine_app::{
 };
 use kangentic_workflows::service_app::{PlannedAgents, PlannedOverrides, Selectors};
 use kangentic_workflows::turn_app::{PhoneTaskNotice, TaskNotice};
+use kangentic_workflows::workflow_engine_core::would_create_cycle;
 use kangentic_workflows::{ChangedWindow, WorkflowError, Workflows};
 use serde_json::json;
 

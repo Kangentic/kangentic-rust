@@ -13,7 +13,7 @@ use kangentic_activity_tracking::Timers;
 use kangentic_agent_commands::COMMANDS;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
-use kangentic_analytics::mobile_bridge::push::registration_store::{PushRegistrationStore, Registrations};
+use kangentic_mobile_bridge_relay::push::registration_store::{PushRegistrationStore, Registrations};
 use kangentic_protocol::capabilities::verbs::{CapabilitySet, CapabilityVerb};
 use kangentic_protocol::crypto::handshake::{SessionHandshakeOptions, create_session_handshake};
 use kangentic_protocol::crypto::primitives::X25519KeyPair;

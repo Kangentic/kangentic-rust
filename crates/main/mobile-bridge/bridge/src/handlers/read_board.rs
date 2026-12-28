@@ -5,11 +5,9 @@ use std::rc::Rc;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::shared::priority_scale::priority_scale_from;
-use kangentic_analytics::mobile_bridge::push::registration_store::{
-    PushRegistrationState, PushRegistrationStore,
-};
 use kangentic_automations::app::Failure;
 use kangentic_ipc_helpers::column_run_groups::positions_in_run_order;
+use kangentic_mobile_bridge_relay::push::registration_store::{PushRegistrationState, PushRegistrationStore};
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_protocol::events::event::{BoardChange, BoardEventPayload, BridgeEvent};
 use kangentic_protocol::events::payloads::{self as wire, Activity, BoardTask, CommandTerminal};

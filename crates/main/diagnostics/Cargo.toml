@@ -73,6 +73,7 @@ kangentic-analytics = { path = "../analytics" }
 kangentic-database = { path = "../db/database" }
 kangentic-db-repositories = { path = "../db/repositories" }
 kangentic-i18n = { path = "../../shared/i18n" }
+kangentic-mobile-bridge-relay = { path = "../mobile-bridge/relay" }
 kangentic-protocol = { path = "../../protocol" }
 kangentic-pty-output = { path = "../pty/output" }
 kangentic-shared-content = { path = "../../shared/content" }

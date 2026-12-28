@@ -14,7 +14,6 @@
 //!   [`analytics::handled_report::ChokepointReporter`].
 
 pub mod analytics;
-mod js;
-pub mod mobile_bridge;
+pub mod js;
 pub mod outside;
 mod words;

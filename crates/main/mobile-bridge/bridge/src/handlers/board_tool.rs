@@ -4,10 +4,10 @@ use std::io;
 use std::sync::Arc;
 
 use kangentic_agent_commands::StagedAttachment;
-use kangentic_analytics::mobile_bridge::uploads::resolve::resolve_finished_uploads;
-use kangentic_analytics::mobile_bridge::uploads::store::{StagedUpload, UploadStore};
 use kangentic_automations::app::Failure;
 use kangentic_db_repositories::attachment_from_bytes;
+use kangentic_mobile_bridge_relay::uploads::resolve::resolve_finished_uploads;
+use kangentic_mobile_bridge_relay::uploads::store::{StagedUpload, UploadStore};
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_protocol::wire::messages::CapabilityErrorCode;
 use kangentic_protocol::wire::payloads::{

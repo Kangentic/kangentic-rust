@@ -60,6 +60,7 @@ kangentic-db-repositories = { path = "../../db/repositories" }
 kangentic-diagnostics = { path = "../../diagnostics" }
 kangentic-git-core = { path = "../core" }
 kangentic-i18n = { path = "../../../shared/i18n" }
+kangentic-mobile-bridge-relay = { path = "../../mobile-bridge/relay" }
 kangentic-shared-content = { path = "../../../shared/content" }
 kangentic-shared-domain = { path = "../../../shared/domain" }
 kangentic-shared-types = { path = "../../../shared/types" }

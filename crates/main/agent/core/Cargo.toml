@@ -57,6 +57,7 @@ kangentic-git-core = { path = "../../git/core" }
 kangentic-git-worktrees = { path = "../../git/worktrees" }
 kangentic-i18n = { path = "../../../shared/i18n" }
 kangentic-mcp-server = { path = "../../../libraries/mcp-server" }
+kangentic-mobile-bridge-relay = { path = "../../mobile-bridge/relay" }
 kangentic-protocol = { path = "../../../protocol" }
 kangentic-pty-host = { path = "../../pty/host" }
 kangentic-pty-lifecycle = { path = "../../pty/lifecycle" }

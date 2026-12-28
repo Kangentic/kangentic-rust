@@ -5,7 +5,6 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_usage_stats::{UsageStatsHost, UsageStatsRequest, UsageStatsService};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_shared_domain::sessions::{
     is_command_terminal_session, is_design_agent_session, is_shell_pane_session,
@@ -14,6 +13,7 @@ use kangentic_shared_types::{
     LiveSessionRow, Number, Session, SessionStatus, SessionUsage, UsageCustomWindow, UsageDashboardStats,
     UsageDayDrill, UsageStatsScope, UsageTimePeriod,
 };
+use kangentic_usage_stats::{UsageStatsHost, UsageStatsRequest, UsageStatsService};
 
 use crate::app::Failure;
 

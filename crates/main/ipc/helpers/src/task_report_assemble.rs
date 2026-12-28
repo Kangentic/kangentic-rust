@@ -9,7 +9,6 @@ use indexmap::{IndexMap, IndexSet};
 use jiff::tz::TimeZone;
 use kangentic_activity_tracking::SessionActivityInterval;
 use kangentic_activity_tracking::local_time::{InvalidTime, iso_text, parse_date};
-use kangentic_usage_stats::{LegReading, leg_deltas};
 use kangentic_db_repositories::{
     DesignAgentUsageRow, TaskBackgroundCallRow, TaskReportSessionRecord, parse_tool_breakdown,
 };
@@ -27,6 +26,7 @@ use kangentic_shared_types::{
     TaskReportKnowledgeCommit, TaskReportRouteColumn, TaskReportRun, TaskReportRunsTotal,
     TaskReportSummaryState, TaskReportTotals, TaskReportVisit,
 };
+use kangentic_usage_stats::{LegReading, leg_deltas};
 use serde::Deserialize;
 
 /// A stay has to share this much with a run to count as one of its columns.

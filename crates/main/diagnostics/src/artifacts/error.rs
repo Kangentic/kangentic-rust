@@ -3,9 +3,9 @@
 use std::io;
 
 use kangentic_analytics::analytics::caught::{Caught, Facts};
-use kangentic_analytics::mobile_bridge::report::system_code;
 use kangentic_database::{sqlite_code, sqlite_message};
 use kangentic_db_repositories::RepositoryError;
+use kangentic_mobile_bridge_relay::report::system_code;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 

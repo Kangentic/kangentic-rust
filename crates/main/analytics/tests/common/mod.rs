@@ -12,11 +12,10 @@ use std::time::Duration;
 use kangentic_analytics::analytics::redact::ReplaceFolder;
 use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_analytics::analytics::run_uptime::{AtomicWriteJson, QuitBy, RunUptime};
-use kangentic_analytics::mobile_bridge::report::{BridgeReport, BridgeReports};
 use kangentic_analytics::outside::{Clock, Files};
 use kangentic_port_fixtures::Case;
 use regex::Regex;
-use serde_json::{Value, json};
+use serde_json::Value;
 use tracing::field::{Field, Visit};
 use tracing::span;
 use tracing::subscriber::DefaultGuard;
@@ -140,32 +139,6 @@ pub async fn wait(milliseconds: i64, step: i64) {
         tokio::time::advance(Duration::from_millis(now)).await;
         settle().await;
         left -= step;
-    }
-}
-
-/// Keeps reports as the recorder writes them.
-#[derive(Default)]
-pub struct KeptReports(Mutex<Vec<Value>>);
-
-impl KeptReports {
-    pub fn all(&self) -> Vec<Value> {
-        self.0.lock().unwrap().clone()
-    }
-}
-
-impl BridgeReports for KeptReports {
-    fn report(&self, report: BridgeReport) {
-        let tags: Value = report
-            .tags
-            .iter()
-            .map(|(key, tag)| (*key, tag.as_str()))
-            .collect();
-        self.0.lock().unwrap().push(json!({
-            "name": report.failure.name,
-            "cause": report.failure.cause.map(|cause| cause.name),
-            "tags": tags,
-            "fingerprint": report.fingerprint,
-        }));
     }
 }
 

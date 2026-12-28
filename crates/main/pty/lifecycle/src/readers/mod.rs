@@ -11,7 +11,7 @@ use std::io;
 
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_analytics::analytics::handled_report::ChokepointDetails;
-use kangentic_analytics::mobile_bridge::report::system_code;
+use kangentic_mobile_bridge_relay::report::system_code;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 use kangentic_shared_domain::js;
 

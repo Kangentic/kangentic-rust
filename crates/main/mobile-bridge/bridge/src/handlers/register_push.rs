@@ -1,10 +1,10 @@
 //! `register-push`: where a phone's notifications go, and the key they are sealed with.
 
 use jiff::Timestamp;
-use kangentic_analytics::mobile_bridge::push::registration_store::{
+use kangentic_automations::app::Failure;
+use kangentic_mobile_bridge_relay::push::registration_store::{
     PushRegistration, PushRegistrationStore, Registrations,
 };
-use kangentic_automations::app::Failure;
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_protocol::crypto::primitives::bytes_to_hex;
 use kangentic_protocol::wire::base64url::base64_url_decode;

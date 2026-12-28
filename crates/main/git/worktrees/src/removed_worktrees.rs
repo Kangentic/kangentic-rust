@@ -17,8 +17,8 @@ use futures_util::future::{BoxFuture, join_all};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::EntryKind;
 use kangentic_analytics::analytics::handled_report::ReportLevel;
-use kangentic_analytics::mobile_bridge::uploads::sweep::{DeletingTree, SweepOutside, TreeDeletion};
 use kangentic_diagnostics::project_log::carry_project_log;
+use kangentic_mobile_bridge_relay::uploads::sweep::{DeletingTree, SweepOutside, TreeDeletion};
 use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 

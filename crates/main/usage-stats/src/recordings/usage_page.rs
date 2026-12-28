@@ -15,7 +15,6 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use super::load;
-use kangentic_activity_tracking::ActivityTotals;
 use crate::{
     BackgroundCallGroupRow, ChartBucketKind, DesignAgentGroupRow, GroupedTurnUsageRow, RepresentedSums,
     UsageCostGroupRow, UsageProject, UsageReadError, UsageReader, UsageRollupRow, UsageStatsError,
@@ -25,6 +24,7 @@ use crate::{
     fold_token_series, merge_subagent_totals, merge_usage_totals, next_bucket_start,
     resolve_all_time_bucket_kinds, resolve_bucketing, resolve_previous_window,
 };
+use kangentic_activity_tracking::ActivityTotals;
 
 const ZONES: [(&str, &str); 5] = [
     ("utc", "UTC"),

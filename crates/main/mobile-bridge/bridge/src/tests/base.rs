@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use indexmap::IndexMap;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
-use kangentic_analytics::mobile_bridge::report::{BridgeReport, BridgeReports, Failure};
+use kangentic_mobile_bridge_relay::report::{BridgeReport, BridgeReports, Failure};
 use kangentic_retrieval_index::calls::{CallError, WorkerFailure};
 use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
 use serde::Deserialize;

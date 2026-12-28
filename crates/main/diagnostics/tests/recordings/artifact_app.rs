@@ -11,7 +11,6 @@ use indexmap::IndexMap;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_analytics::analytics::run_state::Tags;
-use kangentic_analytics::mobile_bridge::push::notifier::BoardChanged;
 use kangentic_database::{SystemStamps, project_in_memory};
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_diagnostics::artifacts::ArtifactError;
@@ -19,6 +18,7 @@ use kangentic_diagnostics::artifacts::domain_report::MessageReports;
 use kangentic_diagnostics::artifacts::outside::{
     Agents, Announcements, ArtifactAgent, DesignerSessions, ProjectDatabases, Projects, Sessions, Settings,
 };
+use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_shared_types::{
     ActivityState, AppConfig, ArtifactsConfig, Number, Project, ProjectRemote, Session, SessionStatus,
     SessionUsage, SpawnSessionInput, StoredCliTarget,

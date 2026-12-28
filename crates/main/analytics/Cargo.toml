@@ -1,6 +1,6 @@
 [package]
 name = "kangentic-analytics"
-description = "What the app would report about its use and its errors, and how it reaches a paired phone"
+description = "What the app would report about its use and its errors"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -26,21 +26,6 @@ sources = [
     "src/main/analytics/settings-snapshot.ts",
     "src/main/analytics/umami.ts",
     "src/main/analytics/usage.ts",
-    "src/main/mobile-bridge/pairing/pairing-service.ts",
-    "src/main/mobile-bridge/pairing/pairing-token.ts",
-    "src/main/mobile-bridge/push/expo-push-client.ts",
-    "src/main/mobile-bridge/push/push-clear-ledger.ts",
-    "src/main/mobile-bridge/push/push-notifier.ts",
-    "src/main/mobile-bridge/push/push-registration-store.ts",
-    "src/main/mobile-bridge/push/spawn-stall-watcher.ts",
-    "src/main/mobile-bridge/push/wake-channel.ts",
-    "src/main/mobile-bridge/transport/relay-client.ts",
-    "src/main/mobile-bridge/transport/relay-websocket.ts",
-    "src/main/mobile-bridge/transport/transport-factory.ts",
-    "src/main/mobile-bridge/uploads/paste-uploads.ts",
-    "src/main/mobile-bridge/uploads/resolve-uploads.ts",
-    "src/main/mobile-bridge/uploads/upload-store.ts",
-    "src/main/mobile-bridge/uploads/upload-sweep.ts",
 ]
 open = []
 
@@ -48,32 +33,21 @@ open = []
 workspace = true
 
 [dependencies]
-futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 hmac = "0.13"
-http = "1"
-hyper-util = { version = "0.1.22", default-features = false, features = ["client-legacy", "client-proxy", "client-proxy-system", "http1", "tokio"] }
 indexmap.workspace = true
 jiff.workspace = true
-kangentic-db-repositories = { path = "../db/repositories" }
-kangentic-i18n = { path = "../../shared/i18n" }
 kangentic-protocol = { path = "../../protocol" }
 kangentic-shared-content = { path = "../../shared/content" }
 kangentic-shared-domain = { path = "../../shared/domain" }
 kangentic-shared-types = { path = "../../shared/types" }
 regex.workspace = true
-rustls-platform-verifier = "0.7"
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
-tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
-tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
-tower-service = "0.3"
 tracing.workspace = true
-url.workspace = true
 uuid.workspace = true
-webpki-roots = "1"
 
 [target.'cfg(windows)'.dependencies]
 windows-version = "0.101"
@@ -81,5 +55,4 @@ windows-version = "0.101"
 [dev-dependencies]
 base64.workspace = true
 kangentic-port-fixtures.workspace = true
-tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

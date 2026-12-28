@@ -16,7 +16,7 @@ use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
-use kangentic_analytics::mobile_bridge::push::notifier::BoardChanged;
+use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_shared_content::retrieval::answer_agent::task_summaries_on;
 use kangentic_shared_content::retrieval::embedding_models::{EmbeddingModelDef, resolve_embedding_model};

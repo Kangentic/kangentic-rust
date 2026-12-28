@@ -1,4 +1,5 @@
 /// An enum whose variants are fixed words the app sends or stores.
+#[macro_export]
 macro_rules! words {
     (
         $(#[$meta:meta])*

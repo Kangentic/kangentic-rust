@@ -18,7 +18,6 @@ use kangentic_agent_mcp_http::answer_searches::AnswerSearches;
 use kangentic_agent_mcp_http::search_tools::SearchTools;
 use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter};
 use kangentic_analytics::analytics::usage::FirstRunAfterUpdate;
-use kangentic_analytics::mobile_bridge::push::notifier::BoardChanged;
 use kangentic_config::config::AppPaths;
 use kangentic_config::config::platform_name;
 use kangentic_config::outside::{Later, caught_error};
@@ -31,6 +30,7 @@ use kangentic_ipc_helpers::task_write_announce::TaskBoardChange;
 use kangentic_ipc_task_handlers::search::{
     AnswerSessions, AppAnswerers, GraphWindows, ReportStep, SearchMessageParts, SearchMessages,
 };
+use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_remote_hosts::host_paths;
 use kangentic_retrieval_embedder::code::BranchCodeStatus;
 use kangentic_retrieval_embedder::embedder::ModelsOnDisk;

@@ -9,7 +9,7 @@ use indexmap::IndexMap;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
 use kangentic_agent_launch::launch::{ConversationResume, CreateSessionRequest, FreshLaunch, SessionIdRead};
-use kangentic_analytics::mobile_bridge::push::notifier::BoardChanged;
+use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_shared_types::{
     ActivityState, AgentAccountKind, AgentPermissionEntry, AppConfig, AppConfigBrowserAutomation,
     ArtifactsConfig, ExitSequenceStep, Number, OrUnknown, PermissionMode, Project, ResolvedExecutionTarget,

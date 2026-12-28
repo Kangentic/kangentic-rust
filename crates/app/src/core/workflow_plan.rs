@@ -4,12 +4,12 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 
-use kangentic_workflows::workflow_engine_core as rules;
 use kangentic_shared_types::WorkflowReopenedTask;
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::engine_app::{
     ColumnRoom, CoreIntent, CoreLink, CorePlace, CoreTask, CoreWorkflow, PassInput, StartIntent,
 };
+use kangentic_workflows::workflow_engine_core as rules;
 
 /// `planPass`
 ///

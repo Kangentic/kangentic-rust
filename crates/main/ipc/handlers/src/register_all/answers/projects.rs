@@ -5,7 +5,6 @@ use std::fmt;
 use std::rc::Rc;
 
 use kangentic_accounts::report::caught_of;
-use kangentic_usage_stats::{ToolCallTotals, merge_tool_breakdowns};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{CappedColumnTask, RepositoryError, SessionRepository, TaskMoveRepository};
@@ -15,6 +14,7 @@ use kangentic_shared_types::{Number, Session};
 use kangentic_transition_engine::column_capacity::{
     ColumnCapacityGate, ColumnCapacityReads, ColumnHolder, GatedStart,
 };
+use kangentic_usage_stats::{ToolCallTotals, merge_tool_breakdowns};
 use kangentic_workflows::app::Databases;
 
 use crate::app::Background;

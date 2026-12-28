@@ -20,7 +20,6 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::{FlagWriter, UsageAnalytics, UsageEvents};
-use kangentic_analytics::mobile_bridge::push::notifier::BoardChanged;
 use kangentic_analytics::outside::{self as analytics_outside, SystemFiles};
 use kangentic_boards_shared::error::{BoardError, DefectKind};
 use kangentic_database::{SystemStamps, project_in_memory};
@@ -39,6 +38,7 @@ use kangentic_git_worktrees::worktree_copy::worktree_copy_client::{
 };
 use kangentic_git_worktrees::worktree_removal::WorktreeProcesses;
 use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves, Worktrees, WorktreesParts};
+use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_port_fixtures::load;
 use kangentic_pty_lifecycle::turn_settled::SessionTurns;
 use kangentic_shared_domain::sessions::is_shell_pane_session;

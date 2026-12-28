@@ -5,8 +5,8 @@ use std::sync::Arc;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::Files;
 use kangentic_analytics::analytics::handled_report::ErrorReports;
-use kangentic_analytics::mobile_bridge::push::notifier::BoardChanged;
 use kangentic_config::outside::Later;
+use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_shared_content::retrieval::embedding_models::EmbeddingModelDef;
 use kangentic_shared_types::{
     ActivityState, BackgroundCallJob, KnowledgeGraphCodeStatus, KnowledgeGraphSummaryCountsState, Number,

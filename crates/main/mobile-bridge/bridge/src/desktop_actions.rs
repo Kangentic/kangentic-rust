@@ -13,9 +13,6 @@ use kangentic_agent_common::platform::Platform;
 use kangentic_agent_core::project_context::{AppOfProject, ContextApp, ProjectContext};
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::mobile_bridge::uploads::paste::{
-    PastePlace, PasteSessions, Pasting, SessionPathContext,
-};
 use kangentic_analytics::outside::BoxError;
 use kangentic_automations::held_messages::{HeldMessages, HoldOutcome, HoldTaskMessage};
 use kangentic_git_worktrees::local_only_commits::LocalBranch;
@@ -27,6 +24,7 @@ use kangentic_ipc_task_handlers::git_diff::{GitDiffMessages, ProbeOptions};
 use kangentic_ipc_task_handlers::session_pause::{PauseOptions, SessionPauses};
 use kangentic_ipc_task_handlers::session_start::{self, SessionStarts, TaskOpen};
 use kangentic_ipc_task_handlers::task_move::{MoveOptions, MoveRequest, TaskMover};
+use kangentic_mobile_bridge_relay::uploads::paste::{PastePlace, PasteSessions, Pasting, SessionPathContext};
 use kangentic_protocol::wire::payloads::StartSessionOutcome;
 use kangentic_pty_lifecycle::terminal_submit::{TerminalSubmit, TypedOrigin};
 use kangentic_pty_sessions::manager::SessionManager;

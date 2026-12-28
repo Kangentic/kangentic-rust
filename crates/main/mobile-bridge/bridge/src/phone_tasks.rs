@@ -5,11 +5,11 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_commands::{CommandResponse, StagedAttachment};
-use kangentic_analytics::mobile_bridge::uploads::files::UploadFiles;
-use kangentic_analytics::mobile_bridge::uploads::paste::PasteSessions;
-use kangentic_analytics::mobile_bridge::uploads::store::UploadStore;
 use kangentic_git_worktrees::local_only_commits::LocalBranch;
 use kangentic_git_worktrees::remote_worktree::WorktreeOwner;
+use kangentic_mobile_bridge_relay::uploads::files::UploadFiles;
+use kangentic_mobile_bridge_relay::uploads::paste::PasteSessions;
+use kangentic_mobile_bridge_relay::uploads::store::UploadStore;
 use kangentic_protocol::wire::payloads::StartSessionOutcome;
 use kangentic_shared_types::{
     CommandTerminalHistoryEntry, GitPendingChangesResult, Number, OrUnknown, PRState,

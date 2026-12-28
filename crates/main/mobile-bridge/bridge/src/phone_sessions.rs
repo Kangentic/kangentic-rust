@@ -7,7 +7,7 @@ use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_activity_tracking::OpenToolCall;
-use kangentic_analytics::mobile_bridge::push::notifier::PushActivitySnapshot;
+use kangentic_mobile_bridge_relay::push::notifier::PushActivitySnapshot;
 use kangentic_protocol::events::payloads::PermissionWaitKind;
 use kangentic_pty_host::protocol::{SeedFrame, WriteOrigin};
 use kangentic_pty_lifecycle::session_row::Grid;

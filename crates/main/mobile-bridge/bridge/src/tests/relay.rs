@@ -3,10 +3,10 @@
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use kangentic_analytics::mobile_bridge::push::wake_channel::{
+use kangentic_mobile_bridge_relay::push::wake_channel::{
     DataKey, Sending, WakeChannel, WakeMessage, WakeResult,
 };
-use kangentic_analytics::mobile_bridge::transport::relay_client::RelayClientError;
+use kangentic_mobile_bridge_relay::transport::relay_client::RelayClientError;
 use kangentic_protocol::crypto::cipher_state::CipherState;
 use kangentic_protocol::crypto::handshake::{
     Handshake, PairingInitiatorOptions, SessionHandshakeOptions, create_pairing_initiator_handshake,

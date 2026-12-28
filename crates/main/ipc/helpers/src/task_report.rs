@@ -10,7 +10,6 @@ use std::time::Duration;
 use futures_util::future::{Either, join3, select};
 use indexmap::IndexMap;
 use kangentic_activity_tracking::local_time::iso_text;
-use kangentic_usage_stats::merge_tool_breakdowns;
 use kangentic_activity_tracking::{ActivityIntervalStore, IntervalAgent, Timers};
 use kangentic_agent_common::agent::cli_target::parse_stored_cli_target;
 use kangentic_db_repositories::{DesignAgentUsageRepository, SessionRepository};
@@ -25,6 +24,7 @@ use kangentic_shared_types::{
     AppConfigKnowledgeGraph, Number, StoredCliTarget, TaskLastMessage, TaskReport, TaskReportRouteColumn,
     TaskReportSummaryState,
 };
+use kangentic_usage_stats::merge_tool_breakdowns;
 use kangentic_workflows::agent_app::{Background, Settings};
 use serde::{Deserialize, Serialize};
 use tokio::sync::oneshot;

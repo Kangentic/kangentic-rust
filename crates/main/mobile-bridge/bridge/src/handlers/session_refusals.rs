@@ -1,7 +1,7 @@
 //! Why a phone cannot write to a session. The phone acts on the code, so each reason is said in one place.
 
-use kangentic_analytics::mobile_bridge::uploads::paste::PasteRefusal;
 use kangentic_automations::held_messages::AGENT_STARTING_REFUSAL;
+use kangentic_mobile_bridge_relay::uploads::paste::PasteRefusal;
 use kangentic_protocol::wire::messages::CapabilityErrorCode;
 use kangentic_shared_domain::sessions::is_live_session_status;
 use kangentic_shared_types::Session;

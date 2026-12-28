@@ -9,7 +9,6 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use jiff::tz::TimeZone;
-use kangentic_usage_stats::merge_tool_breakdowns;
 use kangentic_activity_tracking::{ActivityIntervalStore, EventLogs, replay_tool_breakdowns};
 use kangentic_agent_commands::retrieval::{SessionSummaries, TaskSubagentUsage, TaskSubagents};
 use kangentic_agent_common::Platform;
@@ -58,6 +57,7 @@ use kangentic_retrieval_index::worker_messages::{EventMessage, RetrievalEventNam
 use kangentic_retrieval_index::write_budget::{WorkClock, await_write_turn};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{KnowledgeGraphRebuildPlan, Number};
+use kangentic_usage_stats::merge_tool_breakdowns;
 use rusqlite::Connection;
 use serde::Serialize;
 use serde::de::DeserializeOwned;

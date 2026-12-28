@@ -8,11 +8,11 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use jiff::Timestamp;
-use kangentic_analytics::mobile_bridge::pairing::service::EnrolledDevice;
-use kangentic_analytics::mobile_bridge::push::registration_store::GuardedWrites;
-use kangentic_analytics::mobile_bridge::report::{BridgeReport, BridgeReports, Failure, system_code};
 use kangentic_analytics::outside::{Clock, Files};
 use kangentic_boards_shared::outside::SecretFiles;
+use kangentic_mobile_bridge_relay::pairing::service::EnrolledDevice;
+use kangentic_mobile_bridge_relay::push::registration_store::GuardedWrites;
+use kangentic_mobile_bridge_relay::report::{BridgeReport, BridgeReports, Failure, system_code};
 use kangentic_protocol::capabilities::levels::MobileAccessLevel;
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_protocol::crypto::CryptoError;

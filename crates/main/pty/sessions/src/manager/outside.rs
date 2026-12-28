@@ -6,7 +6,6 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_usage_stats::ToolCallTotals;
 use kangentic_agent_common::files::EntryKind;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_pty_lifecycle::Platform;
@@ -26,6 +25,7 @@ use kangentic_pty_output::process_tag::tag::WslShellSpec;
 use kangentic_pty_output::process_tag::wsl::{Wsl, WslReap, WslReapTask, reap_tagged_processes_in_wsl};
 use kangentic_remote_hosts::live_spawn_refusal::{sibling_host_removal, unsettled_refusal};
 use kangentic_shared_types::{ExitSequenceStep, Session};
+use kangentic_usage_stats::ToolCallTotals;
 use tokio::sync::{mpsc as main_mpsc, oneshot};
 
 use crate::events::{RemoteFileChunk, RemoteHookFile};

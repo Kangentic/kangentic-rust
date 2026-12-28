@@ -139,6 +139,7 @@ kangentic-agent-gemini = { path = "../main/agent/adapters/gemini" }
 kangentic-agent-opencode = { path = "../main/agent/adapters/opencode" }
 kangentic-analytics = { path = "../main/analytics" }
 kangentic-config = { path = "../main/config" }
+kangentic-mobile-bridge-relay = { path = "../main/mobile-bridge/relay" }
 kangentic-startup = { path = "../main/startup" }
 kangentic-ipc-handlers = { path = "../main/ipc/handlers" }
 kangentic-ipc-session-handlers = { path = "../main/ipc/session-handlers" }

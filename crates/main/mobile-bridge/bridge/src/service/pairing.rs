@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use futures_util::FutureExt;
 use jiff::Timestamp;
-use kangentic_analytics::mobile_bridge::pairing::service::{PairingEvent, PairingParts, PairingService};
 use kangentic_automations::app::Failure;
+use kangentic_mobile_bridge_relay::pairing::service::{PairingEvent, PairingParts, PairingService};
 use kangentic_protocol::crypto::slot::derive_pairing_slot_id;
 use kangentic_protocol::pairing::qr::{PairingQrPayload, encode_pairing_qr_payload};
 use kangentic_protocol::transport::Transport;

@@ -12,7 +12,6 @@ use kangentic_agent_commands::app::{ArtifactTools, ViewerPictures};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_analytics::mobile_bridge::uploads::sweep::SweepOutside;
 use kangentic_artifacts::actions::ArtifactActions;
 use kangentic_artifacts::answer_turns::AnswerTurns;
 use kangentic_artifacts::browser::HiddenPages;
@@ -55,6 +54,7 @@ use kangentic_ipc_task_handlers::directory_move::FolderRenames;
 use kangentic_ipc_task_handlers::local_artifacts::{
     AppArtifacts, ArtifactParts, ArtifactWindows, LocalArtifactMessages, SenderPages, TaskDesigner,
 };
+use kangentic_mobile_bridge_relay::uploads::sweep::SweepOutside;
 use kangentic_protocol::crypto::random::SystemRandom;
 use kangentic_pty_sessions::registry::is_synthetic_session_event;
 use kangentic_remote_hosts::host_transfer::ProjectHosts;

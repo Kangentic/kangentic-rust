@@ -11,7 +11,6 @@ use kangentic_agent_common::agent::artifact_publishing::{
 };
 use kangentic_agent_common::clock::Clock;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_analytics::mobile_bridge::push::notifier::BoardChanged;
 use kangentic_artifacts::actions::ArtifactRemoval;
 use kangentic_artifacts::board_pick::{PickInput, ViewerPages};
 use kangentic_artifacts::delivery::{DesignSession, DrawingFolder};
@@ -32,6 +31,7 @@ use kangentic_artifacts::store::{ArtifactFileInput, RetakenOriginal};
 use kangentic_diagnostics::artifacts::outside::{Announcements, ProjectDatabases, Projects};
 use kangentic_diagnostics::picture::RgbaPicture;
 use kangentic_ipc_helpers::clipboard_image::{Clipboard, ClipboardEntry, Picture};
+use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_shared_types::{
     ArtifactImportProgress, ArtifactPublishing as PublishingNow, ArtifactSendResult, LocalArtifact,
     LocalArtifactPublishedForm, Number, Project, ViewerRect, ViewerVersionRef,

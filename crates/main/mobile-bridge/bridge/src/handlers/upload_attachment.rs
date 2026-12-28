@@ -3,12 +3,10 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use kangentic_analytics::mobile_bridge::uploads::paste::{PasteError, paste_uploads_into_session};
-use kangentic_analytics::mobile_bridge::uploads::resolve::resolve_finished_uploads;
-use kangentic_analytics::mobile_bridge::uploads::store::{
-    BeginOutcome, NewUpload, PieceOutcome, StagedUpload,
-};
 use kangentic_automations::app::Failure;
+use kangentic_mobile_bridge_relay::uploads::paste::{PasteError, paste_uploads_into_session};
+use kangentic_mobile_bridge_relay::uploads::resolve::resolve_finished_uploads;
+use kangentic_mobile_bridge_relay::uploads::store::{BeginOutcome, NewUpload, PieceOutcome, StagedUpload};
 use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_protocol::wire::base64url::base64_url_decode;
 use kangentic_protocol::wire::messages::CapabilityErrorCode;

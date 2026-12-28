@@ -16,13 +16,13 @@ use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files};
 use kangentic_agent_common::utility_process::off_main_exec::ExecError;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
-use kangentic_analytics::mobile_bridge::uploads::files::UploadFiles;
-use kangentic_analytics::mobile_bridge::uploads::sweep::{DeletingTree, SweepOutside, VerifiedOwnership};
 use kangentic_analytics::outside;
 use kangentic_db_repositories::{FailureLog, SoftAccess, WorkflowRepository};
 use kangentic_git_core::GitError;
 use kangentic_git_core::error::GitDirectoryMissingError;
 use kangentic_git_worktrees::project_ownership::set_aside::SetAsideKind;
+use kangentic_mobile_bridge_relay::uploads::files::UploadFiles;
+use kangentic_mobile_bridge_relay::uploads::sweep::{DeletingTree, SweepOutside, VerifiedOwnership};
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_shared_types::{LeftoverProcessOutcome, LeftoverProcessPlace, Session, Task, Workflow};
 use kangentic_transition_engine::cleanup_outside::{
