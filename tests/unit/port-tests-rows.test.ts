@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { candidates, mended, problemsOfTests, testsIn, testsOf } from '../../scripts/port-tests-rows.mjs';
+import { candidates, markedLater, mended, problemsOfTests, testsIn, testsOf } from '../../scripts/port-tests-rows.mjs';
 
 const text = [
   '#[test]',
@@ -54,13 +54,42 @@ describe('port-tests-rows', () => {
     expect(problemsOfTests([row(changes)], tests)).toHaveLength(1);
   });
 
-  it('asks nothing of a level that another card fills, but a named test has to be there', () => {
-    expect(problemsOfTests([row({ level: 'screen', tests: [] })], tests)).toEqual([]);
+  it('lets a row of main wait for its test, and no new one, and none that lacks nothing', () => {
+    const open = [{ kind: 'slow', why: 'Nobody wrote it.' }];
+    const lacking = [{ tests: [] }, { harm: 'removes-files', open }];
+    const before = new Set(['fetch-ends']);
+    for (const changes of lacking) {
+      const waiting = row({ ...changes, waits: 'test-rest' });
+      expect(problemsOfTests([waiting], tests, { before })).toEqual([]);
+      expect(problemsOfTests([waiting], tests, { before: new Set() })).toEqual(['fetch-ends: is new, so its test comes with it']);
+      expect(markedLater([row(changes)])).toEqual([{ id: 'fetch-ends', waits: 'test-rest' }]);
+      expect(markedLater([waiting])).toEqual([]);
+    }
+    expect(problemsOfTests([row({ tests: [], waits: 'later' })], tests, { before })).toHaveLength(2);
+    for (const changes of [{}, { open }, { tests: [], untested: 'Only a second computer shows it.' }]) {
+      const waiting = row({ ...changes, waits: 'test-rest' });
+      expect(problemsOfTests([waiting], tests, { before })).toEqual(['fetch-ends: waits for test-rest, and lacks no test']);
+      expect(markedLater([waiting])).toEqual([{ id: 'fetch-ends', waits: null }]);
+    }
+  });
+
+  it('asks nothing of a level that is not held, but a named test has to be there', () => {
+    expect(problemsOfTests([row({ level: 'screen', tests: [] })], tests, { levels: ['crate'] })).toEqual([]);
+    expect(problemsOfTests([row({ level: 'screen', tests: [] })], tests)).toEqual(['fetch-ends: no test proves it (screen)']);
     const titles = (file: string) => (file === 'tests/app/drag.spec.ts' ? ['a card is dragged'] : undefined);
     const problems = (test: string) => problemsOfTests([row({ level: 'screen', tests: [test] })], tests, { titles });
     expect(problems('tests/app/drag.spec.ts#a card is dragged')).toEqual([]);
     expect(problems('tests/app/drag.spec.ts#a card is thrown')).toHaveLength(1);
     expect(problems('tests/app/gone.spec.ts#a card is dragged')).toHaveLength(1);
+  });
+
+  it('finds the sentence of a check of the real window in its program', () => {
+    const texts = new Map([['crates/app/drive.mjs', "said('moved a card\\'s place');"], ['crates/main/pane/checks.rs', 'check("a page is drawn")']]);
+    const problems = (test: string) => problemsOfTests([row({ level: 'screen', tests: [test] })], tests, { textOf: (file: string) => texts.get(file) });
+    expect(problems("crates/app/drive.mjs#moved a card's place")).toEqual([]);
+    expect(problems('crates/main/pane/checks.rs#a page is drawn')).toEqual([]);
+    expect(problems('crates/app/drive.mjs#moved a column')).toEqual(['fetch-ends: no check says crates/app/drive.mjs#moved a column']);
+    expect(problems('crates/app/gone.mjs#moved a card')).toHaveLength(1);
   });
 
   it('gives a test that moved its new place, and leaves one that could be two', () => {

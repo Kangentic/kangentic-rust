@@ -40,6 +40,15 @@ export function owedAfter(failures) {
   return owed.size > 0 ? [...owed] : undefined;
 }
 
+/**
+ * The crates to count when lines are open: the ones with those lines and all that use them directly. `open` is what
+ * port-lines.mjs said. One with open lines may have been counted while a test of it failed, and then nothing was kept of it.
+ */
+export function toCountAgain({ open, members, counted }) {
+  const own = [...members].filter(([, { folder }]) => open.includes(`no test runs ${folder}/`)).map(([name]) => name);
+  return [...members].filter(([name, { dependsOn }]) => !counted.includes(name) && (own.includes(name) || dependsOn.some((dependency) => own.includes(dependency)))).map(([name]) => name);
+}
+
 const libraries = (lock) => new Set([...lock.replaceAll('\r', '').matchAll(/\[\[package\]\]\nname = "([^"]+)"\nversion = "([^"]+)"\nsource = /g)].map(([, name, version]) => `${name} ${version}`));
 
 /** Whether a library that was there has gone or has another version now. A new one is used only by the crate that names it. */
