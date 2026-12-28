@@ -90,5 +90,6 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 js-sys.workspace = true
 kangentic-core-link.workspace = true
 kangentic-port-fixtures.workspace = true
+kangentic-ui-pop-out = { path = "../../pop-out" }
 tracing.workspace = true
 wasm-bindgen-futures.workspace = true

@@ -14,7 +14,7 @@ pub mod draws;
 mod moving;
 #[path = "play.rs"]
 pub mod play;
-#[path = "../../../../../stores/board/examples/pages/quiet_app.rs"]
+#[path = "../../../../../pop-out/examples/pages/quiet_app.rs"]
 mod quiet_app;
 #[path = "real.rs"]
 mod real;
@@ -41,7 +41,7 @@ use kangentic_ui_stores::accounts::{Accounts, AccountsState};
 use kangentic_ui_stores::config::Configs;
 use kangentic_ui_stores::monitor::{Monitor, MonitorState};
 use kangentic_ui_stores::projects::Projects;
-use kangentic_ui_stores_board::pop_out::app::use_pop_out_app_provider;
+use kangentic_ui_pop_out::app::use_pop_out_app_provider;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::window::Window;
 use kangentic_ui_stores_board::{Board, SessionState, Sessions, Store};

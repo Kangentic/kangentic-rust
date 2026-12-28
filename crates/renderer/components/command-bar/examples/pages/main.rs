@@ -13,7 +13,7 @@ mod main_process;
 #[path = "../../../common/examples/pages/outside.rs"]
 mod outside;
 mod pop_outs;
-#[path = "../../../../stores/board/examples/pages/quiet_app.rs"]
+#[path = "../../../../pop-out/examples/pages/quiet_app.rs"]
 mod quiet_app;
 #[path = "../../tests/shared/mod.rs"]
 mod shared;

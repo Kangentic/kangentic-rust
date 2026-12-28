@@ -8,7 +8,7 @@ use js_sys::{Promise, Reflect};
 use kangentic_ui_app::index;
 use kangentic_ui_kit::Styles;
 use kangentic_ui_kit::link::{FakeCore, WindowLink};
-use kangentic_ui_stores_board::pop_out::read_descriptor::is_pop_out_window;
+use kangentic_ui_pop_out::read_descriptor::is_pop_out_window;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 

@@ -21,7 +21,7 @@ use kangentic_ui_kit::link::Core;
 use kangentic_ui_stores::Subscription;
 use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::sessions::DetailOptions;
-use kangentic_ui_stores_board::pop_out::read_descriptor::is_pop_out_window;
+use kangentic_ui_pop_out::read_descriptor::is_pop_out_window;
 use kangentic_ui_stores_board::screen::ask;
 use kangentic_ui_utils_board::browser_navigation_registry::BrowserNavigationTargets;
 use kangentic_ui_utils_text::task_link_browser::{TaskBrowserStores, TaskLinkBrowsers};

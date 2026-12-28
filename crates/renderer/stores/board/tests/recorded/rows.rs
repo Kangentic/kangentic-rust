@@ -3,11 +3,12 @@
 
 use std::sync::LazyLock;
 
-use kangentic_port_fixtures::load;
 use serde_json::{Map, Value, json};
 
-static BASES: LazyLock<Map<String, Value>> =
-    LazyLock::new(|| load(env!("CARGO_MANIFEST_DIR"), "bases")[0].argument(0));
+static BASES: LazyLock<Value> = LazyLock::new(|| {
+    let recording: Value = serde_json::from_str(include_str!("../../fixtures/bases.json")).unwrap();
+    recording["cases"][0]["input"][0].clone()
+});
 
 fn kind_of(row: &Map<String, Value>) -> Option<&'static str> {
     let has = |first: &str, second: &str| row.contains_key(first) && row.contains_key(second);

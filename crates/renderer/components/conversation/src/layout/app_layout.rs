@@ -25,7 +25,7 @@ use kangentic_ui_hooks::use_terminal_resize::{
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::SessionState;
 use kangentic_ui_stores_board::board::BoardView;
-use kangentic_ui_stores_board::pop_out::use_pop_out::{PopOut, use_pop_out};
+use kangentic_ui_pop_out::use_pop_out::{PopOut, use_pop_out};
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_utils_text::page::Frames;
 use kangentic_ui_utils_text::panel_sessions::{PanelSessionsInput, derive_panel_sessions};

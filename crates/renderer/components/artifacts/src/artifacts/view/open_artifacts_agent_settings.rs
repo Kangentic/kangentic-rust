@@ -4,7 +4,7 @@
 
 use std::rc::Rc;
 
-use kangentic_ui_stores_board::pop_out::read_descriptor::is_pop_out_window;
+use kangentic_ui_pop_out::read_descriptor::is_pop_out_window;
 use kangentic_ui_stores_board::screen::use_effect_on;
 
 use crate::app::{ArtifactsApp, use_artifacts_app};

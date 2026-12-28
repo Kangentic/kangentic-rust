@@ -37,7 +37,7 @@ use kangentic_ui_stores::usage_dashboard::UsageDashboard;
 use kangentic_ui_stores::workflows::Workflows;
 use kangentic_ui_stores::workflows_page::WorkflowsPage;
 use kangentic_ui_stores_board::Sessions;
-use kangentic_ui_stores_board::pop_out::app::{PopOutApp, use_pop_out_app_provider};
+use kangentic_ui_pop_out::app::{PopOutApp, use_pop_out_app_provider};
 use kangentic_ui_utils_board::Registration;
 use kangentic_ui_utils_board::focused_terminals::FocusedTerminals;
 use kangentic_ui_utils_board::overlay_gate::OverlayGate;

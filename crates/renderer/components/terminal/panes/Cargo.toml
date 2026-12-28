@@ -65,6 +65,7 @@ kangentic-ui-utils-board = { path = "../../../utils/board" }
 kangentic-ui-utils-text = { path = "../../../utils/text" }
 kangentic-ui-hooks = { path = "../../../hooks" }
 kangentic-ui-kit.workspace = true
+kangentic-ui-pop-out = { path = "../../../pop-out" }
 kangentic-ui-settings-panel = { path = "../../settings/panel" }
 kangentic-ui-task-detail = { path = "../../dialogs/task-detail/window" }
 kangentic-ui-stores = { path = "../../../stores/app" }

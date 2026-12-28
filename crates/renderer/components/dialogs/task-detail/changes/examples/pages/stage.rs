@@ -35,7 +35,7 @@ use kangentic_ui_kit::link::{self, Core, CoreLink, Following, RawUpdate, use_cor
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::open::{DiffContent, DiffImageContent};
-use kangentic_ui_stores_board::pop_out::app::{DiffContentScope, LinkedFiles};
+use kangentic_ui_pop_out::app::{DiffContentScope, LinkedFiles};
 use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_utils_board::page::Spawn;
 use serde::Deserialize;

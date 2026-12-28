@@ -79,8 +79,8 @@ use kangentic_ui_settings_panel::app::{
 };
 use kangentic_ui_settings_tabs::app::{SettingsTabsApp, SettingsTabsParts, use_settings_tabs_app_provider};
 use kangentic_ui_sidebar::app::{SidebarApp, SidebarParts, use_sidebar_app_provider};
-use kangentic_ui_stores_board::pop_out::app::{PopOutApp, PopOutParts, use_pop_out_app_provider};
-use kangentic_ui_stores_board::pop_out::page::{self as pop_out_page, PopOutPage};
+use kangentic_ui_pop_out::app::{PopOutApp, PopOutParts, use_pop_out_app_provider};
+use kangentic_ui_pop_out::page::{self as pop_out_page, PopOutPage};
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, Screens, show_store};
 use kangentic_ui_task_detail::app::{
     BrowserPage as TaskPage, TaskDetailApp, TaskDetailParts, use_task_detail_app_provider,

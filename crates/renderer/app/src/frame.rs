@@ -18,7 +18,7 @@ use kangentic_ui_stores::projects::ProjectsState;
 use kangentic_ui_stores::toasts::{NewToast, ToastsState};
 use kangentic_ui_stores::updater::UpdaterState;
 use kangentic_ui_stores_board::board::BoardView;
-use kangentic_ui_stores_board::pop_out::app::Pushes;
+use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores_board::screen::ask;
 use kangentic_ui_stores_board::{BoardState, Running, SessionState, Store, Subscription};
 use kangentic_ui_utils_text::page::{Frames, Timers};

@@ -35,7 +35,7 @@ use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::window::{Answer, FailureText, OpenProject, Toast, Window};
 use kangentic_ui_stores::{Board, Shared, Store, Subscription};
 use kangentic_ui_stores_board::board::BoardWindow;
-use kangentic_ui_stores_board::pop_out::app::ChangesPanel;
+use kangentic_ui_pop_out::app::ChangesPanel;
 use kangentic_ui_utils_board::git_branches::{BranchSource, BranchesAnswer, GitBranches};
 use kangentic_ui_utils_board::page::{Clock, Spawn};
 use kangentic_ui_utils_text::page::{TimerId, Timers};

@@ -14,7 +14,7 @@
  */
 import { elements } from './first';
 import { endings, page, play, replaceGlobals, type Scene, type Step } from '../../../../../../hooks/fixtures/record/page';
-import { body, PageElement } from '../../../../../../stores/board/fixtures/record/pop-out-page';
+import { body, PageElement } from '../../../../../../pop-out/fixtures/record/pop-out-page';
 import { i18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
 import { Component, type ReactNode } from 'react';

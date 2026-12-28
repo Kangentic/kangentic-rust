@@ -19,7 +19,7 @@ use kangentic_ui_settings_panel::settings::shared::SettingTextInput;
 use kangentic_ui_settings_panel::stats::stats_dashboard_body::StatsDashboardBody;
 use kangentic_ui_settings_panel::stats::stats_page::StatsPage;
 use kangentic_ui_stores::Shared;
-use kangentic_ui_stores_board::pop_out::app::use_pop_out_app_provider;
+use kangentic_ui_pop_out::app::use_pop_out_app_provider;
 use kangentic_ui_stores_board::screen::Screens;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;

@@ -3,8 +3,8 @@
 use dioxus::prelude::*;
 use kangentic_artifact_viewer::bridge::messages::sessions::SetFocused;
 use kangentic_ui_hooks::reactive::use_store;
-use kangentic_ui_stores_board::pop_out::app::use_pop_out_app;
-use kangentic_ui_stores_board::pop_out::read_descriptor::read_pop_out_descriptor;
+use kangentic_ui_pop_out::app::use_pop_out_app;
+use kangentic_ui_pop_out::read_descriptor::read_pop_out_descriptor;
 use kangentic_ui_stores_board::screen::{SESSIONS, use_effect_on, use_shown};
 use kangentic_ui_stores_board::sessions::find_session_for_task;
 use kangentic_ui_window_manager::bridge::use_click_outside_to_close::{

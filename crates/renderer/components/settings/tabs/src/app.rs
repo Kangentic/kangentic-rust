@@ -16,7 +16,7 @@ use kangentic_ui_stores::mobile::Mobile;
 use kangentic_ui_stores::ssh::SshHosts;
 use kangentic_ui_stores::{Shared, Store};
 use kangentic_ui_stores_board::board::Board;
-use kangentic_ui_stores_board::pop_out::app::Pushes;
+use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores_board::screen::{Life, Screens};
 use serde_json::Value;
 

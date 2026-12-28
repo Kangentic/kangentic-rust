@@ -28,7 +28,7 @@ use kangentic_ui_stores::updater::Updater;
 use kangentic_ui_stores::usage_dashboard::UsageDashboard;
 use kangentic_ui_stores::workflows::Workflows;
 use kangentic_ui_stores::workflows_page::WorkflowsPage;
-use kangentic_ui_stores_board::pop_out::read_descriptor::is_pop_out_window;
+use kangentic_ui_pop_out::read_descriptor::is_pop_out_window;
 use kangentic_ui_stores_board::{Board, Sessions, Store, Subscription};
 use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;
 use kangentic_ui_utils_board::open::{PersistentToastInput, TimedToastInput, Toasts as HelperToasts};

@@ -33,7 +33,7 @@ use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::usage_dashboard::UsageDashboardWindow;
 use kangentic_ui_stores::window::{Answer, FailureText, OpenProject, Toast, ToastVariant, Window};
 use kangentic_ui_stores::{Shared, Store, Subscription};
-use kangentic_ui_stores_board::pop_out::app::Pushes;
+use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_utils_board::git_branches::{BranchSource, BranchesAnswer};
 use kangentic_ui_utils_board::page::Spawn;

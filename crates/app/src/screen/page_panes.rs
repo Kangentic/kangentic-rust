@@ -19,7 +19,7 @@ use kangentic_ui_browser::webview_types::{
 };
 use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_kit::link::{Core, tell_window};
-use kangentic_ui_stores_board::pop_out::app::Pushes;
+use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores_board::screen::{Screens, ask};
 use kangentic_ui_stores_board::{Running, Subscription};
 use serde_json::{Value, json};

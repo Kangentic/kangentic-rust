@@ -29,7 +29,7 @@ use kangentic_ui_stores::updater::{Updater, UpdaterState};
 use kangentic_ui_stores::usage_dashboard::UsageDashboard;
 use kangentic_ui_stores::workflows::{Workflows, WorkflowsState};
 use kangentic_ui_stores::workflows_page::{WorkflowsPage, WorkflowsPageState, WorkflowsPageView};
-use kangentic_ui_stores_board::pop_out::app::{Pushes, use_pop_out_app_provider};
+use kangentic_ui_pop_out::app::{Pushes, use_pop_out_app_provider};
 use kangentic_ui_stores_board::sessions::BrowserOpenOptions;
 use kangentic_ui_stores_board::{Store, Subscription};
 use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;

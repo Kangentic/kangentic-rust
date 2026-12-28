@@ -31,7 +31,7 @@ use kangentic_ui_sidebar::completed_tasks::completed_tasks_dialog::CompletedTask
 use kangentic_ui_stores::workflows_page::WorkflowOrigin;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::board::AutomationCounts;
-use kangentic_ui_stores_board::pop_out::read_descriptor::is_pop_out_window;
+use kangentic_ui_pop_out::read_descriptor::is_pop_out_window;
 use kangentic_ui_stores_board::sessions::CompletedTab as Tab;
 use kangentic_ui_task_detail::open_completed_task::open_completed_task;
 use kangentic_ui_terminal::resync_board_after_monitor_write::resync_board_after_monitor_write;

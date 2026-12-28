@@ -31,7 +31,7 @@ use kangentic_ui_stores::config::ConfigState;
 use kangentic_ui_stores::pop_out::PopOutState;
 use kangentic_ui_stores::projects::ProjectsState;
 use kangentic_ui_stores_board::open::{ArtifactNotesDraft, DiffContent};
-use kangentic_ui_stores_board::pop_out::app::{
+use kangentic_ui_pop_out::app::{
     AppScreens, AppStores, BrowserPane, ChangesPanel, DiffViewer, DrawTrigger, TaskChanges, TaskWindowLayer,
     TaskWindows,
 };

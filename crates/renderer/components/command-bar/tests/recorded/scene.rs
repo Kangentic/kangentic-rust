@@ -15,7 +15,7 @@ use kangentic_ui_command_bar::command_terminal_page::{
 };
 use kangentic_ui_kit::link::Answer;
 use kangentic_ui_stores_board::Subscription;
-use kangentic_ui_stores_board::pop_out::app::Pushes;
+use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_utils_board::page::Clock;
 use kangentic_ui_utils_board::terminal_grid_registry::TerminalTrace;
 use kangentic_ui_utils_text::page::{Microtasks, TimerId, Timers};

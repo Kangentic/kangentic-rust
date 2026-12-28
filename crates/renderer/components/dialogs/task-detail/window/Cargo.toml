@@ -75,6 +75,7 @@ kangentic-ui-utils-board = { path = "../../../../utils/board" }
 kangentic-ui-utils-text = { path = "../../../../utils/text" }
 kangentic-ui-hooks = { path = "../../../../hooks" }
 kangentic-ui-kit.workspace = true
+kangentic-ui-pop-out = { path = "../../../../pop-out" }
 kangentic-ui-stores = { path = "../../../../stores/app" }
 kangentic-ui-stores-board = { path = "../../../../stores/board" }
 serde.workspace = true

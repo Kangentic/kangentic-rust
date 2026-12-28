@@ -8,7 +8,7 @@ use kangentic_shared_types::BoardConfigGetShortcutsResultItem;
 use kangentic_ui_board::board_page::BoardPage;
 use kangentic_ui_common::page;
 use kangentic_ui_common::tab_focus::PageTimers;
-use kangentic_ui_stores_board::pop_out::app::Pushes;
+use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores_board::{Shared, Subscription};
 use kangentic_ui_utils_board::overlay_gate::OverlayGate;
 use kangentic_ui_utils_board::page::Clock;

@@ -9,7 +9,7 @@ mod many;
 mod others;
 mod outside;
 mod parts;
-#[path = "../../../../stores/board/examples/pages/quiet_app.rs"]
+#[path = "../../../../pop-out/examples/pages/quiet_app.rs"]
 mod quiet_app;
 #[path = "../../../common/examples/pages/outside.rs"]
 mod shared_outside;

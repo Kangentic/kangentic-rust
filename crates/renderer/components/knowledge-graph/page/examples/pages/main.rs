@@ -8,7 +8,7 @@ mod outside;
 mod quiet_app;
 mod stage;
 mod whole_page;
-#[path = "../../../../../stores/board/examples/pages/quiet_app.rs"]
+#[path = "../../../../../pop-out/examples/pages/quiet_app.rs"]
 mod window_app;
 
 use dioxus::prelude::*;

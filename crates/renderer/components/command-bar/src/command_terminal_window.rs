@@ -35,7 +35,7 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{
     FOLDER_GIT, GIT_COMPARE, GLOBE, MAXIMIZE_2, MINIMIZE_2, PENCIL, SEARCH, TERMINAL,
 };
-use kangentic_ui_stores_board::pop_out::use_pop_out::use_pop_out;
+use kangentic_ui_pop_out::use_pop_out::use_pop_out;
 use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
 use kangentic_ui_stores_board::sessions::{
     CommandTerminalWindowAction, PaneViewMode, SessionField, command_terminal_changes_entity_id,

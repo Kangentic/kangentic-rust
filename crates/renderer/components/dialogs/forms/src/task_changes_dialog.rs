@@ -7,7 +7,7 @@ use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::GIT_COMPARE;
 use kangentic_ui_stores::Shared;
-use kangentic_ui_stores_board::pop_out::app::ChangesPanel;
+use kangentic_ui_pop_out::app::ChangesPanel;
 
 use crate::app::use_dialogs_app;
 

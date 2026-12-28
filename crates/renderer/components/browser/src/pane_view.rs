@@ -14,7 +14,7 @@ use kangentic_ui_kit::icon::{
     ARROW_LEFT, ARROW_RIGHT, CIRCLE_STOP, IconData, LOADER_CIRCLE, MONITOR, PIN, ROTATE_CCW, SEND, ZOOM_IN,
     ZOOM_OUT,
 };
-use kangentic_ui_stores_board::pop_out::pop_out_button::PopOutButton;
+use kangentic_ui_pop_out::pop_out_button::PopOutButton;
 use kangentic_ui_utils_text::tooltip::tip_label;
 use wasm_bindgen::JsCast;
 

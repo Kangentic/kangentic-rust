@@ -17,7 +17,6 @@
 pub mod board;
 mod flow;
 pub mod open;
-pub mod pop_out;
 pub mod screen;
 pub mod sessions;
 mod shared;

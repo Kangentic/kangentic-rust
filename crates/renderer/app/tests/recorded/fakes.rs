@@ -26,7 +26,7 @@ use kangentic_ui_stores::Store;
 use kangentic_ui_stores::toasts::{NewToast, Toast};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::board::BoardView;
-use kangentic_ui_stores_board::pop_out::app::Pushes;
+use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores_board::{Running, SessionState, Shared, Subscription, start};
 use kangentic_ui_utils_board::page::{Clock, Spawn};
 use kangentic_ui_utils_board::renderer_failure::RendererFailures;

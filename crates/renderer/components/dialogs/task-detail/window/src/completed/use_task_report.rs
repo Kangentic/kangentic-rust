@@ -8,7 +8,7 @@ use kangentic_shared_types::{GitTaskChangesInput, TaskLastMessage, TaskReport};
 use kangentic_ui_hooks::ipc_error::{as_sentence_or, describe_ipc_error};
 use kangentic_ui_hooks::reactive::{Live, use_live};
 use kangentic_ui_stores::{Running, Shared};
-use kangentic_ui_stores_board::pop_out::app::TaskChanges;
+use kangentic_ui_pop_out::app::TaskChanges;
 use kangentic_ui_stores_board::screen::{Life, use_effect_after_children, use_effect_on};
 
 use crate::app::{TaskDetailApp, use_task_detail_app};

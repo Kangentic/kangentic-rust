@@ -26,7 +26,7 @@ use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate, use_c
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Rows, Running, Shared, Subscription, rows, start};
-use kangentic_ui_stores_board::pop_out::app::use_pop_out_app_provider;
+use kangentic_ui_pop_out::app::use_pop_out_app_provider;
 use kangentic_ui_stores_board::screen::caught;
 use kangentic_ui_stores_board::sessions::build_session_by_task_id;
 use kangentic_ui_task_detail::app::{TaskDetailPage, use_task_detail_app_provider};
@@ -46,7 +46,7 @@ use serde_json::{Value, json};
 use crate::shared::{FakeApp, Host, call_line, sorted};
 
 /// The app of a task's own window. Only its buttons ask for it here.
-#[path = "../../../../../../stores/board/examples/pages/quiet_app.rs"]
+#[path = "../../../../../../pop-out/examples/pages/quiet_app.rs"]
 mod quiet_app;
 
 /// How a call ended, once a step has said so, and who waits for it.

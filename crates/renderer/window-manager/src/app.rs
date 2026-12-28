@@ -21,7 +21,7 @@ use kangentic_ui_stores::pop_out::PopOutState;
 use kangentic_ui_stores::projects::{Projects, ProjectsState};
 use kangentic_ui_stores::sessions::{DetailOptions, SessionReplica};
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
-use kangentic_ui_stores_board::pop_out::app::Pushes;
+use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores_board::screen::ask;
 use kangentic_ui_stores_board::sessions::BrowserOpenOptions;
 use kangentic_ui_stores_board::window::Window;

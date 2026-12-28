@@ -8,7 +8,7 @@ mod settings_live;
 mod settings_panel;
 mod settings_pieces;
 mod stage;
-#[path = "../../../../../stores/board/examples/pages/quiet_app.rs"]
+#[path = "../../../../../pop-out/examples/pages/quiet_app.rs"]
 mod window_app;
 
 use std::rc::Rc;
@@ -25,7 +25,7 @@ use kangentic_ui_settings_panel::settings::accounts::account_row_skeleton::Accou
 use kangentic_ui_settings_panel::settings::lazy_settings_panel::SettingsPanel;
 use kangentic_ui_settings_panel::stats::stats_dashboard_body::StatsDashboardBody;
 use kangentic_ui_settings_panel::stats::stats_page::StatsPage;
-use kangentic_ui_stores_board::pop_out::app::use_pop_out_app_provider;
+use kangentic_ui_pop_out::app::use_pop_out_app_provider;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;

@@ -44,9 +44,9 @@ use kangentic_ui_kit::icon::{
 use kangentic_ui_stores::Subscription;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
-use kangentic_ui_stores_board::pop_out::app::LinkedFiles;
-use kangentic_ui_stores_board::pop_out::detachable_surface_header::DetachableSurfaceHeader;
-use kangentic_ui_stores_board::pop_out::use_pop_out_prewarm::use_pop_out_prewarm;
+use kangentic_ui_pop_out::app::LinkedFiles;
+use kangentic_ui_pop_out::detachable_surface_header::DetachableSurfaceHeader;
+use kangentic_ui_pop_out::use_pop_out_prewarm::use_pop_out_prewarm;
 use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
 use kangentic_ui_stores_board::sessions::PaneViewMode;
 use kangentic_ui_stores_board::{Ids, Shared};

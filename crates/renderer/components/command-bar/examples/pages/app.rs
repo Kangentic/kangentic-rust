@@ -25,7 +25,7 @@ use kangentic_ui_hooks::use_keybinding::Shortcuts;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{GIT_BRANCH, GIT_COMMIT_HORIZONTAL, MILESTONE};
 use kangentic_ui_kit::link::use_core_provider;
-use kangentic_ui_stores_board::pop_out::app::use_pop_out_app_provider;
+use kangentic_ui_pop_out::app::use_pop_out_app_provider;
 use kangentic_ui_stores_board::{Shared, Store};
 use kangentic_ui_utils_board::git_branches::GitBranches;
 use kangentic_ui_utils_board::terminal_grid_registry::TerminalTrace;

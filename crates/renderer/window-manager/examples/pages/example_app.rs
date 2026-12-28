@@ -28,7 +28,7 @@ use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate, use_c
 use kangentic_ui_stores::sessions::DetailOptions;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::{Shared, Subscription};
-use kangentic_ui_stores_board::pop_out::app::{Pushes, use_pop_out_app_provider};
+use kangentic_ui_pop_out::app::{Pushes, use_pop_out_app_provider};
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, Screens, show_store};
 use kangentic_ui_stores_board::sessions::BrowserOpenOptions;
 use kangentic_ui_task_detail::app::{BrowserPage, TaskDetailPage, use_task_detail_app_provider};
@@ -55,7 +55,7 @@ use crate::stage::{Scene, SceneCore, SceneOutside, Stage, put_sessions, read};
 use crate::views::{Views, links};
 
 #[expect(clippy::duplicate_mod, reason = "the one in the stage is private to it")]
-#[path = "../../../stores/board/examples/pages/quiet_app.rs"]
+#[path = "../../../pop-out/examples/pages/quiet_app.rs"]
 mod quiet_app;
 
 /// The project that is open.

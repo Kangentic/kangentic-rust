@@ -65,6 +65,7 @@ kangentic-ui-utils-text = { path = "../renderer/utils/text" }
 kangentic-ui-hooks = { path = "../renderer/hooks" }
 kangentic-ui-kit.workspace = true
 kangentic-ui-knowledge-graph = { path = "../renderer/components/knowledge-graph/page" }
+kangentic-ui-pop-out = { path = "../renderer/pop-out" }
 kangentic-ui-settings-tabs = { path = "../renderer/components/settings/tabs" }
 kangentic-ui-sidebar = { path = "../renderer/components/sidebar" }
 kangentic-ui-settings-panel = { path = "../renderer/components/settings/panel" }

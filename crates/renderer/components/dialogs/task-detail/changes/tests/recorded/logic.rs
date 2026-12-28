@@ -38,7 +38,7 @@ use kangentic_ui_kit::link::{Core, FakeCore};
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores_board::open::{DiffContent, DiffImageContent, DiffImageSide};
-use kangentic_ui_stores_board::pop_out::app::DiffContentScope;
+use kangentic_ui_pop_out::app::DiffContentScope;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

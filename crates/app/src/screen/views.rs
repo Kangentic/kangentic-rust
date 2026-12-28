@@ -23,7 +23,7 @@ use kangentic_ui_conversation::conversation::use_conversation_state::{
     ConversationStateOptions, use_conversation_state,
 };
 use kangentic_ui_stores_board::Shared;
-use kangentic_ui_stores_board::pop_out::pop_out_changed::receive_pop_out_open_set;
+use kangentic_ui_pop_out::pop_out_changed::receive_pop_out_open_set;
 use kangentic_ui_utils_text::open::AgentWaitKindOf;
 use kangentic_ui_window_manager::views::{
     ConversationBodyLook, ConversationInput, ConversationView, TaskWorkflowPanelInput, WindowViews,

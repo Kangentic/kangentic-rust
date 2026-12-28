@@ -42,7 +42,7 @@ use kangentic_ui_stores::sessions::{SessionNeighbors, SessionReplica, SessionRep
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::updater::{Updater, UpdaterWindow};
 use kangentic_ui_stores_board::open::ArtifactNotesDraft;
-use kangentic_ui_stores_board::pop_out::app::Pushes;
+use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores_board::sessions::{BrowserOpenOptions, SessionWindow, upsert_session};
 use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, Window};
 use kangentic_ui_stores_board::{Sessions, Shared, Store};

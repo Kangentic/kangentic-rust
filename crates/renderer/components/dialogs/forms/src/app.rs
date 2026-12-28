@@ -18,7 +18,7 @@ use kangentic_ui_stores::ssh::SshHosts;
 use kangentic_ui_stores::workflows::WorkflowsState;
 use kangentic_ui_stores::{Board, Running, Shared, Store, start};
 use kangentic_ui_stores_board::SessionState;
-use kangentic_ui_stores_board::pop_out::app::ChangesPanel;
+use kangentic_ui_pop_out::app::ChangesPanel;
 
 /// The parts of a [`DialogsApp`].
 pub struct DialogsParts {

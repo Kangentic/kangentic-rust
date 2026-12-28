@@ -13,7 +13,7 @@ use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::SQUARE_ACTIVITY;
 use kangentic_ui_stores_board::Subscription;
-use kangentic_ui_stores_board::pop_out::detachable_surface_header::DetachableSurfaceHeader;
+use kangentic_ui_pop_out::detachable_surface_header::DetachableSurfaceHeader;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_utils_text::page::{TimerId, Timers};
 use kangentic_ui_window_manager::use_windows_app;

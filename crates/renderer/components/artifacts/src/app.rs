@@ -20,7 +20,7 @@ use kangentic_ui_stores::sessions::SessionReplica;
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Running, Shared, Store, Subscription, start};
-use kangentic_ui_stores_board::pop_out::page::PopOutPage;
+use kangentic_ui_pop_out::page::PopOutPage;
 use kangentic_ui_stores_board::screen::{Life, ask};
 use kangentic_ui_stores_board::sessions::SessionWindow;
 use kangentic_ui_stores_board::{BoardState, Sessions};

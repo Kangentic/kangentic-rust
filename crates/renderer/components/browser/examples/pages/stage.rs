@@ -34,7 +34,7 @@ use kangentic_ui_kit::link::{self, Core, CoreLink, Following, RawUpdate, use_cor
 use kangentic_ui_stores::config::{ConfigWindow, Configs};
 use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
-use kangentic_ui_stores_board::pop_out::app::{Pushes, use_pop_out_app_provider};
+use kangentic_ui_pop_out::app::{Pushes, use_pop_out_app_provider};
 use kangentic_ui_stores_board::screen::{SESSIONS, Screens, show_store};
 use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, Window};
 use kangentic_ui_stores_board::{Shared, Store, Subscription};

@@ -16,7 +16,7 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{BRAIN, CHART_COLUMN, COMMAND, FOLDER, MEGAPHONE, SETTINGS, SQUARE_ACTIVITY};
 use kangentic_ui_stores::announcements::select_unread_announcement_count;
 use kangentic_ui_stores::workflows::WorkflowsState;
-use kangentic_ui_stores_board::pop_out::use_pop_out::use_pop_out;
+use kangentic_ui_pop_out::use_pop_out::use_pop_out;
 
 use super::chrome_navigation::open_from_chrome;
 use crate::app::use_layout_app;

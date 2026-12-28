@@ -31,7 +31,7 @@ use kangentic_ui_kit::icon::{
 };
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::open::DiffContent;
-use kangentic_ui_stores_board::pop_out::app::{DiffContentScope, LinkedFiles};
+use kangentic_ui_pop_out::app::{DiffContentScope, LinkedFiles};
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_ui_utils_board::diff_clipboard::{DiffSide, copy_diff_selection};
 use kangentic_ui_utils_board::diff_scroll_memory::make_diff_scroll_key;

@@ -8,7 +8,7 @@ use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::APP_WINDOW;
 use kangentic_ui_stores::Shared;
-use kangentic_ui_stores_board::pop_out::app::TaskChanges;
+use kangentic_ui_pop_out::app::TaskChanges;
 use kangentic_ui_stores_board::sessions::COMPLETED_CHANGES_ENTITY_PREFIX;
 
 use super::completed_changes_empty::CompletedChangesEmpty;

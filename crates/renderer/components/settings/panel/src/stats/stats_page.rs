@@ -6,7 +6,7 @@ use kangentic_ui_common::page;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::CHART_COLUMN;
-use kangentic_ui_stores_board::pop_out::detachable_surface_header::DetachableSurfaceHeader;
+use kangentic_ui_pop_out::detachable_surface_header::DetachableSurfaceHeader;
 
 use super::lazy_stats_dashboard::LazyStatsDashboard;
 use crate::app::use_stats_accounts_app;

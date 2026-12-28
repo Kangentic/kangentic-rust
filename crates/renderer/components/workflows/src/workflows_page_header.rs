@@ -3,9 +3,9 @@
 use dioxus::prelude::*;
 use kangentic_shared_types::{PopOutDescriptor, PopOutWorkflowsParams};
 use kangentic_ui_common::app_chrome::PAGE_HEADER_CLASS;
-use kangentic_ui_stores_board::pop_out::app::use_pop_out_app;
-use kangentic_ui_stores_board::pop_out::detachable_surface_header::DetachableSurfaceHeader;
-use kangentic_ui_stores_board::pop_out::read_descriptor::read_pop_out_descriptor;
+use kangentic_ui_pop_out::app::use_pop_out_app;
+use kangentic_ui_pop_out::detachable_surface_header::DetachableSurfaceHeader;
+use kangentic_ui_pop_out::read_descriptor::read_pop_out_descriptor;
 
 #[component]
 pub fn WorkflowsPageHeader(

@@ -8,8 +8,8 @@ use dioxus::prelude::*;
 use kangentic_core_link::Update;
 use kangentic_ui_kit::link::{Core, Following};
 use kangentic_ui_stores_board::Subscription;
-use kangentic_ui_stores_board::pop_out::app::Pushes;
-use kangentic_ui_stores_board::pop_out::page::PopOutPage;
+use kangentic_ui_pop_out::app::Pushes;
+use kangentic_ui_pop_out::page::PopOutPage;
 use kangentic_ui_stores_board::screen::Screens;
 use serde_json::Value;
 

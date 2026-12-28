@@ -13,8 +13,8 @@ use kangentic_shared_content::error_reporting::handled_error_copy::{
     CaughtError, HandledErrorContexts, HandledErrorCopy, error_name_of, path_free_copy,
 };
 use kangentic_shared_types::RendererErrorContext;
-use kangentic_ui_stores_board::pop_out::page::PopOutPage;
-use kangentic_ui_stores_board::pop_out::read_descriptor::{read_pop_out_descriptor, read_warm_pop_out_kind};
+use kangentic_ui_pop_out::page::PopOutPage;
+use kangentic_ui_pop_out::read_descriptor::{read_pop_out_descriptor, read_warm_pop_out_kind};
 use kangentic_ui_utils_board::renderer_failure::{RendererFailure, RendererFailures};
 use serde::Serialize;
 

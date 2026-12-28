@@ -22,7 +22,7 @@ use kangentic_ui_hooks::window::{HooksWindow, WindowFocus};
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::Answer;
 use kangentic_ui_stores_board::board::BoardView;
-use kangentic_ui_stores_board::pop_out::app::{PopOutApp, PopOutParts, use_pop_out_app_provider};
+use kangentic_ui_pop_out::app::{PopOutApp, PopOutParts, use_pop_out_app_provider};
 use kangentic_ui_stores_board::sessions::PaneViewMode;
 use kangentic_ui_stores_board::{Running, Shared, Store, Subscription, start};
 use kangentic_ui_task_detail::app::{TaskDetailPage, use_task_detail_app_provider};

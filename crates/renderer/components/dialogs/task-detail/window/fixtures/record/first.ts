@@ -3,7 +3,7 @@
  *
  * React's own work and its timers run on the clock of `play`, so a step sees all that it leads to.
  */
-import { body, PageElement } from '../../../../../../stores/board/fixtures/record/pop-out-page';
+import { body, PageElement } from '../../../../../../pop-out/fixtures/record/pop-out-page';
 
 // Its build for users. The other one checks more, and says so in the console.
 process.env.NODE_ENV = 'production';

@@ -38,7 +38,7 @@ use kangentic_ui_stores::updater::{Updater, UpdaterWindow};
 use kangentic_ui_stores::window::{Answer, FailureText, OpenProject, Toast, Window};
 use kangentic_ui_stores::{Shared, Store, Subscription};
 use kangentic_ui_stores_board::open::ArtifactNotesDraft;
-use kangentic_ui_stores_board::pop_out::page::{HearKey, PopOutPage};
+use kangentic_ui_pop_out::page::{HearKey, PopOutPage};
 use kangentic_ui_stores_board::sessions::SessionWindow;
 use kangentic_ui_stores_board::{BoardState, SessionState, Sessions};
 use kangentic_ui_utils_board::activity_reason_start::ReasonStarts;

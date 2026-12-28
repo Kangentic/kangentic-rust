@@ -12,7 +12,7 @@ use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_stores::agent_drive::AgentDriveState;
 use kangentic_ui_stores::toasts::Toasts;
-use kangentic_ui_stores_board::pop_out::app::Pushes;
+use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores_board::screen::ask;
 use kangentic_ui_stores_board::window::Window;
 use kangentic_ui_stores_board::{Running, Sessions, Store, Subscription};
