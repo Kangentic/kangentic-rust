@@ -4,8 +4,8 @@ use kangentic_shared_content::automations::manifest::{AutomationColumnFacts, Aut
 use kangentic_shared_types::{
     AutomationTrigger, AutomationType, ColumnAutomation, Number, SwimlaneRole, TextMatchSource,
 };
-use kangentic_ui_common::outside::{TemplateSegment, TemplateVariableTrigger};
 use kangentic_ui_board_manager::automation_drafts::*;
+use kangentic_ui_common::outside::{TemplateSegment, TemplateVariableTrigger};
 use serde::Deserialize;
 use serde_json::{Value, json};
 

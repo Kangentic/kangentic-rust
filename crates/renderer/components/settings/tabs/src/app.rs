@@ -10,13 +10,13 @@ use kangentic_shared_types::{
     AppConfig, BoardPromptFiles, GitDiffScope, NotificationEventKey, NotificationSound, OrUnknown, Project,
 };
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
+use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores::dictation::DictationState;
 use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::mobile::Mobile;
 use kangentic_ui_stores::ssh::SshHosts;
 use kangentic_ui_stores::{Shared, Store};
 use kangentic_ui_stores_board::board::Board;
-use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores_board::screen::{Life, Screens};
 use serde_json::Value;
 

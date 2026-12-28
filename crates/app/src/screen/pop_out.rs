@@ -26,15 +26,15 @@ use kangentic_ui_common::panel_error_boundary::PanelErrorBoundary;
 use kangentic_ui_conversation::layout::toast_container::ToastContainer;
 use kangentic_ui_knowledge_graph::knowledge_graph_detail_layer::KnowledgeGraphDetailLayer;
 use kangentic_ui_knowledge_graph::lazy_knowledge_graph::LazyKnowledgeGraph;
+use kangentic_ui_pop_out::app::{
+    AppScreens, AppStores, BrowserPane, ChangesPanel, DiffViewer, DrawTrigger, TaskChanges, TaskWindowLayer,
+    TaskWindows,
+};
 use kangentic_ui_stats::lazy_stats_dashboard::LazyStatsDashboard;
 use kangentic_ui_stores::config::ConfigState;
 use kangentic_ui_stores::pop_out::PopOutState;
 use kangentic_ui_stores::projects::ProjectsState;
 use kangentic_ui_stores_board::open::{ArtifactNotesDraft, DiffContent};
-use kangentic_ui_pop_out::app::{
-    AppScreens, AppStores, BrowserPane, ChangesPanel, DiffViewer, DrawTrigger, TaskChanges, TaskWindowLayer,
-    TaskWindows,
-};
 use kangentic_ui_stores_board::screen::show_store;
 use kangentic_ui_stores_board::sessions::SessionWindow;
 use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, Window};

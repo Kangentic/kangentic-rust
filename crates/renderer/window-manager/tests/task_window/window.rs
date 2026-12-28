@@ -15,9 +15,9 @@ use kangentic_ui_common::outside::{Outside as _, use_outside};
 use kangentic_ui_hooks::use_keybinding::Shortcuts;
 use kangentic_ui_hooks::use_link_opener::Links;
 use kangentic_ui_kit::link::{Answer, Core, CoreLink, Following, RawUpdate};
+use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::{Shared, Subscription, rows};
-use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores_board::sessions::BrowserOpenOptions;
 use kangentic_ui_task_detail::TaskDetailHostProvider;
 use kangentic_ui_task_detail::app::{

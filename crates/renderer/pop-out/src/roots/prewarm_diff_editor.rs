@@ -1,7 +1,7 @@
 use dioxus::prelude::*;
 
-use kangentic_ui_stores_board::Subscription;
 use crate::app::use_pop_out_app;
+use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 
 const PREWARM_DIFF_TIMEOUT_MS: u32 = 5_000;

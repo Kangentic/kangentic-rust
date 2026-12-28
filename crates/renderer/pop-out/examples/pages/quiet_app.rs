@@ -11,13 +11,13 @@ use kangentic_artifact_viewer::bridge::window_start::WindowStart;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::*;
 use kangentic_ui_kit::link::{Core, FakeCore};
-use kangentic_ui_stores_board::board::BoardWindow;
-use kangentic_ui_stores_board::open::{ArtifactNotesDraft, DiffContent};
 use kangentic_ui_pop_out::app::{
     AppScreens, AppStores, BrowserPane, ChangesPanel, DiffViewer, DrawTrigger, PopOutApp, PopOutParts,
     Pushes, TaskChanges, TaskWindowLayer, TaskWindows,
 };
 use kangentic_ui_pop_out::page::BrowserPage;
+use kangentic_ui_stores_board::board::BoardWindow;
+use kangentic_ui_stores_board::open::{ArtifactNotesDraft, DiffContent};
 use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_stores_board::sessions::SessionWindow;
 use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, Window};

@@ -14,8 +14,8 @@ use kangentic_shared_types::{
 use serde_json::Value;
 
 use super::changes_file_diff_pane::{ChangesFileDiffPane, DisplayedFileDiffContent};
-use kangentic_ui_stores_board::open::DiffContent;
 use crate::app::{DiffContentScope, LinkedFiles, PopOutApp, use_pop_out_app};
+use kangentic_ui_stores_board::open::DiffContent;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 use kangentic_ui_stores_board::{Ids, Shared, Subscription};
 

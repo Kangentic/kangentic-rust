@@ -1,6 +1,6 @@
 use super::follow_agent_list;
-use kangentic_ui_stores_board::Subscription;
 use crate::app::PopOutApp;
+use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::screen::Life;
 
 pub(crate) fn bootstrap(app: &PopOutApp, life: &Life) {

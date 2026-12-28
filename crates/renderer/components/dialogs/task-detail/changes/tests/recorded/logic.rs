@@ -35,10 +35,10 @@ use kangentic_ui_changes::line_pick::{LINE_HEIGHT, change_of_zone, line_in_zone,
 use kangentic_ui_changes::markdown_preview_highlight::language_for_fence;
 use kangentic_ui_changes::open_file_window::open_changes_file_window;
 use kangentic_ui_kit::link::{Core, FakeCore};
+use kangentic_ui_pop_out::app::DiffContentScope;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores_board::open::{DiffContent, DiffImageContent, DiffImageSide};
-use kangentic_ui_pop_out::app::DiffContentScope;
 use serde::Deserialize;
 use serde_json::{Value, json};
 

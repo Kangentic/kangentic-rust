@@ -19,9 +19,9 @@ use kangentic_ui_command_bar::command_terminal_page::CommandTerminalPage;
 use kangentic_ui_hooks::use_base_ref_kind::BaseRefWindow;
 use kangentic_ui_hooks::window::HooksWindow;
 use kangentic_ui_kit::link::Answer as RawAnswer;
+use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores_board::Subscription;
-use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_utils_board::dictation_target::{
     FocusedWindow, TerminalView, TerminalWindowLayer, TerminalWindowLayers, WindowContent,

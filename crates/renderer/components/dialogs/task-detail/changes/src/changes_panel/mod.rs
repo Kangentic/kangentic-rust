@@ -41,12 +41,12 @@ use kangentic_ui_kit::icon::{
     CHECK, CHEVRONS_LEFT_RIGHT, CHEVRONS_RIGHT_LEFT, GIT_BRANCH, GIT_COMMIT_HORIZONTAL, IconData,
     MOUSE_POINTER_CLICK,
 };
-use kangentic_ui_stores::Subscription;
-use kangentic_ui_stores::toasts::NewToast;
-use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_pop_out::app::LinkedFiles;
 use kangentic_ui_pop_out::detachable_surface_header::DetachableSurfaceHeader;
 use kangentic_ui_pop_out::use_pop_out_prewarm::use_pop_out_prewarm;
+use kangentic_ui_stores::Subscription;
+use kangentic_ui_stores::toasts::NewToast;
+use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores_board::screen::{Life, Screens, use_effect_on};
 use kangentic_ui_stores_board::sessions::PaneViewMode;
 use kangentic_ui_stores_board::{Ids, Shared};

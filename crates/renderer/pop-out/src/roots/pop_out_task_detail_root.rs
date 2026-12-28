@@ -5,13 +5,15 @@ use kangentic_shared_types::{PopOutDescriptor, PopOutTaskDetailParams, Task};
 use kangentic_ui_kit::icon::STICKY_NOTE;
 
 use super::publish_focused_terminals;
-use kangentic_ui_stores_board::Shared;
 use crate::app::{PopOutApp, TaskWindowLayer, use_pop_out_app};
 use crate::pop_out_title_bar::PopOutTitleBar;
 use crate::use_pop_out_task_row::use_pop_out_task_row;
 use crate::use_task_pop_out_ownership::use_task_pop_out_ownership;
+use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::{SESSIONS, use_effect_on, use_picked, use_shown};
-use kangentic_ui_stores_board::sessions::{ArtifactsVersion, TaskRequest, find_session_for_task, mounted_shell_pane_ids};
+use kangentic_ui_stores_board::sessions::{
+    ArtifactsVersion, TaskRequest, find_session_for_task, mounted_shell_pane_ids,
+};
 
 /// Puts the task's panels as they were saved, and then as the opener showed them.
 fn load_task_view(app: &PopOutApp, task: &Shared<Task>, params: &PopOutTaskDetailParams) {

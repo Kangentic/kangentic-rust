@@ -11,11 +11,11 @@ use kangentic_ui_common::Tooltip;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{WORKFLOW, X};
+use kangentic_ui_pop_out::app::use_pop_out_app;
+use kangentic_ui_pop_out::read_descriptor::is_pop_out_window;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::workflows::WatchedReadFailure;
 use kangentic_ui_stores_board::Shared;
-use kangentic_ui_pop_out::app::use_pop_out_app;
-use kangentic_ui_pop_out::read_descriptor::is_pop_out_window;
 use kangentic_ui_stores_board::screen::{BOARD, use_effect_on, use_shown};
 use kangentic_ui_stores_board::window::ToastVariant;
 

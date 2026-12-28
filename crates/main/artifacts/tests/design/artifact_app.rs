@@ -11,13 +11,13 @@ use indexmap::IndexMap;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_analytics::analytics::run_state::Tags;
-use kangentic_database::{SystemStamps, project_in_memory};
-use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_artifacts::artifacts::ArtifactError;
 use kangentic_artifacts::artifacts::domain_report::MessageReports;
 use kangentic_artifacts::artifacts::outside::{
     Agents, Announcements, ArtifactAgent, DesignerSessions, ProjectDatabases, Projects, Sessions, Settings,
 };
+use kangentic_database::{SystemStamps, project_in_memory};
+use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_shared_types::{
     ActivityState, AppConfig, ArtifactsConfig, Number, Project, ProjectRemote, Session, SessionStatus,

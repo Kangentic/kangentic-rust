@@ -1,14 +1,10 @@
 //! What Recharts works out for the charts. `tests/drawn/` compares what is drawn of it.
 
 use kangentic_ui_stats::charts::kng_line_area_chart::uncovered;
-use kangentic_ui_stats::charts::layout::{
-    Bar, Bars, Line, LinePoint, RingLayout, Sectors, Size,
-};
+use kangentic_ui_stats::charts::layout::{Bar, Bars, Line, LinePoint, RingLayout, Sectors, Size};
 use kangentic_ui_stats::charts::motion::{Motion, Moves, RING_BEGIN_MS, ease_out};
 use kangentic_ui_stats::charts::pointing::{ChartKey, Field, Pointing, Spot, tip_place};
-use kangentic_ui_stats::charts::shapes::{
-    Area, Point, area_under, bar_outline, line, sector,
-};
+use kangentic_ui_stats::charts::shapes::{Area, Point, area_under, bar_outline, line, sector};
 use kangentic_ui_stats::charts::ticks::{Keep, fixed_ticks, labels_that_fit, nice_ticks};
 use kangentic_ui_stats::use_stats_data::DonutSlice;
 use serde::Deserialize;

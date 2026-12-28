@@ -25,11 +25,11 @@ use kangentic_ui_browser::webview_types::{
     GuestImage, PanePlace, Webview, WebviewEvent, WebviewSetup, Webviews, WheelInput,
 };
 use kangentic_ui_kit::link::{self, Core, CoreLink, Following, RawUpdate};
+use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores::config::{ConfigWindow, Configs};
 use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::toasts::Toasts;
 use kangentic_ui_stores_board::open::ArtifactNotesDraft;
-use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores_board::sessions::SessionWindow;
 use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, Window};
 use kangentic_ui_stores_board::{Sessions, Shared, Store, Subscription};

@@ -17,14 +17,14 @@ use kangentic_ui_common::page::ElementRef;
 use kangentic_ui_dialogs::app::{Elsewhere, Pieces, SelectField, TaskBoardFacts};
 use kangentic_ui_dialogs::icon_picker_dialog::IconPickerDialog;
 use kangentic_ui_hooks::datetime::LocalTime;
+use kangentic_ui_hooks::sidebar_app as sidebar;
 use kangentic_ui_kit::icon::IconData;
+use kangentic_ui_pop_out::app::ChangesPanel;
 use kangentic_ui_settings_panel::app::OpenParts;
 use kangentic_ui_settings_panel::settings::app_settings_panel::SettingsTabContext;
 use kangentic_ui_settings_panel::settings::settings_tabs::SettingsTab;
 use kangentic_ui_settings_panel::settings::shared::{ReportedError, Select, SelectOption};
 use kangentic_ui_settings_tabs::tabs::settings_tab;
-use kangentic_ui_hooks::sidebar_app as sidebar;
-use kangentic_ui_pop_out::app::ChangesPanel;
 use kangentic_ui_stores_board::sessions::CommandTerminalTone;
 use kangentic_ui_terminal::rate_limit_meter::{self, RateLimitTrack, format_reset_moment, format_reset_time};
 

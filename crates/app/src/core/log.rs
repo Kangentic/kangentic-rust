@@ -10,6 +10,7 @@ use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
 use jiff::tz::TimeZone;
+use kangentic_activity_engine::{DiskSnapshotFiles, SnapshotDumps};
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::node_path::ProcessDirectory;
 use kangentic_analytics::analytics::caught::Caught;
@@ -23,7 +24,6 @@ use kangentic_diagnostics::host_memory::{HostMemory, SystemHostMemory};
 use kangentic_diagnostics::install::{Diagnostics, DiagnosticsOptions};
 use kangentic_diagnostics::log_mirror::print_to_terminal;
 use kangentic_ipc_helpers::app::OpenProject as _;
-use kangentic_ipc_session_handlers::activity_engine::{DiskSnapshotFiles, SnapshotDumps};
 use kangentic_run_guard::{RunGuard, TestBox};
 use kangentic_shared_types::CrashRecordVersions;
 use kangentic_startup::quit::ShutdownFlag;

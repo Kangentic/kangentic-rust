@@ -44,10 +44,10 @@ use kangentic_ui_kit::icon::{
     SQUARE_CHEVRON_RIGHT, TERMINAL, TRASH_2, WALLPAPER, WORKFLOW, X,
 };
 use kangentic_ui_kit::{Icon, IconData};
+use kangentic_ui_pop_out::pop_out_window_controls::PopOutWindowControls;
 use kangentic_ui_stores::toasts::NewToast;
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Running, Shared, Subscription};
-use kangentic_ui_pop_out::pop_out_window_controls::PopOutWindowControls;
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
 
 use crate::app::{TaskDetailApp, use_task_detail_app};

@@ -10,14 +10,10 @@ use kangentic_ui_stores::Shared;
 use crate::agent_card::AgentFields;
 use crate::automation_drafts::{AutomationDraft, move_row, remove_row, set_enabled};
 use crate::automations_pane::{AutomationMove, AutomationsPane, FirstMessageRowState};
-use crate::dialog_parts::{
-    DetailIdentityHeader, DisabledSectionNotice, is_terminal, role_name,
-};
+use crate::dialog_parts::{DetailIdentityHeader, DisabledSectionNotice, is_terminal, role_name};
 use crate::form_layout::SectionCard;
 use crate::general_card::GeneralCard;
-use crate::manager_rows::{
-    agent_named, changed_automation_ids, default_agent_of, is_first_message_changed,
-};
+use crate::manager_rows::{agent_named, changed_automation_ids, default_agent_of, is_first_message_changed};
 use crate::manager_state::ManagerState;
 use crate::sessions_card::SessionsFields;
 

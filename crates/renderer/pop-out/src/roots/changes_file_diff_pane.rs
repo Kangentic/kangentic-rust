@@ -2,9 +2,9 @@ use dioxus::prelude::*;
 use kangentic_shared_types::{AppConfigDiffViewMode, GitDiffFileEntry, GitDiffScope};
 
 use super::pop_out_changes_file_root::is_named;
+use crate::app::{DiffContentScope, DiffViewer, LinkedFiles, use_pop_out_app};
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::open::DiffContent;
-use crate::app::{DiffContentScope, DiffViewer, LinkedFiles, use_pop_out_app};
 use kangentic_ui_stores_board::screen::use_picked;
 
 /// The two sides that show, and the file they belong to.

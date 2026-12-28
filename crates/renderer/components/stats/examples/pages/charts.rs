@@ -7,9 +7,7 @@ use kangentic_ui_stats::charts::kng_line_area_chart::KngLineAreaChart;
 use kangentic_ui_stats::charts::kng_sparkline::KngSparkline;
 use kangentic_ui_stats::charts::number::text;
 use kangentic_ui_stats::charts::stage::Format;
-use kangentic_ui_stats::use_stats_data::{
-    DonutSlice, ModelStackRow, ModelStackSeries, TimePoint,
-};
+use kangentic_ui_stats::use_stats_data::{DonutSlice, ModelStackRow, ModelStackSeries, TimePoint};
 use serde::Deserialize;
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]

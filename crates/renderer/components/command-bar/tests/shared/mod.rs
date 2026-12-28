@@ -34,6 +34,7 @@ use kangentic_ui_command_bar::elsewhere::CommandTerminalOthers;
 use kangentic_ui_hooks::ipc_error;
 use kangentic_ui_hooks::use_cross_project_page::AppPages;
 use kangentic_ui_kit::link::{Answer as RawAnswer, Core, CoreLink, Following, RawUpdate};
+use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores::config::{ConfigState, ConfigWindow, Configs};
 use kangentic_ui_stores::ids::IdWindow;
 use kangentic_ui_stores::pop_out::PopOutState;
@@ -42,7 +43,6 @@ use kangentic_ui_stores::sessions::{SessionNeighbors, SessionReplica, SessionRep
 use kangentic_ui_stores::toasts::{NewToast, Toasts};
 use kangentic_ui_stores::updater::{Updater, UpdaterWindow};
 use kangentic_ui_stores_board::open::ArtifactNotesDraft;
-use kangentic_ui_pop_out::app::Pushes;
 use kangentic_ui_stores_board::sessions::{BrowserOpenOptions, SessionWindow, upsert_session};
 use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast, Window};
 use kangentic_ui_stores_board::{Sessions, Shared, Store};

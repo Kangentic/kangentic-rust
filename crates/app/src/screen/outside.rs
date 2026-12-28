@@ -21,6 +21,7 @@ use kangentic_ui_app::hooks::use_terminal::theme::{
 };
 use kangentic_ui_app::hooks::{use_spinner_wait, use_suggestion_menu};
 use kangentic_ui_app::index;
+use kangentic_ui_board_manager::automation_drafts;
 use kangentic_ui_common::outside::{
     DescriptionMentions, DescriptionMentionsOptions, KeybindingOptions, LinkOpener, Outside, PrCardLook,
     PrPillFit, PrPillForm, PrPillLook, SplicedText, SuggestionMenuOptions, SuggestionMenuState,
@@ -39,7 +40,6 @@ use kangentic_ui_hooks::use_label_usage::LabelledItems;
 use kangentic_ui_hooks::{ipc_error, pr_state, use_device_pixel_ratio, use_keybinding, use_link_opener};
 use kangentic_ui_settings_panel::settings::settings_card::InfoTip;
 use kangentic_ui_settings_panel::settings::shared::INPUT_CLASS;
-use kangentic_ui_board_manager::automation_drafts;
 use kangentic_ui_stores::backlog::BacklogState;
 use kangentic_ui_stores::pr_sign_in::PrSignInState;
 use kangentic_ui_stores_board::Subscription;

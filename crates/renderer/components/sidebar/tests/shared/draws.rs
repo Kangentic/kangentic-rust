@@ -6,18 +6,10 @@ use std::rc::Rc;
 use dioxus::prelude::*;
 use kangentic_shared_content::automations::describe::{AutomationRowMark, AutomationRowMarkKind};
 use kangentic_shared_types::{AutomationTaskFilter, AutomationTrigger, Number, Swimlane};
-use kangentic_ui_common::column_picker::ColumnPickerChoice;
-use kangentic_ui_common::page::{self, Listener, use_element_ref};
-use kangentic_ui_common::swimlane_icons::ColumnIcon;
-use kangentic_ui_common::tab_focus::PageTimers;
-use kangentic_ui_kit::drag::{DragHelp, DragNews, Over};
-use kangentic_ui_kit::icon::{BOT, ZAP};
 use kangentic_ui_board_manager::add_automation_picker::{AddAutomationPicker, ColumnDrafts};
 use kangentic_ui_board_manager::automation_drafts::{AutomationDraft, move_row, set_enabled};
 use kangentic_ui_board_manager::automation_icons::{AutomationIcon, AutomationMarks};
-use kangentic_ui_board_manager::automations_pane::{
-    AutomationMove, AutomationsPane, FirstMessageRowState,
-};
+use kangentic_ui_board_manager::automations_pane::{AutomationMove, AutomationsPane, FirstMessageRowState};
 use kangentic_ui_board_manager::board_manager_dialog::BoardManagerDialog;
 use kangentic_ui_board_manager::column_rail::{ALL_COLUMNS_ID, ColumnRail, RailRow};
 use kangentic_ui_board_manager::columns_overview::{
@@ -33,7 +25,13 @@ use kangentic_ui_board_manager::pattern_lines_field::PatternLinesField;
 use kangentic_ui_board_manager::profile_bar::ProfileBar;
 use kangentic_ui_board_manager::profile_name_dialog::{ProfileNameDialog, ProfileNameMode};
 use kangentic_ui_board_manager::text_match_patterns_tip::TextMatchPatternsTip;
+use kangentic_ui_common::column_picker::ColumnPickerChoice;
+use kangentic_ui_common::page::{self, Listener, use_element_ref};
+use kangentic_ui_common::swimlane_icons::ColumnIcon;
+use kangentic_ui_common::tab_focus::PageTimers;
 use kangentic_ui_completed_tasks::completed_tasks_dialog::CompletedTasksDialog;
+use kangentic_ui_kit::drag::{DragHelp, DragNews, Over};
+use kangentic_ui_kit::icon::{BOT, ZAP};
 use kangentic_ui_sidebar::sidebar::project_sidebar::ProjectSidebar;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_utils_board::dnd_accessibility::{

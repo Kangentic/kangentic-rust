@@ -17,9 +17,7 @@ use kangentic_ui_utils_board::format_tokens::{
     build_offered_ids_by_display_name, model_alias_title, model_row_label,
 };
 
-use crate::automation_drafts::{
-    column_facts, is_column_dirty, runnable_automation_counts, runnable_rows,
-};
+use crate::automation_drafts::{column_facts, is_column_dirty, runnable_automation_counts, runnable_rows};
 use crate::column_drafts::{ProfileField, overview_value_changed};
 use crate::column_rail::RailRow;
 use crate::columns_overview::{OverviewFlag, OverviewRow, OverviewValue};

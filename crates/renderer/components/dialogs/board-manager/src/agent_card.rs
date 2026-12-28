@@ -20,12 +20,12 @@ use kangentic_ui_hooks::use_known_models::{
 use kangentic_ui_stores::Shared;
 use kangentic_ui_utils_board::format_tokens::model_row_label;
 
-use kangentic_ui_hooks::sidebar_app::use_sidebar_app;
 use crate::column_drafts::plan_exit_choices;
 use crate::dialog_parts::{ResetHint, SettingField};
 use crate::form_layout::{SECTION_FULL_SPAN, SECTION_GRID_CLASS};
 use crate::manager_rows::{agent_label, agent_named, default_agent_of, pickable_models};
 use crate::manager_state::ManagerState;
+use kangentic_ui_hooks::sidebar_app::use_sidebar_app;
 
 /// Whether Kangentic can approve this agent's plans. One that is not in the list counts as able, so a search for
 /// agents that is slow or fails takes nothing away.

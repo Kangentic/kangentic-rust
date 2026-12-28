@@ -8,8 +8,6 @@ use std::rc::Rc;
 use std::sync::{Arc, OnceLock};
 
 use kangentic_agent_core::project_context::AppAgents;
-use kangentic_analytics::mobile_bridge::push::notifier::WorkflowCompleteNotice;
-use kangentic_analytics::mobile_bridge::uploads::store::UploadStore;
 use kangentic_analytics::outside::SystemFiles;
 use kangentic_ipc_session_handlers::system::settings::{self, WantedMobileBridge};
 use kangentic_ipc_task_handlers::mobile_bridge::{MobileBridgeMessages, MobileNews, WebRelays};
@@ -27,6 +25,8 @@ use kangentic_mobile_bridge::phone_tasks::{PhoneActions, PhoneUploads};
 use kangentic_mobile_bridge::service::push::{AutomationRequest, WaitingWorkflowTask};
 use kangentic_mobile_bridge::service::{BridgeContext, BridgeNotice, MobileBridge, MobileBridgeConfig};
 use kangentic_mobile_bridge::transcripts::Transcripts;
+use kangentic_mobile_bridge_relay::push::notifier::WorkflowCompleteNotice;
+use kangentic_mobile_bridge_relay::uploads::store::UploadStore;
 use kangentic_retrieval_index::calls::RetrievalCalls;
 use kangentic_shared_types::{NotificationInput, WorkflowCompletedEvent, ipc};
 use kangentic_workflows::turn_app::PhoneTaskNotice;

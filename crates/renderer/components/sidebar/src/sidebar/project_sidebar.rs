@@ -60,9 +60,9 @@ use self::sidebar_drop::{DropSide, UNGROUPED_CONTAINER};
 use self::sidebar_drop_slot::SidebarDropSlot;
 use self::sidebar_footer_actions::SidebarFooterActions;
 use self::use_sidebar_drag_drop::{SidebarGrouping, use_sidebar_drag_drop};
-use kangentic_ui_hooks::sidebar_app::use_sidebar_app;
 use crate::rich_text::with_strong;
 use crate::toasts::WindowToasts;
+use kangentic_ui_hooks::sidebar_app::use_sidebar_app;
 
 /// The projects whose name or folder has `term` in it, and the groups that have such a project. `term` is in
 /// lower case.

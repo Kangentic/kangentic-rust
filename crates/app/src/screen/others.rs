@@ -19,19 +19,19 @@ use kangentic_ui_backlog::manage_labels::priorities_popover::PrioritiesPopover;
 use kangentic_ui_board::open::{
     BoardOthers, CommandTerminalControl, CompletedTab, QueuedPlace, WorkflowCardStrip,
 };
+use kangentic_ui_board_manager::automation_drafts::{runnable_automation_counts, to_draft};
+use kangentic_ui_board_manager::board_manager_dialog::BoardManagerDialog;
 use kangentic_ui_command_bar::use_command_terminal_control::{
     CommandTerminalControlMark, use_command_terminal_control,
 };
 use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
+use kangentic_ui_completed_tasks::completed_tasks_dialog::CompletedTasksDialog;
 use kangentic_ui_dialogs::new_task_dialog::{NewTaskDialog, use_close_form};
 use kangentic_ui_dialogs::task_changes_dialog::TaskChangesDialog;
-use kangentic_ui_board_manager::automation_drafts::{runnable_automation_counts, to_draft};
-use kangentic_ui_board_manager::board_manager_dialog::BoardManagerDialog;
-use kangentic_ui_completed_tasks::completed_tasks_dialog::CompletedTasksDialog;
+use kangentic_ui_pop_out::read_descriptor::is_pop_out_window;
 use kangentic_ui_stores::workflows_page::WorkflowOrigin;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::board::AutomationCounts;
-use kangentic_ui_pop_out::read_descriptor::is_pop_out_window;
 use kangentic_ui_stores_board::sessions::CompletedTab as Tab;
 use kangentic_ui_task_detail::open_completed_task::open_completed_task;
 use kangentic_ui_terminal::resync_board_after_monitor_write::resync_board_after_monitor_write;

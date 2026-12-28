@@ -13,7 +13,9 @@ use kangentic_artifacts::artifacts::design_roles::{
 };
 use kangentic_automations::held_messages::{HoldOutcome, HoldTaskMessage};
 use kangentic_database::SystemStamps;
-use kangentic_db_repositories::{HeldMessageCaller, SentSessionMessageRepository, SessionRepository, TaskRepository};
+use kangentic_db_repositories::{
+    HeldMessageCaller, SentSessionMessageRepository, SessionRepository, TaskRepository,
+};
 use kangentic_mcp_server::schema::{SchemaExt, boolean, number, object, one_of, string};
 use kangentic_mcp_server::{Access, Definition, ToolCall, ToolResult};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;

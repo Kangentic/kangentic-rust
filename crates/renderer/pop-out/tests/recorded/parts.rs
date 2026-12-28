@@ -12,12 +12,12 @@ use kangentic_artifact_viewer::bridge::window_start::WindowStart;
 use kangentic_core_link::Failure;
 use kangentic_shared_types::*;
 use kangentic_ui_kit::link::{Answer as CoreAnswer, CoreLink, Following, RawUpdate};
-use kangentic_ui_stores_board::open::DiffContent;
 use kangentic_ui_pop_out::app::{
     AppScreens, AppStores, BrowserPane, ChangesPanel, DiffViewer, DrawTrigger, Pushes, TaskChanges,
     TaskWindowLayer, TaskWindows,
 };
 use kangentic_ui_pop_out::page::{HearKey, PopOutPage};
+use kangentic_ui_stores_board::open::DiffContent;
 use kangentic_ui_stores_board::screen::use_effect_on;
 use kangentic_ui_stores_board::window::{Answer, OpenProject};
 use kangentic_ui_stores_board::{Ids, Shared, Subscription};

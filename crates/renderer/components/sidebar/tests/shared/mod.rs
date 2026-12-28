@@ -10,10 +10,10 @@ use kangentic_artifact_viewer::bridge::messages::shell::{OpenPath, ShowItemInFol
 use kangentic_core_link::Failure;
 use kangentic_ui_common::activity_mark::{ActivityMark, ActivityMarkName};
 use kangentic_ui_hooks::input::BrowserInput;
+use kangentic_ui_hooks::sidebar_app::{Elsewhere, SidebarApp, SidebarParts, use_sidebar_app_provider};
 use kangentic_ui_hooks::use_keybinding::Shortcuts;
 use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
 use kangentic_ui_settings_panel::settings::settings_card::InfoTip;
-use kangentic_ui_hooks::sidebar_app::{Elsewhere, SidebarApp, SidebarParts, use_sidebar_app_provider};
 use kangentic_ui_stores_board::sessions::CommandTerminalTone;
 use kangentic_ui_utils_text::rebind_state::RebindCapture;
 use serde_json::{Value, json};
@@ -56,9 +56,7 @@ macro_rules! board_manager_outside {
             start: usize,
             end: usize,
         ) -> Option<kangentic_ui_common::outside::TemplateVariableTrigger> {
-            kangentic_ui_board_manager::automation_drafts::detect_template_variable_trigger(
-                value, start, end,
-            )
+            kangentic_ui_board_manager::automation_drafts::detect_template_variable_trigger(value, start, end)
         }
 
         fn splice_at_range(
@@ -68,9 +66,7 @@ macro_rules! board_manager_outside {
             end: usize,
             inserted: &str,
         ) -> kangentic_ui_common::outside::SplicedText {
-            kangentic_ui_board_manager::automation_drafts::splice_at_range(
-                value, start, end, inserted,
-            )
+            kangentic_ui_board_manager::automation_drafts::splice_at_range(value, start, end, inserted)
         }
 
         fn split_template_segments(&self, value: &str) -> Vec<kangentic_ui_common::outside::TemplateSegment> {

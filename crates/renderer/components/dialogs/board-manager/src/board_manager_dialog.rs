@@ -35,7 +35,6 @@ use kangentic_ui_utils_text::swimlane_icons::used_icons;
 use wasm_bindgen::JsCast;
 use web_sys::HtmlInputElement;
 
-use kangentic_ui_hooks::sidebar_app::{SidebarApp, use_sidebar_app};
 use crate::add_automation_picker::{AddAutomationPicker, ColumnDrafts};
 use crate::automation_drafts::{
     AutomationDraft, append_row, copy_automation, make_new_automation, remove_row, replace_row,
@@ -46,14 +45,13 @@ use crate::column_rail::{ALL_COLUMNS_ID, ColumnRail};
 use crate::columns_overview::ColumnsOverview;
 use crate::dialog_parts::{RemoveColumnTarget, is_terminal};
 use crate::discard_changes::DiscardChanges;
-use crate::edit_automation_dialog::{
-    EditAutomationDialog, FirstMessageDialog, FirstMessageEdit,
-};
+use crate::edit_automation_dialog::{EditAutomationDialog, FirstMessageDialog, FirstMessageEdit};
 use crate::manager_rows::{RowSources, agent_named, default_agent_of};
 use crate::manager_save::BoardSave;
 use crate::manager_state::{ManagerState, MissingName, RemovalRefusal};
 use crate::profile_bar::ProfileBar;
 use crate::profile_name_dialog::{ProfileNameDialog, ProfileNameMode};
+use kangentic_ui_hooks::sidebar_app::{SidebarApp, use_sidebar_app};
 
 /// Under this name the session store knows whether the dialog fills the window.
 const BOARD_MANAGER_ENTITY_ID: &str = "board-manager-dialog";

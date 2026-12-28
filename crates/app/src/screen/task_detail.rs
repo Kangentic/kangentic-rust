@@ -14,6 +14,7 @@ use kangentic_ui_artifacts::artifacts::artifacts_chip::{self, ArtifactsChip};
 use kangentic_ui_artifacts::artifacts::artifacts_field;
 use kangentic_ui_board::agent_wait::agent_activity_mark;
 use kangentic_ui_board::prompts_menu;
+use kangentic_ui_board_manager::automation_icons::AutomationIcon;
 use kangentic_ui_browser::browser_badge_kind::browser_badge_kind;
 use kangentic_ui_browser::browser_pane::BrowserPane;
 use kangentic_ui_changes::changes_panel::ChangesPanel;
@@ -35,7 +36,6 @@ use kangentic_ui_dialogs::task_branch_row;
 use kangentic_ui_knowledge_graph::open_knowledge_graph_settings::open_knowledge_graph_settings;
 use kangentic_ui_settings_panel::settings::shared as settings;
 use kangentic_ui_settings_tabs::index_sources::{SourceRequirementInput, source_requirements};
-use kangentic_ui_board_manager::automation_icons::AutomationIcon;
 use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_ui_task_detail::elsewhere::{
     AdvancedOverrides, ArtifactsField, BranchName, CompletedConversation, DesignerState, Elsewhere,

@@ -4,7 +4,6 @@
 
 use std::sync::Arc;
 
-
 use kangentic_artifacts::artifacts::design_roles::{
     ArtifactToolTexts, DesignRole, NOTES_FOR_EVALUATION_PARAMETER, artifact_tool_texts,
     design_guide_description, notes_description,
@@ -13,7 +12,9 @@ use kangentic_artifacts::design_kit::FRAGMENT_NAME;
 use kangentic_artifacts::motion_steps::{MAX_STEP_PICTURES, MAX_STEP_WAIT_MS, MAX_STEPS, MAX_TOTAL_WAIT_MS};
 use kangentic_artifacts::originals::pane::{CallerBrowser, kit_from_pane, original_from_pane};
 use kangentic_artifacts::page_copy::MAX_KIT_FRAGMENTS;
-use kangentic_mcp_server::schema::{Schema, SchemaExt, array, boolean, literal, number, object, one_of, record, string, union, unknown};
+use kangentic_mcp_server::schema::{
+    Schema, SchemaExt, array, boolean, literal, number, object, one_of, record, string, union, unknown,
+};
 use kangentic_mcp_server::{Access, Definition, ToolCall, ToolResult};
 use kangentic_shared_domain::js::{in_property_order, trim};
 use serde_json::{Map, Value, json};

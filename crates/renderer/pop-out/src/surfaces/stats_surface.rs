@@ -6,8 +6,8 @@ use std::task::{Poll, Waker};
 use futures_util::future::join;
 use kangentic_artifact_viewer::bridge::messages::sessions;
 
-use kangentic_ui_stores_board::Subscription;
 use crate::app::PopOutApp;
+use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::screen::{Life, Screens};
 
 /// The dashboard opens with the usual settings when they take longer than this.

@@ -8,9 +8,9 @@ use kangentic_ui_common::page::{is_key, use_document_bubble};
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::BRAIN;
+use kangentic_ui_pop_out::detachable_surface_header::DetachableSurfaceHeader;
 use kangentic_ui_stores::projects::OpenProjectOutcome;
 use kangentic_ui_stores::sessions::DetailOptions;
-use kangentic_ui_pop_out::detachable_surface_header::DetachableSurfaceHeader;
 use kangentic_ui_stores_board::screen::Screens;
 use kangentic_ui_window_manager::context::RevealTask;
 

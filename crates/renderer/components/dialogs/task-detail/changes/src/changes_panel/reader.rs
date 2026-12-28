@@ -15,8 +15,8 @@ use kangentic_shared_types::{
     Number, PopOutChangesFileParams, PopOutTaskParams, Task,
 };
 use kangentic_ui_changes_list::changes_scope::{LiveChangesScope, scope_for_group};
-use kangentic_ui_stores_board::open::DiffContent;
 use kangentic_ui_pop_out::app::DiffContentScope;
+use kangentic_ui_stores_board::open::DiffContent;
 use kangentic_ui_stores_board::screen::Life;
 use kangentic_ui_stores_board::{Sessions, Shared};
 

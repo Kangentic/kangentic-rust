@@ -11,6 +11,7 @@ use kangentic_ui_common::outside::use_outside_provider;
 use kangentic_ui_common::page;
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_kit::link::use_core_provider;
+use kangentic_ui_pop_out::app::use_pop_out_app_provider;
 use kangentic_ui_settings_panel::app::{
     StatsAccountsApp, use_stats_accounts_app, use_stats_accounts_app_provider,
 };
@@ -19,7 +20,6 @@ use kangentic_ui_settings_panel::settings::shared::SettingTextInput;
 use kangentic_ui_stats::stats_dashboard_body::StatsDashboardBody;
 use kangentic_ui_stats::stats_page::StatsPage;
 use kangentic_ui_stores::Shared;
-use kangentic_ui_pop_out::app::use_pop_out_app_provider;
 use kangentic_ui_stores_board::screen::Screens;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -115,7 +115,9 @@ fn fill(app: &StatsAccountsApp, state: &Value) {
         *ROW.write() = row;
     }
     if let Some(name) = said::<String>(state, "login") {
-        let cases = named_cases::<LoginCase>(include_str!("../../../settings/panel/fixtures/account-login-dialog.json"));
+        let cases = named_cases::<LoginCase>(include_str!(
+            "../../../settings/panel/fixtures/account-login-dialog.json"
+        ));
         let named = cases.into_iter().find(|(case, _)| *case == name);
         if let Some((_, shown)) = named {
             shown.fill(app);
@@ -316,7 +318,9 @@ fn Row(talk: Told) -> Element {
     let act = use_callback(move |what: &'static str| {
         talk.0.asked.borrow_mut().push(("told", json!(["row", what])));
     });
-    let rows = use_hook(|| named_cases::<RowCase>(include_str!("../../../settings/panel/fixtures/account-row.json")));
+    let rows = use_hook(|| {
+        named_cases::<RowCase>(include_str!("../../../settings/panel/fixtures/account-row.json"))
+    });
     let shown = rows.into_iter().find(|(name, _)| *name == ROW());
     rsx! {
         for (_ , shown) in shown {

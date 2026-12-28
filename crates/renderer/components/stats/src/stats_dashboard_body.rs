@@ -33,8 +33,8 @@ use super::stats_filter_row::StatsFilterRow;
 use super::stats_metric_toggle::{StatsMetricToggle, StatsMetricTogglePlaceholder};
 use super::stats_scope_picker::{ScopePickerProject, StatsScopePicker};
 use super::use_stats_data::{TimePoint, format_bucket_label, use_stats_data};
-use kangentic_ui_settings_panel::app::use_stats_accounts_app;
 use crate::every::Every;
+use kangentic_ui_settings_panel::app::use_stats_accounts_app;
 
 const LIVE_POLL_MS: i32 = 15_000;
 const PERIOD_POLL_MS: i32 = 30_000;

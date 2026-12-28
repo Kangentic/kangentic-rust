@@ -54,6 +54,7 @@ use kangentic_ui_dialogs::app::{DialogPieces, DialogsApp, DialogsParts, use_dial
 use kangentic_ui_hooks::input::BrowserInput;
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
 use kangentic_ui_hooks::session_update_coalescer::SessionUpdates;
+use kangentic_ui_hooks::sidebar_app::{SidebarApp, SidebarParts, use_sidebar_app_provider};
 use kangentic_ui_hooks::use_add_project::AddProject;
 use kangentic_ui_hooks::use_agent_drive_veil::AgentDriveVeilPage;
 use kangentic_ui_hooks::use_base_ref_kind::BaseRefs;
@@ -74,13 +75,12 @@ use kangentic_ui_kit::link::{Core, CoreLink, use_core_provider};
 use kangentic_ui_knowledge_graph::app::{
     KnowledgeGraphApp, KnowledgeGraphParts, use_knowledge_graph_app_provider,
 };
+use kangentic_ui_pop_out::app::{PopOutApp, PopOutParts, use_pop_out_app_provider};
+use kangentic_ui_pop_out::page::{self as pop_out_page, PopOutPage};
 use kangentic_ui_settings_panel::app::{
     StatsAccountsApp, StatsAccountsParts, use_stats_accounts_app_provider,
 };
 use kangentic_ui_settings_tabs::app::{SettingsTabsApp, SettingsTabsParts, use_settings_tabs_app_provider};
-use kangentic_ui_hooks::sidebar_app::{SidebarApp, SidebarParts, use_sidebar_app_provider};
-use kangentic_ui_pop_out::app::{PopOutApp, PopOutParts, use_pop_out_app_provider};
-use kangentic_ui_pop_out::page::{self as pop_out_page, PopOutPage};
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, Screens, show_store};
 use kangentic_ui_task_detail::app::{
     BrowserPage as TaskPage, TaskDetailApp, TaskDetailParts, use_task_detail_app_provider,

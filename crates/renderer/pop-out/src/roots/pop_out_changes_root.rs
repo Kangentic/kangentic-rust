@@ -2,9 +2,9 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_shared_types::{PopOutTaskParams, Task};
 
-use kangentic_ui_stores_board::Shared;
 use crate::app::{ChangesPanel, PopOutApp, use_pop_out_app};
 use crate::use_pop_out_task_row::use_pop_out_task_row;
+use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::screen::{BOARD, use_picked, use_shown};
 
 fn draw_panel(app: &PopOutApp, panel: ChangesPanel) -> Element {

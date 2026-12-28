@@ -23,9 +23,9 @@ use kangentic_shared_types::{
 };
 use kangentic_ui_hooks::read_as_data_url::read_as_data_url;
 use kangentic_ui_kit::link::Core;
+use kangentic_ui_pop_out::app::DiffContentScope;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_stores_board::open::{DiffContent, DiffImageContent, DiffImageSide};
-use kangentic_ui_pop_out::app::DiffContentScope;
 use kangentic_ui_stores_board::screen::caught;
 use serde_json::{Value, json};
 use wasm_bindgen::JsValue;

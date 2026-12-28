@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_diagnostics::artifacts::design_agent::DesignAgents;
+use kangentic_artifacts::artifacts::design_agent::DesignAgents;
 use kangentic_ipc_handlers::command_terminals::CommandTerminals;
 use kangentic_ipc_helpers::app::Failure;
 use kangentic_ipc_helpers::program_update_sessions::{
