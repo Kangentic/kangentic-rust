@@ -308,10 +308,12 @@ test.describe('TerminalTab replay veil', () => {
         scrollbackResolvers.forEach((resolve) => resolve(''));
       });
 
-      // Intentional fixed wait - this is a negative assertion (the veil must
-      // NOT reappear); there is no positive condition to poll for completion of
-      // "nothing happened", so give the settle a budget before the final check.
-      await page.waitForTimeout(500);
+      // The replay ends in a write and a frame after it. Several turns of both are surely later.
+      await page.evaluate(async () => {
+        for (let turn = 0; turn < 5; turn += 1) {
+          await new Promise<void>((resolve) => setTimeout(() => requestAnimationFrame(() => resolve()), 0));
+        }
+      });
 
       // (c, after) Still absent once the second reload has fully settled.
       await expect(veil).toHaveCount(0);

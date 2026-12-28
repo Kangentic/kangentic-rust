@@ -34,6 +34,16 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 import path from 'node:path';
 import { waitForViteReady, gotoVite } from './helpers';
 
+/** Waits until what was just asked of the page has been drawn and no animation with an end is still running. */
+async function settled(page: Page): Promise<void> {
+  const twoFrames = () =>
+    page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await twoFrames();
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
+    animation.playState === 'running' && animation.effect?.getComputedTiming().iterations !== Infinity).length)).toBe(0);
+  await twoFrames();
+}
+
 test.describe.configure({ mode: 'parallel' });
 
 const MOCK_SCRIPT = path.join(__dirname, 'mock-electron-api.js');
@@ -158,8 +168,10 @@ test('opening a detail whose agent has already produced output shows no launch o
     await page.locator('[data-testid="task-detail-dialog"]').waitFor({ state: 'visible', timeout: 10000 });
     await page.locator('[data-testid="terminal-tab-container"]').first()
       .waitFor({ state: 'visible', timeout: 10000 });
-    // Let the StrictMode remount and every settle effect run.
-    await page.waitForTimeout(1200);
+    // The terminal has drawn its replay, so the StrictMode remount and the settle effects are behind it.
+    await expect(page.locator('[data-testid="terminal-tab-container"] .xterm').first()).toBeVisible();
+    await expect(page.locator('[data-testid="terminal-replay-veil"]')).toHaveCount(0);
+    await settled(page);
 
     expect(await overlayInsertions(page)).toBe(0);
   } finally {

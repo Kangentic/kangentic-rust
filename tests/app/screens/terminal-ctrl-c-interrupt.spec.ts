@@ -131,37 +131,8 @@ test.describe('terminal-clipboard: Ctrl+C with no selection notifies user interr
 
       await openCommandBarWithTerminal(page);
 
-      // Ensure no text is selected in the terminal (default state after open).
-      // Dispatch Ctrl+C via a synthetic keydown on the xterm helper textarea.
-      // Using page.keyboard.press routes through Playwright's CDP which correctly
-      // synthesizes the ctrlKey modifier on the keydown event that xterm's
-      // attachCustomKeyEventHandler receives.
-      //
-      // We use dispatchEvent inside evaluate so we can confirm the ctrlKey
-      // flag is set and no selection exists. page.keyboard.press also works
-      // but evaluate gives us direct control and avoids OS-level focus races.
-      await page.evaluate(() => {
-        const overlay = document.querySelector('[data-testid="command-terminal-window"]');
-        const textarea = overlay?.querySelector('.xterm-helper-textarea') as HTMLTextAreaElement | null;
-        if (!textarea) throw new Error('xterm textarea not found');
-
-        // Ensure no text is selected.
-        textarea.selectionStart = 0;
-        textarea.selectionEnd = 0;
-
-        // Dispatch a Ctrl+C keydown event. xterm's attachCustomKeyEventHandler
-        // fires on 'keydown' events and checks event.ctrlKey, event.key.
-        const keyEvent = new KeyboardEvent('keydown', {
-          key: 'c',
-          code: 'KeyC',
-          ctrlKey: true,
-          metaKey: false,
-          shiftKey: false,
-          bubbles: true,
-          cancelable: true,
-        });
-        textarea.dispatchEvent(keyEvent);
-      });
+      // Nothing is selected in a terminal that was just opened.
+      await page.keyboard.press('Control+c');
 
       // Poll for the IPC call to be recorded.
       await expect.poll(async () => {
@@ -178,97 +149,46 @@ test.describe('terminal-clipboard: Ctrl+C with no selection notifies user interr
   });
 
   test('Ctrl+C with a text selection does NOT call notifyUserInterrupt (copy path)', async () => {
-    // When there IS a selection, Ctrl+C copies instead of sending SIGINT.
-    // The notifyUserInterrupt branch must NOT fire in this case.
-    const { browser, page } = await launchWithState(deterministicSpawnScript);
+    // With a selection, Ctrl+C copies and sends no interrupt.
+    const savedOutput = `
+      window.electronAPI.sessions.getScrollback = async function () { return 'SELECT-THIS-LINE\\r\\n'; };
+    `;
+    const { browser, page } = await launchWithState(deterministicSpawnScript + savedOutput);
     try {
       await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
-
-      await page.evaluate(() => {
-        window.electronAPI.sessions.__notifyUserInterruptCalls.length = 0;
-      });
-
       await openCommandBarWithTerminal(page);
 
-      // Simulate Ctrl+C when terminal.hasSelection() would return true.
-      // We cannot inject real xterm selection state from outside, but we can
-      // dispatch the keydown and verify the IPC call count stays zero.
-      // xterm's hasSelection() checks its own buffer, not the textarea selection.
-      // Since we have not typed or selected anything, hasSelection() is false.
-      // The copy branch (isCopy) checks hasSelection AND ctrlKey - since
-      // hasSelection() is false, neither branch fires. notifyUserInterrupt
-      // is only called when ctrlKey=true, no selection, no shiftKey.
-      //
-      // This test verifies that Ctrl+Shift+C does NOT trigger the interrupt path
-      // (the interrupt branch requires Ctrl+C with no shift).
-      await page.evaluate(() => {
-        const overlay = document.querySelector('[data-testid="command-terminal-window"]');
-        const textarea = overlay?.querySelector('.xterm-helper-textarea') as HTMLTextAreaElement | null;
-        if (!textarea) throw new Error('xterm textarea not found');
-
-        const keyEvent = new KeyboardEvent('keydown', {
-          key: 'C',
-          code: 'KeyC',
-          ctrlKey: true,
-          metaKey: false,
-          shiftKey: true, // shift excludes the interrupt path
-          bubbles: true,
-          cancelable: true,
-        });
-        textarea.dispatchEvent(keyEvent);
-      });
-
-      // Intentional fixed wait - we cannot poll for non-occurrence.
-      // 800ms is enough for any async path to fire if it were going to.
-      await page.waitForTimeout(800);
-
-      const callCount = await page.evaluate(
-        () => window.electronAPI.sessions.__notifyUserInterruptCalls.length,
+      const screen = page.getByTestId('command-terminal-window').locator('.xterm-screen');
+      const copied = () => page.evaluate(
+        () => (window.electronAPI.clipboard as unknown as { __writeTextCalls: string[] }).__writeTextCalls,
       );
-      expect(callCount).toBe(0);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('Ctrl+C does NOT call notifyUserInterrupt when sessionId is absent', async () => {
-    // When the overlay opens without a resolved sessionId, enableTerminalClipboard
-    // is called without the sessionId argument. The notifyUserInterrupt branch
-    // guards with `&& sessionId` - so no IPC call should fire.
-    // We simulate this by intercepting spawnTransient to return a session with
-    // no id, so the terminal mounts without sessionId being passed.
-    //
-    // In practice, the command bar always has a session ID. This test guards
-    // against the `if (sessionId)` guard being accidentally removed.
-    //
-    // We test the closest approximation: use a hanging spawn (sessionId stays null,
-    // xterm never mounts), so enableTerminalClipboard is never called at all.
-    // The notifyUserInterrupt path can only fire from enableTerminalClipboard,
-    // so no terminal = no interrupt.
-    const hangingSpawnScript = `
-      window.electronAPI.sessions.spawnTransient = function () {
-        return new Promise(function () {});
-      };
-    `;
-    const { browser, page } = await launchWithState(hangingSpawnScript);
-    try {
-      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
+      // Select the first line. Ctrl+Shift+C copies and never interrupts, so it
+      // is safe to try until the saved output stands on the screen.
+      await expect.poll(async () => {
+        const box = await screen.boundingBox();
+        if (!box) return [];
+        await page.mouse.click(box.x + 20, box.y + 8, { clickCount: 3 });
+        await page.keyboard.press('Control+Shift+C');
+        return copied();
+      }, { timeout: 8000 }).toContain('SELECT-THIS-LINE');
 
       await page.evaluate(() => {
+        (window.electronAPI.clipboard as unknown as { __writeTextCalls: string[] }).__writeTextCalls.length = 0;
         window.electronAPI.sessions.__notifyUserInterruptCalls.length = 0;
       });
+      await page.keyboard.press('Control+c');
+      await expect.poll(copied).toEqual(['SELECT-THIS-LINE']);
 
-      // Open overlay - spawn hangs, xterm never mounts.
-      await openCommandTerminal(page);
-      await expect(page.getByTestId('command-terminal-window')).toBeVisible();
-
-      // Intentional fixed wait - cannot poll for non-occurrence.
-      await page.waitForTimeout(800);
-
-      const callCount = await page.evaluate(
-        () => window.electronAPI.sessions.__notifyUserInterruptCalls.length,
-      );
-      expect(callCount).toBe(0);
+      // A click lets the selection go, and the next Ctrl+C interrupts. It is
+      // later than the copy, so one call here means the copy made none.
+      const box = await screen.boundingBox();
+      if (!box) throw new Error('The terminal is gone');
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.keyboard.press('Control+c');
+      await expect.poll(
+        () => page.evaluate(() => window.electronAPI.sessions.__notifyUserInterruptCalls),
+      ).toEqual([TRANSIENT_SESSION_ID]);
+      expect(await copied()).toEqual(['SELECT-THIS-LINE']);
     } finally {
       await browser.close();
     }

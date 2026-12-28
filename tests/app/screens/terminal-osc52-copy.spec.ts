@@ -172,19 +172,24 @@ test.describe('terminal OSC 52 copy', () => {
         }, { sessionId: TRANSIENT_SESSION_ID, seq: writeSeq });
       }, { timeout: 5000 }).toBeGreaterThan(0);
 
-      // Now clear the log and fire a READ request; it must NOT write the clipboard.
+      // The readiness write may have been sent more than once. A later write of
+      // its own fences those off.
+      const written = () => page.evaluate(() => window.electronAPI.clipboard.__writeTextCalls as string[]);
+      const send = (sequence: string) => page.evaluate(({ sessionId, data }) => {
+        window.__mockFireSessionData(sessionId, data);
+      }, { sessionId: TRANSIENT_SESSION_ID, data: sequence });
+      await send(osc52Write('before-the-read'));
+      await expect.poll(written).toContain('before-the-read');
+
+      // A READ request, then a write behind it on the same terminal. Once the
+      // write has landed the request has been handled, and it wrote nothing.
       await page.evaluate(() => {
         window.electronAPI.clipboard.__writeTextCalls.length = 0;
       });
-      await page.evaluate((sessionId) => {
-        window.__mockFireSessionData(sessionId, '\x1b]52;c;?\x07');
-      }, TRANSIENT_SESSION_ID);
-
-      // Intentional fixed wait - cannot poll for non-occurrence.
-      await page.waitForTimeout(800);
-
-      const count = await page.evaluate(() => window.electronAPI.clipboard.__writeTextCalls.length);
-      expect(count).toBe(0);
+      await send('\x1b]52;c;?\x07');
+      await send(osc52Write('after-the-read'));
+      await expect.poll(written).toContain('after-the-read');
+      expect(await written()).toEqual(['after-the-read']);
     } finally {
       await browser.close();
     }

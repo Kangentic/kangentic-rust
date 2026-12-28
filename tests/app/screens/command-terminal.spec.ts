@@ -48,6 +48,13 @@ const TASK_ID = 'task-1';
 const TRANSIENT_SESSION_ID = 'sess-transient-1';
 const RESTORE_PROJECT_ID = 'proj-restart-restore';
 
+/** Two frames: what the last input started has been drawn. */
+function nextFrames(page: Page): Promise<void> {
+  return page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+}
+
 /**
  * Pre-configure mock state with a project, a task session, and a transient session.
  * The transient session has activityCache set to 'idle', so the icon should show
@@ -6134,9 +6141,8 @@ test.describe('Command Terminal', () => {
         await expect(page.getByTestId('command-terminal-window')).toBeVisible();
 
         // ContextBar should NOT be present - sessionId is still null.
-        // Intentional fixed wait: we cannot poll for non-occurrence.
-        // 800ms is enough for the microtask queue to flush if the spawn had resolved.
-        await page.waitForTimeout(800);
+        // The spawn never answers here, so what is drawn now is all there will be.
+        await nextFrames(page);
         await expect(
           page.getByTestId('command-terminal-window').locator('[data-testid="usage-bar"]')
         ).not.toBeVisible();
@@ -6570,9 +6576,8 @@ test.describe('Command Terminal', () => {
           await expect(restStopButton.locator('.lucide-circle-stop')).toBeVisible({ timeout: 3000 });
 
           // No activity mark of either state.
-          // Intentional fixed wait: we cannot poll for non-occurrence.
-          // 800ms is enough for any pending microtask queue to flush.
-          await page.waitForTimeout(800);
+          // Nothing is pending: a mark would be drawn with the icon above.
+          await nextFrames(page);
           await expect(restStopButton.locator('[data-mark^="control-stop-"]')).toHaveCount(0);
         });
 
@@ -7501,10 +7506,9 @@ test.describe('Command Terminal', () => {
           // the wiring the pure-predicate unit test (terminal-session-swap-contract.test.ts)
           // cannot reach: it exercises real refs across real re-renders.
           //
-          // Negative assertion, so a fixed budget rather than a poll: give the
-          // tripwire's effect (and any deferred console output) time to have
-          // fired by now if it was going to.
-          await page.waitForTimeout(500);
+          // The tripwire is an effect of the render that shows the new session, so it has run once
+          // that render and the one after it are drawn.
+          await nextFrames(page);
 
           const tripwireErrors = consoleErrors.filter((text) => text.includes('[useTerminal] sessionId changed'));
           expect(tripwireErrors).toEqual([]);

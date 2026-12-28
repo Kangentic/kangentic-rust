@@ -91,6 +91,13 @@ type MonacoTestWindow = Window & {
   electronAPI: { clipboard: { __writeTextCalls: string[]; writeText: (text: string) => Promise<void> } };
 };
 
+/** Two frames: what the last input started has been drawn. */
+function nextFrames(page: Page): Promise<void> {
+  return page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+}
+
 async function launchWithDiffTask(): Promise<{ browser: Browser; page: Page }> {
   await waitForViteReady(VITE_URL);
   const browser = await chromium.launch({ headless: true });
@@ -322,11 +329,8 @@ test.describe('DiffViewer copy and select-all', () => {
 
     await page.keyboard.press('Control+c');
 
-    // Intentional fixed wait - cannot poll for non-occurrence (test-builder
-    // anti-pattern 6). Mod+C's handler runs synchronously on keydown, so this
-    // budget is far more than enough for either the "when" gate to reject it
-    // or copyDiffSelection to have already pushed onto the mock's call log.
-    await page.waitForTimeout(500);
+    // Mod+C is handled on the keydown itself, so a copy is on the list by the time the page has drawn.
+    await nextFrames(page);
 
     const count = await page.evaluate(() => (window as unknown as MonacoTestWindow).electronAPI.clipboard.__writeTextCalls.length);
     expect(count).toBe(0);

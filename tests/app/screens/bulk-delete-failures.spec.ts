@@ -12,7 +12,7 @@
  *       reappears when it clears.
  *   #9  (Medium) Hard IPC throw reverts optimistic removal - archived tasks
  *       are restored in the store and a generic error toast is shown.
- *   #8  (Low) unsubscribe() is called in finally even when IPC throws.
+ *   #8  (Low) a progress report that arrives after a failed delete draws nothing.
  *
  * The mock-electron-api.js bulkDelete was extended with two test hooks:
  *   - window.__mockBulkDeleteFailureIds: inject partial failures for listed ids
@@ -172,6 +172,41 @@ async function readBulkDeleteStore() {
   });
 }
 
+type HeldDelete = {
+  __releaseBulkDelete: () => void;
+  __bulkDelete: (ids: string[]) => Promise<unknown>;
+};
+
+/**
+ * Holds the answer of the next bulk delete, so the page can be read while it runs. With a reason the delete
+ * then fails with it. Without one the mock does its work, reports its progress and only answers late.
+ */
+async function holdBulkDelete(reason: string | null): Promise<void> {
+  await page.evaluate((thrownReason) => {
+    const held = window as unknown as HeldDelete;
+    const tasks = window.electronAPI.tasks;
+    const originalDelete = tasks.bulkDelete;
+    held.__bulkDelete = (ids) => originalDelete(ids);
+    tasks.bulkDelete = async (ids, projectId) => {
+      const answered = new Promise<void>((resolve) => { held.__releaseBulkDelete = resolve; });
+      if (thrownReason !== null) {
+        await answered;
+        throw new Error(thrownReason);
+      }
+      const result = await originalDelete(ids, projectId);
+      await answered;
+      return result;
+    };
+  }, reason);
+}
+
+function releaseBulkDelete(): Promise<void> {
+  return page.evaluate(() => (window as unknown as HeldDelete).__releaseBulkDelete());
+}
+
+const rows = () => page.locator('[data-testid="completed-task-row"]');
+const progressPill = () => page.locator('[data-testid="bulk-delete-progress"]');
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -218,41 +253,15 @@ test.describe('Bulk delete - partial failure + hard failure UI behavior', () => 
       (window as unknown as { __mockBulkDeleteFailureIds: string[] }).__mockBulkDeleteFailureIds = failureIds;
     }, FAILURE_TASK_IDS);
 
-    // Install a store subscriber that sets a page-accessible flag when a progress
-    // payload with failures arrives. We poll the flag from Playwright.
-    await page.evaluate(() => {
-      (window as unknown as { __failureFragmentSeen: boolean }).__failureFragmentSeen = false;
-      const stores = (window as unknown as {
-        __zustandStores?: {
-          board: { subscribe: (listener: (state: unknown) => void) => () => void };
-        };
-      }).__zustandStores;
-      if (!stores) return;
-      stores.board.subscribe((state) => {
-        const progress = (state as {
-          bulkDeleteProgress: {
-            failures: Array<{ id: string; error: string }>;
-          } | null;
-        }).bulkDeleteProgress;
-        if (progress && progress.failures.length > 0) {
-          (window as unknown as { __failureFragmentSeen: boolean }).__failureFragmentSeen = true;
-        }
-      });
-    });
-
+    await holdBulkDelete(null);
     await page.locator('[data-testid="bulk-delete-btn"]').click();
 
-    // Wait for operation to complete
-    await expect.poll(() => readBulkDeleteStore().then((state) => state.bulkDeleteProgress), {
-      timeout: 8000,
-    }).toBeNull();
+    const fragment = progressPill().getByText(`(${FAILURE_TASK_IDS.length} failed)`);
+    await expect(fragment).toBeVisible();
+    await expect(fragment).toHaveClass(/text-red-400/);
 
-    // The store subscriber set the flag when it saw a progress state with failures.
-    // The mock is synchronous so the failures appear in the final progress payload.
-    const flagSeen = await page.evaluate(
-      () => (window as unknown as { __failureFragmentSeen: boolean }).__failureFragmentSeen,
-    );
-    expect(flagSeen).toBe(true);
+    await releaseBulkDelete();
+    await expect(progressPill()).toHaveCount(0);
   });
 
   // -------------------------------------------------------------------------
@@ -261,31 +270,24 @@ test.describe('Bulk delete - partial failure + hard failure UI behavior', () => 
 
   test('BulkToolbar is hidden during bulk delete and reappears when complete', async () => {
     await openCompletedTasksDialog();
-    await selectAllTasks();
+    await rows().nth(0).getByRole('checkbox').check();
+    await rows().nth(1).getByRole('checkbox').check();
 
-    // BulkToolbar should be visible now (tasks selected, no operation in progress)
-    await expect(page.locator('[data-testid="bulk-delete-btn"]')).toBeVisible({ timeout: 3000 });
+    const deleteButton = page.locator('[data-testid="bulk-delete-btn"]');
+    await expect(deleteButton).toBeVisible();
 
-    // Inject failures so the delete leaves some tasks marked failed (but still completes)
-    await page.evaluate((failureIds: string[]) => {
-      (window as unknown as { __mockBulkDeleteFailureIds: string[] }).__mockBulkDeleteFailureIds = failureIds;
-    }, FAILURE_TASK_IDS);
+    await holdBulkDelete(null);
+    await deleteButton.click();
 
-    await page.locator('[data-testid="bulk-delete-btn"]').click();
+    await expect(progressPill()).toBeVisible();
+    await expect(deleteButton).toHaveCount(0);
 
-    // During the operation: progress pill is visible, BulkToolbar is hidden.
-    // The mock is synchronous so we assert the post-completion state only
-    // (the sync nature means by the time we can assert, it's already done).
-    // The key assertion is the after-state: toolbar is gone (all tasks deleted
-    // or no tasks selected) and progress pill is gone.
-    await expect.poll(() => readBulkDeleteStore().then((state) => state.bulkDeleteProgress), {
-      timeout: 8000,
-    }).toBeNull();
+    await releaseBulkDelete();
+    await expect(progressPill()).toHaveCount(0);
 
-    await expect(page.locator('[data-testid="bulk-delete-progress"]')).not.toBeVisible({ timeout: 3000 });
-
-    // After completion, toolbar should also be gone because no tasks remain selected
-    await expect(page.locator('[data-testid="bulk-delete-btn"]')).not.toBeVisible({ timeout: 3000 });
+    // The next selection brings the toolbar back.
+    await rows().first().getByRole('checkbox').check();
+    await expect(deleteButton).toBeVisible();
   });
 
   // -------------------------------------------------------------------------
@@ -296,27 +298,13 @@ test.describe('Bulk delete - partial failure + hard failure UI behavior', () => 
     await openCompletedTasksDialog();
     await selectAllTasks();
 
-    // Verify tasks are present before the operation
-    const beforeState = await readBulkDeleteStore();
-    expect(beforeState.archivedCount).toBe(TASK_COUNT);
-
-    // Arm the throw hook
-    await page.evaluate(() => {
-      (window as unknown as { __mockBulkDeleteThrow: string }).__mockBulkDeleteThrow =
-        'No project is currently open';
-    });
-
+    await holdBulkDelete('No project is currently open');
     await page.locator('[data-testid="bulk-delete-btn"]').click();
 
-    // Wait for bulkDeleteProgress to clear (operation completed in finally)
-    await expect.poll(() => readBulkDeleteStore().then((state) => state.bulkDeleteProgress), {
-      timeout: 8000,
-    }).toBeNull();
-
-    // Archived tasks must be restored (optimistic removal reverted)
-    await expect.poll(() => readBulkDeleteStore().then((state) => state.archivedCount), {
-      timeout: 5000,
-    }).toBe(TASK_COUNT);
+    // The rows leave at once, and come back when the delete is refused.
+    await expect(rows()).toHaveCount(0);
+    await releaseBulkDelete();
+    await expect(rows()).toHaveCount(TASK_COUNT);
 
     // Error toast should be visible, with the thrown reason as its body
     const hardFailure = page.locator('[data-testid="toast"]').filter({ hasText: "Couldn't delete tasks" });
@@ -325,50 +313,25 @@ test.describe('Bulk delete - partial failure + hard failure UI behavior', () => 
   });
 
   // -------------------------------------------------------------------------
-  // Gap #8 (Low): unsubscribe called in finally even when IPC throws
-  //
-  // Asserts directly against the mock's bulkDeleteProgressCallbacks array
-  // length (exposed via __getBulkDeleteCallbackCount). If the renderer's
-  // `finally { unsubscribe() }` block is ever dropped, this count will be
-  // non-zero after the failed operation settles.
+  // Gap #8 (Low): the progress listener is gone after a failed delete
   // -------------------------------------------------------------------------
 
   test('unsubscribes progress listener in finally even when IPC throws', async () => {
     await openCompletedTasksDialog();
     await selectAllTasks();
 
-    // Baseline: no listeners registered before the operation starts.
-    const baselineCount = await page.evaluate(() => {
-      const api = (window as unknown as {
-        electronAPI: { tasks: { __getBulkDeleteCallbackCount: () => number } };
-      }).electronAPI;
-      return api.tasks.__getBulkDeleteCallbackCount();
-    });
-    expect(baselineCount).toBe(0);
-
-    // Arm the throw hook
-    await page.evaluate(() => {
-      (window as unknown as { __mockBulkDeleteThrow: string }).__mockBulkDeleteThrow =
-        'No project is currently open';
-    });
-
+    await holdBulkDelete('No project is currently open');
     await page.locator('[data-testid="bulk-delete-btn"]').click();
+    await expect(rows()).toHaveCount(0);
+    await releaseBulkDelete();
+    await expect(page.locator('[data-testid="toast"]').filter({ hasText: "Couldn't delete tasks" })).toBeVisible();
+    await expect(progressPill()).toHaveCount(0);
 
-    // Wait for the operation to settle (bulkDeleteProgress clears in finally).
-    await expect.poll(() => readBulkDeleteStore().then((state) => state.bulkDeleteProgress), {
-      timeout: 8000,
-    }).toBeNull();
-
-    // Real assertion: the bulk-delete operation registered its progress
-    // listener and - critically - removed it in the `finally` block even
-    // though the IPC threw. If unsubscribe() were skipped on the throw
-    // path, this count would be 1.
-    const finalCount = await page.evaluate(() => {
-      const api = (window as unknown as {
-        electronAPI: { tasks: { __getBulkDeleteCallbackCount: () => number } };
-      }).electronAPI;
-      return api.tasks.__getBulkDeleteCallbackCount();
+    // A late report, from a delete of no real task. A listener left behind would draw it.
+    await page.evaluate(async () => {
+      await (window as unknown as HeldDelete).__bulkDelete(['no-such-task']);
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     });
-    expect(finalCount).toBe(0);
+    await expect(progressPill()).toHaveCount(0);
   });
 });

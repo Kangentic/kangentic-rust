@@ -140,6 +140,13 @@ async function launchWithState(preConfigScript: string): Promise<{ browser: Brow
   return { browser, page };
 }
 
+/** Two frames: what the last input started has been drawn. */
+function nextFrames(page: Page): Promise<void> {
+  return page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+}
+
 test.describe('Sidebar Command Terminal indicator', () => {
   test('no indicator for a project with no Command Terminals', async () => {
     const { browser, page } = await launchWithState(preConfig());
@@ -441,10 +448,9 @@ test.describe('Sidebar Command Terminal indicator', () => {
       });
       expect(currentProjectId).toBe(PROJECT_A_ID);
 
-      // Negative assertion (cannot poll for "never opens"; see anti-pattern 6):
-      // give any latent open() a fixed budget beyond the dialog wait above,
-      // then assert. "New terminal" renders only while the layer is open.
-      await page.waitForTimeout(300);
+      // An open would follow the refused switch at once, and the dialog and both reads above come
+      // after it. "New terminal" renders only while the layer is open.
+      await nextFrames(page);
       await expect(page.locator('[data-testid="command-terminal-new"]')).toHaveCount(0);
     } finally {
       await browser.close();
@@ -563,9 +569,8 @@ test.describe('Notification click reopen (App.tsx sibling of the sidebar indicat
       });
       expect(currentProjectId).toBe(PROJECT_A_ID);
 
-      // Negative assertion (cannot poll for "never opens"; see anti-pattern 6):
-      // give any latent open() a fixed budget beyond the dialog wait above.
-      await page.waitForTimeout(300);
+      // As above: an open would be here by now.
+      await nextFrames(page);
       await expect(page.locator('[data-testid="command-terminal-new"]')).toHaveCount(0);
     } finally {
       await browser.close();

@@ -225,9 +225,12 @@ test.describe('push-to-talk tap window', () => {
       await backUp(page);
       await expect.poll(() => dictationStatus(page), { timeout: 10000 }).toBe('idle');
 
-      // A fixed budget past the 200ms window, not a poll: this asserts a
-      // non-occurrence, and a poll would return on its first success.
-      await page.waitForTimeout(500);
+      // Watches the page until well past the 200ms tap window, and ends early on a chip.
+      const until = await page.evaluate(() => performance.now() + 500);
+      await page.waitForFunction(
+        (end) => performance.now() >= end || (window as unknown as { __chipSeen: boolean }).__chipSeen,
+        until,
+      );
       expect(await chipSeen(page), 'a tap never shows the chip').toBe(false);
       await expect(search).toHaveValue('');
       expect(await cancelCalls(page)).toEqual(['mock-dictation-1']);

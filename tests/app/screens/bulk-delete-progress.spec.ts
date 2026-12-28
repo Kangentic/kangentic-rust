@@ -4,13 +4,11 @@
  * Verifies that when many archived tasks are bulk-deleted from the Completed
  * Tasks dialog:
  *  - a progress indicator becomes visible during the operation
- *  - every selected task is removed from archivedTasks
+ *  - every selected task leaves the list
  *  - the progress indicator disappears when done
  *
- * Backstop for the "bulk delete freezes app + orphans worktrees" bug: if a
- * future change re-introduces a synchronous blocking loop, the progress
- * counter will never tick (we never see a mid-flight "Deleting X of N"
- * string on the last emitted progress event).
+ * Backstop for the "bulk delete freezes app + orphans worktrees" bug: the count the core reports while it
+ * works has to be drawn.
  */
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';
@@ -23,10 +21,18 @@ const VITE_URL = `http://localhost:${process.env.PLAYWRIGHT_VITE_PORT || '5173'}
 const PROJECT_ID = 'proj-bulk-delete-progress';
 const TASK_COUNT = 10;
 
-interface StoreProbe {
-  archivedIds: string[];
-  bulkDeleteProgress: { completed: number; total: number } | null;
-}
+/** Keeps the listeners of the delete's progress, so the case can report a count while the delete is held. */
+const KEEP_PROGRESS_LISTENERS = `
+  (function () {
+    var tasks = window.electronAPI.tasks;
+    var subscribe = tasks.onBulkDeleteProgress;
+    window.__progressListeners = [];
+    tasks.onBulkDeleteProgress = function (callback) {
+      window.__progressListeners.push(callback);
+      return subscribe(callback);
+    };
+  })();
+`;
 
 async function launch(): Promise<{ browser: Browser; page: Page }> {
   await waitForViteReady(VITE_URL);
@@ -92,31 +98,11 @@ async function launch(): Promise<{ browser: Browser; page: Page }> {
 
   await page.addInitScript({ path: MOCK_SCRIPT });
   await page.addInitScript(preConfigScript);
+  await page.addInitScript(KEEP_PROGRESS_LISTENERS);
   await gotoVite(page, VITE_URL);
   await page.waitForLoadState('load');
   await page.waitForSelector('text=Kangentic', { timeout: 15000 });
   return { browser, page };
-}
-
-async function readStore(page: Page): Promise<StoreProbe> {
-  return page.evaluate(() => {
-    const stores = (window as unknown as {
-      __zustandStores?: {
-        board: {
-          getState: () => {
-            archivedTasks: Array<{ id: string }>;
-            bulkDeleteProgress: { completed: number; total: number } | null;
-          };
-        };
-      };
-    }).__zustandStores;
-    if (!stores) throw new Error('window.__zustandStores not exposed');
-    const state = stores.board.getState();
-    return {
-      archivedIds: state.archivedTasks.map((archivedTask) => archivedTask.id),
-      bulkDeleteProgress: state.bulkDeleteProgress,
-    };
-  });
 }
 
 test.describe('Bulk delete - progress UI + partial-failure semantics', () => {
@@ -131,48 +117,32 @@ test.describe('Bulk delete - progress UI + partial-failure semantics', () => {
       const rows = page.locator('[data-testid="completed-task-row"]');
       await expect.poll(() => rows.count(), { timeout: 5000 }).toBe(TASK_COUNT);
 
-      const progressEvents: Array<{ completed: number; total: number }> = [];
-      await page.exposeFunction(
-        '__recordProgress',
-        (completed: number, total: number) => {
-          progressEvents.push({ completed, total });
-        },
-      );
+      // The delete reports three of them done, then waits for the case before it does the work.
       await page.evaluate(() => {
-        const stores = (window as unknown as {
-          __zustandStores?: {
-            board: { subscribe: (listener: (state: unknown) => void) => () => void };
-          };
-        }).__zustandStores;
-        if (!stores) return;
-        const recorder = (window as unknown as {
-          __recordProgress: (completed: number, total: number) => void;
-        }).__recordProgress;
-        stores.board.subscribe((state) => {
-          const progress = (state as { bulkDeleteProgress: { completed: number; total: number } | null }).bulkDeleteProgress;
-          if (progress) recorder(progress.completed, progress.total);
-        });
+        const held = window as unknown as {
+          __progressListeners: ((progress: { completed: number; total: number; failures: never[] }) => void)[];
+          __finishDelete: () => void;
+        };
+        const tasks = window.electronAPI.tasks;
+        const originalDelete = tasks.bulkDelete;
+        tasks.bulkDelete = async (ids, projectId) => {
+          const finish = new Promise<void>((resolve) => { held.__finishDelete = resolve; });
+          for (const listener of held.__progressListeners) listener({ completed: 3, total: ids.length, failures: [] });
+          await finish;
+          return originalDelete(ids, projectId);
+        };
       });
 
       await page.locator('[data-testid="select-all-checkbox"]').check();
-
       await page.locator('[data-testid="bulk-delete-btn"]').click();
 
-      await expect.poll(async () => {
-        const state = await readStore(page);
-        return state.archivedIds.length;
-      }, { timeout: 10000 }).toBe(0);
+      const progress = page.locator('[data-testid="bulk-delete-progress"]');
+      await expect(progress).toContainText(`Deleting 3 of ${TASK_COUNT}`);
+      await expect(rows).toHaveCount(0);
 
-      await expect.poll(async () => {
-        const state = await readStore(page);
-        return state.bulkDeleteProgress;
-      }, { timeout: 5000 }).toBeNull();
-
-      expect(progressEvents.length).toBeGreaterThan(0);
-      const finalEvent = progressEvents[progressEvents.length - 1];
-      expect(finalEvent.total).toBe(TASK_COUNT);
-      expect(finalEvent.completed).toBe(TASK_COUNT);
-      expect(progressEvents.some((event) => event.completed > 0 && event.completed < TASK_COUNT)).toBe(true);
+      await page.evaluate(() => (window as unknown as { __finishDelete: () => void }).__finishDelete());
+      await expect(progress).toHaveCount(0);
+      await expect(rows).toHaveCount(0);
     } finally {
       await browser.close();
     }

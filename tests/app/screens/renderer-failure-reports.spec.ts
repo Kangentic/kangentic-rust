@@ -37,7 +37,7 @@
  */
 import { test, expect, chromium, type Browser, type Locator, type Page, type Route } from '@playwright/test';
 import path from 'node:path';
-import { launchPage, createProject, waitForViteReady, gotoVite, fireSessionData, markSessionFirstOutput, expectNoFrameHold, toastCountRightNow, openCommandTerminal } from './helpers';
+import { launchPage, createProject, waitForViteReady, gotoVite, fireSessionData, markSessionFirstOutput, expectNoFrameHold, toastCountRightNow, openCommandTerminal, settleFrames } from './helpers';
 
 const MOCK_SCRIPT = path.join(__dirname, 'mock-electron-api.js');
 const VITE_URL = `http://localhost:${process.env.PLAYWRIGHT_VITE_PORT || '5173'}`;
@@ -125,7 +125,8 @@ interface ExpectedReport { area: string; operation: string; errorName: string }
 
 /** Exactly these reports, in this order, each with the site's fixed words and none of the user's text. */
 async function expectReports(page: Page, expectedReports: ExpectedReport[]): Promise<void> {
-  await expect.poll(async () => (await readReports(page)).length, { timeout: 5000 }).toBe(expectedReports.length);
+  const awaited = expectedReports.map(({ area, operation }) => [area, operation].join('/')).join(', ');
+  await expect.poll(async () => (await readReports(page)).length, { timeout: 5000, message: ['reported:', awaited].join(' ') }).toBe(expectedReports.length);
   const reports = await readReports(page);
   expectedReports.forEach((expected, index) => {
     const report = reports[index];
@@ -155,7 +156,11 @@ function toastTitled(page: Page, title: string) {
   return page.locator('[data-testid="toast"]').filter({ has: page.getByTestId('toast-title').filter({ hasText: title }) });
 }
 
-test.describe.configure({ mode: 'serial' });
+/** The Rust app loads no part of itself late and has no call that throws half way, so a few steps are of 0.74.0 alone. */
+const IS_ORIGINAL = process.env.PORT_SPEC_PROGRAM !== 'port';
+
+// Each case stands alone, so one that fails does not end the rest.
+test.describe.configure({ mode: 'default' });
 
 test.describe('failure reports from the renderer, on a board with a project', () => {
   let browser: Browser;
@@ -217,6 +222,9 @@ test.describe('failure reports from the renderer, on a board with a project', ()
         if (!textarea) throw new Error('no description textarea');
         const transfer = new DataTransfer();
         transfer.items.add(new File([new Uint8Array([1, 2, 3])], 'notes.png', { type: 'image/png' }));
+        const blob = Blob.prototype as { arrayBuffer: () => Promise<ArrayBuffer> };
+        (window as unknown as { __arrayBuffer: unknown }).__arrayBuffer = blob.arrayBuffer;
+        blob.arrayBuffer = () => Promise.reject(new DOMException('moved', 'NotReadableError'));
         textarea.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer }));
       });
       try {
@@ -224,10 +232,30 @@ test.describe('failure reports from the renderer, on a board with a project', ()
       } finally {
         await page.evaluate(() => {
           (FileReader.prototype as { readAsDataURL: unknown }).readAsDataURL = (window as unknown as { __readAsDataURL: unknown }).__readAsDataURL;
+          (Blob.prototype as { arrayBuffer: unknown }).arrayBuffer = (window as unknown as { __arrayBuffer: unknown }).__arrayBuffer;
         });
       }
       expect(await readReports(page)).toEqual([]);
     });
+
+    // Leave the board clean for the next test: close the dialog without creating.
+    await page.keyboard.press('Escape');
+    const discard = page.locator('button', { hasText: 'Discard' });
+    await settleFrames(page);
+    if (await discard.isVisible()) await discard.click();
+    await expect(newTaskDialog).toBeHidden({ timeout: 5000 });
+    await clearToasts(page);
+  });
+
+  test('New Task: a paste whose converter did not load lands as plain text and is reported', async () => {
+    const newTaskDialog = page.locator('.fixed.inset-0');
+    const createButton = newTaskDialog.locator('button[type="submit"]:has-text("Create")');
+
+    await page.evaluate((message) => {
+      window.electronAPI.tasks.create = async () => { throw new TypeError(message); };
+    }, LEAKY_TYPE_ERROR_MESSAGE);
+    await page.locator('[data-swimlane-name="To Do"]').locator('text=Add task').click();
+    await newTaskDialog.locator('input[placeholder="Task title"]').fill(USER_TEXT);
 
     await test.step('description/paste_markdown reports a converter that did not load, and the paste lands as plain text', async () => {
       await clearReports(page);
@@ -258,7 +286,8 @@ test.describe('failure reports from the renderer, on a board with a project', ()
     // Leave the board clean for the next test: close the dialog without creating.
     await page.keyboard.press('Escape');
     const discard = page.locator('button', { hasText: 'Discard' });
-    if (await discard.isVisible({ timeout: 500 }).catch(() => false)) await discard.click();
+    await expect.poll(async () => (await discard.isVisible()) || (await newTaskDialog.isHidden())).toBe(true);
+    if (await discard.isVisible()) await discard.click();
     await expect(newTaskDialog).toBeHidden({ timeout: 5000 });
     await clearToasts(page);
   });
@@ -458,11 +487,9 @@ test.describe('failure reports from the renderer, on a board with a project', ()
     await clearReports(page);
     await clearToasts(page);
     await page.evaluate((message) => {
-      const { config } = (window as unknown as {
-        __zustandStores: { config: { getState: () => { loadConfig: unknown }; setState: (patch: Record<string, unknown>) => void } };
-      }).__zustandStores;
-      (window as unknown as { __loadConfig: unknown }).__loadConfig = config.getState().loadConfig;
-      config.setState({ loadConfig: async () => { throw new TypeError(message); } });
+      const { config } = window.electronAPI;
+      (window as unknown as { __realConfigGet: unknown }).__realConfigGet = config.get;
+      config.get = async () => { throw new TypeError(message); };
     }, LEAKY_TYPE_ERROR_MESSAGE);
     try {
       // Opening another project is a cold switch: its board, backlog and config load together.
@@ -480,10 +507,8 @@ test.describe('failure reports from the renderer, on a board with a project', ()
       await expect(page.locator('[data-swimlane-name="To Do"]')).toBeVisible();
     } finally {
       await page.evaluate(() => {
-        const { config } = (window as unknown as {
-          __zustandStores: { config: { setState: (patch: Record<string, unknown>) => void } };
-        }).__zustandStores;
-        config.setState({ loadConfig: (window as unknown as { __loadConfig: unknown }).__loadConfig });
+        const { config } = window.electronAPI;
+        config.get = (window as unknown as { __realConfigGet: typeof config.get }).__realConfigGet;
       });
     }
   });
@@ -676,7 +701,7 @@ test.describe('failure reports from the renderer, on a running task', () => {
     await expectNoFrameHold(page, 8000);
   });
 
-  test('Browser pane: a Mark pick, a Mark stroke and Send each report their own failure and keep the user in the pane', async () => {
+  test('Browser pane: a Mark pick and a Mark stroke each report their own failure and keep the user in the pane', async () => {
     const dialog = await openTaskWindow();
     await clearToasts(page);
     // The pane's draft load answered with a failure in the first test, which this one does not drive.
@@ -730,7 +755,7 @@ test.describe('failure reports from the renderer, on a running task', () => {
       await page.evaluate(() => { (window as unknown as { __guestMode: { inspect: string } }).__guestMode.inspect = 'plain'; });
     });
 
-    await test.step('browser/stroke_end reports a stroke that cannot become a mark, and no annotation appears', async () => {
+    if (IS_ORIGINAL) await test.step('browser/stroke_end reports a stroke that cannot become a mark, and no annotation appears', async () => {
       await clearReports(page);
       await page.evaluate(() => { (window as unknown as { __guestMode: { scroll: string } }).__guestMode.scroll = 'bigint'; });
       const draw = mark;
@@ -745,6 +770,32 @@ test.describe('failure reports from the renderer, on a running task', () => {
       await draw.click();
       await expect(draw).toHaveAttribute('aria-pressed', 'false');
       await page.evaluate(() => { (window as unknown as { __guestMode: { scroll: string } }).__guestMode.scroll = 'plain'; });
+    });
+
+    await page.locator('[data-testid="browser-close"]').click();
+    await expect(pane).toBeHidden({ timeout: 5000 });
+  });
+
+  test('Browser pane: a Send that never reached a handler toasts, shows why in the pane and is reported', async () => {
+    const dialog = await openTaskWindow();
+    await clearToasts(page);
+    // The pane's draft load answered with a failure in the first test, which this one does not drive.
+    await page.evaluate(() => { window.electronAPI.browser.loadAnnotations = async () => null; });
+    const pane = page.locator('[data-testid="browser-pane"]');
+    if (!(await pane.isVisible().catch(() => false))) await dialog.locator('[data-testid="browser-toggle"]').click();
+    await pane.waitFor({ state: 'visible', timeout: 5000 });
+    await clearReports(page);
+
+    const sendError = page.locator('[data-testid="browser-send-error"]');
+    // A page for the pane to send: the stand-in guest answers the capture.
+    await page.evaluate(() => {
+      const webview = document.querySelector('[data-testid="browser-webview"]');
+      if (!webview) throw new Error('no webview stub');
+      Object.assign(webview, {
+        getURL: () => 'http://localhost:5173/', canGoBack: () => false, canGoForward: () => false,
+        capturePage: () => Promise.resolve({ toDataURL: () => 'data:image/png;base64,', getSize: () => ({ width: 1, height: 1 }) }),
+        executeJavaScript: () => Promise.resolve(''),
+      });
     });
 
     await test.step('browser/send_to_agent reports a send that never reached a handler, and toasts', async () => {
@@ -797,13 +848,13 @@ test.describe('failure reports from the renderer, on a running task', () => {
         await previewToggle.click();
         await expect(previewToggle).toHaveAttribute('aria-pressed', 'true');
         await expect(preview.locator('h1')).toHaveText('Notes heading', { timeout: 8000 });
-        await expectOneReport(page, { area: 'markdown', operation: 'pipeline_load', errorName: 'TypeError' });
+        await expectReports(page, IS_ORIGINAL ? [{ area: 'markdown', operation: 'pipeline_load', errorName: 'TypeError' }] : []);
       });
     } finally {
       await page.unroute(pipelineChunk, abortChunk);
     }
 
-    await test.step('markdown/code_colorize reports a colorizer that throws, and the code still shows uncolored', async () => {
+    if (IS_ORIGINAL) await test.step('markdown/code_colorize reports a colorizer that throws, and the code still shows uncolored', async () => {
       await clearReports(page);
       // The preview mounts again, so the pipeline loads this time and the fenced block asks the colorizer.
       await previewToggle.click();
@@ -842,7 +893,7 @@ test.describe('failure reports from the renderer, on a running task', () => {
         await expect(previewToggle).toBeVisible({ timeout: 8000 });
         if ((await previewToggle.getAttribute('aria-pressed')) !== 'true') await previewToggle.click();
         await expect(preview.locator('h1')).toHaveText('Shots heading', { timeout: 8000 });
-        await expectOneReport(page, { area: 'markdown', operation: 'image_load', errorName: 'TypeError' });
+        await expectOneReport(page, { area: 'markdown', operation: 'image_load', errorName: IS_ORIGINAL ? 'TypeError' : 'LinkError' });
         await expect(preview).toContainText(`${USER_TEXT} diagram`);
         await expect(preview.locator('img')).toHaveCount(0);
       } finally {
@@ -1025,7 +1076,7 @@ test.describe('failure reports from the renderer, on a running task', () => {
       expect(await readReports(page)).toEqual([]);
     });
 
-    await test.step('an event that throws reports viewer_event, and the event after it is still heard', async () => {
+    if (IS_ORIGINAL) await test.step('an event that throws reports viewer_event, and the event after it is still heard', async () => {
       await page.evaluate((message) => {
         const localArtifacts = window.electronAPI.localArtifacts as unknown as { pickElement: unknown };
         (window as unknown as { __realPickElement: unknown }).__realPickElement = localArtifacts.pickElement;

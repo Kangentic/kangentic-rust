@@ -36,6 +36,18 @@ const TASK_ID = `task-kebab-escape-${RUN_ID}`;
 const SESSION_ID = `sess-kebab-escape-${RUN_ID}`;
 const TASK_TITLE = `Kebab Escape Task ${RUN_ID}`;
 
+/** Waits until the page has drawn and played out every animation that ends. */
+async function drawnAndSettled(page: Page): Promise<void> {
+  const twoFrames = () => page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+  await twoFrames();
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((animation) => animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)))
+    .map((animation) => animation.finished.catch(() => undefined))));
+  await twoFrames();
+}
+
 test('Escape over the open Actions menu closes only the menu, not the task window', async () => {
   await waitForViteReady(VITE_URL);
   const browser: Browser = await chromium.launch({ headless: true });
@@ -127,13 +139,9 @@ test('Escape over the open Actions menu closes only the menu, not the task windo
 
     await page.keyboard.press('Escape');
     await expect(menuItem).not.toBeVisible({ timeout: 5000 });
-    // Fixed budget, not a poll (anti-pattern 6: a negative assertion cannot be
-    // polled for). A leaked Escape closes the dialog through its own ~150ms
-    // CSS exit animation (--overlay-exit-duration), so checking visibility
-    // immediately would pass even with the guard broken - the dialog is still
-    // mid-animation and technically "visible" at that instant. Give the
-    // animation a generous window to finish, then assert it is still there.
-    await page.waitForTimeout(400);
+    // A leaked Escape closes the dialog through its own exit animation, and the dialog is still
+    // "visible" while that plays. So the look is after the page has played out what it started.
+    await drawnAndSettled(page);
     await expect(dialog).toBeVisible();
 
     // Cleanup via the capture-phase hotkey rather than a second Escape:

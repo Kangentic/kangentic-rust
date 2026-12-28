@@ -334,6 +334,7 @@ test.describe('browser pane request bridge', () => {
       const original = window.electronAPI.browser.getUrls;
       window.electronAPI.browser.getUrls = (taskId: string, projectId?: string | null) =>
         new Promise((resolve) => {
+          (window as unknown as { __getUrlsAsked?: boolean }).__getUrlsAsked = true;
           setTimeout(() => resolve(original(taskId, projectId)), delayMs);
         });
     }, REFETCH_DELAY_MS);
@@ -348,8 +349,8 @@ test.describe('browser pane request bridge', () => {
 
     // Mid-flight probe: the delayed refetch above is still pending here, so
     // this is exactly the window a broken loading guard would unmount the
-    // guest in. Intentional fixed wait, not a settle poll - it only needs to
-    // land inside the artificial delay above, well before it resolves.
+    // guest in. The refetch has been asked for and the page has drawn, which
+    // is well before the artificial delay above ends.
     // Empirically confirmed NOT to be this test's only discriminator: with
     // the loading guard removed, the post-settle check below (a fresh
     // <webview> can never regain the property this test injected onto the
@@ -357,7 +358,9 @@ test.describe('browser pane request bridge', () => {
     // independent catch rather than being load-bearing by itself, so a
     // timing slip that pushes it past the delay does not silently defang
     // the test.
-    await sharedPage.waitForTimeout(REFETCH_DELAY_MS / 4);
+    await expect.poll(() => sharedPage.evaluate(() =>
+      (window as unknown as { __getUrlsAsked?: boolean }).__getUrlsAsked === true), { intervals: [20] }).toBe(true);
+    await sharedPage.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     await expect(sharedPage.locator('[data-testid="browser-pane-loading"]')).toHaveCount(0);
     const survivedMidFlight = await sharedPage.evaluate((expectedId: number) => {
       const element = document.querySelector('[data-testid="browser-webview"]') as

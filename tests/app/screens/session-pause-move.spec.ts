@@ -16,9 +16,28 @@ import { waitForViteReady, gotoVite, toastCountRightNow } from './helpers';
 
 const MOCK_SCRIPT = path.join(__dirname, 'mock-electron-api.js');
 
-/** How long to let a toast that should NOT exist have to show up. */
-const NEGATIVE_ASSERTION_BUDGET_MS = 300;
 const VITE_URL = `http://localhost:${process.env.PLAYWRIGHT_VITE_PORT || '5173'}`;
+
+/** Notes on the page when a move has had its answer. */
+async function watchMoveAnswers(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    delete document.body.dataset.moveAnswered;
+    const move = window.electronAPI.tasks.move;
+    window.electronAPI.tasks.move = async (...args) => {
+      const answer = await move(...args);
+      document.body.dataset.moveAnswered = 'yes';
+      return answer;
+    };
+  });
+}
+
+/** The move has had its answer, and what follows it is drawn. */
+async function moveAnswered(page: Page): Promise<void> {
+  await expect(page.locator('body')).toHaveAttribute('data-move-answered', 'yes');
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+}
 
 /**
  * Launch a page with pre-configured mock state.
@@ -174,6 +193,7 @@ async function dragTaskToColumn(page: Page, taskTitle: string, targetColumn: str
   // collision detection time to register the drop target before pointerup fires.
   // This replaces the original 200ms wait; the 500ms post-drop wait is removed
   // because the caller's next toBeVisible assertion handles post-drop state.
+  // The wait is the pause of a hand before it lets go, between two steps of the mouse.
   await page.waitForTimeout(200);
 
   await page.mouse.up();
@@ -207,6 +227,7 @@ test.describe('User-paused session behavior on column move', () => {
     });
 
     test('task stays paused after moving to Code Review', async () => {
+      await watchMoveAnswers(page);
       await dragTaskToColumn(page, 'Paused Task', 'Code Review');
 
       // Task should now be in Code Review
@@ -218,11 +239,10 @@ test.describe('User-paused session behavior on column move', () => {
       const statusBar = codeReviewColumn.locator('[data-testid="status-bar"]');
       await expect(statusBar).toContainText('Paused');
 
-      // No "Agent started" or "Agent resumed" toast should appear. A one-shot
-      // count after a short budget, not a retrying `not.toBeVisible()`, which a
-      // raised toast satisfies by auto-dismissing inside the retry window.
-      // (Intentional fixed wait: a non-occurrence cannot be polled for.)
-      await page.waitForTimeout(NEGATIVE_ASSERTION_BUDGET_MS);
+      // No "Agent started" or "Agent resumed" toast, which would mean an unwanted spawn. One would
+      // be raised by what follows the move's answer. One count, not a retrying look, which a raised
+      // toast satisfies by closing itself inside the retry window.
+      await moveAnswered(page);
       expect(await toastCountRightNow(page, /Agent (started|resumed)/)).toBe(0);
     });
   });
@@ -242,6 +262,7 @@ test.describe('User-paused session behavior on column move', () => {
 
     test('no stale shimmer overlay after moving paused task to auto_command column', async () => {
       // Move paused task to Code Review (which has auto_command='/code-review')
+      await watchMoveAnswers(page);
       await dragTaskToColumn(page, 'Paused Task', 'Code Review');
 
       // Task should be in Code Review and still paused
@@ -253,9 +274,10 @@ test.describe('User-paused session behavior on column move', () => {
       const statusBar = codeReviewColumn.locator('[data-testid="status-bar"]');
       await expect(statusBar).toContainText('Paused');
 
-      // Verify no "Agent started" toast (which would indicate an unwanted auto-spawn).
-      // (Intentional fixed wait: a non-occurrence cannot be polled for.)
-      await page.waitForTimeout(NEGATIVE_ASSERTION_BUDGET_MS);
+      // No "Agent started" or "Agent resumed" toast, which would mean an unwanted spawn. One would
+      // be raised by what follows the move's answer. One count, not a retrying look, which a raised
+      // toast satisfies by closing itself inside the retry window.
+      await moveAnswered(page);
       expect(await toastCountRightNow(page, /Agent (started|resumed)/)).toBe(0);
     });
   });

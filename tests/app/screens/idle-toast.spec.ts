@@ -53,9 +53,6 @@ const MOBILE_TASK_TITLE = 'Stream this one to the phone';
 // so that test can leave the fixture's normal single-project shape alone.
 const OTHER_PROJECT_ID = 'proj-idle-toast-other';
 
-/** How long to let a toast that should NOT exist have to show up. */
-const NEGATIVE_ASSERTION_BUDGET_MS = 300;
-
 /**
  * A project with one running session on a task in Code Review. With
  * `workflowState` the task belongs to a workflow in that state.
@@ -386,7 +383,8 @@ async function fireActivity(page: Page, state: 'thinking' | 'idle' | 'permission
 
 /** Give a toast that should not exist a chance to appear, then count it NOW. */
 async function toastCountAfterBudget(page: Page): Promise<number> {
-  await page.waitForTimeout(NEGATIVE_ASSERTION_BUDGET_MS);
+  // The toast is raised as the push is handled, so a drawn page shows it if it was.
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
   return toastCountRightNow(page);
 }
 
@@ -651,9 +649,8 @@ test.describe('Auto-focus reads the same ownedSessionIds as the toast', () => {
       await fireActivityFor(page, MOBILE_SESSION_ID, MOBILE_TASK_ID, 'thinking');
       await fireActivityFor(page, MOBILE_SESSION_ID, MOBILE_TASK_ID, 'idle');
 
-      // Give a wrongly-triggered switch a chance to land, then read state now.
-      // (Intentional fixed wait - "the tab did not change" cannot be polled for.)
-      await page.waitForTimeout(NEGATIVE_ASSERTION_BUDGET_MS);
+      // A switch is made as the push is handled, so a drawn page has made it if it was going to.
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       expect(await getActiveSessionId(page)).toBe(SESSION_ID);
 
       // Positive control, same page, same session: un-stream it and repeat the

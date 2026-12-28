@@ -685,9 +685,7 @@ test.describe('Backlog Search and Filter', () => {
     const priorityInPopover = filterContainer.locator('text=Priority').first();
     if (await priorityInPopover.isVisible()) {
       await page.locator('text=Kangentic').first().click();
-      // Intentional fixed wait (negative assertion budget): give React time to
-      // process the outside-click and close the popover.
-      await page.waitForTimeout(100);
+      await expect(priorityInPopover).not.toBeVisible();
     }
     // Also ensure the search input is cleared in the DOM (the store setState above
     // drives the controlled input, but give React one tick to re-render).
@@ -736,7 +734,7 @@ test.describe('Backlog Search and Filter', () => {
 
     // Close the popover
     await page.locator('text=Kangentic').first().click();
-    await page.waitForTimeout(100);
+    await expect(filterContainer.locator('text=Priority').first()).not.toBeVisible();
   });
 
   // ---------- Gap 3: LABEL filter filters rows ----------------------------
@@ -762,7 +760,7 @@ test.describe('Backlog Search and Filter', () => {
 
     // Close the popover
     await page.locator('text=Kangentic').first().click();
-    await page.waitForTimeout(100);
+    await expect(filterContainer.locator('text=Priority').first()).not.toBeVisible();
   });
 
   // ---------- Gap 4: search + priority AND-compose ------------------------
@@ -778,9 +776,7 @@ test.describe('Backlog Search and Filter', () => {
 
     // Close the popover before typing so it does not overlap the search input
     await page.locator('text=Kangentic').first().click();
-    // Intentional fixed wait (negative assertion budget): give React time to
-    // process the outside-click and close the popover before typing.
-    await page.waitForTimeout(100);
+    await expect(filterContainer.locator('text=Priority').first()).not.toBeVisible();
 
     // "refactor" matches Item C by title, but Item C is NOT High priority - must be hidden
     await page.locator('[data-testid="backlog-search"]').fill('refactor');
@@ -797,7 +793,7 @@ test.describe('Backlog Search and Filter', () => {
     await filterButton.click();
     await highPill.click();
     await page.locator('text=Kangentic').first().click();
-    await page.waitForTimeout(100);
+    await expect(filterContainer.locator('text=Priority').first()).not.toBeVisible();
   });
 
   // ---------- Gap 5: backlog-search-clear button --------------------------
@@ -852,6 +848,6 @@ test.describe('Backlog Search and Filter', () => {
 
     // Close the popover
     await page.locator('text=Kangentic').first().click();
-    await page.waitForTimeout(100);
+    await expect(filterContainer.locator('text=Priority').first()).not.toBeVisible();
   });
 });

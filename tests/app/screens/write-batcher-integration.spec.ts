@@ -47,6 +47,16 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 import path from 'node:path';
 import { TERMINAL_TEXT_LAUNCH_ARGS, enableBracketedPaste, waitForViteReady, gotoVite, openCommandTerminal } from './helpers';
 
+/** Waits until what was just asked of the page has been drawn and no animation with an end is still running. */
+async function settled(page: Page): Promise<void> {
+  const twoFrames = () =>
+    page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await twoFrames();
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
+    animation.playState === 'running' && animation.effect?.getComputedTiming().iterations !== Infinity).length)).toBe(0);
+  await twoFrames();
+}
+
 // Each describe is isolated per worker (separate process; per-test page launch / goto reset),
 // so the file's tests can fan out across the UI workers safely.
 test.describe.configure({ mode: 'parallel' });
@@ -254,10 +264,8 @@ test.describe('WriteBatcher - useTerminal IPC wiring', () => {
       await openCommandTerminal(page);
       await expect(page.getByTestId('command-terminal-window')).toBeVisible();
 
-      // Intentional fixed wait - we cannot poll for non-occurrence.
-      // 800ms gives the microtask queue and any async paths time to fire.
-      // If write were called, it would have been captured by now.
-      await page.waitForTimeout(800);
+      // A write would come as the window is put up. It is up and nothing is moving, so it would be recorded.
+      await settled(page);
 
       const writeCalls = await page.evaluate(() => window.electronAPI.sessions.__writeCalls.length);
       expect(writeCalls).toBe(0);

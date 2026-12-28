@@ -102,6 +102,16 @@ const preConfig = `
 let browser: Browser;
 let page: Page;
 
+/** Waits until what was just asked of the page has been drawn and no animation with an end is still running. */
+async function settled(page: Page): Promise<void> {
+  const twoFrames = () =>
+    page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await twoFrames();
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
+    animation.playState === 'running' && animation.effect?.getComputedTiming().iterations !== Infinity).length)).toBe(0);
+  await twoFrames();
+}
+
 test.beforeAll(async () => {
   const result = await launchWithState(preConfig);
   browser = result.browser;
@@ -377,13 +387,9 @@ test.describe('Changes panel: file-list controls', () => {
 
     await page.keyboard.press('Escape');
     await expect(sortMenu).not.toBeVisible({ timeout: 5000 });
-    // Fixed budget, not a poll (anti-pattern 6: a negative assertion cannot be
-    // polled for). A leaked Escape closes the dialog through its own ~150ms
-    // CSS exit animation (--overlay-exit-duration), so checking visibility
-    // immediately would pass even with the guard broken - the dialog is still
-    // mid-animation and technically "visible" at that instant. Give the
-    // animation a generous window to finish, then assert it is still there.
-    await page.waitForTimeout(400);
+    // A leaked Escape closes the dialog through its exit animation, and the dialog counts as visible until that
+    // ends. So look once no animation is left.
+    await settled(page);
     await expect(dialog).toBeVisible();
 
     await page.locator('[data-testid="changes-toggle"]').click();

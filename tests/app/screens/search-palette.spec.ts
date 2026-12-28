@@ -277,6 +277,18 @@ async function launchWithState(preConfigScript: string): Promise<{ browser: Brow
   return { browser, page };
 }
 
+/** Waits until the page has drawn and played out every animation that ends. */
+async function drawnAndSettled(page: Page): Promise<void> {
+  const frames = () => page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+  await frames();
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((animation) => animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)))
+    .map((animation) => animation.finished.catch(() => undefined))));
+  await frames();
+}
+
 test.describe('Search Palette', () => {
   // Every test launches its own browser and waits up to 15s for the app, so
   // the default 15s test budget ran out on a loaded machine before the test's
@@ -667,11 +679,8 @@ test.describe('Search Palette', () => {
       await page.getByTestId('view-toggle-board').click();
       await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 5000 });
 
-      // Intentional fixed wait (negative assertion budget): give React one render
-      // cycle (and any pending useEffect) time to fire before we assert non-focus.
-      // We cannot poll for "not focused" - the poll would pass immediately if focus
-      // has not yet been stolen, hiding a race where it is stolen a tick later.
-      await page.waitForTimeout(300);
+      // A focus taken on arrival is taken as the board is mounted and drawn.
+      await drawnAndSettled(page);
 
       // board-search must NOT be focused: the nonce did not advance, so the guard
       // suppressed the focus steal.
@@ -746,10 +755,9 @@ test.describe('Search Palette', () => {
       // The palette itself: `activate`'s task branch only reaches
       // `requestClose()` when `switchProjectIfNeeded()` resolves true, so a
       // failed switch must leave the overlay open rather than closing over a
-      // navigation that never happened. Non-occurrence claim - poll would
-      // pass instantly if the close simply has not landed yet, so give it a
-      // fixed budget instead.
-      await page.waitForTimeout(300);
+      // navigation that never happened. A close comes with the answer that raised the toast,
+      // and shows as an exit, so the look is after the page has played it out.
+      await drawnAndSettled(page);
       await expect(page.getByTestId('search-palette')).toBeVisible();
 
       // The one-shot pending-open signal, armed before the switch attempt,

@@ -108,6 +108,7 @@ async function saveManager(detachTimeout = 10000): Promise<void> {
       // notice about the save, and printing it buries the one that is.
       if (trimmed && !trimmed.startsWith('Draggable item')) notices.add(trimmed);
     }
+    // Kept: the pause of this poll loop.
     await page.waitForTimeout(150);
   }
   const reason = [...notices].join(' | ');
@@ -1019,7 +1020,10 @@ test.describe('Column automations', () => {
     // Far past the On exit heading, into the other group's rows, which is what
     // the row used to follow the pointer into.
     await page.mouse.move(startX, exitRowTop + 400, { steps: 20 });
-    await page.waitForTimeout(200);
+    // The row has followed the pointer down, and the page has drawn the last move.
+    await expect.poll(() => row('First').evaluate((node) => node.getBoundingClientRect().bottom))
+      .toBeGreaterThan(handleBox.y + handleBox.height);
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 
     const draggedBottom = await row('First').evaluate((node) => node.getBoundingClientRect().bottom);
 
@@ -1076,8 +1080,8 @@ test.describe('Column automations', () => {
     await page.mouse.down();
     await page.mouse.move(startX, startY + 8, { steps: 3 });
     await page.mouse.move(startX, scrollerBox.y + scrollerBox.height + 300, { steps: 20 });
-    // Long enough for auto-scroll to have run away if it were going to: it
-    // accelerates while the pointer is held past the edge.
+    // Kept: the hand holding the row past the edge. Auto-scroll accelerates for as long as the pointer is there, so
+    // this is the time it would have had to run away.
     await page.waitForTimeout(600);
 
     const held = await metrics();
@@ -1126,6 +1130,7 @@ test.describe('Column automations', () => {
       await page.mouse.down();
       await page.mouse.move(startX, startY + 8, { steps: 3 });
       await page.mouse.move(startX, targetBox.y + targetBox.height * 0.9, { steps: 20 });
+      // Kept: a pause between two steps of the mouse, as a hand makes before it lets go.
       await page.waitForTimeout(200);
       await page.mouse.up();
       // Off the list afterwards. A pointer left resting on a sortable row keeps
@@ -1142,6 +1147,7 @@ test.describe('Column automations', () => {
       const deadline = Date.now() + timeoutMs;
       while (Date.now() < deadline) {
         if (await readOrder() === 'Second,First') return true;
+        // Kept: the pause of this poll loop.
         await page.waitForTimeout(100);
       }
       return false;

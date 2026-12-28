@@ -228,17 +228,22 @@ test.describe('toast behavior', () => {
       // Long enough that a starved CI worker still reaches the card before the
       // countdown ends; the hold has to land on a toast that is still up.
       const id = await raiseToast(page, { title: 'Saved', message: 'Column order saved.', durationMs: 4000 });
-      await expect(page.getByTestId('toast')).toHaveCount(1);
-      const centre = await cardCentre(page);
+      // A second toast with a longer countdown, started later. Once it has closed, a first toast whose hold did not
+      // take would be gone too. It is raised before the hover, since a new card moves the ones already up.
+      await raiseToast(page, { title: 'Later toast', message: 'Closes after the first would have.', durationMs: 4500 });
+      await expect(page.getByTestId('toast')).toHaveCount(2);
+      // The cards have stopped sliding in.
+      await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
+        animation.playState === 'running' && (animation.effect as KeyframeEffect).target?.getAttribute('data-testid') === 'toast').length)).toBe(0);
+      const box = await page.getByTestId('toast').filter({ hasText: 'Column order saved.' }).boundingBox();
+      if (!box) throw new Error('the toast has no bounding box');
+      const centre = { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
 
       await page.mouse.move(centre.x - 5, centre.y);
       await page.mouse.move(centre.x, centre.y);
       await expect.poll(() => heldStateOf(page, id)).toBe(true);
 
-      // Longer than the whole countdown: a toast whose hold did not take would
-      // be gone by now. A fixed wait, because what is asserted is that nothing
-      // happens.
-      await page.waitForTimeout(4500);
+      await expect(page.getByTestId('toast').filter({ hasText: 'Later toast' })).toHaveCount(0, { timeout: 10000 });
       expect(await toastCountRightNow(page)).toBe(1);
 
       await page.mouse.move(5, 5);
@@ -297,10 +302,11 @@ test.describe('toast behavior', () => {
       await page.getByTestId('toast-body').click();
       await expect.poll(() => readFlag(page, '__opened')).toBe(true);
 
-      // Longer than the card's exit fallback (1s): a card that started to close
-      // on the click would be gone by now. A fixed wait, because what is
-      // asserted is that nothing happens.
-      await page.waitForTimeout(1500);
+      // A toast that closes by itself after 1.5 s, raised after the click. Once it has gone, more than the card's
+      // exit fallback (1s) has passed, so a card that started to close on the click would be gone too.
+      await raiseToast(page, { title: 'Later toast', message: 'Closes by itself.', durationMs: 1500 });
+      await expect(page.getByTestId('toast').filter({ hasText: 'Later toast' })).toHaveCount(1);
+      await expect(page.getByTestId('toast').filter({ hasText: 'Later toast' })).toHaveCount(0, { timeout: 10000 });
       expect(await toastCountRightNow(page)).toBe(1);
       expect(await readFlag(page, '__ranAgain')).toBe(false);
 

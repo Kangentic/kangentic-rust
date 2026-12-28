@@ -72,10 +72,9 @@ async function getAllCalls(page: Page): Promise<MockDiffFilesCall[]> {
   return page.evaluate(() => (window as unknown as { __mockGitDiffFilesCalls?: MockDiffFilesCall[] }).__mockGitDiffFilesCalls ?? []);
 }
 
-/** One call per fetch: the scope's own, not the Working view's 'staged' partner
- *  (see file header: only the scope's call sends a `commitOid` key). */
+/** One call per fetch: the scope's own, not the Working view's 'staged' partner. */
 async function getFetchFilesCalls(page: Page): Promise<MockDiffFilesCall[]> {
-  return (await getAllCalls(page)).filter((call) => call.hasCommitOidKey);
+  return (await getAllCalls(page)).filter((call) => call.scope !== 'staged');
 }
 
 /** Resolve the Nth diffFiles call (0-indexed, across every call in call order). */
@@ -230,12 +229,9 @@ test.describe('ChangesPanel - fetchFiles overlapping-fetch guard', () => {
       fire?.();
     });
 
-    // Give any (incorrect) extra call a fixed budget to appear - this is a
-    // negative assertion (no additional call fires), which cannot be proven
-    // by polling for absence. 500ms is ample: a real overlapping call would
-    // be recorded synchronously within the same task-queue turn the trigger
-    // ran in, well under this window.
-    await page.waitForTimeout(500);
+    // An extra call would be on record by the time the page has drawn. The
+    // scope change below is later still, and is counted again after it.
+    await settleFrames(page);
     expect((await getAllCalls(page)).length).toBe(2);
 
     // Now change scope while the ORIGINAL fetch is still in flight - a third

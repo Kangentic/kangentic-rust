@@ -115,8 +115,12 @@ function backTap(page: Page): Promise<void> {
   });
 }
 
-/** A press cannot be polled for "nothing happened", so each refusal waits out a fixed budget. */
-const REFUSAL_BUDGET_MS = 600;
+/** Two frames: what the last input started has been drawn. */
+function nextFrames(page: Page): Promise<void> {
+  return page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+}
 
 test('the Agent Monitor crumb raises the Monitor window and keeps the page while the Monitor is popped out', async () => {
   const page = await launch();
@@ -167,8 +171,8 @@ test('Escape closes only the Delete confirm over an open workflow, and the page 
 
     await page.keyboard.press('Escape');
     await expect(confirm).toBeHidden();
-    // Intentional fixed wait: no poll can show that the page did not move.
-    await page.waitForTimeout(REFUSAL_BUDGET_MS);
+    // The Escape after this one is surely later: had this one left the workflow, that one would close the page.
+    await nextFrames(page);
     expect(await pageState(page)).toMatchObject({ pageOpen: true, viewKind: 'workflow' });
 
     await page.keyboard.press('Escape');
@@ -189,8 +193,8 @@ test('the mouse back button is refused over a task window or the Settings panel,
       await expect(taskWindow).toHaveCount(1);
 
       await backTap(page);
-      // Intentional fixed wait: no poll can show that the page did not move.
-      await page.waitForTimeout(REFUSAL_BUDGET_MS);
+      // A tap that goes back does it on the lift. The last step shows the same tap doing so.
+      await nextFrames(page);
       expect(await pageState(page)).toMatchObject({ pageOpen: true, viewKind: 'workflow' });
       await expect(taskWindow).toHaveCount(1);
 
@@ -211,7 +215,7 @@ test('the mouse back button is refused over a task window or the Settings panel,
         .__zustandStores.config.getState().settingsOpen)).toBe(true);
 
       await backTap(page);
-      await page.waitForTimeout(REFUSAL_BUDGET_MS);
+      await nextFrames(page);
       expect(await pageState(page)).toMatchObject({ pageOpen: true, viewKind: 'workflow' });
 
       await page.evaluate(() => {
@@ -241,8 +245,9 @@ test('a crumb shows no tip while its word is on screen', async () => {
     for (const testId of ['workflow-crumb-origin', 'workflows-back']) {
       await page.mouse.move(1, 1);
       await page.getByTestId(testId).hover();
-      // Intentional fixed wait: past the tip's dwell (TOOLTIP_DWELL_MS, 400ms), since a tip that is not coming cannot be polled for.
-      await page.waitForTimeout(900);
+      // Watches the page until well past the tip's dwell (TOOLTIP_DWELL_MS, 400ms), and ends early on a tip.
+      const until = await page.evaluate(() => performance.now() + 900);
+      await page.waitForFunction((end) => performance.now() >= end || document.querySelector('[role="tooltip"]') !== null, until);
       await expect(page.getByRole('tooltip')).toHaveCount(0);
     }
   } finally {

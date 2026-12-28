@@ -108,6 +108,7 @@ async function performTaskDrag(taskTitle: string, targetColumn: string) {
   // emits .drop-zone-active): give dnd-kit's collision detection time to process
   // the final pointermove before pointerup. The retry in dragTaskToColumn covers
   // the residual case where this is starved under parallel-worker load.
+  // The wait is the pause of a hand before it lets go, between two steps of the mouse.
   await page.waitForTimeout(400);
 
   await page.mouse.up();
@@ -159,6 +160,7 @@ async function dragTaskWithinColumn(sourceTitle: string, targetTitle: string) {
   // Intentional fixed wait (dnd-kit collision settle): same rationale as
   // dragTaskToColumn - no DOM signal for "target card is hovered" during
   // within-column reorder. 400ms for headroom under parallel-worker load.
+  // The wait is the pause of a hand before it lets go, between two steps of the mouse.
   await page.waitForTimeout(400);
 
   await page.mouse.up();

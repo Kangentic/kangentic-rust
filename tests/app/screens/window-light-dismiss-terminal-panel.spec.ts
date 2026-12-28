@@ -46,6 +46,22 @@ const VITE_URL = `http://localhost:${process.env.PLAYWRIGHT_VITE_PORT || '5173'}
 
 const RUN_SUFFIX = Math.random().toString(36).slice(2, 8);
 
+/**
+ * A light dismiss shows as an exit animation, so a count read right after the press cannot fail. This
+ * opens another window and closes it on purpose. It plays the same exit and starts later, so once it is
+ * gone a wrong close of the first window is over too.
+ */
+async function expectStillOpenAfterALaterClose(page: Page, laterTitle: string): Promise<void> {
+  const dialogs = page.locator('[data-testid="task-detail-dialog"]');
+  await expect(dialogs).toHaveCount(1);
+  const [kept] = await dialogs.elementHandles();
+  await openWindow(page, laterTitle);
+  await expect(dialogs).toHaveCount(2);
+  await page.keyboard.press('Control+Shift+W');
+  await expect(dialogs).toHaveCount(1);
+  expect(await kept.isVisible()).toBe(true);
+}
+
 async function launchWithState(preConfigScript: string): Promise<{ browser: Browser; page: Page }> {
   await waitForViteReady(VITE_URL);
   const browser = await chromium.launch({ headless: true });
@@ -291,9 +307,7 @@ test('a live terminal pane in the bottom panel does NOT dismiss the open task-de
     // pane's non-xterm children (LaunchOverlay, FileDropOverlay).
     await dispatchCleanClickOn(page, '[data-testid="terminal-session-pane"]');
 
-    // Intentional fixed wait - we cannot poll for non-occurrence.
-    await page.waitForTimeout(400);
-    await pollWindowCount(page, 1);
+    await expectStillOpenAfterALaterClose(page, 'Live Session Task');
 
     // The xterm element itself - the click a user makes to focus a running agent's terminal
     // and type. Note this does NOT isolate the `.xterm` exclusion: `closest()` walks up to the
@@ -306,9 +320,7 @@ test('a live terminal pane in the bottom panel does NOT dismiss the open task-de
       .waitFor({ state: 'visible', timeout: 5000 });
     await dispatchCleanClickOn(page, '[data-testid="terminal-session-pane"] .xterm');
 
-    // Intentional fixed wait - we cannot poll for non-occurrence.
-    await page.waitForTimeout(400);
-    await pollWindowCount(page, 1);
+    await expectStillOpenAfterALaterClose(page, 'Live Session Task');
   } finally {
     await browser.close();
   }
@@ -350,9 +362,7 @@ test('the bottom panel\'s ContextBar dead space does NOT dismiss the open task-d
     // heuristic in useClickOutsideToClose.ts cannot exclude them without this marker.
     await dispatchCleanClickOn(page, '[data-testid="terminal-panel-container"] [data-testid="usage-bar"]');
 
-    // Intentional fixed wait - we cannot poll for non-occurrence.
-    await page.waitForTimeout(400);
-    await pollWindowCount(page, 1);
+    await expectStillOpenAfterALaterClose(page, 'Live Session Task');
   } finally {
     await browser.close();
   }

@@ -468,6 +468,20 @@ test.describe('ImportDialog - filter and reconcile behaviour', () => {
     }, [makeIssue({ externalId: 'unmount-1', title: 'Unmount test issue' })]);
 
     await createProject(page, 'import-unmount-cancel-test');
+    // Note when the stand-in has answered the reconcile.
+    await page.evaluate(() => {
+      const scope = window as unknown as { __reconcilesAnswered: number };
+      scope.__reconcilesAnswered = 0;
+      const backlog = window.electronAPI.backlog;
+      const original = backlog.importReconcile;
+      backlog.importReconcile = async (input: Parameters<typeof original>[0]) => {
+        try {
+          return await original(input);
+        } finally {
+          scope.__reconcilesAnswered += 1;
+        }
+      };
+    });
     await openImportDialogRaw(page);
 
     // The spinner is up (empty cache) and the reconcile is in flight.
@@ -478,12 +492,12 @@ test.describe('ImportDialog - filter and reconcile behaviour', () => {
     await page.locator('[data-testid="import-dialog"]').getByRole('button', { name: 'Cancel' }).click();
     await expect(page.locator('[data-testid="import-dialog"]')).toHaveCount(0, { timeout: 3000 });
 
-    // Intentional fixed wait: proves a negative (no further reconcile after unmount),
-    // which cannot be expressed as a poll. The margin over the seeded 2000ms delay is
-    // deliberately wide, not just clear: this spec runs in parallel mode, and a worker
-    // starved for a few hundred milliseconds would otherwise read "the reconcile has
-    // not fired yet" as "it never will" and pass for the wrong reason.
-    await page.waitForTimeout(4000);
+    // A further reconcile would be asked for when the one in flight is answered, after the seeded 2000 ms. So
+    // wait for that answer, however late a starved worker gets it, and for the page to have drawn after it.
+    await expect.poll(() => page.evaluate(() =>
+      (window as unknown as { __reconcilesAnswered: number }).__reconcilesAnswered), { timeout: 20000 })
+      .toBeGreaterThanOrEqual(countBeforeClose);
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 
     expect(await getReconcileCallCount(page)).toBe(countBeforeClose);
     expect(getPageErrors()).toEqual([]);

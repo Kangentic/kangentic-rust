@@ -282,6 +282,16 @@ async function launchWithState(preConfigScript: string, clockTime?: Date): Promi
 }
 
 /** Write a global config field through the real path the settings controls use. */
+/** Waits until what was just asked of the page has been drawn and no animation with an end is still running. */
+async function settled(page: Page): Promise<void> {
+  const twoFrames = () =>
+    page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await twoFrames();
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
+    animation.playState === 'running' && animation.effect?.getComputedTiming().iterations !== Infinity).length)).toBe(0);
+  await twoFrames();
+}
+
 async function setConfig(page: Page, partial: Record<string, string | boolean>): Promise<void> {
   await page.evaluate((value) => {
     const stores = (window as unknown as {
@@ -1367,10 +1377,8 @@ test.describe('agent monitor', () => {
       await page.locator(`[data-testid="filter-option-projects-${PROJECT_A}"]`).click();
       await expect(page.locator('[data-testid="monitor-card"]')).toHaveCount(2);
 
-      // Intentional fixed wait - a wrongly-scheduled dismiss has nothing to poll
-      // for; give it time to fire, then assert it did not (the same
-      // non-occurrence pattern as window-click-outside-close.spec.ts).
-      await page.waitForTimeout(400);
+      // A dismiss closes the window through its exit animation, so look once no animation is left.
+      await settled(page);
       expect(await monitorWindows()).toBe(1);
     } finally {
       await browser.close();
@@ -1597,8 +1605,9 @@ test.describe('agent monitor', () => {
 
       await openMonitor(page);
       const monitorWindows = page.locator('#monitor-detail-layer-root [data-testid^="window-frame-"]');
-      // Give the restore effect room to have run and been wrong.
-      await page.waitForTimeout(600);
+      // The restore runs as the monitor's layer is drawn. With the cards up and nothing moving, it has had its turn.
+      await expect(page.locator('[data-testid="monitor-card"]').first()).toBeVisible();
+      await settled(page);
       expect(await monitorWindows.count()).toBe(0);
       expect(await ownerHosts(page)).toHaveProperty(`${PROJECT_A}:task-a`, 'board');
     } finally {

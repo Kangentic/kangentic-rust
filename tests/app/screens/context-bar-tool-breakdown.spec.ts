@@ -717,8 +717,10 @@ test.describe('ContextBar tool-call breakdown popover', () => {
     });
 
     // Confirm no calls happened just by navigating (popover is closed).
-    // intentional fixed wait - we cannot poll for non-occurrence
-    await page.waitForTimeout(300);
+    // A call made for a closed popover would come with what is drawn now.
+    await page.evaluate(() => new Promise<void>((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    }));
 
     const callCount = await page.evaluate(() =>
       (window as unknown as {

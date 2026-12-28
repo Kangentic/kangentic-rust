@@ -167,7 +167,7 @@ async function dragTaskToColumn(page: Page, taskTitle: string, targetColumn: str
   await expect(page.locator('.drag-overlay').filter({ hasText: taskTitle })).toBeVisible({ timeout: 2000 });
   // Move to target in steps.
   await page.mouse.move(endX, endY, { steps: 30 });
-  // Intentional fixed wait (dnd-kit collision settle): there is no DOM signal
+  // Kept: a pause between two steps of the mouse (dnd-kit collision settle): there is no DOM signal
   // for "target column is hovered" on regular swimlanes. 200ms gives dnd-kit's
   // collision detection time to register the drop target before pointerup fires.
   // This replaces the original 200ms wait; the 500ms post-drop wait is removed

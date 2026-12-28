@@ -956,7 +956,8 @@ test.describe('BoardManagerDialog extended', () => {
     await page.mouse.down();
     await page.mouse.move(startX, startY + 8, { steps: 3 }); // activate (>5px)
     await page.mouse.move(startX, startY + rowBox.height * deltaRows, { steps: 20 });
-    await page.waitForTimeout(200); // let dnd-kit process the final pointermove
+    // Kept: a pause between two steps of the mouse, so dnd-kit has the last move before the hand lets go.
+    await page.waitForTimeout(200);
     await page.mouse.up();
   }
 
@@ -975,6 +976,7 @@ test.describe('BoardManagerDialog extended', () => {
     for (let attempt = 0; attempt < 3; attempt++) {
       if ((await readOrder()).join(',') !== orderBefore.join(',')) break;
       await dragRailRowDown('Code Review', 2);
+      // Kept: the pause of this retry loop.
       await page.waitForTimeout(150);
     }
 

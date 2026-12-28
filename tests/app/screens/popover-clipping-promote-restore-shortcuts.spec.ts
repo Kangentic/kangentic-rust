@@ -160,6 +160,16 @@ async function readBacklogPromoteCalls(page: Page): Promise<Array<{ backlogTaskI
  * popover. Rows have no move button of their own since task #1137 (their menu holds Move to),
  * so the bulk toolbar is where PromotePopover mounts now, inside the backlog view's clip.
  */
+/** Waits until what was just asked of the page has been drawn and no animation with an end is still running. */
+async function settled(page: Page): Promise<void> {
+  const twoFrames = () =>
+    page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await twoFrames();
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
+    animation.playState === 'running' && animation.effect?.getComputedTiming().iterations !== Infinity).length)).toBe(0);
+  await twoFrames();
+}
+
 async function openPromotePopover(page: Page): Promise<void> {
   // Explicit load rather than trusting the initial-mount project-open path:
   // BacklogView renders nothing until `hydrated` is true, and `hydrated`
@@ -211,13 +221,8 @@ test.describe('PromotePopover (backlog selection toolbar)', () => {
       // (menuRef OR triggerRef) reads it as "inside" and leaves the menu open.
       await menu.getByText('Move to', { exact: true }).click();
 
-      // Intentional fixed wait: asserts a NON-occurrence (the menu must not
-      // dismiss). Also required for the assertion to discriminate at all -
-      // OverlayPopover keeps the node mounted through its ~100ms exit
-      // animation, so an immediate toBeVisible() would pass even against a
-      // menu on its way out. 400ms clears --popover-exit-duration (100ms)
-      // with margin (matches task-level-overrides.spec.ts:1155's precedent).
-      await page.waitForTimeout(400);
+      // OverlayPopover keeps a closing menu drawn through its exit animation, so look once none is left.
+      await settled(page);
       await expect(menu).toBeVisible();
       await expect(menu.getByRole('button', { name: 'Planning' })).toBeVisible();
     } finally {
@@ -419,10 +424,8 @@ test.describe('RestorePopover (completed tasks dialog row action)', () => {
       // with no onClick handler.
       await menu.getByText('Restore to', { exact: true }).click();
 
-      // Intentional fixed wait: NON-occurrence assertion, and required so
-      // OverlayPopover's ~100ms exit animation can't mask a wrongly-closing
-      // menu (see the PromotePopover test above for the full rationale).
-      await page.waitForTimeout(400);
+      // A closing menu stays drawn through its exit animation (see above).
+      await settled(page);
       await expect(menu).toBeVisible();
       await expect(menu.getByRole('button', { name: 'To Do' })).toBeVisible();
     } finally {
@@ -537,9 +540,8 @@ test.describe('Prompts Presets menu', () => {
       // force: a listed starter is aria-disabled, which Playwright's actionability would wait on forever.
       await menu.getByTestId('board-prompt-preset-review-board').click({ force: true });
 
-      // Intentional fixed wait: NON-occurrence assertion, and required so
-      // OverlayPopover's exit animation can't mask a wrongly-closing menu.
-      await page.waitForTimeout(400);
+      // A closing menu stays drawn through its exit animation (see above).
+      await settled(page);
       await expect(menu).toBeVisible();
       await expect(menu.getByText('Right-size models', { exact: true })).toBeVisible();
     } finally {

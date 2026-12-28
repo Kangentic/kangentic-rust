@@ -3,26 +3,14 @@
  * it when a running workflow stalls on a task. `window.__mockFireWorkflowStalled`
  * stands in for main's `workflow:stalled` push (a `WorkflowStalledEvent`).
  *
- * - The toast is titled "Workflow stalled", its body names the task and says why
- *   (`"<task>": <reason>`, or just the reason when the title is empty), and it
- *   is a warning.
- * - It is for the project on screen only. Main raises the desktop notification
- *   itself, so a stall on another board gets no toast.
- * - `notifications.toasts.onWorkflowStalled` turns it off.
  * - A click on the card opens the task.
  *
- * Negative cases count through `toastCountRightNow` rather than `toHaveCount(0)`
- * (see that helper for why a retrying matcher passes against a raised toast),
- * and each one ends in a positive control on the same page, so a zero reads as
- * the gate and not as a listener that never subscribed.
- *
- * Each case owns its page.
+ * Which pushes raise the toast, its text and the setting that turns it off are
+ * held by the Rust recording of the app's news of workflows.
  */
 import { test, expect } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
-import { launchPage, toastCountRightNow } from './helpers';
-
-test.describe.configure({ mode: 'parallel' });
+import { launchPage } from './helpers';
 
 const PROJECT_ID = 'proj-workflow-stalled';
 const OTHER_PROJECT_ID = 'proj-workflow-stalled-other';
@@ -30,14 +18,6 @@ const WORKFLOW_ID = 'wf-stalled';
 const TASK_ID = 'task-workflow-stalled';
 const TASK_TITLE = 'Refuse to spawn past the hard cap';
 const REASON = 'the step check could not run.';
-
-/**
- * How long to let a toast that should NOT exist have to show up. A negative
- * assertion cannot poll: it passes at once on "nothing yet". The push is
- * delivered and rendered in the same tick the fire call returns, so this is a
- * generous budget, not a wait for the toast to arrive.
- */
-const NEGATIVE_ASSERTION_BUDGET_MS = 300;
 
 async function launchOnProject(): Promise<{ browser: Browser; page: Page }> {
   const { browser, page } = await launchPage({
@@ -145,92 +125,19 @@ async function fireWorkflowStalled(
 }
 
 test.describe('Workflow stalled toast', () => {
-  test('a stall on the open project toasts, naming the task and why', async () => {
-    const { browser, page } = await launchOnProject();
-    try {
-      await fireWorkflowStalled(page);
-
-      const toast = page.getByTestId('toast');
-      await expect(toast).toHaveCount(1);
-      await expect(toast.getByTestId('toast-title')).toHaveText('Workflow stalled');
-      await expect(toast.getByTestId('toast-body')).toHaveText(`"${TASK_TITLE}": ${REASON}`);
-      await expect(toast).toHaveAttribute('data-variant', 'warning');
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('a stall on a task with no title reads as the reason alone', async () => {
-    const { browser, page } = await launchOnProject();
-    try {
-      await fireWorkflowStalled(page, { taskTitle: '' });
-
-      const toast = page.getByTestId('toast');
-      await expect(toast).toHaveCount(1);
-      await expect(toast.getByTestId('toast-body')).toHaveText(REASON);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  // Main raises the desktop notification for a board you cannot see, so a toast
-  // about it would be noise on top of that alert.
-  test('a stall on another project raises no toast', async () => {
-    const { browser, page } = await launchOnProject();
-    try {
-      await fireWorkflowStalled(page, { projectId: OTHER_PROJECT_ID });
-
-      await page.waitForTimeout(NEGATIVE_ASSERTION_BUDGET_MS);
-      expect(await toastCountRightNow(page)).toBe(0);
-
-      // Positive control on the same page: the handler IS subscribed and does
-      // toast, so the zero above is the project gate and not a dead listener.
-      await fireWorkflowStalled(page);
-      const toast = page.getByTestId('toast');
-      await expect(toast).toHaveCount(1);
-      await expect(toast.getByTestId('toast-title')).toHaveText('Workflow stalled');
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('no toast while the setting is off, and one again once it is back on', async () => {
-    const { browser, page } = await launchOnProject();
-    try {
-      await patchToastSettings(page, { onWorkflowStalled: false });
-      await fireWorkflowStalled(page);
-
-      await page.waitForTimeout(NEGATIVE_ASSERTION_BUDGET_MS);
-      expect(await toastCountRightNow(page)).toBe(0);
-
-      // Positive control on the same page: switch the setting back on and the
-      // same push toasts, so the zero above is the setting and not a dead listener.
-      await patchToastSettings(page, { onWorkflowStalled: true });
-      await fireWorkflowStalled(page);
-      await expect(page.getByTestId('toast')).toHaveCount(1);
-    } finally {
-      await browser.close();
-    }
-  });
-
   test('a click on the toast opens the task it names', async () => {
     const { browser, page } = await launchOnProject();
     try {
-      const detailTaskId = () => page.evaluate(() => {
-        const stores = (window as unknown as {
-          __zustandStores?: { session?: { getState: () => { detailTaskId: string | null } } };
-        }).__zustandStores;
-        if (!stores?.session) throw new Error('session store not exposed on __zustandStores');
-        return stores.session.getState().detailTaskId;
-      });
-      expect(await detailTaskId()).toBeNull();
+      const window = page.getByTestId('task-detail-dialog');
+      await expect(window).toHaveCount(0);
 
       await fireWorkflowStalled(page);
       const toast = page.getByTestId('toast');
       await expect(toast).toHaveCount(1);
       await toast.getByTestId('toast-body').click();
 
-      await expect.poll(detailTaskId, { timeout: 10000 }).toBe(TASK_ID);
+      await expect(window).toBeVisible({ timeout: 10000 });
+      await expect(window).toContainText(TASK_TITLE);
     } finally {
       await browser.close();
     }

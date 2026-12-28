@@ -33,6 +33,13 @@ const PROJECT_ID = `proj-self-heal-${RUN_ID}`;
 const TASK_ID = `task-self-heal-${RUN_ID}`;
 const SESSION_ID = `sess-self-heal-${RUN_ID}`;
 
+/** Two frames: what the last input started has been drawn. */
+function nextFrames(page: Page): Promise<void> {
+  return page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+}
+
 /**
  * Launch a headless page pre-configured with:
  *   - A project with default swimlanes
@@ -246,6 +253,12 @@ test.describe('Normal session spawn does not show reconnect toast', () => {
           resuming: false,
         };
       };
+      const resume = window.electronAPI.sessions.resume;
+      window.electronAPI.sessions.resume = async (...args) => {
+        const session = await resume(...args);
+        document.body.dataset.resumeAnswered = 'yes';
+        return session;
+      };
     });
 
     await openTaskDialog(page);
@@ -255,11 +268,9 @@ test.describe('Normal session spawn does not show reconnect toast', () => {
 
     await resumeButton.click();
 
-    // Intentional fixed wait: we cannot poll for non-occurrence. We give any
-    // latent reconnect toast 800ms to appear, then assert it never did.
-    // 800ms is well above the React render cycle but short enough not to
-    // interfere with the toast auto-dismiss timer (default 4s).
-    await page.waitForTimeout(800);
+    // A toast would be raised by what follows the answer, so it is up once the page has drawn.
+    await expect(page.locator('body')).toHaveAttribute('data-resume-answered', 'yes');
+    await nextFrames(page);
 
     expect(await toastCountRightNow(page, RECONNECT_TOAST_TITLE)).toBe(0);
 

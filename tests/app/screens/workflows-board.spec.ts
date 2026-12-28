@@ -616,6 +616,7 @@ test.describe('Workflow tasks on the board', () => {
       await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 20 });
       // Intentional fixed wait, as drag-and-drop.spec.ts's within-column reorder
       // has it: no DOM signal says the target card is hovered before the release.
+      // The wait is the pause of a hand before it lets go, between two steps of the mouse.
       await page.waitForTimeout(400);
       await page.mouse.up();
 
@@ -1044,6 +1045,7 @@ test.describe('Workflow tasks on the board', () => {
         await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
         // Intentional fixed wait, as drag-and-drop.spec.ts's within-column reorder
         // has it: no DOM signal says the target card is hovered before the release.
+        // The wait is the pause of a hand before it lets go, between two steps of the mouse.
         await page.waitForTimeout(400);
         await page.mouse.up();
         await expect(page.locator('.drag-overlay')).toHaveCount(0);

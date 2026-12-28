@@ -11,8 +11,8 @@
  *   2. Fallback timer clears on unmount / completingTask change (no double-call, no
  *      stale timer firing after the card unmounts).
  *
- * Assertions are made via page.evaluate() against window.__zustandStores.board.getState(),
- * with no drag-and-drop needed.
+ * The completion is started through the board store, with no drag-and-drop needed, and read
+ * from the Done column.
  */
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';
@@ -118,35 +118,6 @@ async function launch(): Promise<{ browser: Browser; page: Page }> {
   return { browser, page };
 }
 
-type StoreState = {
-  tasks: Array<{ id: string }>;
-  completingTask: { taskId: string } | null;
-  completingTaskIds: string[];
-};
-
-async function readCompletionState(page: Page): Promise<StoreState> {
-  return page.evaluate(() => {
-    const stores = (window as unknown as {
-      __zustandStores?: {
-        board: {
-          getState: () => {
-            tasks: Array<{ id: string }>;
-            completingTask: { taskId: string } | null;
-            completingTaskIds: Set<string>;
-          };
-        };
-      };
-    }).__zustandStores;
-    if (!stores) throw new Error('window.__zustandStores not exposed');
-    const state = stores.board.getState();
-    return {
-      tasks: state.tasks.map((task) => ({ id: task.id })),
-      completingTask: state.completingTask ? { taskId: state.completingTask.taskId } : null,
-      completingTaskIds: Array.from(state.completingTaskIds),
-    };
-  });
-}
-
 /** Build a minimal CompletingTask object for a given task ID and Done swimlane. */
 async function buildCompletingTask(
   page: Page,
@@ -212,6 +183,16 @@ async function buildCompletingTask(
   }, taskId);
 }
 
+/** The finished tasks as the Done column shows them. */
+async function expectInDone(page: Page, titles: string[]): Promise<void> {
+  const done = page.locator('[data-swimlane-name="Done"]');
+  await expect(done.getByText(`Completed (${titles.length})`)).toBeVisible();
+  for (const title of titles) {
+    await expect(done.locator('[data-testid="compact-title"]').filter({ hasText: title })).toBeVisible();
+  }
+  await expect(page.locator('.flying-card')).toHaveCount(0);
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -235,9 +216,11 @@ test.describe('FlyingCard - timer and immediate-finalize paths', () => {
         if (dropZone) dropZone.parentElement?.removeChild(dropZone);
         (window as unknown as Record<string, unknown>).__fallbackTimerArmed = false;
         const originalSetTimeout = window.setTimeout.bind(window);
+        // The fallback never fires here, so only the immediate path can finish the card.
         window.setTimeout = ((handler: TimerHandler, timeout?: number, ...args: unknown[]) => {
           if (timeout === 700) {
             (window as unknown as Record<string, unknown>).__fallbackTimerArmed = true;
+            return 0;
           }
           return originalSetTimeout(handler as () => void, timeout, ...args);
         }) as typeof window.setTimeout;
@@ -248,11 +231,9 @@ test.describe('FlyingCard - timer and immediate-finalize paths', () => {
       // finalizeCompletion() immediately without the 700ms timer.
       await buildCompletingTask(page, TASK_A_ID);
 
-      // Poll until completingTaskIds is cleared.
-      await expect.poll(async () => {
-        const state = await readCompletionState(page);
-        return state.completingTaskIds.length;
-      }, { timeout: 5000 }).toBe(0);
+      // Finished, with the card in Done and out of its column.
+      await expectInDone(page, ['Task Alpha']);
+      await expect(page.locator('[data-swimlane-name="Executing"]').getByText('Task Alpha')).toHaveCount(0);
 
       // The contract: the 700ms fallback timer must NOT have been armed.
       // This proves the immediate-finalize path was taken, regardless of
@@ -262,9 +243,6 @@ test.describe('FlyingCard - timer and immediate-finalize paths', () => {
       );
       expect(fallbackTimerArmed).toBe(false);
 
-      const final = await readCompletionState(page);
-      expect(final.completingTask).toBeNull();
-      expect(final.completingTaskIds).toHaveLength(0);
     } finally {
       await browser.close();
     }
@@ -309,30 +287,22 @@ test.describe('FlyingCard - timer and immediate-finalize paths', () => {
       // timer) before the new effect for task B runs.
       await buildCompletingTask(page, TASK_B_ID);
 
-      // Wait for both completions to settle
-      await expect.poll(async () => {
-        const state = await readCompletionState(page);
-        return state.completingTaskIds.length;
-      }, { timeout: 5000 }).toBe(0);
+      // Both land in Done.
+      await expectInDone(page, ['Task Alpha', 'Task Beta']);
 
-      // Allow the 700ms fallback window to expire to confirm no stale timer fires.
-      // (intentional fixed wait - we cannot poll for non-occurrence)
-      await page.waitForTimeout(800);
+      // A timer as long as the fallback, armed after it, fires after it. A stale one has run by then.
+      await page.evaluate(() => new Promise<void>((resolve) => {
+        setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())), 700);
+      }));
 
       const moveCallCount = await page.evaluate(() => {
         return (window as unknown as Record<string, number>).__moveCallCount;
       });
 
-      // Exactly 2 tasks.move calls are expected: one for task A (via the
-      // synchronous markCompletionAnimationDone triggered by setCompletingTask(B),
-      // which persists the pre-approved prior gate) and one for task B (via its
-      // own fallback timer or transitionend). A stale timer firing after
-      // clearFallback would cause a third call.
-      expect(moveCallCount).toBeLessThanOrEqual(2);
-
-      const final = await readCompletionState(page);
-      expect(final.completingTask).toBeNull();
-      expect(final.completingTaskIds).toHaveLength(0);
+      // One move for task A, made when task B took its place, and one for task B. A stale timer
+      // firing after clearFallback would cause a third.
+      expect(moveCallCount).toBe(2);
+      await expectInDone(page, ['Task Alpha', 'Task Beta']);
     } finally {
       await browser.close();
     }

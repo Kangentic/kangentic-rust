@@ -188,6 +188,13 @@ async function dragTaskToColumn(page: Page, taskTitle: string, targetColumn: str
   // assertion does the post-drop wait.
 }
 
+/** The move has landed: the Done column counts the task and shows its card. */
+async function expectLandedInDone(page: Page, taskTitle: string): Promise<void> {
+  const done = page.locator('[data-swimlane-name="Done"]');
+  await expect(done.getByText('Completed (1)')).toBeVisible();
+  await expect(done.locator('[data-testid="compact-title"]').filter({ hasText: taskTitle })).toBeVisible();
+}
+
 test.describe('Move to Done - Delete Worktree Confirmation', () => {
   test('shows confirmation dialog when dropping a task on Done with pending changes', async () => {
     // A clean drop no longer shows the dialog; seed a dirty probe to trigger it.
@@ -295,16 +302,9 @@ test.describe('Move to Done - Delete Worktree Confirmation', () => {
 
       await dragTaskToColumn(page, 'Ready To Ship', 'Done');
 
-      // No confirmation dialog at all.
-      await expect(page.locator('text=Move to Done?')).toBeHidden({ timeout: 2000 });
-
-      // Task must end up archived.
-      await expect.poll(async () => page.evaluate(async (taskId: string) => {
-        const archived = await (window as unknown as {
-          electronAPI: { tasks: { listArchived: () => Promise<{ id: string }[]> } };
-        }).electronAPI.tasks.listArchived();
-        return archived.some((archivedTask) => archivedTask.id === taskId);
-      }, TASK_ID), { timeout: 5000 }).toBe(true);
+      // The task ends up in Done, and no dialog came on the way.
+      await expectLandedInDone(page, 'Ready To Ship');
+      await expect(page.locator('text=Move to Done?')).toHaveCount(0);
     } finally {
       await browser.close();
     }
@@ -488,9 +488,8 @@ test.describe('Move to Done - Delete Worktree Confirmation', () => {
       await dragTaskToColumn(page, 'Ready To Ship', 'Done');
 
       // No dialog because the probe returns clean.
-      // (intentional fixed wait - we cannot poll for non-occurrence)
-      await page.waitForTimeout(1000);
-      await expect(page.locator('text=Move to Done?')).toBeHidden();
+      await expectLandedInDone(page, 'Ready To Ship');
+      await expect(page.locator('text=Move to Done?')).toHaveCount(0);
 
       // The probe MUST have fired.
       await expect.poll(async () => page.evaluate(
@@ -556,8 +555,9 @@ test.describe('Move to Done - Delete Worktree Confirmation', () => {
 
       await dragTaskToColumn(page, 'Quick Done', 'Done');
 
-      // No dialog appeared
-      await expect(page.locator('text=Move to Done?')).toBeHidden({ timeout: 2000 });
+      // It lands with no dialog
+      await expectLandedInDone(page, 'Quick Done');
+      await expect(page.locator('text=Move to Done?')).toHaveCount(0);
     } finally {
       await browser.close();
     }

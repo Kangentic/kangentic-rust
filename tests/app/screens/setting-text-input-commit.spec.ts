@@ -189,10 +189,11 @@ test.describe('SettingTextInput commit boundary', () => {
       await initScript.click();
       await initScript.blur();
 
-      // Intentional fixed budget - we cannot poll for "nothing happens". Gives any errant
-      // write a chance to land before asserting its absence.
-      await page.waitForTimeout(500);
-      expect(await getProjectOverrideWriteCalls(page)).toHaveLength(0);
+      // A real edit afterwards, through the same field. A write the blur had made would be ahead of its write.
+      await initScript.fill('a later edit');
+      await initScript.blur();
+      await expect.poll(async () => JSON.stringify(await getProjectOverrideWriteCalls(page))).toContain('a later edit');
+      expect(await getProjectOverrideWriteCalls(page)).toHaveLength(1);
     } finally {
       await browser.close();
     }
@@ -282,11 +283,11 @@ test.describe('SettingTextInput commit boundary', () => {
 
       await initScript.click();
       await initScript.blur();
-      // Intentional fixed budget - we cannot poll for "nothing happens". Gives an
-      // errant re-commit of the resynced value a chance to land before asserting its
-      // absence.
-      await page.waitForTimeout(500);
-      expect(await getProjectOverrideWriteCalls(page)).toHaveLength(0);
+      // A real edit afterwards, through the same field. A re-commit of the resynced value would be ahead of its write.
+      await initScript.fill('a later edit');
+      await initScript.blur();
+      await expect.poll(async () => JSON.stringify(await getProjectOverrideWriteCalls(page))).toContain('a later edit');
+      expect(await getProjectOverrideWriteCalls(page)).toHaveLength(1);
     } finally {
       await browser.close();
     }

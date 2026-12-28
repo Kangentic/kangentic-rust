@@ -118,6 +118,10 @@ async function openBoard(browser: Browser, agentActivity: 'thinking' | 'idle', e
 }
 
 /** What dev.js's `kangentic:main-stale` event hands the window. */
+/** Waits until the page has drawn twice, which is after everything that was already queued at once. */
+const twoFrames = (page: Page) =>
+  page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+
 async function reportMainStale(page: Page, bundles: string[]): Promise<void> {
   await page.evaluate(async (staleBundles) => {
     const devRestart = await import('/src/renderer/utils/dev-restart.ts' as string) as {
@@ -251,8 +255,8 @@ test.describe('dev restart', () => {
 
     // The same list again: the user already said no to it.
     await reportMainStale(page, ['main']);
-    // Negative assertion: nothing to poll for, so give a latent toast a budget.
-    await page.waitForTimeout(500);
+    // The notice is raised in the call that reports, so a drawn page shows one if it was.
+    await twoFrames(page);
     expect(await toastCountRightNow(page, 'Main process changed')).toBe(0);
 
     // A different set raises it again.
@@ -262,7 +266,7 @@ test.describe('dev restart', () => {
 
     // The same set in another order is the same signature.
     await reportMainStale(page, ['preload', 'main']);
-    await page.waitForTimeout(500);
+    await twoFrames(page);
     expect(await toastCountRightNow(page, 'Main process changed')).toBe(0);
 
     // A fresh build clears the memory, so the next stale report shows again.
@@ -319,8 +323,8 @@ test.describe('dev restart', () => {
     ), SESSION_ID)).toBe('idle');
 
     await page.keyboard.press('ControlOrMeta+Shift+F5');
-    // Negative assertion: a wrongly started restart has no signal to poll for.
-    await page.waitForTimeout(500);
+    // A restart is asked for as the key is handled, so a drawn page is later than it.
+    await twoFrames(page);
     expect(await restartCalls(page)).toBe(0);
     await expect(confirm).toBeVisible();
 

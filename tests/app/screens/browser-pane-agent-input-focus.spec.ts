@@ -189,6 +189,10 @@ const activeId = (page: Page) =>
     return active.id || active.tagName;
   });
 
+/** Waits until the page has drawn twice, which is after everything that was already queued at once. */
+const twoFrames = (page: Page) =>
+  page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+
 test.beforeAll(async () => {
   await waitForViteReady(VITE_URL);
   sharedBrowser = await chromium.launch({ headless: true });
@@ -220,9 +224,9 @@ test.describe('agent input focus guard', () => {
 
     // 'does NOT restore mid-drive, which would break the running tool'. Measured on a live
     // guest: taking focus back between a click and its char events makes every character
-    // land nowhere. The steal stands until the drive is over. Intentional fixed wait: a
-    // restore that should not happen cannot be polled for.
-    await sharedPage.waitForTimeout(600);
+    // land nowhere. The steal stands until the drive is over. The mark's 200 ms fade is longer
+    // than the guard's 150 ms tail, so a restore on either of its own times is past once it is in.
+    await expect(sharedPage.locator('[data-testid="browser-agent-driving"]')).toHaveCSS('opacity', '1');
     expect(await activeId(sharedPage)).toBe('WEBVIEW');
 
     await sharedPage.evaluate((guestId) => window.__mockBrowser?.emitAgentInput(guestId, false), GUEST_ID);
@@ -240,7 +244,8 @@ test.describe('agent input focus guard', () => {
       window.__mockBrowser?.emitAgentInput(guestId + 1, false);
     }, GUEST_ID);
 
-    await sharedPage.waitForTimeout(400);
+    // A restore for the wrong guest runs right when its drive ends, so a drawn page is later than it.
+    await twoFrames(sharedPage);
     expect(await activeId(sharedPage)).toBe('WEBVIEW');
   });
 
@@ -253,7 +258,8 @@ test.describe('agent input focus guard', () => {
       window.__mockBrowser?.emitAgentInput(guestId, false);
     }, GUEST_ID);
 
-    await sharedPage.waitForTimeout(400);
+    // The guard looks at focus right when the drive ends, so a drawn page is later than that look.
+    await twoFrames(sharedPage);
     expect(await activeId(sharedPage)).toBe('guard-victim');
   });
 
@@ -293,18 +299,11 @@ test.describe('agent input focus guard', () => {
     // see or type in (agent-driven-focus.md, agent-open-pane-focus.spec.ts).
     await openPaneWithGuest(sharedPage, { outOfSight: true });
 
-    // Intentional fixed wait, not a poll: `expect.poll` returns on its FIRST
-    // successful check, so it cannot prove "nothing steals focus later" - focus
-    // is already on the victim terminal right now, so a poll for that would
-    // return immediately and observe nothing about what happens after
-    // task-guard's window (and its own terminal, mounting in the split behind
-    // it) finishes settling. Per anti-pattern 6, a non-occurrence needs a fixed
-    // budget: give any latent steal time to land BEFORE the drive arms. If one
-    // did, arming would capture the WRONG element as `restoreTarget` and the
-    // WRONG session as `armedSessionId`, which the write-destination
-    // assertions below would then catch (wrong-session write, or the correct
-    // one never arriving) - but only because this wait ran first.
-    await sharedPage.waitForTimeout(400);
+    // Focus is on the victim terminal already, so a poll for that would prove nothing. Give a steal the time an
+    // arriving terminal needs, BEFORE the drive arms: no terminal is still replaying and the page has drawn. One
+    // that had landed would make the guard arm on the wrong element and session, which the writes below catch.
+    await expect(sharedPage.locator('[data-testid="terminal-replay-veil"]')).toHaveCount(0);
+    await twoFrames(sharedPage);
     expect(await activeElementIsVictimTerminal(sharedPage)).toBe(true);
 
     await sharedPage.evaluate((guestId) => {
@@ -413,13 +412,14 @@ test.describe('agent input focus guard', () => {
       window.__mockBrowser?.emitUserKeyDuringDrive(guestId, '\r');
     }, GUEST_ID);
 
-    // A fixed budget, not a poll: this asserts a NON-occurrence, and a poll
-    // returns on its first success. `handleSend` fails at this tier (no real
-    // guest to capture) and reports it in the error strip, so the strip staying
-    // absent is what proves Send never ran.
-    await sharedPage.waitForTimeout(500);
+    // A key sent after the Enter has arrived, so the Enter has too. A Send it had started would by now have disabled
+    // the button or, with no real guest to capture, left its error in the strip.
+    await sharedPage.evaluate((guestId) => window.__mockBrowser?.emitUserKeyDuringDrive(guestId, 'q'), GUEST_ID);
+    await expect(noteInput).toHaveValue('typoq');
+    await twoFrames(sharedPage);
+    await expect(sharedPage.locator('[data-testid="browser-send"]')).toBeEnabled();
     await expect(sharedPage.locator('[data-testid="browser-send-error"]')).not.toBeVisible();
-    await expect(noteInput).toHaveValue('typo');
+    await expect(noteInput).toHaveValue('typoq');
   });
 
   test('the user pressing plain Enter in the note input DOES send', async () => {
@@ -468,11 +468,13 @@ test.describe('agent input focus guard', () => {
       window.__mockBrowser?.emitUserKeyDuringDrive(guestId + 1, 'z');
     }, GUEST_ID);
 
-    await sharedPage.waitForTimeout(400);
-    const payloads = await sharedPage.evaluate(() =>
+    // The same key path, afterwards, for the guest that is driven. When it has arrived, the other one would have too.
+    await sharedPage.evaluate((guestId) => window.__mockBrowser?.emitUserKeyDuringDrive(guestId, 'y'), GUEST_ID);
+    const written = () => sharedPage.evaluate(() =>
       (window.electronAPI.sessions as unknown as { __writeCalls: { payload: string }[] })
         .__writeCalls.map((entry) => entry.payload));
-    expect(payloads).not.toContain('z');
+    await expect.poll(written, { timeout: 5000 }).toContain('y');
+    expect(await written()).not.toContain('z');
   });
 });
 
@@ -710,6 +712,7 @@ test.describe('an agent drive is visible', () => {
     // call again. This is the assertion that was red against the raw-signal
     // version, and it is the reported bug. Intentional fixed wait: the state must HOLD.
     await releaseDrive(sharedPage);
+    // Kept: it stands for the agent thinking between two calls, about a second or more. The mark must outlast it.
     await sharedPage.waitForTimeout(900);
     await test.step('blocks AND marks on the FIRST call, then releases the block with the agent (the gap)', async () => {
       await expect(block).toHaveAttribute('data-blocking', 'true');
@@ -886,8 +889,8 @@ test.describe('an agent drive is visible', () => {
 
     await sharedPage.evaluate((guestId) => window.__mockBrowser?.emitAgentInput(guestId + 1, true), GUEST_ID);
 
-    // Past the sustained threshold, so a leaked signal would have painted.
-    await sharedPage.waitForTimeout(1900);
+    // A leaked signal paints at once (the veil has no threshold) and stays, so a drawn page is late enough.
+    await twoFrames(sharedPage);
     await expect(veil(sharedPage)).toHaveAttribute('data-driving', 'false');
   });
 });
@@ -952,12 +955,8 @@ test.describe('an agent drive marks the pane, not the terminal', () => {
 
     await sharedPage.evaluate((guestId) => window.__mockBrowser?.emitAgentInput(guestId + 1, true), GUEST_ID);
 
-    // Intentional fixed wait, not a poll: cannot poll for non-occurrence (the
-    // border already reads border-edge before any signal fires, so a poll for
-    // that value would return immediately and prove nothing about a delayed
-    // accent). Past the sustained threshold, so a leaked signal would have
-    // painted by now.
-    await sharedPage.waitForTimeout(1900);
+    // A leaked signal paints at once (the veil has no threshold) and stays, so a drawn page is late enough.
+    await twoFrames(sharedPage);
     await expect(guardDialog(sharedPage).locator('[data-testid="task-detail-right-panel"]'))
       .toHaveClass(/border-edge/);
   });

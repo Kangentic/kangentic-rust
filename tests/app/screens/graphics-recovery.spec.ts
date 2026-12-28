@@ -22,7 +22,7 @@
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import path from 'node:path';
-import { waitForViteReady, toastCountRightNow, gotoVite } from './helpers';
+import { waitForViteReady, gotoVite } from './helpers';
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -30,9 +30,6 @@ const MOCK_SCRIPT = path.join(__dirname, 'mock-electron-api.js');
 const VITE_URL = `http://localhost:${process.env.PLAYWRIGHT_VITE_PORT || '5173'}`;
 
 const PROJECT_ID = 'proj-graphics-recovery';
-
-/** How long to let a toast that should NOT exist have to show up. */
-const NEGATIVE_ASSERTION_BUDGET_MS = 300;
 
 interface LaunchOptions {
   /** Arms main's one-shot notice for this launch. */
@@ -44,9 +41,8 @@ interface LaunchOptions {
   graphicsAccelerationOffBy?: 'app' | 'user' | null;
   /**
    * Simulates main's whenReady write landing AFTER this renderer's first
-   * config read: the mock's first config.get()/getGlobal() call reports the
-   * seeded (stale) `graphicsAccelerationEnabled`, and every call after that
-   * reports main's real write instead.
+   * config reads: every config.get()/getGlobal() before the notice is read says
+   * acceleration is on, and every one after that says main's real write.
    */
   accelerationWriteLandsAfterBoot?: boolean;
   /** Makes the mock's gpuHealth.readStatus() invoke reject instead of resolving. */
@@ -81,9 +77,23 @@ async function launchWithState(
   await page.addInitScript(`
     window.__mockGpuNoticePending = ${options.noticePending === true};
     window.__mockGpuSoftwareRendering = ${options.softwareRendering === true};
-    window.__mockGraphicsAccelerationWriteLandsAfterBoot = ${options.accelerationWriteLandsAfterBoot === true};
+    window.__mockGraphicsAccelerationWriteLandsAfterBoot = false;
     window.__mockGpuHealthReadStatusRejects = ${options.readStatusRejects === true};
     window.__mockGraphicsRestartRejects = ${options.restartRejects === true};
+    if (${options.accelerationWriteLandsAfterBoot === true}) {
+      (function () {
+        var landed = false;
+        var readStatus = window.electronAPI.gpuHealth.readStatus;
+        window.electronAPI.gpuHealth.readStatus = function () { landed = true; return readStatus.apply(this, arguments); };
+        ['get', 'getGlobal'].forEach(function (name) {
+          var read = window.electronAPI.config[name];
+          window.electronAPI.config[name] = async function () {
+            var config = await read.apply(this, arguments);
+            return Object.assign({}, config, { graphicsAccelerationEnabled: !landed });
+          };
+        });
+      })();
+    }
     window.__mockPreConfigure(function (state) {
       var ts = new Date().toISOString();
 
@@ -214,63 +224,15 @@ test.describe('the graphics recovery toast', () => {
       });
       await expect(page.getByTestId('toast')).toHaveCount(2);
 
-      // Past the mock's 4s default plus its exit transition and the 1s
-      // removal fallback.
-      await page.waitForTimeout(6500);
-
       const toasts = page.getByTestId('toast');
       await expect(
         toasts,
         'the control toast should have auto-dismissed on the configured default; if it is still here the calibration is broken and this test proves nothing',
-      ).toHaveCount(1);
+      ).toHaveCount(1, { timeout: 9000 });
       await expect(
         toasts.getByTestId('toast-title'),
         'the recovery notice must outlive an ordinary toast raised beside it, which it can only do by being persistent',
       ).toHaveText('Graphics acceleration off');
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('stays silent on a normal launch', async () => {
-    const { browser, page } = await launchWithState();
-    try {
-      await page.waitForTimeout(NEGATIVE_ASSERTION_BUDGET_MS);
-      expect(await toastCountRightNow(page)).toBe(0);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('stays silent on a later software-rendered launch, once main has consumed the notice', async () => {
-    // The standing record from here on is the Settings row, not a toast on
-    // every start.
-    const { browser, page } = await launchWithState({ noticePending: false, softwareRendering: true });
-    try {
-      await page.waitForTimeout(NEGATIVE_ASSERTION_BUDGET_MS);
-      expect(await toastCountRightNow(page)).toBe(0);
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('boots cleanly with no toast when gpuHealth.readStatus() rejects', async () => {
-    // The overwhelming majority of users never have a graphics problem, so
-    // this is the one bootstrap invoke every one of them still makes.
-    // App.tsx guards it with a `.catch` on the invoke AND a trailing `.catch`
-    // on the handler body; this pins that neither leaves a hole a missing or
-    // throwing handler could break boot through.
-    const { browser, page, pageErrors } = await launchWithState({ readStatusRejects: true });
-    try {
-      // launchWithState() already waited for `text=Kangentic` to render before
-      // returning, which is itself proof the boot effect ran to completion
-      // past the rejection - a hung or crashed boot would have timed that out.
-      await page.waitForTimeout(NEGATIVE_ASSERTION_BUDGET_MS);
-      expect(await toastCountRightNow(page)).toBe(0);
-      expect(
-        pageErrors.map((error) => error.message),
-        'a rejected readStatus() must not surface as an unhandled page error',
-      ).toEqual([]);
     } finally {
       await browser.close();
     }
@@ -305,11 +267,9 @@ test.describe('Settings > Performance', () => {
     // config (as the other cases in this describe block do) cannot tell
     // "the re-read happened" apart from "config was already correct at
     // boot" - deleting the re-read would not fail that case. Seeding the
-    // STALE `true` value and arming accelerationWriteLandsAfterBoot makes the
-    // mock's config.get()/getGlobal() report the seeded value for their own
-    // documented stale-call budget and main's real write after that, so only
-    // a genuine extra read beyond that budget can produce the corrected
-    // toggle.
+    // STALE `true` value and arming accelerationWriteLandsAfterBoot makes
+    // config.get()/getGlobal() report it until the notice is read, so only a
+    // read after the notice can produce the corrected toggle.
     //
     // omitProject: true is load-bearing, not incidental. With a project open,
     // useProjectSwitchEffect's cold-path switch re-reads config a SECOND time

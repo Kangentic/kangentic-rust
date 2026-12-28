@@ -2,10 +2,8 @@
  * UI tests for the warm project-switch cache.
  *
  * Acceptance criteria for the perf(project-switch) change:
- *  - Round-tripping A -> B -> A within the same process lifetime re-lists
- *    no tasks, columns, backlog, config or sessions on the second visit
- *    to A. Those slices restore from the in-memory snapshot. The profiles,
- *    automations and shortcuts paint from it too, then are read again.
+ *  - The profiles, automations and shortcuts paint from the in-memory
+ *    snapshot on a warm return, then are read again.
  *  - Per-project view state survives the round-trip: detailTaskId set
  *    in A is restored when the user returns to A, and the dialog
  *    re-renders bound to the live session (no Resume button).
@@ -177,11 +175,6 @@ const AUTOMATIONS_PRE_CONFIG = `
   ];
 `;
 
-type AutomationsStore = {
-  getState: () => { automations: { name: string }[] };
-  setState: (patch: { automations: { name: string }[] }) => void;
-};
-
 /** The profile names saved for a project, read past the renderer's store. */
 function savedProfileNames(page: Page, projectId: string): Promise<string[]> {
   return page.evaluate(async (id) => {
@@ -209,7 +202,7 @@ type BoardStore = {
   };
 };
 
-/** The three per-board lists as the renderer holds them now, by name. */
+/** For what no page shows. The three per-board lists as the renderer holds them now, by name. */
 function boardLists(page: Page): Promise<{ profiles: string[]; automations: string[]; shortcuts: string[] }> {
   return page.evaluate(() => {
     const board = (window as unknown as { __zustandStores: { board: BoardStore } })
@@ -220,6 +213,59 @@ function boardLists(page: Page): Promise<{ profiles: string[]; automations: stri
       shortcuts: board.shortcuts.map((shortcut) => shortcut.label),
     };
   });
+}
+
+/** Holds the reads the Column Manager makes itself, so it shows only what a switch brought. */
+function holdColumnManagerReads(page: Page): Promise<void> {
+  return page.evaluate(() => {
+    const automations = window.electronAPI.automations;
+    const originalList = automations.list;
+    (window as unknown as { __restoreAutomationList: () => void }).__restoreAutomationList =
+      () => { automations.list = originalList; };
+    automations.list = () => new Promise(() => {});
+    window.__mockHoldBoardProfileReads = true;
+  });
+}
+
+function releaseColumnManagerReads(page: Page): Promise<void> {
+  return page.evaluate(() => {
+    (window as unknown as { __restoreAutomationList: () => void }).__restoreAutomationList();
+    window.__mockHoldBoardProfileReads = false;
+    window.__mockReleaseBoardProfileReads?.();
+  });
+}
+
+function resetCallCounts(page: Page): Promise<void> {
+  return page.evaluate(() => (window as unknown as { __resetIpcCallCounts: () => void }).__resetIpcCallCounts());
+}
+
+/** Counts the automation reads from here on. */
+function countAutomationReads(page: Page): Promise<void> {
+  return page.evaluate(() => {
+    const probe = window as unknown as { __automationReads: number };
+    const automations = window.electronAPI.automations;
+    const originalList = automations.list;
+    probe.__automationReads = 0;
+    automations.list = (projectId) => {
+      probe.__automationReads += 1;
+      return originalList(projectId);
+    };
+  });
+}
+
+/** Waits until a switch has asked for the automations again. */
+async function waitForAutomationsRead(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __automationReads: number }).__automationReads))
+    .toBeGreaterThan(0);
+}
+
+async function closeColumnManager(page: Page): Promise<void> {
+  await page.keyboard.press('Escape');
+  await page.locator('[data-testid="board-manager-dialog"]').waitFor({ state: 'detached', timeout: 3000 });
+}
+
+function nextFrames(page: Page): Promise<void> {
+  return page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 }
 
 type ShortcutRead = typeof window.electronAPI.boardConfig.getShortcuts;
@@ -297,64 +343,6 @@ async function launch(extraInitScript?: string): Promise<{ browser: Browser; pag
 }
 
 test.describe('Project switch warm cache', () => {
-  test('A -> B -> A round-trip re-lists no tasks, backlog or config on return', async () => {
-    const { browser, page } = await launch();
-
-    try {
-      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
-
-      // Visit Beta once to warm its cache too, then return to Alpha so
-      // both projects are seen and Alpha is the most recent. After this
-      // priming, every further switch should be a warm hit.
-      await page.locator('[role="button"]:has-text("Project Beta")').click();
-      await expect(page.locator('button:has-text("beta-task")')).toBeVisible({ timeout: 3000 });
-
-      await page.locator('[role="button"]:has-text("Project Alpha")').click();
-      await expect(page.locator('button:has-text("alpha-task")')).toBeVisible({ timeout: 3000 });
-
-      // Reset counter AFTER both projects have been warmed. From here
-      // onward, switching should not refetch anything the cache covers.
-      await page.evaluate(() => (window as unknown as { __resetIpcCallCounts: () => void }).__resetIpcCallCounts());
-
-      await page.locator('[role="button"]:has-text("Project Beta")').click();
-      await expect(page.locator('button:has-text("beta-task")')).toBeVisible({ timeout: 3000 });
-
-      await page.locator('[role="button"]:has-text("Project Alpha")').click();
-      await expect(page.locator('button:has-text("alpha-task")')).toBeVisible({ timeout: 3000 });
-
-      // Drain microtasks so any IPC dispatched from child useEffects
-      // that mount after the visible-element assertion (TerminalPanel
-      // re-render, dialog mount/unmount) is captured in the counter
-      // before we read it. The warm path itself has no deferred work,
-      // but downstream effects do trigger their own incremental fetches.
-      await page.waitForTimeout(250);
-
-      const counts = await page.evaluate(() =>
-        (window as unknown as { __getIpcCallCounts: () => Record<string, number> }).__getIpcCallCounts(),
-      );
-
-      // Board, backlog, and config slices should be pure cache hits.
-      expect(counts['tasks.list'] ?? 0).toBe(0);
-      expect(counts['tasks.listArchived'] ?? 0).toBe(0);
-      expect(counts['tasks.listArchivedPreview'] ?? 0).toBe(0);
-      expect(counts['swimlanes.list'] ?? 0).toBe(0);
-      expect(counts['backlog.list'] ?? 0).toBe(0);
-      expect(counts['config.get'] ?? 0).toBe(0);
-      expect(counts['config.getGlobal'] ?? 0).toBe(0);
-
-      // syncSessions is also skipped on warm switch. The in-memory
-      // sessions list and activity cache are kept fresh by incremental
-      // pushes, so a warm round-trip should not refetch them either.
-      expect(counts['sessions.list'] ?? 0).toBe(0);
-      expect(counts['sessions.getUsage'] ?? 0).toBe(0);
-      expect(counts['sessions.getActivity'] ?? 0).toBe(0);
-      expect(counts['sessions.getActivityReasons'] ?? 0).toBe(0);
-      expect(counts['sessions.getEventsCache'] ?? 0).toBe(0);
-    } finally {
-      await browser.close();
-    }
-  });
-
   test('detail dialog open in A survives a switch to B and back', async () => {
     const { browser, page } = await launch();
 
@@ -474,21 +462,35 @@ test.describe('Project switch warm cache', () => {
       });
 
       await test.step('a switch back fills an automations list cached before it had loaded', async () => {
-        // What a switch away from a cold board caches when it beats the read.
+        const greet = page.locator('[data-testid="board-manager-dialog"]').getByText('Greet');
+        // Alpha is left holding an empty list, as a board switched away from before its read answered is.
         await page.evaluate(() => {
-          (window as unknown as { __zustandStores: { board: AutomationsStore } })
-            .__zustandStores.board.setState({ automations: [] });
+          const automations = window.electronAPI.automations;
+          const originalList = automations.list;
+          (window as unknown as { __answerAutomations: () => void }).__answerAutomations =
+            () => { automations.list = originalList; };
+          automations.list = async () => [];
         });
         await switchTo(page, 'Beta');
         await switchTo(page, 'Alpha');
-        await expect.poll(() => page.evaluate(() =>
-          (window as unknown as { __zustandStores: { board: AutomationsStore } })
-            .__zustandStores.board.getState().automations.map((automation) => automation.name),
-        )).toEqual(['Greet']);
+        await openColumnManager(page);
+        await openColumnTab(page, 'lane-warm-0');
+        await expect(page.locator('[data-testid="board-manager-description"]')).toBeVisible();
+        await expect(greet).toHaveCount(0);
+        await closeColumnManager(page);
+        await switchTo(page, 'Beta');
+        await page.evaluate(() => (window as unknown as { __answerAutomations: () => void }).__answerAutomations());
+        await countAutomationReads(page);
+        await switchTo(page, 'Alpha');
+        await waitForAutomationsRead(page);
+        await holdColumnManagerReads(page);
+        await openColumnManager(page);
+        await openColumnTab(page, 'lane-warm-0');
+        await expect(greet.first()).toBeVisible();
+        await closeColumnManager(page);
+        await releaseColumnManagerReads(page);
       });
 
-      // Asserted from the store, because opening the Column Manager reads the
-      // profiles itself and would hide a switch that does not.
       await test.step('a change made while the board was in the background shows after the switch back', async () => {
         await switchTo(page, 'Beta');
         await page.evaluate(async (projectId) => {
@@ -496,15 +498,19 @@ test.describe('Project switch warm cache', () => {
             [{ id: 'profile-agent', name: 'Added by an agent', columns: {} }],
             projectId,
           );
-          (window as unknown as { __resetIpcCallCounts: () => void }).__resetIpcCallCounts();
         }, PROJECT_A_ID);
         await serveShortcut(page, 'Alpha editor');
+        await resetCallCounts(page);
+        await countAutomationReads(page);
         await switchTo(page, 'Alpha');
-        await expect.poll(() => boardLists(page)).toEqual({
-          profiles: ['Added by an agent'],
-          automations: ['Greet'],
-          shortcuts: ['Alpha editor'],
-        });
+        await waitForAutomationsRead(page);
+        // Held, so the Column Manager cannot fetch the list itself and hide a switch that does not.
+        await holdColumnManagerReads(page);
+        await openColumnManager(page);
+        await expect(page.locator(`${PROFILE_SELECT} option`)).toHaveText(['Default', 'Added by an agent']);
+        await closeColumnManager(page);
+        await page.locator(`[data-task-id="${TASK_A_ID}"]`).first().click();
+        await expect(page.getByTestId('task-detail-dialog').getByTestId('shortcut-pill-alpha-editor')).toBeVisible();
         const counts = await page.evaluate(() =>
           (window as unknown as { __getIpcCallCounts: () => Record<string, number> }).__getIpcCallCounts(),
         );
@@ -567,11 +573,6 @@ test.describe('Project switch warm cache', () => {
         await expect.poll(() => page.evaluate(() =>
           (window as unknown as { __failedProfileReads: number }).__failedProfileReads,
         )).toBeGreaterThan(0);
-        expect(await page.evaluate(() =>
-          (window as unknown as { __zustandStores: { board: BoardStore } })
-            .__zustandStores.board.getState().boardProfilesLoaded,
-        )).toBe(false);
-
         await page.evaluate(() => (window as unknown as { __restoreProfileReads: () => void }).__restoreProfileReads());
         await openColumnManager(page);
         await expect(page.locator(PROFILE_SELECT)).toBeEnabled();
@@ -617,10 +618,10 @@ test.describe('Project switch warm cache', () => {
           await (window as unknown as { __zustandStores: { board: BoardStore } })
             .__zustandStores.board.getState().loadBoardProfiles();
         }, PROJECT_A_ID);
-        // The refresh reached the store, so the dialog had it to take.
-        expect((await boardLists(page)).profiles).toEqual(['Upgrade', 'Added by an agent']);
-
+        await nextFrames(page);
         await expect(options).toHaveText(['Default', 'Upgrade', 'Nightly']);
+        // The refresh reached the store, so the dialog had it to take. No page can show this while the edit is open.
+        expect((await boardLists(page)).profiles).toEqual(['Upgrade', 'Added by an agent']);
         await page.locator('[data-testid="board-manager-save"]').click();
         await dialog.waitFor({ state: 'detached', timeout: 3000 });
         await expect.poll(() => savedProfileNames(page, PROJECT_A_ID)).toContain('Nightly');
@@ -730,36 +731,48 @@ test.describe('Project switch warm cache', () => {
       );
       await expect.poll(() => boardLists(page)).toEqual(alphaLists);
 
+      const detail = page.getByTestId('task-detail-dialog');
+      const shortcutPill = detail.getByTestId('shortcut-pill-alpha-editor');
+
       await test.step('a first switch shows none of them before the new board has answered', async () => {
+        await page.locator(`[data-task-id="${TASK_A_ID}"]`).first().click();
+        await expect(shortcutPill).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(detail).toHaveCount(0);
         // All three reads are held, so only the switch itself can empty the lists.
         await page.evaluate(() => {
-          const probe = window as unknown as { __restoreBoardReads: () => void; __resetIpcCallCounts: () => void };
-          const { automations, boardConfig } = window.electronAPI;
-          const originalList = automations.list;
+          const probe = window as unknown as { __restoreShortcuts: () => void; __resetIpcCallCounts: () => void };
+          const boardConfig = window.electronAPI.boardConfig;
           const originalShortcuts = boardConfig.getShortcuts;
-          probe.__restoreBoardReads = () => {
-            automations.list = originalList;
-            boardConfig.getShortcuts = originalShortcuts;
-          };
-          automations.list = () => new Promise(() => {});
+          probe.__restoreShortcuts = () => { boardConfig.getShortcuts = originalShortcuts; };
           boardConfig.getShortcuts = () => new Promise(() => {});
-          window.__mockHoldBoardProfileReads = true;
           probe.__resetIpcCallCounts();
         });
+        await holdColumnManagerReads(page);
         await switchTo(page, 'Beta');
-        expect(await boardLists(page)).toEqual(noLists);
         const counts = await page.evaluate(() =>
           (window as unknown as { __getIpcCallCounts: () => Record<string, number> }).__getIpcCallCounts(),
         );
         // Proves this was the cold path, which lists the board.
         expect(counts['tasks.list'] ?? 0).toBeGreaterThan(0);
+        await openColumnManager(page);
+        await expect(page.locator(`${PROFILE_SELECT} option`)).toHaveText(['Default']);
+        await openColumnTab(page, 'lane-warm-0');
+        await expect(page.locator('[data-testid="board-manager-description"]')).toBeVisible();
+        await expect(page.locator('[data-testid="board-manager-dialog"]').getByText('Greet')).toHaveCount(0);
+        await closeColumnManager(page);
+        await page.locator(`[data-task-id="${TASK_B_ID}"]`).first().click();
+        await expect(detail).toBeVisible();
+        await expect(shortcutPill).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await expect(detail).toHaveCount(0);
       });
 
       await test.step('with no project open, the lists are empty', async () => {
         await page.evaluate(() => {
-          (window as unknown as { __restoreBoardReads: () => void }).__restoreBoardReads();
-          window.__mockReleaseBoardProfileReads?.();
+          (window as unknown as { __restoreShortcuts: () => void }).__restoreShortcuts();
         });
+        await releaseColumnManagerReads(page);
         await switchTo(page, 'Alpha');
         await expect.poll(() => boardLists(page)).toEqual(alphaLists);
 

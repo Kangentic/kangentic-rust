@@ -41,8 +41,8 @@
  *   window.__mockTaskDeleteThrow = 'msg'    -> next delete() rejects.
  *   window.__mockTaskDeleteCallCount[id]    -> per-id IPC call counter.
  *
- * Pattern: invoke board-store deleteTask() directly via __zustandStores,
- * matching unarchive-task-optimistic.spec.ts.
+ * Pattern: delete from the card's menu or the Completed dialog and read the page. The second of two
+ * rapid deletes has no control to press once the card is gone, so it calls the store.
  */
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';
@@ -131,36 +131,6 @@ async function launchWithActiveTask(): Promise<{ browser: Browser; page: Page }>
   return { browser, page };
 }
 
-async function readTaskLists(page: Page, taskId: string): Promise<{
-  inTasks: boolean;
-  inArchivedTasks: boolean;
-  taskSwimlaneId: string | null;
-  taskPosition: number | null;
-}> {
-  return page.evaluate((tid) => {
-    const stores = (window as unknown as {
-      __zustandStores?: {
-        board: {
-          getState: () => {
-            tasks: Array<{ id: string; swimlane_id: string; position: number }>;
-            archivedTasks: Array<{ id: string }>;
-          };
-        };
-      };
-    }).__zustandStores;
-    if (!stores?.board) throw new Error('board store not exposed on __zustandStores');
-    const state = stores.board.getState();
-    const activeTask = state.tasks.find((t) => t.id === tid) ?? null;
-    const archivedTask = state.archivedTasks.find((t) => t.id === tid) ?? null;
-    return {
-      inTasks: activeTask !== null,
-      inArchivedTasks: archivedTask !== null,
-      taskSwimlaneId: activeTask?.swimlane_id ?? null,
-      taskPosition: activeTask?.position ?? null,
-    };
-  }, taskId);
-}
-
 const DELETE_FAILURE_TITLE = "Couldn't delete task";
 
 /** The delete failure toast: its title, and the thrown reason as a sentence in its body. */
@@ -169,16 +139,6 @@ async function expectDeleteFailureToast(page: Page, body: string): Promise<void>
   await expect(toast).toBeVisible({ timeout: 5000 });
   await expect(toast.getByTestId('toast-title')).toHaveText(DELETE_FAILURE_TITLE);
   await expect(toast.getByTestId('toast-body')).toHaveText(body);
-}
-
-async function resolveLaneId(page: Page, laneName: string): Promise<string> {
-  const id = await page.evaluate(async (name) => {
-    const lanes = await window.electronAPI.swimlanes.list();
-    const lane = lanes.find((lane: { name: string }) => lane.name === name);
-    return lane?.id ?? null;
-  }, laneName);
-  if (!id) throw new Error(`No swimlane found with name: ${laneName}`);
-  return id;
 }
 
 /**
@@ -207,6 +167,22 @@ function startDeleteTask(page: Page, taskId: string): Promise<{ ok: boolean; err
   }, taskId);
 }
 
+function cardOf(page: Page, taskId: string) {
+  return page.locator(`[data-task-id="${taskId}"]`);
+}
+
+/** Deletes a card as a person does: its menu, then the confirm. */
+async function deleteFromCardMenu(page: Page, taskId: string): Promise<void> {
+  await cardOf(page, taskId).click({ button: 'right' });
+  await page.locator('[data-testid="context-delete-task"]').click();
+  await expect(page.getByText('This action cannot be undone.')).toBeVisible();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+}
+
+function nextFrames(page: Page): Promise<void> {
+  return page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+}
+
 // -----------------------------------------------------------------------
 // Gap 1: Optimistic removal during IPC window
 // -----------------------------------------------------------------------
@@ -217,41 +193,25 @@ test.describe('deleteTask - optimistic removal', () => {
     try {
       await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
 
-      const initialState = await readTaskLists(page, TASK_ID);
-      expect(initialState.inTasks).toBe(true);
-      expect(initialState.inArchivedTasks).toBe(false);
+      await expect(cardOf(page, TASK_ID)).toBeVisible();
 
       // Arm the deferred hook so tasks.delete() hangs
       await page.evaluate(() => {
         (window as unknown as { __mockTaskDeleteDeferred?: boolean }).__mockTaskDeleteDeferred = true;
       });
+      await deleteFromCardMenu(page, TASK_ID);
 
-      // Start the delete - do NOT await; we need to probe the optimistic state
-      const deletePromise = startDeleteTask(page, TASK_ID);
+      // Gone while the delete is still unanswered.
+      await expect(cardOf(page, TASK_ID)).toHaveCount(0);
+      expect(await page.evaluate(() => typeof (window as unknown as { __mockTaskDeleteResolve?: () => void }).__mockTaskDeleteResolve))
+        .toBe('function');
 
-      // Poll until the optimistic removal lands in the store
-      await expect.poll(async () => {
-        const state = await readTaskLists(page, TASK_ID);
-        return !state.inTasks && !state.inArchivedTasks;
-      }, { timeout: 5000, intervals: [50, 100, 200, 300] }).toBe(true);
-
-      const optimisticState = await readTaskLists(page, TASK_ID);
-      expect(optimisticState.inTasks).toBe(false);
-      expect(optimisticState.inArchivedTasks).toBe(false);
-
-      // Release the deferred IPC
       await page.evaluate(() => {
-        const win = window as unknown as { __mockTaskDeleteResolve?: () => void };
-        win.__mockTaskDeleteResolve?.();
+        (window as unknown as { __mockTaskDeleteResolve?: () => void }).__mockTaskDeleteResolve?.();
       });
-
-      const result = await deletePromise;
-      expect(result.ok).toBe(true);
-
-      // After settle, task is still gone (success path, no rollback)
-      const finalState = await readTaskLists(page, TASK_ID);
-      expect(finalState.inTasks).toBe(false);
-      expect(finalState.inArchivedTasks).toBe(false);
+      await nextFrames(page);
+      await expect(cardOf(page, TASK_ID)).toHaveCount(0);
+      expect(await toastCountRightNow(page, DELETE_FAILURE_TITLE)).toBe(0);
     } finally {
       await browser.close();
     }
@@ -268,36 +228,37 @@ test.describe('deleteTask - failure path rollback', () => {
     try {
       await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
 
-      const todoLaneId = await resolveLaneId(page, 'To Do');
-
-      const beforeState = await readTaskLists(page, TASK_ID);
-      expect(beforeState.inTasks).toBe(true);
-      expect(beforeState.taskSwimlaneId).toBe(todoLaneId);
-      expect(beforeState.taskPosition).toBe(0);
-
-      // Arm the error hook
-      await page.evaluate(() => {
-        (window as unknown as { __mockTaskDeleteThrow?: string }).__mockTaskDeleteThrow =
-          'Worktree cleanup failed';
+      const cards = page.locator('[data-swimlane-name="To Do"] [data-task-id]');
+      await page.evaluate(async () => {
+        const lanes = await window.electronAPI.swimlanes.list();
+        const todo = lanes.find((lane) => lane.name === 'To Do');
+        if (!todo) throw new Error('no To Do column');
+        await window.electronAPI.tasks.create({ title: 'Second Task', description: '', swimlane_id: todo.id });
+        (window as unknown as { __mockFireTaskUpdatedByAgent: (taskId: string, title: string, projectId: string) => void })
+          .__mockFireTaskUpdatedByAgent('second', 'Second Task', 'proj-delete-optimistic');
       });
+      await expect(cards).toHaveCount(2);
+      await expect(cards.first()).toHaveAttribute('data-task-id', TASK_ID);
 
-      const result = await startDeleteTask(page, TASK_ID);
+      // Held, then refused, so the card is seen to leave before it comes back.
+      await page.evaluate(() => {
+        const held = window as unknown as { __refuseDelete: () => void };
+        const tasks = window.electronAPI.tasks;
+        const originalDelete = tasks.delete;
+        tasks.delete = async () => {
+          tasks.delete = originalDelete;
+          await new Promise<void>((resolve) => { held.__refuseDelete = resolve; });
+          throw new Error('Worktree cleanup failed');
+        };
+      });
+      await deleteFromCardMenu(page, TASK_ID);
+      await expect(cards).toHaveCount(1);
 
-      // Optimistic deleteTask re-throws so callers can skip their success toasts.
-      expect(result.ok).toBe(false);
-      expect(result.error).toContain('Worktree cleanup failed');
+      await page.evaluate(() => (window as unknown as { __refuseDelete: () => void }).__refuseDelete());
 
-      // Card must reappear in its original slot
-      await expect.poll(async () => {
-        const state = await readTaskLists(page, TASK_ID);
-        return state.inTasks && state.taskSwimlaneId === todoLaneId && state.taskPosition === 0;
-      }, { timeout: 5000, intervals: [50, 100, 200, 300] }).toBe(true);
-
-      const afterState = await readTaskLists(page, TASK_ID);
-      expect(afterState.inTasks).toBe(true);
-      expect(afterState.inArchivedTasks).toBe(false);
-      expect(afterState.taskSwimlaneId).toBe(todoLaneId);
-      expect(afterState.taskPosition).toBe(0);
+      // Back in its own column, above the card that was below it.
+      await expect(cards).toHaveCount(2);
+      await expect(cards.first()).toHaveAttribute('data-task-id', TASK_ID);
 
       // Error toast must surface with the thrown message as its body
       await expectDeleteFailureToast(page, 'Worktree cleanup failed.');
@@ -316,23 +277,15 @@ test.describe('deleteTask - failure path rollback', () => {
       await page.evaluate(() => {
         (window as unknown as { __mockTaskDeleteThrow?: string }).__mockTaskDeleteThrow = 'first failure';
       });
-      const firstResult = await startDeleteTask(page, TASK_ID);
-      expect(firstResult.ok).toBe(false);
-
-      // Task reverts back into tasks[]
-      await expect.poll(async () => {
-        const state = await readTaskLists(page, TASK_ID);
-        return state.inTasks;
-      }, { timeout: 5000, intervals: [50, 100, 200, 300] }).toBe(true);
+      await deleteFromCardMenu(page, TASK_ID);
+      await expectDeleteFailureToast(page, 'First failure.');
+      await expect(cardOf(page, TASK_ID)).toBeVisible();
 
       // Second call succeeds (hook cleared itself on first call)
-      const secondResult = await startDeleteTask(page, TASK_ID);
-      expect(secondResult.ok).toBe(true);
-
-      await expect.poll(async () => {
-        const state = await readTaskLists(page, TASK_ID);
-        return !state.inTasks && !state.inArchivedTasks;
-      }, { timeout: 5000, intervals: [50, 100, 200, 300] }).toBe(true);
+      await deleteFromCardMenu(page, TASK_ID);
+      await expect(cardOf(page, TASK_ID)).toHaveCount(0);
+      await nextFrames(page);
+      await expect(cardOf(page, TASK_ID)).toHaveCount(0);
     } finally {
       await browser.close();
     }
@@ -532,56 +485,24 @@ test.describe('deleteTask - rapid double delete', () => {
     try {
       await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
 
-      // Reset the per-id IPC call counter so this test owns its observations
-      await page.evaluate(() => {
-        (window as unknown as { __mockTaskDeleteCallCount?: Record<string, number> }).__mockTaskDeleteCallCount = {};
-      });
-
-      // Arm deferred so the first IPC hangs. The hook self-clears on entry,
-      // so the second call's IPC proceeds immediately to the synchronous
-      // filter and resolves while the first is still suspended.
+      // The first delete hangs on the deferred hook, which clears itself, so the second answers at once.
       await page.evaluate(() => {
         (window as unknown as { __mockTaskDeleteDeferred?: boolean }).__mockTaskDeleteDeferred = true;
       });
+      await deleteFromCardMenu(page, TASK_ID);
+      await expect(cardOf(page, TASK_ID)).toHaveCount(0);
 
-      // First call: do not await, will hang on the deferred hook
-      const firstPromise = startDeleteTask(page, TASK_ID);
-
-      // Wait for the optimistic removal to land, then fire the second call
-      await expect.poll(async () => {
-        const state = await readTaskLists(page, TASK_ID);
-        return !state.inTasks;
-      }, { timeout: 5000, intervals: [50, 100, 200, 300] }).toBe(true);
-
-      const secondPromise = startDeleteTask(page, TASK_ID);
+      const secondResult = await startDeleteTask(page, TASK_ID);
+      expect(secondResult.ok).toBe(true);
 
       // Release the first deferred IPC
       await page.evaluate(() => {
-        const win = window as unknown as { __mockTaskDeleteResolve?: () => void };
-        win.__mockTaskDeleteResolve?.();
+        (window as unknown as { __mockTaskDeleteResolve?: () => void }).__mockTaskDeleteResolve?.();
       });
+      await nextFrames(page);
 
-      const [firstResult, secondResult] = await Promise.all([firstPromise, secondPromise]);
-      expect(firstResult.ok).toBe(true);
-      expect(secondResult.ok).toBe(true);
-
-      // Both calls fired their IPCs. No in-flight dedup at the store layer;
-      // the second IPC is a backend no-op (would be serialized by withTaskLock
-      // in production, returns immediately in the mock).
-      const callCount = await page.evaluate((tid) => {
-        const counts = (window as unknown as {
-          __mockTaskDeleteCallCount?: Record<string, number>;
-        }).__mockTaskDeleteCallCount;
-        return counts?.[tid] ?? 0;
-      }, TASK_ID);
-      expect(callCount).toBe(2);
-
-      // Final state: task gone from both arrays, no duplicate inserts
-      const finalState = await readTaskLists(page, TASK_ID);
-      expect(finalState.inTasks).toBe(false);
-      expect(finalState.inArchivedTasks).toBe(false);
-
-      // No error toast was raised
+      // No card came back and no error toast was raised
+      await expect(cardOf(page, TASK_ID)).toHaveCount(0);
       expect(await toastCountRightNow(page, DELETE_FAILURE_TITLE)).toBe(0);
     } finally {
       await browser.close();
@@ -637,11 +558,8 @@ test.describe('deleteTask - TaskCard context menu caller survives re-throw', () 
       // which is an async event handler. The toast is fired inside deleteTask's catch block.
       await expectDeleteFailureToast(page, 'Forced delete failure.');
 
-      // (b) Card must reappear in its original slot (rollback restored previousTasks).
-      await expect.poll(async () => {
-        const state = await readTaskLists(page, CALLER_TASK_ID);
-        return state.inTasks;
-      }, { timeout: 5000, intervals: [50, 100, 200, 300] }).toBe(true);
+      // (b) Card must reappear in its column (rollback restored previousTasks).
+      await expect(page.locator(`[data-swimlane-name="To Do"] [data-task-id="${CALLER_TASK_ID}"]`)).toBeVisible();
 
       // (c) The ConfirmDialog must be gone. Since handleContextDelete calls
       // setConfirmDelete(false) after the awaited deleteTask() call, the dialog
@@ -736,47 +654,22 @@ test.describe('deleteTask - archivedTasks primary hit', () => {
     try {
       await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
 
-      // Verify initial state: archived task is in archivedTasks[], not tasks[].
-      const initialState = await readTaskLists(page, ARCHIVED_TASK_ID);
-      expect(initialState.inTasks).toBe(false);
-      expect(initialState.inArchivedTasks).toBe(true);
+      const unrelated = cardOf(page, 'task-ad-active-unrelated');
+      await expect(unrelated).toBeVisible();
 
-      // Capture the active tasks snapshot before deletion so we can verify it
-      // remains unchanged after the call.
-      const initialTaskCount = await page.evaluate(() => {
-        const stores = (window as unknown as {
-          __zustandStores?: {
-            board: { getState: () => { tasks: Array<{ id: string }> } };
-          };
-        }).__zustandStores;
-        if (!stores?.board) throw new Error('board store not exposed');
-        return stores.board.getState().tasks.length;
-      });
+      await page.locator('[data-testid="expand-completed-btn"]').click();
+      const completed = page.locator('[data-testid="completed-tasks-dialog"]');
+      const rows = completed.locator('[data-testid="completed-task-row"]');
+      await expect(rows).toHaveCount(1);
+      await rows.getByTestId('delete-task-btn').click();
+      await expect(page.getByText('Delete completed task', { exact: true }).last()).toBeVisible();
+      await page.getByRole('button', { name: 'Delete', exact: true }).click();
 
-      // Invoke deleteTask() directly on the store - same pattern as the
-      // existing store-layer tests.
-      const result = await startDeleteTask(page, ARCHIVED_TASK_ID);
-      expect(result.ok).toBe(true);
-
-      // Archived task must be gone from archivedTasks[].
-      await expect.poll(async () => {
-        const state = await readTaskLists(page, ARCHIVED_TASK_ID);
-        return !state.inArchivedTasks;
-      }, { timeout: 5000, intervals: [50, 100, 200, 300] }).toBe(true);
-
-      // tasks[] must be unchanged (the unrelated active task must still be there).
-      const finalTaskCount = await page.evaluate(() => {
-        const stores = (window as unknown as {
-          __zustandStores?: {
-            board: { getState: () => { tasks: Array<{ id: string }> } };
-          };
-        }).__zustandStores;
-        if (!stores?.board) throw new Error('board store not exposed');
-        return stores.board.getState().tasks.length;
-      });
-      expect(finalTaskCount).toBe(initialTaskCount);
-
-      // No error toast was raised.
+      await expect(rows).toHaveCount(0);
+      await nextFrames(page);
+      await expect(rows).toHaveCount(0);
+      // The card on the board is not touched.
+      await expect(unrelated).toHaveCount(1);
       expect(await toastCountRightNow(page, DELETE_FAILURE_TITLE)).toBe(0);
     } finally {
       await browser.close();

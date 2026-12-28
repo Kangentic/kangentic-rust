@@ -33,7 +33,6 @@ async function reloadStores(targetPage: Page): Promise<void> {
     if (stores?.board) await stores.board.getState().loadBoard();
     if (stores?.config) await stores.config.getState().loadConfig();
   });
-  await targetPage.waitForTimeout(200);
 }
 
 test.beforeAll(async () => {
@@ -73,6 +72,8 @@ test.beforeAll(async () => {
   });
 
   await reloadStores(page);
+  // The board has drawn the new labels once a card shows one.
+  await expect(page.locator('[data-testid="swimlane"]').getByText('docs', { exact: true })).toBeVisible();
 });
 
 test.afterAll(async () => {
@@ -204,13 +205,8 @@ test.describe('Board Filters', () => {
     // any modal or trigger a context menu.
     await page.locator('text=Kangentic').first().click();
 
-    // Intentional fixed wait (negative assertion budget): we cannot poll for
-    // "Priority is gone" because the poll would return true immediately if the
-    // popover has not yet animated open. The 100ms budget gives any pending
-    // React state update time to fire before we assert non-visibility.
-    await page.waitForTimeout(100);
-    const priorityHeaders = page.locator('text=Priority');
-    await expect(priorityHeaders).not.toBeVisible();
+    await expect(page.getByTestId('filter-priority')).toHaveCount(0);
+    await expect(page.getByText('Priority', { exact: true })).toHaveCount(0);
   });
 });
 
@@ -302,9 +298,7 @@ test.describe('Board Search', () => {
 
     // Close the popover before typing so it does not overlap the search input
     await page.locator('text=Kangentic').first().click();
-    // Intentional fixed wait (negative assertion budget): give React time to
-    // process the outside-click and close the popover before we type.
-    await page.waitForTimeout(100);
+    await expect(page.getByTestId('filter-priority')).toHaveCount(0);
 
     // "API refactor" matches "refactor" but is not High; "Auth bug fix" is High
     // but does not match "refactor" - so nothing should be visible.
@@ -322,6 +316,6 @@ test.describe('Board Search', () => {
     await highPill.click();
     // Close the popover
     await page.locator('text=Kangentic').first().click();
-    await page.waitForTimeout(100);
+    await expect(page.getByTestId('filter-priority')).toHaveCount(0);
   });
 });

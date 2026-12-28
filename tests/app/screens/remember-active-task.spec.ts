@@ -32,6 +32,9 @@ const TASK_A1_ID = 'task-remember-a1';
 const TASK_A2_ID = 'task-remember-a2';
 const TASK_B_ID = 'task-remember-b';
 
+// The class of the shown tab. An idle tab has the same name behind a hover: prefix.
+const ACTIVE_TAB = /(^| )bg-surface-raised( |$)/;
+
 /**
  * Build the pre-configure script for the two-project fixture.
  *
@@ -250,7 +253,10 @@ test.describe('Remember Active Task Tab', () => {
       await expect(tabA2).toBeVisible();
 
       // Click the second tab.
+      await expect(tabA2).not.toHaveClass(ACTIVE_TAB);
       await tabA2.click();
+      await expect(tabA2).toHaveClass(ACTIVE_TAB);
+      await expect(tabA1).not.toHaveClass(ACTIVE_TAB);
 
       // config.set must have been called with the updated map.
       // The mock's config.set is async; poll until the stored value arrives.
@@ -372,27 +378,36 @@ test.describe('Remember Active Task Tab', () => {
   });
 
   test('no remembered entry for new project -- does not set any session as active via restore', async () => {
-    // Neither project has a remembered tab. The restore logic should be a no-op
-    // (the configStore has no entry for PROJECT_A_ID), leaving auto-select to
-    // handle the default choice. We verify the negative: config.set is NOT
-    // called during initial load (because the no-op guard short-circuits).
-    //
-    // This is an intentional fixed wait for the non-occurrence of a side effect.
-    // We cannot poll for "config.set NOT called", so we give the app a brief
-    // budget to settle, then assert.
-    const { browser, page } = await launchWithState(buildPreConfig());
+    // Neither project has a remembered tab, so opening one restores nothing and saves nothing.
+    // The click afterwards is surely later than the load, and its save has to be the only one.
+    const recordTabSaves = `
+      (function () {
+        var originalSet = window.electronAPI.config.set;
+        window.__tabSaves = [];
+        window.electronAPI.config.set = function (partial) {
+          if (partial && partial.lastActiveTaskByProject) window.__tabSaves.push(partial.lastActiveTaskByProject);
+          return originalSet.apply(this, arguments);
+        };
+      })();
+    `;
+    const { browser, page } = await launchWithState(buildPreConfig() + recordTabSaves);
     try {
       await waitForBoard(page);
 
-      // Give the app time to complete any async restore calls.
-      // Intentional fixed wait - we are asserting non-occurrence of a side effect.
-      await page.waitForTimeout(500);
+      const tabA1 = page.locator('button:has-text("alpha-task-one")');
+      const tabA2 = page.locator('button:has-text("alpha-task-two")');
+      const activeTabs = page.locator('button.bg-surface-raised:has-text("alpha-task-")');
+      await expect(activeTabs).toHaveCount(1);
+      const oneIsActive = await tabA1.evaluate((element) => element.classList.contains('bg-surface-raised'));
+      const clicked = oneIsActive ? tabA2 : tabA1;
+      const clickedTaskId = oneIsActive ? TASK_A2_ID : TASK_A1_ID;
 
-      // The mock config.set should NOT have been called by the restore logic
-      // (only called when a real tab click triggers selectActiveSession).
-      // We check this by verifying that lastActiveTaskByProject is still empty.
-      const stored = await page.evaluate(() => window.electronAPI.config.get());
-      expect((stored as Record<string, unknown>).lastActiveTaskByProject ?? {}).toEqual({});
+      await clicked.click();
+      await expect(clicked).toHaveClass(ACTIVE_TAB);
+
+      const saves = () => page.evaluate(() => (window as unknown as { __tabSaves: Record<string, string>[] }).__tabSaves);
+      await expect.poll(async () => (await saves()).length).toBeGreaterThan(0);
+      expect(await saves()).toEqual([{ [PROJECT_A_ID]: clickedTaskId }]);
     } finally {
       await browser.close();
     }

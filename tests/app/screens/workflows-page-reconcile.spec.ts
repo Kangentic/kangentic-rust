@@ -23,6 +23,13 @@ const HOUR_MS = 60 * 60 * 1000;
 const STARTED_HOURS_AGO = 5;
 const PAUSED_HOURS_AGO = 2.5;
 
+/** Two frames: what the last input started has been drawn. */
+function nextFrames(page: Page): Promise<void> {
+  return page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+}
+
 function seedScript(): string {
   return `
     (function () {
@@ -104,7 +111,12 @@ test.describe('Workflows page reconcile', () => {
         const workflows = win.electronAPI.workflows;
         win.__hiddenFromList = [];
         win.__originalListAll = workflows.listAll.bind(workflows);
-        workflows.listAll = async () => (await win.__originalListAll()).filter((entry) => !win.__hiddenFromList.includes(entry.summary.workflow.id));
+        workflows.listAll = async () => {
+          const listed = (await win.__originalListAll()).filter((entry) => !win.__hiddenFromList.includes(entry.summary.workflow.id));
+          // Only an answer after the open counts: the id is hidden in the same run that opens it.
+          if (win.__hiddenFromList.length > 0) document.body.dataset.workflowsListed = 'yes';
+          return listed;
+        };
         // Hidden before the create's change push can reload the list.
         const original = workflows.create.bind(workflows);
         const created = await original(projectId, null);
@@ -114,9 +126,14 @@ test.describe('Workflows page reconcile', () => {
       }, PROJECT_ID);
 
       await expect(byTestId(page, 'workflows-view')).toBeVisible();
-      // Intentional fixed wait: nothing can be polled for a bounce that must not happen.
-      // It outlasts the change push's list reload and the effect that would act on it.
-      await page.waitForTimeout(800);
+      // A bounce comes from a list loaded without the new row, so a change is pushed while the row is
+      // still hidden, and the look is after that load is drawn.
+      await page.evaluate((projectId) => {
+        (window as unknown as { __mockFireWorkflowChanged: (event: { projectId: string; workflowId: string }) => void })
+          .__mockFireWorkflowChanged({ projectId, workflowId: 'any' });
+      }, PROJECT_ID);
+      await expect(page.locator('body')).toHaveAttribute('data-workflows-listed', 'yes');
+      await nextFrames(page);
       await expect(byTestId(page, 'workflows-view')).toBeVisible();
       await expect(byTestId(page, 'workflows-list')).toHaveCount(0);
 

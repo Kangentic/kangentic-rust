@@ -203,6 +203,16 @@ async function setConversationGeometry(
   );
 }
 
+/** Waits until what was just asked of the page has been drawn and no animation with an end is still running. */
+async function settled(page: Page): Promise<void> {
+  const twoFrames = () =>
+    page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await twoFrames();
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
+    animation.playState === 'running' && animation.effect?.getComputedTiming().iterations !== Infinity).length)).toBe(0);
+  await twoFrames();
+}
+
 test.describe('conversation window persistence across a project switch', () => {
   test('a conversation window opened live in project A closes on switch-away (no ghost on B), and restores at its saved geometry on switch-back', async () => {
     const { browser, page } = await launch(PROJECT_A_ID);
@@ -263,10 +273,9 @@ test.describe('conversation window persistence across a project switch', () => {
         stores.session.getState().setConversationSessionId(null);
       });
 
-      // Intentional fixed wait, not a poll: this pins an ABSENCE (the bridge no longer closes the
-      // window on a null signal). There is no observable condition to poll for "no close
-      // happened", so give any latent close effect a budget before asserting the window survived.
-      await page.waitForTimeout(500);
+      // This pins an ABSENCE (the bridge no longer closes the window on a null signal). A close runs as the signal
+      // is drawn and then animates out, so look once no animation is left.
+      await settled(page);
 
       await expect(page.getByTestId('conversation-window')).toBeVisible();
       const stillOpen = await findConversationWindow(page);

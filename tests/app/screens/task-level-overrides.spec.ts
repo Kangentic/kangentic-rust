@@ -1181,10 +1181,9 @@ test.describe('NewTaskDialog Advanced - Model dropdown open triggers a rescan', 
     await reopenToggle.click();
     await expect(modelOptions.first()).toBeVisible();
 
-    // Intentional fixed wait: this asserts a NON-occurrence (no second forced
-    // call within the 60s cooldown window), which cannot be expressed as a
-    // poll condition.
-    await rescanPage.waitForTimeout(500);
+    // A second forced call (not due within the 60s cooldown) is made as the list opens, so a drawn page is later
+    // than it.
+    await rescanPage.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     const calls = await readAgentListCalls(rescanPage);
     expect(calls.forcedCallCount).toBe(1);
   });

@@ -16,6 +16,16 @@ import { waitForViteReady, gotoVite, computedColor, settleFrames, pressPortToSta
 import { openWorkflowOnPage, switchWorkflowOnPage } from './helpers/workflows-page';
 import { setLightDismissPolicy } from './helpers/light-dismiss';
 
+/** Waits until what was just asked of the page has been drawn and no animation with an end is still running. */
+async function settled(page: Page): Promise<void> {
+  const twoFrames = () =>
+    page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await twoFrames();
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
+    animation.playState === 'running' && animation.effect?.getComputedTiming().iterations !== Infinity).length)).toBe(0);
+  await twoFrames();
+}
+
 // Each test launches its own browser, which is slow under a full gate's load.
 test.describe.configure({ mode: 'parallel', timeout: 30_000 });
 
@@ -1021,10 +1031,9 @@ test.describe('Workflows canvas gestures', () => {
     const { browser, page } = await launch('started');
     const taskWindow = byTestId(page, 'task-detail-dialog');
     // A close takes effect at the release and then animates out, so a window
-    // still open this long after a press was not closed by it. A non-occurrence
-    // cannot be polled for.
+    // still open once no animation is left after a press was not closed by it.
     const expectStillOpen = async () => {
-      await page.waitForTimeout(400);
+      await settled(page);
       await expect(taskWindow).toHaveCount(1);
     };
     try {

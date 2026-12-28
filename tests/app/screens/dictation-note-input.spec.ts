@@ -438,6 +438,22 @@ async function release(page: Page): Promise<void> {
   await page.keyboard.up('Alt');
 }
 
+/** Two frames: what the last input started has been drawn. */
+function nextFrames(page: Page): Promise<void> {
+  return page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+}
+
+/** Waits until the page has played out every animation that ends, a closing dialog among them. */
+async function drawnAndSettled(page: Page): Promise<void> {
+  await nextFrames(page);
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((animation) => animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)))
+    .map((animation) => animation.finished.catch(() => undefined))));
+  await nextFrames(page);
+}
+
 interface DictationStoreHandle {
   getState: () => { status: string; targetKind: string | null; finalText: string };
 }
@@ -592,12 +608,15 @@ test.describe('dictation into the Browser pane note input', () => {
       await release(page);
 
       await expect(noteInput).toHaveValue(FINAL_TRANSCRIPT);
-      // A fixed budget, not a poll: this asserts a NON-occurrence, and a poll
-      // returns on its first success. Send is fully wired in this file (see
-      // `openBrowserPane`), so an accidental send would record a capture call
-      // rather than fail into the error strip.
-      await page.waitForTimeout(500);
+      // Then send on purpose. Send is fully wired here (see `openBrowserPane`), so a
+      // send by the release would be a capture before this one, or a second one.
+      await nextFrames(page);
       expect(await captureCalls(page)).toEqual([]);
+      await expect(noteInput).toHaveValue(FINAL_TRANSCRIPT);
+      await noteInput.press('Enter');
+      await expect.poll(async () => (await captureCalls(page)).length).toBe(1);
+      await expect(noteInput).toHaveValue('');
+      expect((await captureCalls(page)).length).toBe(1);
       await expect(page.locator('[data-testid="browser-send-error"]')).not.toBeVisible();
       expect(await liveWritePayloads(page)).toEqual([]);
     } finally {
@@ -1057,9 +1076,9 @@ test.describe('dictation into the Browser pane note input', () => {
 
       // The transcript landed...
       await expect(title).toHaveValue(FINAL_TRANSCRIPT);
-      // ...and the dialog is still open, because Enter was never pressed. A
-      // fixed budget, not a poll: this is a non-occurrence.
-      await page.waitForTimeout(600);
+      // ...and the dialog is still open, because Enter was never pressed. A submit
+      // would have closed it by the time the page has played out what it started.
+      await drawnAndSettled(page);
       await expect(dialog).toBeVisible();
     } finally {
       await page.context().close();
@@ -1159,8 +1178,19 @@ test.describe('dictation into the Browser pane note input', () => {
       await page.evaluate(() => {
         window.__mockBrowser?.emitGuestMouseButton(4242, 'back', 'up', Date.now());
       });
-      await page.waitForTimeout(400);
+      await nextFrames(page);
       expect(await dictationStatus(page)).toBe('idle');
+
+      // And the microphone still answers: the next press records and its release ends it.
+      const pressedAt = Date.now();
+      await page.evaluate((at) => {
+        window.__mockBrowser?.emitGuestMouseButton(4242, 'back', 'down', at);
+      }, pressedAt);
+      await expect.poll(() => dictationStatus(page), { timeout: 10000 }).toBe('recording');
+      await page.evaluate((at) => {
+        window.__mockBrowser?.emitGuestMouseButton(4242, 'back', 'up', at);
+      }, pressedAt + 1500);
+      await expect.poll(() => dictationStatus(page), { timeout: 10000 }).toBe('idle');
     } finally {
       await page.context().close();
     }
@@ -1623,13 +1653,12 @@ test.describe('dictation into the Browser pane note input', () => {
       await expect(annotationNote).toBeVisible();
 
       await emitPartial(page, PARTIAL_RAW);
-      // A fixed budget: nothing becomes true to poll for when a refusal holds.
-      await page.waitForTimeout(500);
-      await expect(annotationNote).toHaveValue('');
       expect(await dictationTargetKind(page)).not.toBe('input');
-      expect(await liveWritePayloads(page)).toEqual([]);
-
+      // The release ends the hold, so whatever it was going to write is written by then.
       await release(page);
+      await expect.poll(() => dictationStatus(page), { timeout: 10000 }).toBe('idle');
+      await expect(annotationNote).toHaveValue('');
+      expect(await liveWritePayloads(page)).toEqual([]);
     } finally {
       await page.context().close();
     }
@@ -1666,9 +1695,14 @@ test.describe('dictation into the Browser pane note input', () => {
       await page.evaluate(() => {
         window.__mockBrowser?.emitGuestMouseButton(4242, 'back', 'down', Date.now());
       });
-      // A fixed budget, not a poll: this asserts a non-occurrence.
-      await page.waitForTimeout(600);
-      expect(await dictationStatus(page)).toBe('idle');
+      expect(await holdTraces(page)).toEqual([]);
+
+      // The key is surely later than the button: one press in all means the button gave none.
+      await pressAndHold(page);
+      await release(page);
+      await expect.poll(() => dictationStatus(page), { timeout: 10000 }).toBe('idle');
+      expect((await holdTraces(page)).filter((trace) => trace.phase !== 'end').length).toBe(1);
+      expect(await page.evaluate(() => window.electronAPI.dictation.__startCalls.length)).toBe(1);
     } finally {
       await page.context().close();
     }
@@ -2015,13 +2049,11 @@ test.describe('dictation into the Browser pane note input', () => {
       await expect(chip.getByText('Dictation is off in password fields', { exact: true })).toBeVisible();
 
       await emitPartial(page, PARTIAL_RAW);
-      // A fixed budget, not a poll: a refusal has no target to write into, so
-      // there is nothing that becomes true to poll for.
-      await page.waitForTimeout(500);
+      // The release ends the hold, so whatever it was going to write is written by then.
+      await release(page);
+      await expect.poll(() => dictationStatus(page), { timeout: 10000 }).toBe('idle');
       expect(await guestWriteScripts(page)).toEqual([]);
       expect(await liveWritePayloads(page)).toEqual([]);
-
-      await release(page);
     } finally {
       await page.context().close();
     }

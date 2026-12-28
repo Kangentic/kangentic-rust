@@ -1240,7 +1240,7 @@ export async function computedColor(page: Page, cssColor: string, property: 'col
  */
 export async function loadApp(
   page: Page,
-  options: { beforeLoad?: (page: Page) => Promise<void>; url?: string } = {},
+  options: { beforeLoad?: (page: Page) => Promise<unknown>; url?: string } = {},
 ): Promise<void> {
   await waitForViteReady(options.url);
 
@@ -1259,7 +1259,7 @@ export async function loadApp(
  * The server the app loads from must be running (playwright.config.ts starts it as a webServer).
  */
 export async function launchPage(
-  options: { beforeLoad?: (page: Page) => Promise<void>; url?: string } = {},
+  options: { beforeLoad?: (page: Page) => Promise<unknown>; url?: string } = {},
 ): Promise<{ browser: Browser; page: Page }> {
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({

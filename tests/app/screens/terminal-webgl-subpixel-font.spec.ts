@@ -47,6 +47,15 @@ function readGrid(page: Page): Promise<TerminalGridReport | null> {
   }, TRANSIENT_SESSION_ID);
 }
 
+/** Idle callbacks run in the order they were asked for, so these come after the warm-up's own slices. */
+async function idleAfterWarmUp(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    for (let turn = 0; turn < 5; turn += 1) {
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestIdleCallback(() => resolve())));
+    }
+  });
+}
+
 test('a 1px terminal font is held at the floor and never builds a zero-width WebGL atlas', async () => {
   const { browser, page } = await launchWithTransientTerminal({
     projectId: 'proj-webgl-subpixel-font',
@@ -78,12 +87,13 @@ test('a 1px terminal font is held at the floor and never builds a zero-width Web
       await (window as unknown as TestWindow).__zustandStores?.config?.getState().updateConfig({ terminal: { fontSize: 1 } });
     });
 
-    // Fresh text through the new atlas, then time for the idle-callback warm-up,
-    // which is where 1K threw. A fixed wait, because this is a non-occurrence.
+    // Fresh text through the new atlas, once the change has reached the terminal, then the idle
+    // callbacks behind the warm-up, which is where 1K threw.
+    await expect.poll(async () => (await readGrid(page))?.cols ?? 0, { timeout: 10000 }).not.toBe(colsAtDefaultFont);
     await page.evaluate((sessionId) => {
       (window as unknown as TestWindow).__mockFireSessionData(sessionId, 'after_resize_underscores ___\r\n');
     }, TRANSIENT_SESSION_ID);
-    await page.waitForTimeout(1500);
+    await idleAfterWarmUp(page);
 
     // The change did reach the terminal, so the clean run below is not vacuous.
     // The 8px floor fits 14/8 = 1.75x the default's columns. An unfloored 1px has
@@ -130,9 +140,8 @@ test('a terminal constructed with a 1px configured font is held at the floor fro
     }, { timeout: 10000, intervals: [250] }).toBeGreaterThan(0);
     const colsAtMount = (await readGrid(page))?.cols ?? 0;
 
-    // Time for the atlas warm-up's idle callback, which is where 1K threw. A
-    // fixed wait, because this is a non-occurrence.
-    await page.waitForTimeout(1500);
+    // The atlas warm-up runs in idle callbacks, which is where 1K threw.
+    await idleAfterWarmUp(page);
     expect(pageErrors()).toEqual([]);
     expect(await readRenderer(page)).toBe('webgl');
 

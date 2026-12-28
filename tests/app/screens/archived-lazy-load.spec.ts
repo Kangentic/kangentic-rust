@@ -169,6 +169,11 @@ test.describe('archive lazy-load', () => {
       await expect(dialog).toBeVisible({ timeout: 5000 });
       await expect(dialog.getByText(`${ARCHIVED_COUNT} tasks`)).toBeVisible({ timeout: 5000 });
 
+      // The newest finished task is renamed, so a redrawn list can be told from the old one.
+      await page.evaluate(() =>
+        (window as unknown as { electronAPI: { tasks: { update: (input: { id: string; title: string }) => Promise<unknown> } } })
+          .electronAPI.tasks.update({ id: 'arch-0', title: 'Renamed by an agent' }));
+
       // Fire a current-project agent update; this schedules the 250ms-debounced
       // loadBoard. With a viewer mounted it must keep the full list.
       await page.evaluate((projectId) => {
@@ -176,8 +181,8 @@ test.describe('archive lazy-load', () => {
           .__mockFireTaskUpdatedByAgent('arch-0', 'Archived Task 0', projectId);
       }, PROJECT_ID);
 
-      // Give the debounce + reload time to run.
-      await page.waitForTimeout(600);
+      // The new title says the reload has landed.
+      await expect(dialog.getByText('Renamed by an agent')).toBeVisible({ timeout: 5000 });
 
       // The full list is still shown; it did NOT downgrade to the 15-row preview.
       await expect(dialog.getByText(`${ARCHIVED_COUNT} tasks`)).toBeVisible();
@@ -230,9 +235,9 @@ test.describe('archive lazy-load', () => {
         __zustandStores: { session: { getState: () => { setDetailTaskId: (taskId: string) => void } } };
       }).__zustandStores.session.getState().setDetailTaskId('arch-19'));
 
-      await expect.poll(async () => page.evaluate(() => Object.values((window as unknown as {
-        __zustandStores: { window: { getState: () => { windows: Record<string, { kind: string; anchor: string }> } } };
-      }).__zustandStores.window.getState().windows).map((entry) => `${entry.kind}:${entry.anchor}`))).toContain('task-detail:arch-19');
+      const detail = page.getByTestId('task-detail-dialog');
+      await expect(detail).toBeVisible({ timeout: 5000 });
+      await expect(detail).toContainText('Archived Task 19');
       expect((await readCounts(page))['tasks.listArchived'] ?? 0).toBeGreaterThan(0);
     } finally {
       await browser.close();

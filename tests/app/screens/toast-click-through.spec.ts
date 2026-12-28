@@ -371,17 +371,15 @@ test.describe('a toast does not eat clicks on what is under it', () => {
         .toBe(1);
 
       // Negative assertion: a correct implementation never flips the icon
-      // here, so there is nothing to poll for. A rejected promise settles on
-      // the next microtask, so 500ms is a wide margin, not a tuned one. This
-      // is the documented fixed wait a non-occurrence needs, not a
-      // substitute for the conditional wait above.
+      // here. A rejected promise settles on the next microtask, so a drawn
+      // page is later than the flip would be.
       //
       // A snapshot read, not `toHaveAttribute`: that matcher auto-retries for
       // up to its own timeout, so a buggy flip-then-revert (COPY_FEEDBACK_MS
       // still fires even when the reject branch wrongly flips the icon) would
       // pass the moment the untouched reset timer reverted it, long after the
       // bug already ran.
-      await page.waitForTimeout(500);
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       const ariaLabel = await page.locator('[data-testid="toast-copy"]').getAttribute('aria-label');
       expect(ariaLabel, 'the copy button flipped to "copied" after a rejected write').toBe('Copy message');
     } finally {

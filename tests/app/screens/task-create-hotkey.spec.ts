@@ -106,17 +106,11 @@ test.describe('task.create hotkey (Ctrl+N)', () => {
 
     await page.keyboard.press('Control+N');
 
-    // Intentional fixed wait: we cannot poll for non-occurrence.
-    // 800ms is enough for the React event loop to have processed the keydown
-    // and for KanbanBoard's useEffect to have run if the guard was absent.
-    // eslint-disable-next-line playwright/no-wait-for-timeout
-    await page.waitForTimeout(800);
-
-    const dialogVisible = await titleInput.isVisible().catch(() => false);
-    expect(dialogVisible).toBe(false);
-
-    // Switch back to board view for subsequent tests.
+    // The dialog is drawn by the board, so it is looked for there: a request made
+    // from the backlog would open it on the way back.
     await page.keyboard.press('Control+Shift+B');
     await expect(page.locator('[data-swimlane-name="To Do"]')).toBeVisible({ timeout: 3000 });
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await expect(titleInput).toHaveCount(0);
   });
 });

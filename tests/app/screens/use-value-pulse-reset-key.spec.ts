@@ -316,25 +316,27 @@ test.describe('useValuePulse resetKey behavior (via the usage dashboard KPI tile
       // Flip the period: resetKey changes AND the displayed cost changes in the
       // same render (live-only -> DB totals + live). With the correct
       // implementation the hook rebaselines silently and never adds the class.
+      // Every class change is noted from before the flip, so a pulse cannot come and go unseen.
+      const cost = page.locator('[data-testid="kpi-cost-value"]');
+      const costBefore = (await cost.textContent()) ?? '';
+      await page.evaluate(() => {
+        new MutationObserver((records) => {
+          for (const record of records) {
+            const element = record.target as Element;
+            if (element.getAttribute('data-testid') === 'kpi-cost-value' && element.classList.contains('animate-value-update')) {
+              document.body.dataset.costPulsed = 'yes';
+            }
+          }
+        }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      });
       await injectResetKeyChange(page);
 
-      // Red-green observation window: sample the DOM every 100ms for 600ms.
-      // We do NOT use expect.poll(toBe(false)) here - that is anti-pattern 6
-      // (polling for non-occurrence exits immediately). Instead we actively scan
-      // the window before drawing a conclusion.
-      let classObservedDuringWindow = false;
-      for (let iteration = 0; iteration < 6; iteration++) {
-        // intentional fixed wait - scanning for non-occurrence requires a time budget
-        await page.waitForTimeout(100);
-        const classPresent = await page.evaluate(() => {
-          const element = document.querySelector('[data-testid="kpi-cost-value"]');
-          return element?.classList.contains('animate-value-update') ?? false;
-        });
-        if (classPresent) {
-          classObservedDuringWindow = true;
-          break;
-        }
-      }
+      // The pulse is put on a frame after the new cost, so the look is after frames past it.
+      await expect(cost).not.toHaveText(costBefore);
+      await page.evaluate(async () => {
+        for (let turn = 0; turn < 4; turn += 1) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      });
+      const classObservedDuringWindow = await page.evaluate(() => document.body.dataset.costPulsed === 'yes');
 
       expect(
         classObservedDuringWindow,

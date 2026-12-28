@@ -248,10 +248,9 @@ test.describe('the task-detail Browser pill', () => {
           _sessionByTaskId: new Map(sessions.map((candidate) => [candidate.taskId, candidate])),
         });
       }, { taskId: TASK_ID, nextSessionId: `${SESSION_ID}-next` });
-      // A fixed wait on purpose: the badge still shows Play from the render before the change, so
-      // an assertion made at once would pass whether or not the run is dropped. Nothing else
-      // announces that the hook's zero-delay timer has run.
-      await sharedPage.waitForTimeout(500);
+      // The badge still shows Play from the render before the change, so an assertion made at once would pass
+      // whether or not the run is dropped. The hook's timer has no delay, so a drawn page is later than it.
+      await sharedPage.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       await expect(badge).toHaveAttribute('data-badge', 'running');
       await expect(toggle).toHaveAccessibleDescription(/Agent is driving/);
     });

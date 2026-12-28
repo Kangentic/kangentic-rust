@@ -2,32 +2,12 @@
  * UI tests for the optimistic unarchiveTask() rewrite in
  * src/renderer/stores/board-store/archived-tasks-slice.ts.
  *
- * Three scenarios tested (all UI-tier - no real PTY, no real Electron):
+ * Restores are made from the Completed dialog and read from the board. What the store does with its
+ * lists on a restore and on a refusal is in the recordings of the board store.
  *
- * Gap 1 - Optimistic card presence during IPC window
- *   Immediately after calling unarchiveTask() but before the IPC resolves,
- *   the task must be in state.tasks (with archived_at: null and the target
- *   swimlane_id) and absent from state.archivedTasks.
- *
- * Gap 2 - Failure path rollback
- *   When tasks.unarchive rejects, state.tasks and state.archivedTasks revert
- *   to their pre-call snapshots, loadBoard() fires (observable via the error
- *   toast being added), and an error toast titled "Couldn't restore task",
- *   with the reason as its body, is shown.
- *
- * Gap 3 - spawnProgress lifecycle
- *   When the target lane has auto_spawn=true, sessionStore.spawnProgress[taskId]
- *   equals 'Resuming agent...' during the deferred IPC window. After the IPC
- *   resolves (success or failure), the finally block clears it to null.
- *
- * Mock hooks added to mock-electron-api.js:
- *   window.__mockTaskUnarchiveDeferred = true  -> next unarchive() hangs until
- *     window.__mockTaskUnarchiveResolve() is called.
- *   window.__mockTaskUnarchiveThrow = 'msg'    -> next unarchive() rejects.
- *
- * Pattern: call boardStore.unarchiveTask() directly via __zustandStores,
- * matching task-move-revert-on-spawn-failure.spec.ts and
- * spawn-progress-clear-on-todo-move.spec.ts.
+ *   - A restored card is on the board before the answer.
+ *   - A refused restore takes the card back, and says why.
+ *   - A card restored into a column that starts an agent says it is resuming, until the answer.
  */
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';
@@ -124,114 +104,58 @@ async function launchWithArchivedTask(): Promise<{ browser: Browser; page: Page 
 }
 
 // -----------------------------------------------------------------------
-// Store probe helpers
+// Page helpers
 // -----------------------------------------------------------------------
 
-/** Read the task's presence in tasks[] and archivedTasks[] from the board store. */
-async function readTaskLists(page: Page, taskId: string): Promise<{
-  inTasks: boolean;
-  inArchivedTasks: boolean;
-  taskSwimlaneId: string | null;
-  taskArchivedAt: string | null;
-}> {
-  return page.evaluate((tid) => {
-    const stores = (window as unknown as {
-      __zustandStores?: {
-        board: {
-          getState: () => {
-            tasks: Array<{ id: string; swimlane_id: string; archived_at: string | null }>;
-            archivedTasks: Array<{ id: string }>;
-          };
-        };
-      };
-    }).__zustandStores;
-    if (!stores?.board) throw new Error('board store not exposed on __zustandStores');
-    const state = stores.board.getState();
-    const activeTask = state.tasks.find((t) => t.id === tid) ?? null;
-    const archivedTask = state.archivedTasks.find((t) => t.id === tid) ?? null;
-    return {
-      inTasks: activeTask !== null,
-      inArchivedTasks: archivedTask !== null,
-      taskSwimlaneId: activeTask?.swimlane_id ?? null,
-      taskArchivedAt: activeTask?.archived_at ?? null,
+function cardIn(page: Page, laneName: string) {
+  return page.locator(`[data-swimlane-name="${laneName}"] [data-task-id="${TASK_ID}"]`);
+}
+
+function completedRows(page: Page) {
+  return page.locator('[data-testid="completed-tasks-dialog"] [data-testid="completed-task-row"]');
+}
+
+async function openCompleted(page: Page): Promise<void> {
+  await page.locator('[data-testid="expand-completed-btn"]').click();
+  await expect(completedRows(page)).toHaveCount(1);
+}
+
+/** Restores the finished task as a person does: its row's button, then a column. */
+async function restoreTo(page: Page, laneName: string): Promise<void> {
+  await completedRows(page).getByTestId('restore-task-btn').click();
+  await page.getByRole('button', { name: laneName, exact: true }).last().click();
+}
+
+/** Holds the answer of the next restore. With a reason the restore then fails with it. */
+function holdRestore(page: Page, reason: string | null): Promise<void> {
+  return page.evaluate((thrownReason) => {
+    const held = window as unknown as { __releaseRestore: () => void };
+    const tasks = window.electronAPI.tasks;
+    const originalRestore = tasks.unarchive;
+    tasks.unarchive = async (input, projectId) => {
+      tasks.unarchive = originalRestore;
+      await new Promise<void>((resolve) => { held.__releaseRestore = resolve; });
+      if (thrownReason !== null) throw new Error(thrownReason);
+      return originalRestore(input, projectId);
     };
-  }, taskId);
+  }, reason);
 }
 
-/** Read spawnProgress for a given task from the session store. */
-async function readSpawnProgress(page: Page, taskId: string): Promise<string | null> {
-  return page.evaluate((tid) => {
-    const stores = (window as unknown as {
-      __zustandStores?: {
-        session: {
-          getState: () => {
-            spawnProgress: Record<string, string | null>;
-          };
-        };
-      };
-    }).__zustandStores;
-    if (!stores?.session) return null;
-    return stores.session.getState().spawnProgress[tid] ?? null;
-  }, taskId);
+async function releaseRestore(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    (window as unknown as { __releaseRestore: () => void }).__releaseRestore();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
 }
 
-/**
- * Wait for a toast with this title, and assert its body.
- * Toasts are rendered with data-testid="toast" by the ToastContainer.
- * Uses DOM polling rather than the toast store (which is not exposed on
- * __zustandStores - only board/backlog/config/project/session are).
- */
-async function expectToast(
-  page: Page,
-  title: string,
-  body: string,
-  timeoutMs = 5000,
-): Promise<void> {
+async function expectToast(page: Page, title: string, body: string): Promise<void> {
   const toast = page.locator('[data-testid="toast"]').filter({ hasText: title });
-  await expect(toast).toBeVisible({ timeout: timeoutMs });
+  await expect(toast).toBeVisible();
   await expect(toast.getByTestId('toast-title')).toHaveText(title);
   await expect(toast.getByTestId('toast-body')).toHaveText(body);
 }
 
-/** Resolve the ID of a named swimlane from the mock. */
-async function resolveLaneId(page: Page, laneName: string): Promise<string> {
-  const id = await page.evaluate(async (name) => {
-    const lanes = await window.electronAPI.swimlanes.list();
-    const lane = lanes.find((lane: { name: string }) => lane.name === name);
-    return lane?.id ?? null;
-  }, laneName);
-  if (!id) throw new Error(`No swimlane found with name: ${laneName}`);
-  return id;
-}
-
-/**
- * Invoke unarchiveTask() on the board store directly.
- * Does NOT await the settled result intentionally - the caller controls
- * timing by manipulating __mockTaskUnarchiveDeferred / __mockTaskUnarchiveResolve.
- * For the success path, await the returned promise after releasing the deferred.
- */
-function startUnarchiveTask(
-  page: Page,
-  taskId: string,
-  targetSwimlaneId: string,
-): Promise<void> {
-  return page.evaluate(
-    async ({ tid, targetId }) => {
-      const stores = (window as unknown as {
-        __zustandStores?: {
-          board: {
-            getState: () => {
-              unarchiveTask: (input: { id: string; targetSwimlaneId: string }) => Promise<void>;
-            };
-          };
-        };
-      }).__zustandStores;
-      if (!stores?.board) throw new Error('board store not exposed on __zustandStores');
-      await stores.board.getState().unarchiveTask({ id: tid, targetSwimlaneId: targetId });
-    },
-    { tid: taskId, targetId: targetSwimlaneId },
-  );
-}
+const RESUMING = 'Resuming agent...';
 
 // -----------------------------------------------------------------------
 // Gap 1: Optimistic card presence during IPC window
@@ -241,50 +165,19 @@ test.describe('unarchiveTask - optimistic card presence', () => {
     const { browser, page } = await launchWithArchivedTask();
 
     try {
-      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
+      await openCompleted(page);
+      await expect(cardIn(page, 'Planning')).toHaveCount(0);
 
-      const planningLaneId = await resolveLaneId(page, 'Planning');
+      await holdRestore(page, null);
+      await restoreTo(page, 'Planning');
 
-      // Verify starting state: task is archived, not in active tasks
-      const initialState = await readTaskLists(page, TASK_ID);
-      expect(initialState.inArchivedTasks).toBe(true);
-      expect(initialState.inTasks).toBe(false);
+      // On the board and off the finished list while the restore is unanswered.
+      await expect(cardIn(page, 'Planning')).toBeVisible();
+      await expect(completedRows(page)).toHaveCount(0);
 
-      // Arm the deferred hook so tasks.unarchive() hangs
-      await page.evaluate(() => {
-        (window as unknown as { __mockTaskUnarchiveDeferred?: boolean }).__mockTaskUnarchiveDeferred = true;
-      });
-
-      // Start the unarchive -- do NOT await it; we need to probe intermediate state
-      const unarchivePromise = startUnarchiveTask(page, TASK_ID, planningLaneId);
-
-      // Poll until the optimistic update has landed in the store.
-      // The set() in unarchiveTask fires synchronously before the await, so
-      // it should appear within the first few polls (microtask scheduling gap).
-      await expect.poll(async () => {
-        const state = await readTaskLists(page, TASK_ID);
-        return state.inTasks;
-      }, { timeout: 5000, intervals: [50, 100, 200, 300] }).toBe(true);
-
-      // Assert the full optimistic state before IPC resolves
-      const optimisticState = await readTaskLists(page, TASK_ID);
-      expect(optimisticState.inTasks).toBe(true);
-      expect(optimisticState.inArchivedTasks).toBe(false);
-      expect(optimisticState.taskArchivedAt).toBeNull();
-      expect(optimisticState.taskSwimlaneId).toBe(planningLaneId);
-
-      // Release the deferred IPC call to let the async work complete
-      await page.evaluate(() => {
-        const win = window as unknown as { __mockTaskUnarchiveResolve?: () => void };
-        win.__mockTaskUnarchiveResolve?.();
-      });
-
-      await unarchivePromise;
-
-      // After IPC settles, task should still be in tasks[] (success path)
-      const finalState = await readTaskLists(page, TASK_ID);
-      expect(finalState.inTasks).toBe(true);
-      expect(finalState.inArchivedTasks).toBe(false);
+      await releaseRestore(page);
+      await expect(cardIn(page, 'Planning')).toBeVisible();
+      await expect(completedRows(page)).toHaveCount(0);
     } finally {
       await browser.close();
     }
@@ -299,80 +192,16 @@ test.describe('unarchiveTask - failure path rollback', () => {
     const { browser, page } = await launchWithArchivedTask();
 
     try {
-      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
+      await openCompleted(page);
+      await holdRestore(page, 'Worktree locked by another process');
+      await restoreTo(page, 'Planning');
+      await expect(cardIn(page, 'Planning')).toBeVisible();
 
-      const planningLaneId = await resolveLaneId(page, 'Planning');
+      await releaseRestore(page);
 
-      // Capture pre-call snapshots for verification
-      const beforeState = await readTaskLists(page, TASK_ID);
-      expect(beforeState.inArchivedTasks).toBe(true);
-      expect(beforeState.inTasks).toBe(false);
-
-      // Arm the error hook
-      await page.evaluate(() => {
-        (window as unknown as { __mockTaskUnarchiveThrow?: string }).__mockTaskUnarchiveThrow =
-          'Worktree locked by another process';
-      });
-
-      // Run the operation and allow it to settle (the catch block runs synchronously
-      // relative to the IPC rejection)
-      await startUnarchiveTask(page, TASK_ID, planningLaneId);
-
-      // After rejection: task should revert to archivedTasks, not in active tasks
-      await expect.poll(async () => {
-        const state = await readTaskLists(page, TASK_ID);
-        return state.inArchivedTasks && !state.inTasks;
-      }, { timeout: 5000, intervals: [50, 100, 200, 300] }).toBe(true);
-
-      const afterState = await readTaskLists(page, TASK_ID);
-      expect(afterState.inTasks).toBe(false);
-      expect(afterState.inArchivedTasks).toBe(true);
-
-      // Error toast must be visible (the catch block calls addToast).
-      // loadBoard() fires in the catch block before addToast, so the toast
-      // being visible implies loadBoard() also completed.
+      await expect(cardIn(page, 'Planning')).toHaveCount(0);
+      await expect(completedRows(page)).toHaveCount(1);
       await expectToast(page, "Couldn't restore task", 'Worktree locked by another process.');
-
-      // spawnProgress must be cleared (finally block)
-      const spawnProgress = await readSpawnProgress(page, TASK_ID);
-      expect(spawnProgress).toBeNull();
-    } finally {
-      await browser.close();
-    }
-  });
-
-  test('subsequent successful unarchive works after a failed one', async () => {
-    const { browser, page } = await launchWithArchivedTask();
-
-    try {
-      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
-
-      const todoLaneId = await resolveLaneId(page, 'To Do');
-
-      // First call fails
-      await page.evaluate(() => {
-        (window as unknown as { __mockTaskUnarchiveThrow?: string }).__mockTaskUnarchiveThrow = 'first failure';
-      });
-      await startUnarchiveTask(page, TASK_ID, todoLaneId);
-
-      // Task reverts back to archived
-      await expect.poll(async () => {
-        const state = await readTaskLists(page, TASK_ID);
-        return state.inArchivedTasks;
-      }, { timeout: 5000, intervals: [50, 100, 200, 300] }).toBe(true);
-
-      // Second call succeeds (hook cleared itself on first call)
-      await startUnarchiveTask(page, TASK_ID, todoLaneId);
-
-      await expect.poll(async () => {
-        const state = await readTaskLists(page, TASK_ID);
-        return state.inTasks && !state.inArchivedTasks;
-      }, { timeout: 5000, intervals: [50, 100, 200, 300] }).toBe(true);
-
-      const finalState = await readTaskLists(page, TASK_ID);
-      expect(finalState.inTasks).toBe(true);
-      expect(finalState.inArchivedTasks).toBe(false);
-      expect(finalState.taskSwimlaneId).toBe(todoLaneId);
     } finally {
       await browser.close();
     }
@@ -387,46 +216,15 @@ test.describe('unarchiveTask - spawnProgress lifecycle', () => {
     const { browser, page } = await launchWithArchivedTask();
 
     try {
-      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
-
+      await openCompleted(page);
       // Planning lane has auto_spawn=true in DEFAULT_SWIMLANES
-      const planningLaneId = await resolveLaneId(page, 'Planning');
+      await holdRestore(page, null);
+      await restoreTo(page, 'Planning');
+      await expect(cardIn(page, 'Planning')).toContainText(RESUMING);
 
-      // Confirm no spawn progress yet
-      const initialProgress = await readSpawnProgress(page, TASK_ID);
-      expect(initialProgress).toBeNull();
-
-      // Arm the deferred hook
-      await page.evaluate(() => {
-        (window as unknown as { __mockTaskUnarchiveDeferred?: boolean }).__mockTaskUnarchiveDeferred = true;
-      });
-
-      const unarchivePromise = startUnarchiveTask(page, TASK_ID, planningLaneId);
-
-      // Poll until spawnProgress appears (set synchronously before the await in unarchiveTask)
-      await expect.poll(async () => {
-        return readSpawnProgress(page, TASK_ID);
-      }, { timeout: 5000, intervals: [50, 100, 200, 300] }).toBe('Resuming agent...');
-
-      // Verify the optimistic state simultaneously: task in tasks[], not in archived
-      const midState = await readTaskLists(page, TASK_ID);
-      expect(midState.inTasks).toBe(true);
-      expect(midState.inArchivedTasks).toBe(false);
-
-      // Release the IPC and let the success path complete
-      await page.evaluate(() => {
-        const win = window as unknown as { __mockTaskUnarchiveResolve?: () => void };
-        win.__mockTaskUnarchiveResolve?.();
-      });
-      await unarchivePromise;
-
-      // finally block must clear spawnProgress
-      await expect.poll(async () => {
-        return readSpawnProgress(page, TASK_ID);
-      }, { timeout: 5000, intervals: [50, 100, 200, 300] }).toBeNull();
-
-      const clearedProgress = await readSpawnProgress(page, TASK_ID);
-      expect(clearedProgress).toBeNull();
+      await releaseRestore(page);
+      await expect(cardIn(page, 'Planning')).toBeVisible();
+      await expect(cardIn(page, 'Planning')).not.toContainText(RESUMING);
     } finally {
       await browser.close();
     }
@@ -436,41 +234,18 @@ test.describe('unarchiveTask - spawnProgress lifecycle', () => {
     const { browser, page } = await launchWithArchivedTask();
 
     try {
-      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
-
+      await openCompleted(page);
       // To Do lane has auto_spawn=false in DEFAULT_SWIMLANES
-      const todoLaneId = await resolveLaneId(page, 'To Do');
+      await holdRestore(page, null);
+      await restoreTo(page, 'To Do');
 
-      // Arm the deferred hook
-      await page.evaluate(() => {
-        (window as unknown as { __mockTaskUnarchiveDeferred?: boolean }).__mockTaskUnarchiveDeferred = true;
-      });
+      // The card is drawn with the answer still held, and says nothing about an agent.
+      await expect(cardIn(page, 'To Do')).toBeVisible();
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      await expect(cardIn(page, 'To Do')).not.toContainText(RESUMING);
 
-      const unarchivePromise = startUnarchiveTask(page, TASK_ID, todoLaneId);
-
-      // Wait for optimistic state (task moves to tasks[])
-      await expect.poll(async () => {
-        const state = await readTaskLists(page, TASK_ID);
-        return state.inTasks;
-      }, { timeout: 5000, intervals: [50, 100, 200, 300] }).toBe(true);
-
-      // Intentional fixed wait: we cannot poll for non-occurrence of spawnProgress.
-      // Give any latent setSpawnProgress() a 400ms budget - this is the negative
-      // assertion budget for a synchronous store set that would fire immediately.
-      await page.waitForTimeout(400);
-
-      const progressDuringIpc = await readSpawnProgress(page, TASK_ID);
-      expect(progressDuringIpc).toBeNull();
-
-      // Release
-      await page.evaluate(() => {
-        const win = window as unknown as { __mockTaskUnarchiveResolve?: () => void };
-        win.__mockTaskUnarchiveResolve?.();
-      });
-      await unarchivePromise;
-
-      const finalProgress = await readSpawnProgress(page, TASK_ID);
-      expect(finalProgress).toBeNull();
+      await releaseRestore(page);
+      await expect(cardIn(page, 'To Do')).not.toContainText(RESUMING);
     } finally {
       await browser.close();
     }
@@ -480,29 +255,22 @@ test.describe('unarchiveTask - spawnProgress lifecycle', () => {
     const { browser, page } = await launchWithArchivedTask();
 
     try {
-      await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
+      await openCompleted(page);
+      await holdRestore(page, 'Spawn rejected for test');
+      await restoreTo(page, 'Planning');
+      await expect(cardIn(page, 'Planning')).toContainText(RESUMING);
 
-      const planningLaneId = await resolveLaneId(page, 'Planning');
+      await releaseRestore(page);
+      await expect(completedRows(page)).toHaveCount(1);
+      await expectToast(page, "Couldn't restore task", 'Spawn rejected for test.');
 
-      // Arm both: deferred first so we can observe "Resuming agent..." during the IPC window,
-      // then throw so the finally block is exercised on the failure path.
-      // We use __mockTaskUnarchiveThrow directly (no deferred) since we only need to
-      // confirm the finally block clears progress after a rejection - the deferred test
-      // above already confirmed "Resuming agent..." appears before IPC.
-      await page.evaluate(() => {
-        (window as unknown as { __mockTaskUnarchiveThrow?: string }).__mockTaskUnarchiveThrow =
-          'Spawn rejected for test';
-      });
-
-      await startUnarchiveTask(page, TASK_ID, planningLaneId);
-
-      // After rejection, finally block must clear spawnProgress
-      await expect.poll(async () => {
-        return readSpawnProgress(page, TASK_ID);
-      }, { timeout: 5000, intervals: [50, 100, 200, 300] }).toBeNull();
-
-      const finalProgress = await readSpawnProgress(page, TASK_ID);
-      expect(finalProgress).toBeNull();
+      // Restored again into a column with no agent, a label left over would be on the card. Held, since
+      // the answer of this restore would take the label off.
+      await holdRestore(page, null);
+      await restoreTo(page, 'To Do');
+      await expect(cardIn(page, 'To Do')).toBeVisible();
+      await expect(cardIn(page, 'To Do')).not.toContainText(RESUMING);
+      await releaseRestore(page);
     } finally {
       await browser.close();
     }

@@ -29,6 +29,16 @@ import { waitForViteReady, gotoVite } from './helpers';
 const MOCK_SCRIPT = path.join(__dirname, 'mock-electron-api.js');
 const VITE_URL = `http://localhost:${process.env.PLAYWRIGHT_VITE_PORT || '5173'}`;
 
+/** Waits until what was just asked of the page has been drawn and no animation with an end is still running. */
+async function settled(page: Page): Promise<void> {
+  const twoFrames = () =>
+    page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await twoFrames();
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
+    animation.playState === 'running' && animation.effect?.getComputedTiming().iterations !== Infinity).length)).toBe(0);
+  await twoFrames();
+}
+
 async function launchWithState(preConfigScript: string): Promise<{ browser: Browser; page: Page }> {
   await waitForViteReady(VITE_URL);
   const browser = await chromium.launch({ headless: true });
@@ -348,13 +358,9 @@ test.describe('DiffViewer toolbar: rendering toggles, and the surface header exp
 
     await page.keyboard.press('Escape');
     await expect(optionsMenu).not.toBeVisible({ timeout: 5000 });
-    // Fixed budget, not a poll (anti-pattern 6: a negative assertion cannot be
-    // polled for). A leaked Escape closes the dialog through its own ~150ms
-    // CSS exit animation (--overlay-exit-duration), so checking visibility
-    // immediately would pass even with the guard broken - the dialog is still
-    // mid-animation and technically "visible" at that instant. Give the
-    // animation a generous window to finish, then assert it is still there.
-    await page.waitForTimeout(400);
+    // A leaked Escape closes the dialog through its exit animation, and the dialog counts as visible until that
+    // ends. So look once no animation is left.
+    await settled(page);
     await expect(dialog).toBeVisible();
 
     await page.evaluate(() => {
@@ -975,12 +981,8 @@ test.describe('DiffViewer toolbar: rendering toggles, and the surface header exp
     // Fire next-change (F7, the alt combo for changes.nextChange). A broken
     // guard would roll into src/nav-guard-after.ts.
     await page.keyboard.press('F7');
-    // Fixed budget, not a poll: this asserts a NO-OP, which cannot be polled
-    // for (see test-builder anti-pattern 6). The mock IPC (mock-electron-api.js
-    // git.fileContent) resolves on a bare microtask with no artificial delay,
-    // and file selection itself is a synchronous state update, so any real
-    // navigation would already be reflected in the DOM well within this window.
-    await page.waitForTimeout(500);
+    // The panel picks a file as it handles the key, so a drawn page is later than a wrong move.
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     await expect(markdownRow).toHaveAttribute('data-selected', 'true');
     await expect(preview).toBeVisible();
     await expect(preview.locator('h1')).toHaveText('Nav Guard Heading');
@@ -989,7 +991,7 @@ test.describe('DiffViewer toolbar: rendering toggles, and the surface header exp
     // Fire prev-change (Shift+F7, the alt combo for changes.prevChange). A
     // broken guard would roll into src/nav-guard-before.ts.
     await page.keyboard.press('Shift+F7');
-    await page.waitForTimeout(500);
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     await expect(markdownRow).toHaveAttribute('data-selected', 'true');
     await expect(preview).toBeVisible();
     await expect(preview.locator('h1')).toHaveText('Nav Guard Heading');

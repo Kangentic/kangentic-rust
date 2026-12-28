@@ -944,9 +944,13 @@ test.describe('Task Detail: the terminal through a drag of the OS window edge', 
   async function expectGridFinal(target: Page): Promise<void> {
     await clearResizes(target);
     await target.evaluate(() => window.dispatchEvent(new Event('terminal-panel-resize')));
-    // A fixed budget on purpose: nothing sent cannot be polled for. 500 ms clears the bottom panel
-    // terminal's 50 ms debounced refit (a window terminal refits synchronously) with room for load.
-    await target.waitForTimeout(500);
+    // Watches the page until well past the bottom panel terminal's 50 ms debounced refit (a window
+    // terminal refits synchronously), with room for load. Ends early on a send.
+    const until = await target.evaluate(() => performance.now() + 500);
+    await target.waitForFunction(
+      (end) => performance.now() >= end || window.electronAPI.sessions.__resizeCalls.length > 0,
+      until,
+    );
     expect(await resizeCount(target)).toBe(0);
   }
 

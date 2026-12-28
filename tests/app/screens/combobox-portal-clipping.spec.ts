@@ -27,6 +27,16 @@ import { chromium, type Browser, type Page } from '@playwright/test';
 import path from 'node:path';
 import { launchPage, createProject, waitForViteReady, gotoVite } from './helpers';
 
+/** Waits until what was just asked of the page has been drawn and no animation with an end is still running. */
+async function settled(page: Page): Promise<void> {
+  const twoFrames = () =>
+    page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await twoFrames();
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
+    animation.playState === 'running' && animation.effect?.getComputedTiming().iterations !== Infinity).length)).toBe(0);
+  await twoFrames();
+}
+
 test.describe.configure({ mode: 'parallel' });
 
 const MOCK_SCRIPT = path.join(__dirname, 'mock-electron-api.js');
@@ -258,13 +268,8 @@ test('a click inside the portaled menu counts as inside: the Older versions togg
     await expect(pinnedToggle).toBeVisible();
     await pinnedToggle.click();
 
-    // Intentional fixed wait: this asserts a NON-occurrence (the menu must not
-    // dismiss), which cannot be expressed as a poll condition. It is also
-    // required for the assertion to discriminate at all - OverlayPopover keeps
-    // the node mounted for the ~100ms exit animation, so an immediate
-    // toBeVisible() passes even against a menu that is on its way out. 400ms
-    // clears --popover-exit-duration (100ms) with margin.
-    await page.waitForTimeout(400);
+    // OverlayPopover keeps a closing menu drawn through its exit animation, so look once none is left.
+    await settled(page);
     await expect(menu).toBeVisible();
     await expect(page.locator('[data-model-pinned-option]').first()).toBeVisible();
   } finally {

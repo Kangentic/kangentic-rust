@@ -110,7 +110,10 @@ let viewerDir = '';
 
 test.beforeAll(async () => {
   viewerDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kng-viewer-page-'));
-  await buildArtifactViewer(path.join(__dirname, '..', '..', '..'), { outDir: viewerDir });
+  // The Rust app has a viewer of its own, which the rig builds before the files are played.
+  const built = process.env.PORT_SPEC_VIEWER;
+  if (built) fs.cpSync(built, viewerDir, { recursive: true });
+  else await buildArtifactViewer(path.join(__dirname, '..', '..', '..'), { outDir: viewerDir });
 });
 
 test.afterAll(() => {

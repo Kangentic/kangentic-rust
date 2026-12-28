@@ -235,6 +235,7 @@ test.describe('Task CRUD', () => {
     // collision detection time to register the drop target before pointerup fires.
     // This replaces the original 200ms wait; the 500ms post-drop wait is removed
     // because the toBeVisible assertion below handles post-drop confirmation.
+    // The wait is the pause of a hand before it lets go, between two steps of the mouse.
     await page.waitForTimeout(200);
 
     await page.mouse.up();
@@ -589,6 +590,7 @@ test.describe('Project Reorder', () => {
     // use .drag-overlay (that is only emitted by the board DndContext). 150ms
     // is the minimum budget for the PointerSensor to fire and React to render
     // the drag overlay before we continue the move.
+    // The wait is between two steps of a mouse that stands for a hand.
     await page.waitForTimeout(150);
 
     // Move to target position in small steps

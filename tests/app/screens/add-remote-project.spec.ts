@@ -538,11 +538,27 @@ test.describe('the Directory field', () => {
 
   test('says nothing when a half-typed path matches no directory', async () => {
     const form = await openRemoteForm();
+    // Note which listings the host has answered.
+    await page.evaluate(() => {
+      const scope = window as unknown as { __answeredListings: string[] };
+      scope.__answeredListings = [];
+      const original = window.electronAPI.ssh.listDirectories;
+      window.electronAPI.ssh.listDirectories = async (hostId: string, directoryPath: string) => {
+        try {
+          return await original(hostId, directoryPath);
+        } finally {
+          scope.__answeredListings.push(directoryPath);
+          window.electronAPI.ssh.listDirectories = original;
+        }
+      };
+    });
     await form.locator('[data-testid="add-remote-project-folder"]').fill('~/nowhere/sub');
 
     // Wait for the answer for the typed directory, so an empty popover is not just a list not asked yet.
     await expect(form.locator('[data-testid="add-remote-project-folder"]')).toHaveValue('~/nowhere/sub');
-    await page.waitForTimeout(500);
+    await expect.poll(() => page.evaluate(() =>
+      (window as unknown as { __answeredListings: string[] }).__answeredListings.join())).toContain('nowhere');
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
     await expect(page.locator('[data-testid="add-remote-project-suggestions"]')).toHaveCount(0);
     await expect(form.locator('[data-testid="add-remote-project-suggestions-error"]')).toHaveCount(0);
   });

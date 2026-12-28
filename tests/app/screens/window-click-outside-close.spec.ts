@@ -302,6 +302,23 @@ async function dispatchCleanClickOn(page: Page, selector: string): Promise<void>
   }, selector);
 }
 
+/**
+ * A light dismiss shows as an exit animation, so a count read right after the press cannot fail. This
+ * opens another window and closes it on purpose. It plays the same exit and starts later, so once it is
+ * gone a wrong close of the first windows is over too.
+ */
+async function expectStillOpenAfterALaterClose(page: Page, keptCount: number, laterTitle: string): Promise<void> {
+  const dialogs = page.locator('[data-testid="task-detail-dialog"]');
+  await expect(dialogs).toHaveCount(keptCount);
+  // The windows themselves and not their text: an edit form holds its title in a field.
+  const kept = await dialogs.elementHandles();
+  await openWindow(page, laterTitle);
+  await expect(dialogs).toHaveCount(keptCount + 1);
+  await page.keyboard.press('Control+Shift+W');
+  await expect(dialogs).toHaveCount(keptCount);
+  for (const window of kept) expect(await window.isVisible()).toBe(true);
+}
+
 // ---------------------------------------------------------------------------
 // Test suite: policies and core detection behaviour
 // ---------------------------------------------------------------------------
@@ -347,10 +364,7 @@ test.describe('window light-dismiss (click-outside-to-close)', () => {
     await clickEmptyBoard(page);
 
     // With two windows open, `single` policy returns an empty target list.
-    // Give any latent close a budget, then assert the count is unchanged.
-    // Intentional fixed wait - we cannot poll for non-occurrence.
-    await page.waitForTimeout(600);
-    await pollWindowCount(page, 2);
+    await expectStillOpenAfterALaterClose(page, 2, 'Task Gamma');
   });
 
   // -------------------------------------------------------------------------
@@ -366,9 +380,7 @@ test.describe('window light-dismiss (click-outside-to-close)', () => {
 
     await clickEmptyBoard(page);
 
-    // Intentional fixed wait - cannot poll for non-occurrence.
-    await page.waitForTimeout(600);
-    await pollWindowCount(page, 1);
+    await expectStillOpenAfterALaterClose(page, 1, 'Task Beta');
 
     // Leave `off` behind so later tests are unaffected. Not "restore to default": the
     // shipped default is `focused` now, and every test sets its own policy at the top
@@ -493,9 +505,7 @@ test.describe('window light-dismiss (click-outside-to-close)', () => {
     await contextMenu.waitFor({ state: 'hidden', timeout: 3000 });
 
     // The task-detail window must still be open (the layer guard skipped it).
-    // Intentional fixed wait - cannot poll for non-occurrence.
-    await page.waitForTimeout(400);
-    await pollWindowCount(page, 1);
+    await expectStillOpenAfterALaterClose(page, 1, 'Task Beta');
   });
 
   // -------------------------------------------------------------------------
@@ -527,9 +537,7 @@ test.describe('window light-dismiss (click-outside-to-close)', () => {
       deadArea.dispatchEvent(new PointerEvent('pointerup', upInit));
     });
 
-    // Intentional fixed wait - cannot poll for non-occurrence.
-    await page.waitForTimeout(400);
-    await pollWindowCount(page, 1);
+    await expectStillOpenAfterALaterClose(page, 1, 'Task Beta');
   });
 
   test('a press is a click up to 4px of straight travel and a drag past it, however the pointer got there', async () => {
@@ -554,9 +562,7 @@ test.describe('window light-dismiss (click-outside-to-close)', () => {
       await pollWindowCount(page, 1);
     };
     const expectStillOpen = async () => {
-      // Intentional fixed wait - cannot poll for non-occurrence.
-      await page.waitForTimeout(400);
-      await pollWindowCount(page, 1);
+      await expectStillOpenAfterALaterClose(page, 1, 'Task Beta');
     };
 
     await test.step('exactly 4px of straight travel at release is still a click', async () => {
@@ -659,9 +665,7 @@ test.describe('window light-dismiss (click-outside-to-close)', () => {
     // carries `data-no-dismiss`, so a clean click on it must NOT close the window.
     await dispatchCleanClickOn(page, '[data-swimlane-name] [data-no-dismiss]');
 
-    // Intentional fixed wait - cannot poll for non-occurrence.
-    await page.waitForTimeout(400);
-    await pollWindowCount(page, 1);
+    await expectStillOpenAfterALaterClose(page, 1, 'Task Beta');
   });
 
   test('clicking the board toolbar dead space DOES dismiss the lone window', async () => {
@@ -689,9 +693,7 @@ test.describe('window light-dismiss (click-outside-to-close)', () => {
     // heuristic (proving clickable <div>s across the app shell never dismiss).
     await dispatchCleanClickOn(page, '[data-testid^="project-row-"]');
 
-    // Intentional fixed wait - cannot poll for non-occurrence.
-    await page.waitForTimeout(400);
-    await pollWindowCount(page, 1);
+    await expectStillOpenAfterALaterClose(page, 1, 'Task Beta');
   });
 
   test('clicking outside every layer scope (an overlay/backdrop region) does NOT dismiss', async () => {
@@ -716,9 +718,7 @@ test.describe('window light-dismiss (click-outside-to-close)', () => {
       document.body.dispatchEvent(new PointerEvent('pointerup', { ...init, buttons: 0 }));
     });
 
-    // Intentional fixed wait - cannot poll for non-occurrence.
-    await page.waitForTimeout(400);
-    await pollWindowCount(page, 1);
+    await expectStillOpenAfterALaterClose(page, 1, 'Task Beta');
   });
 
   // -------------------------------------------------------------------------
@@ -765,9 +765,7 @@ test.describe('window light-dismiss (click-outside-to-close)', () => {
     // would make that hover state promise an action the click does not deliver.
     await dispatchCleanClickOn(page, '[data-testid="sidebar-resize-handle"]');
 
-    // Intentional fixed wait - cannot poll for non-occurrence.
-    await page.waitForTimeout(400);
-    await pollWindowCount(page, 1);
+    await expectStillOpenAfterALaterClose(page, 1, 'Task Beta');
   });
 
   test('the terminal resize handle (a drag target) does NOT dismiss', async () => {
@@ -782,9 +780,7 @@ test.describe('window light-dismiss (click-outside-to-close)', () => {
     // Same shape as the sidebar handle: a drag target that shows an accent line on hover.
     await dispatchCleanClickOn(page, '[data-testid="terminal-resize-handle"]');
 
-    // Intentional fixed wait - cannot poll for non-occurrence.
-    await page.waitForTimeout(400);
-    await pollWindowCount(page, 1);
+    await expectStillOpenAfterALaterClose(page, 1, 'Task Alpha');
   });
 
   test('an open overlay layer does NOT dismiss the window beneath it', async () => {
@@ -805,20 +801,16 @@ test.describe('window light-dismiss (click-outside-to-close)', () => {
     // not a control, no pointer cursor. Exactly the shape that dismisses out on the board.
     await dispatchCleanClickOn(page, '[data-testid="settings-tab-list"]');
 
-    // Intentional fixed wait - cannot poll for non-occurrence.
-    await page.waitForTimeout(400);
-    await pollWindowCount(page, 1);
-
     // Settings dims only the content area (#1405), so the status bar's dead space stays
     // reachable under it and resolves to board scope. A click there must not close the
     // window the user cannot see behind the dim: an open modal overlay owns the press.
     await dispatchCleanClickOn(page, '[data-testid="app-status-bar"]');
-    // Intentional fixed wait - cannot poll for non-occurrence.
-    await page.waitForTimeout(400);
-    await pollWindowCount(page, 1);
 
     await page.keyboard.press('Escape');
     await page.locator('[data-testid="settings-panel"]').waitFor({ state: 'hidden', timeout: 3000 });
+
+    // Neither press closed it. Looked at with Settings gone, so that a card can be clicked again.
+    await expectStillOpenAfterALaterClose(page, 1, 'Task Beta');
   });
 
   // -------------------------------------------------------------------------

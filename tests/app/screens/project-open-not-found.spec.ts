@@ -138,7 +138,7 @@ test.describe('clicking a stale sidebar project', () => {
       await expect(page.locator(`[data-testid="project-row-${PROJECT_A_ID}"]`)).toBeVisible();
 
       // The regression this test actually reports: no unhandled rejection.
-      await page.waitForTimeout(300);
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       expect(getPageErrors()).toHaveLength(0);
     } finally {
       await browser.close();

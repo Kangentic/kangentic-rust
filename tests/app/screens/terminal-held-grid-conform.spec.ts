@@ -311,8 +311,11 @@ test('an accepted probe releases the hold and the terminal returns to its own fi
     }, { timeout: 15000 }).toBe(true);
     // Back at the configured font: a fit after the release is a plain container fit.
     const conformsAfter = (await readEvents(page, 'conform')).length;
+    const gridBefore = await readSettledGrid(page);
     await page.setViewportSize({ width: 1450, height: 1000 });
-    await page.waitForTimeout(600);
+    // The fit for the new width has happened and the grid has stopped moving.
+    await expect.poll(async () => (await readGrid(page))?.cols).not.toBe(gridBefore.cols);
+    await readSettledGrid(page);
     expect((await readEvents(page, 'conform')).length).toBe(conformsAfter);
   } finally {
     await browser.close();
@@ -342,7 +345,8 @@ test('a refusal without a held grid conforms nothing', async () => {
   try {
     await openTaskWindow(page);
     await expect.poll(async () => (await readGrid(page)) ?? undefined, { timeout: 15000 }).toBeDefined();
-    await page.waitForTimeout(800);
+    // A conform would change the grid as the refusal is answered. So wait until the grid has stopped moving.
+    await readSettledGrid(page);
     expect((await readEvents(page, 'conform')).length).toBe(0);
     const grid = await readGrid(page);
     expect(grid && (grid.cols !== HELD.cols || grid.rows !== HELD.rows)).toBe(true);

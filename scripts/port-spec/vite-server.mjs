@@ -8,11 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 /** The specs that load from `DEV_SERVER_URL` of `tests/app/screens/dev-server.ts`. */
 export const VITE_SPECS = new Set([
-  'ui/changes-panel-lazy-retry.spec.ts',
   'ui/dev-restart.spec.ts',
-  'ui/goto-vite-boot-retry.spec.ts',
-  'ui/stats-lazy-retry.spec.ts',
-  'ui/task-changes-dialog-lazy-retry.spec.ts',
 ]);
 
 export async function startViteServer(root) {

@@ -205,6 +205,16 @@ const LONG_HISTORY: ReleaseHistoryResult = {
   releases: [{ version: '0.2.0', publishedAt: '2026-11-30T12:00:00Z', body: PENDING_NOTES }, ...TWELVE_OLDER_RELEASES],
 };
 
+/** Waits until what was just asked of the page has been drawn and no animation with an end is still running. */
+async function settled(page: Page): Promise<void> {
+  const twoFrames = () =>
+    page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await twoFrames();
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((animation) =>
+    animation.playState === 'running' && animation.effect?.getComputedTiming().iterations !== Infinity).length)).toBe(0);
+  await twoFrames();
+}
+
 async function bootWith(status: UpdateStatus, history: ReleaseHistoryResult) {
   return launchPage({
     beforeLoad: async (target) => {
@@ -228,10 +238,10 @@ test('a newer ready version updates the one "A new update" toast in place, and o
     await expect(toast.getByTestId('toast-body')).toHaveText('Version 0.2.1 is ready to install.');
     await expect(toast).toHaveCount(1);
 
-    // Intentional fixed wait: a duplicate toast for the same version cannot be
-    // polled for, so give a latent one a budget to show up before asserting none did.
+    // A newer version after the repeat: once the toast reads it, the repeat has long been handled.
     await fireStatus(page, { ...READY, version: '0.2.1' });
-    await page.waitForTimeout(500);
+    await fireStatus(page, { ...READY, version: '0.2.2' });
+    await expect(toast.getByTestId('toast-body')).toHaveText('Version 0.2.2 is ready to install.');
     await expect(toast).toHaveCount(1);
 
     await page.getByTestId('update-available-button').click();
@@ -245,8 +255,8 @@ test('a newer ready version updates the one "A new update" toast in place, and o
     await expect.poll(() => savedMarker(page, 'lastSeenReleaseNotesVersion')).toBe('0.3.0');
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('updates-page')).toHaveCount(0);
-    // Intentional fixed wait, as above: a late toast cannot be polled for.
-    await page.waitForTimeout(500);
+    // A toast closing the page would raise is raised as it closes, so a drawn page is later than it.
+    await settled(page);
     // toast-count-ok: a late toast would be persistent, so it could not time out and pass this.
     await expect(toast).toHaveCount(0);
   } finally {
@@ -539,9 +549,8 @@ test('the first launch on a new version opens on the Updates page, and one Escap
       await expect(taskWindow).toBeVisible();
       await expect(taskWindow.locator('.xterm-helper-textarea')).toBeFocused();
       await expect.poll(() => savedMarker(page, 'lastWhatsNewShownVersion')).toBe('0.1.0');
-      // Intentional fixed wait: a window the same Escape closed stays up for its
-      // exit animation, so a check any sooner passes over a closing one.
-      await page.waitForTimeout(500);
+      // A window the same Escape closed stays up for its exit animation, so look once no animation is left.
+      await settled(page);
       await expect(taskWindow).toBeVisible();
     });
 
@@ -659,8 +668,8 @@ test('leaving the landing with an update ready tells that version, so it does no
       await expect(updatesPage).toHaveCount(0);
       await expect.poll(() => savedMarker(page, 'lastWhatsNewShownVersion')).toBe('0.1.0');
       await expect.poll(() => savedMarker(page, 'lastSeenReleaseNotesVersion')).toBe('0.2.0');
-      // Intentional fixed wait: a toast that should not appear cannot be polled for.
-      await page.waitForTimeout(500);
+      // A toast leaving would raise is raised as the page closes, so a drawn page is later than it.
+      await settled(page);
       // toast-count-ok: a late toast would be persistent, so it could not time out and pass this.
       await expect(newUpdateToast(page)).toHaveCount(0);
     });
@@ -756,8 +765,8 @@ test('leaving the landing for another page leaves the keyboard alone, and a boar
       await page.getByTestId('status-bar-version-pill').click();
       await expect(updatesPage).toBeVisible();
       await page.keyboard.press('Control+Shift+W');
-      // Intentional fixed wait: a window the key closed stays up for its exit animation.
-      await page.waitForTimeout(500);
+      // A window the key closed stays up for its exit animation, so look once no animation is left.
+      await settled(page);
       await expect(conversationWindow).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(updatesPage).toHaveCount(0);

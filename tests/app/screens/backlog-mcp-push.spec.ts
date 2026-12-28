@@ -113,8 +113,12 @@ test.describe('Backlog: MCP push event refreshes UI', () => {
       window.__mockFireBacklogChangedByAgent?.('00000000-0000-0000-0000-000000000000');
     });
 
-    // Give the 250ms debounce a chance to fire.
-    await page.waitForTimeout(600);
+    // Watches the page until well past the listener's 250ms debounce, and ends early on a row.
+    const until = await page.evaluate(() => performance.now() + 600);
+    await page.waitForFunction(
+      (end) => performance.now() >= end || document.querySelector('[data-testid="backlog-task-row"]') !== null,
+      until,
+    );
 
     // The item must NOT appear. The listener early-returns at App.tsx:531
     // when changedProjectId !== activeProjectId.

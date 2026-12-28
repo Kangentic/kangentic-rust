@@ -23,11 +23,10 @@
  *   - Task has worktree_path so checkPendingChanges IS called
  *   - checkPendingChanges returns clean (hasPendingChanges: false) so the
  *     animated path fires without a dialog (clean drops never show the dialog)
- *   - A Zustand subscriber installed before the drag records whether
- *     setCompletingTask was ever called (completingTaskSetCount > 0) and
- *     whether recentlyArchivedId reached the dragged task's id
- *   - Both must be true; if the rect-bypass path is active, setCompletingTask
- *     is never called and completingTaskSetCount stays at 0
+ *   - A MutationObserver installed before the drag records whether a flying card
+ *     was ever drawn. It is gone again by the time the Done column shows the task.
+ *   - The spec cannot force dnd-kit's rect to null, so it covers the drop with a
+ *     worktree, not the fallback itself.
  */
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';
@@ -103,56 +102,14 @@ async function launch(): Promise<{ browser: Browser; page: Page }> {
   return { browser, page };
 }
 
-interface AnimationProbeReadout {
-  completingTaskSetCount: number;
-  lastRecentlyArchivedId: string | null;
-  seenRecentlyArchivedIds: string[];
-}
-
-async function installAnimationProbe(page: Page): Promise<void> {
+/** Notes whether a flying card is ever drawn, since it is gone again within a second. */
+async function watchForFlyingCard(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const stores = (window as unknown as {
-      __zustandStores?: {
-        board: {
-          subscribe: (listener: (state: unknown) => void) => () => void;
-          getState: () => {
-            completingTask: unknown;
-            recentlyArchivedId: string | null;
-          };
-        };
-      };
-    }).__zustandStores;
-    if (!stores) throw new Error('window.__zustandStores not exposed');
-    const probe = {
-      completingTaskSetCount: 0,
-      lastRecentlyArchivedId: null as string | null,
-      seenRecentlyArchivedIds: [] as string[],
-    };
-    (window as unknown as { __animationProbeWt: typeof probe }).__animationProbeWt = probe;
-    stores.board.subscribe((state) => {
-      const typed = state as { completingTask: unknown; recentlyArchivedId: string | null };
-      if (typed.completingTask !== null && typed.completingTask !== undefined) {
-        probe.completingTaskSetCount += 1;
-      }
-      if (typed.recentlyArchivedId) {
-        probe.lastRecentlyArchivedId = typed.recentlyArchivedId;
-        if (!probe.seenRecentlyArchivedIds.includes(typed.recentlyArchivedId)) {
-          probe.seenRecentlyArchivedIds.push(typed.recentlyArchivedId);
-        }
-      }
-    });
-  });
-}
-
-async function readAnimationProbe(page: Page): Promise<AnimationProbeReadout> {
-  return page.evaluate(() => {
-    const probe = (window as unknown as { __animationProbeWt?: AnimationProbeReadout }).__animationProbeWt;
-    if (!probe) throw new Error('__animationProbeWt was not installed');
-    return {
-      completingTaskSetCount: probe.completingTaskSetCount,
-      lastRecentlyArchivedId: probe.lastRecentlyArchivedId,
-      seenRecentlyArchivedIds: [...probe.seenRecentlyArchivedIds],
-    };
+    const probe = window as unknown as { __flyingCardSeen: boolean };
+    probe.__flyingCardSeen = false;
+    new MutationObserver(() => {
+      if (document.querySelector('.flying-card')) probe.__flyingCardSeen = true;
+    }).observe(document.body, { childList: true, subtree: true });
   });
 }
 
@@ -201,17 +158,16 @@ async function dragTaskToColumn(page: Page, taskTitle: string, targetColumn: str
   await expect(target.locator('.drop-zone-active')).toBeVisible({ timeout: 2000 });
 
   await page.mouse.up();
-  // Drop outcome is asserted by the caller via the animation probe.
+  // The caller asserts what the drop did.
 }
 
 test.describe('Move to Done - worktree-path rect fallback', () => {
-  test('setCompletingTask fires when worktree_path is non-null and the probe returns clean', async () => {
+  test('a worktree task with a clean check flies into Done', async () => {
     // This test covers the most representative failure mode of the original bug.
     // With worktree_path set, checkPendingChanges is called concurrently with
-    // setCompletingTask (which fires synchronously on drop). The probe causes a
-    // structural-sharing re-render mid-drag that could clear dnd-kit's initial rect.
-    // The fix (dragStartRectRef snapshot) ensures setCompletingTask is still
-    // called even when active.rect.current.initial is null at drop time.
+    // the drop's flight. The check causes a re-render mid-drag that could clear
+    // dnd-kit's initial rect. The fix (dragStartRectRef snapshot) keeps the card
+    // flying even when that rect is null at drop time.
     const { browser, page } = await launch();
 
     try {
@@ -220,23 +176,16 @@ test.describe('Move to Done - worktree-path rect fallback', () => {
         page.locator('[data-swimlane-name="Executing"]').locator('text=Worktree Animate Me'),
       ).toBeVisible();
 
-      await installAnimationProbe(page);
+      await watchForFlyingCard(page);
 
       await dragTaskToColumn(page, 'Worktree Animate Me', 'Done');
 
-      // The FlyingCard fallback is 700ms, plus moveTask IPC + reload. 3s is
-      // generous for a mocked IPC.
-      await expect
-        .poll(async () => (await readAnimationProbe(page)).lastRecentlyArchivedId, { timeout: 3000 })
-        .toBe(TASK_ID);
-
-      const probe = await readAnimationProbe(page);
-      // setCompletingTask was actually called (proves the animated entry path
-      // was used, not the rect-bypass path that skips it).
-      expect(probe.completingTaskSetCount).toBeGreaterThanOrEqual(1);
-      // recentlyArchivedId reached the dragged task's id (proves
-      // finalizeCompletion ran the success path that drives .grow-in).
-      expect(probe.seenRecentlyArchivedIds).toContain(TASK_ID);
+      const done = page.locator('[data-swimlane-name="Done"]');
+      await expect(done.getByText('Completed (1)')).toBeVisible();
+      await expect(done.locator('[data-testid="compact-title"]').filter({ hasText: 'Worktree Animate Me' })).toBeVisible();
+      await expect(page.locator('.flying-card')).toHaveCount(0);
+      // The card flew there. A drop that skipped the flight lands without one.
+      expect(await page.evaluate(() => (window as unknown as { __flyingCardSeen: boolean }).__flyingCardSeen)).toBe(true);
     } finally {
       await browser.close();
     }

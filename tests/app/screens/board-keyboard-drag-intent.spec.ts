@@ -202,6 +202,10 @@ async function focusCardByPointerDrag(page: Page): Promise<void> {
   await expect.poll(() => focusedTaskId(page)).toBe(CARD_TASK_ID);
 }
 
+/** Waits until the page has drawn twice, which is after everything that was already queued at once. */
+const twoFrames = (page: Page) =>
+  page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+
 async function pickUpWithSpace(page: Page): Promise<void> {
   await page.keyboard.press('Space');
   await expect(page.locator(OVERLAY)).toBeVisible({ timeout: 3000 });
@@ -218,8 +222,8 @@ async function liftGripWithSpace(page: Page, selector: string): Promise<void> {
 }
 
 async function expectNoPickup(page: Page): Promise<void> {
-  // Intentional fixed wait - we cannot poll for non-occurrence.
-  await page.waitForTimeout(500);
+  // A pickup is drawn as the key is handled, so a drawn page is later than it.
+  await twoFrames(page);
   await expect(page.locator(OVERLAY)).toHaveCount(0);
 }
 
@@ -362,8 +366,8 @@ test('a column grip lifts its column from Tab-placed focus only', async () => {
     await grip.click();
     await expect.poll(() => grip.evaluate((element) => element === document.activeElement)).toBe(true);
     await page.keyboard.press('Enter');
-    // Intentional fixed wait - we cannot poll for non-occurrence.
-    await page.waitForTimeout(500);
+    // A lift is drawn as the key is handled, so a drawn page is later than it.
+    await twoFrames(page);
     await expect(grip).not.toHaveAttribute('aria-pressed', 'true');
 
     // Tab-placed focus: Space lifts, Escape cancels, and the column has not moved.
@@ -399,8 +403,8 @@ test('Escape cancels a lifted Board Manager row without closing the Board Manage
     await grip.click();
     await expect.poll(() => grip.evaluate((element) => element === document.activeElement)).toBe(true);
     await page.keyboard.press('Enter');
-    // Intentional fixed wait - we cannot poll for non-occurrence.
-    await page.waitForTimeout(500);
+    // A lift is drawn as the key is handled, so a drawn page is later than it.
+    await twoFrames(page);
     await expect(grip).not.toHaveAttribute('aria-pressed', 'true');
 
     // Tab-placed focus: Space lifts. Escape is the in-gesture cancel and must

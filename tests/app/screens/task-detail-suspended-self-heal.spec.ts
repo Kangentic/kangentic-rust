@@ -19,7 +19,7 @@
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import path from 'node:path';
-import { waitForViteReady, collectPageErrors, gotoVite } from './helpers';
+import { waitForViteReady, collectPageErrors, gotoVite, settleFrames } from './helpers';
 
 const MOCK_SCRIPT = path.join(__dirname, 'mock-electron-api.js');
 const VITE_URL = `http://localhost:${process.env.PLAYWRIGHT_VITE_PORT || '5173'}`;
@@ -388,6 +388,7 @@ test.describe('Task detail proactive reconcile - genuinely suspended', () => {
     // setting it explicitly makes the test intent obvious.
     await page.evaluate(() => {
       window.electronAPI.sessions.reconcile = async function () {
+        document.documentElement.dataset.reconcileAnswered = 'yes';
         return null;
       };
     });
@@ -410,7 +411,10 @@ test.describe('Task detail proactive reconcile - genuinely suspended', () => {
     // Negative assertion: the probe path produces no uncaught errors.
     // The store action's catch logs a warning, not a pageerror, so a
     // clean console is the right signal here.
-    await page.waitForTimeout(300);
+    // The probe has its answer, and the page has drawn what came of it.
+    await expect(page.locator('html')).toHaveAttribute('data-reconcile-answered', 'yes');
+    await settleFrames(page);
+    await expect(resumeButton).toBeVisible();
     expect(getPageErrors()).toHaveLength(0);
   });
 });
@@ -455,7 +459,9 @@ test.describe('Task detail - stale suspended row listed ahead of the live sessio
     // Hidden because the LIVE row won, not because no session resolved at all.
     await expect(dialog.getByText('No active session')).toBeHidden({ timeout: 3000 });
 
-    await page.waitForTimeout(300);
+    // The live row's terminal is up, and the page has drawn after it.
+    await expect(dialog.locator('.xterm')).toBeVisible();
+    await settleFrames(page);
     expect(getPageErrors()).toHaveLength(0);
   });
 });

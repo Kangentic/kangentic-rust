@@ -65,6 +65,19 @@ test.afterAll(async () => {
   await browser?.close();
 });
 
+/**
+ * A press that was held back shows only against one that is not. So the guard is taken away first,
+ * Escape is pressed again, and in all there is one close.
+ */
+async function expectOneCloseAfterALaterEscape(): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect.poll(getWindowControlCalls).toEqual(['close']);
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+  expect(await getWindowControlCalls()).toEqual(['close']);
+}
+
 test.describe('PopOutWindowFrame: Escape-to-close guard chain', () => {
   test.beforeEach(async () => {
     await resetWindowControls();
@@ -83,13 +96,10 @@ test.describe('PopOutWindowFrame: Escape-to-close guard chain', () => {
       input.focus();
     });
     await page.keyboard.press('Escape');
-    // Negative assertion (anti-pattern 6): a fixed budget, not a poll - we are
-    // proving window.close() is NEVER called, which cannot be polled for.
-    await page.waitForTimeout(300);
-    expect(await getWindowControlCalls()).toEqual([]);
     await page.evaluate(() => {
       document.querySelector('[data-testid="escape-guard-input"]')?.remove();
     });
+    await expectOneCloseAfterALaterEscape();
   });
 
   test('Escape is ignored while a dismissable layer (dialog/menu/popover) is open', async () => {
@@ -100,11 +110,10 @@ test.describe('PopOutWindowFrame: Escape-to-close guard chain', () => {
       document.body.appendChild(layer);
     });
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
-    expect(await getWindowControlCalls()).toEqual([]);
     await page.evaluate(() => {
       document.querySelector('[data-testid="escape-guard-layer"]')?.remove();
     });
+    await expectOneCloseAfterALaterEscape();
   });
 
   test('Escape is ignored while a window-layer-root host has a mounted DOM window', async () => {
@@ -116,11 +125,10 @@ test.describe('PopOutWindowFrame: Escape-to-close guard chain', () => {
       document.body.appendChild(host);
     });
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
-    expect(await getWindowControlCalls()).toEqual([]);
     await page.evaluate(() => {
       document.querySelector('[data-testid="escape-guard-host"]')?.remove();
     });
+    await expectOneCloseAfterALaterEscape();
   });
 
   test('Escape still closes when a window-layer-root host is present but empty', async () => {
@@ -151,11 +159,10 @@ test.describe('PopOutWindowFrame: Escape-to-close guard chain', () => {
       // the widget.
       inner.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     });
-    await page.waitForTimeout(300);
-    expect(await getWindowControlCalls()).toEqual([]);
     await page.evaluate(() => {
       document.querySelector('[data-testid="escape-guard-find-widget"]')?.remove();
     });
+    await expectOneCloseAfterALaterEscape();
   });
 
   test('Escape is ignored once a higher-priority capture-phase handler calls preventDefault', async () => {
@@ -171,8 +178,6 @@ test.describe('PopOutWindowFrame: Escape-to-close guard chain', () => {
       window.addEventListener('keydown', handler, { capture: true });
     });
     await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
-    expect(await getWindowControlCalls()).toEqual([]);
     await page.evaluate(() => {
       const win = window as unknown as { __escapeGuardHandler?: (event: KeyboardEvent) => void };
       if (win.__escapeGuardHandler) {
@@ -180,5 +185,6 @@ test.describe('PopOutWindowFrame: Escape-to-close guard chain', () => {
         delete win.__escapeGuardHandler;
       }
     });
+    await expectOneCloseAfterALaterEscape();
   });
 });

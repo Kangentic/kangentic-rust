@@ -9,15 +9,13 @@
  * to Board), repaint the terminal from scrollback exactly once - correct
  * content, no blank terminal, no duplicated frames.
  *
- * The WebGL LRU budget is unit-tested in tests/unit/terminal-webgl.test.ts;
- * this spec launches with WebGL disabled (see launchWithState) so xterm uses
- * its DOM renderer and terminal content is assertable as text. It asserts
- * content, store state, and the setFocused IPC log - never pixels.
+ * The terminal draws on a canvas, so its text is read as a person takes it: a
+ * drag over the whole terminal, then Ctrl+C, then what reached the clipboard.
  */
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';
 import path from 'node:path';
-import { waitForViteReady, gotoVite } from './helpers';
+import { waitForViteReady, gotoVite, settleFrames } from './helpers';
 
 test.describe.configure({ mode: 'parallel' });
 
@@ -113,12 +111,7 @@ interface TestWindow {
 
 async function launchWithState(preConfigScript: string): Promise<{ browser: Browser; page: Page }> {
   await waitForViteReady(VITE_URL);
-  // Disable WebGL so xterm renders through its DOM renderer (`.xterm-rows`
-  // text nodes) and terminal CONTENT is assertable as text. With WebGL
-  // available (headless Chromium ships SwiftShader), xterm paints to a canvas
-  // and innerText is empty. The WebGL budget itself is unit-tested in
-  // tests/unit/terminal-webgl.test.ts; this spec is about park/reveal content.
-  const browser = await chromium.launch({ headless: true, args: ['--disable-webgl', '--disable-webgl2'] });
+  const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   const page = await context.newPage();
 
@@ -130,6 +123,23 @@ async function launchWithState(preConfigScript: string): Promise<{ browser: Brow
   await page.waitForSelector('text=Kangentic', { timeout: 15000 });
 
   return { browser, page };
+}
+
+/** The text the terminal shows: select all of it with the mouse and copy. Empty for an empty terminal. */
+async function readScreen(page: Page): Promise<string> {
+  const screen = page.locator('[data-testid="task-detail-dialog"] .xterm-screen').first();
+  const box = await screen.boundingBox();
+  if (!box) return '';
+  await page.evaluate(() => {
+    (window.electronAPI.clipboard as unknown as { __writeTextCalls: string[] }).__writeTextCalls.length = 0;
+  });
+  await page.mouse.move(box.x + 2, box.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 2, box.y + box.height - 2, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.press('Control+c');
+  await settleFrames(page);
+  return page.evaluate(() => (window.electronAPI.clipboard as unknown as { __writeTextCalls: string[] }).__writeTextCalls.join(''));
 }
 
 test.describe('Parked window: PTY drop while parked, scrollback catch-up on reveal', () => {
@@ -163,9 +173,7 @@ test.describe('Parked window: PTY drop while parked, scrollback catch-up on reve
       const dialog = page.locator('[data-testid="task-detail-dialog"]');
       await dialog.waitFor({ state: 'visible', timeout: 5000 });
       await dialog.locator('.xterm-helper-textarea').first().waitFor({ state: 'attached', timeout: 10000 });
-      await expect
-        .poll(async () => dialog.locator('.xterm').first().innerText(), { timeout: 10000 })
-        .toContain(INITIAL_CONTENT);
+      await expect.poll(() => readScreen(page), { timeout: 10000 }).toContain(INITIAL_CONTENT);
 
       // Park: switch to Backlog. The window stays attached (PTY alive) but the
       // session must leave the focused set (main stops emitting its data).
@@ -209,11 +217,9 @@ test.describe('Parked window: PTY drop while parked, scrollback catch-up on reve
       // the drained scrollback).
       await page.locator('[data-testid="view-toggle-board"]').click();
       await expect(dialog).toBeVisible();
-      await expect
-        .poll(async () => dialog.locator('.xterm').first().innerText(), { timeout: 10000 })
-        .toContain(CAUGHT_UP_CONTENT);
+      await expect.poll(() => readScreen(page), { timeout: 10000 }).toContain(CAUGHT_UP_CONTENT);
 
-      const revealedText = await dialog.locator('.xterm').first().innerText();
+      const revealedText = await readScreen(page);
       expect(revealedText).not.toContain(LIVE_WHILE_PARKED);
       const initialOccurrences = revealedText.split(INITIAL_CONTENT).length - 1;
       expect(initialOccurrences).toBe(1);
@@ -371,6 +377,25 @@ test.describe('Parked window: board session resolved by anchor, not the stale wi
       }, RESPAWN_TASK_ID);
       expect(staleWindowSessionId).toBe(RESPAWN_SESSION_ID_INITIAL);
 
+      // Each session has its own saved output. The window shows the new one's.
+      await page.evaluate(
+        ({ sessionId, content }) => {
+          const testWindow = window as unknown as TestWindow;
+          testWindow.__scrollbackValue = `${content}\r\n`;
+          if (testWindow.electronAPI) {
+            testWindow.electronAPI.sessions.getScrollback = async (asked: string) =>
+              asked === sessionId ? (window as unknown as TestWindow).__scrollbackValue ?? '' : '';
+          }
+          testWindow.__zustandStores?.session?.getState().markFirstOutput(sessionId);
+        },
+        { sessionId: respawnedSessionId, content: INITIAL_CONTENT },
+      );
+      await page.evaluate(
+        ({ sessionId }) => (window as unknown as TestWindow).__mockFireSessionData?.(sessionId, 'LIVE-FROM-THE-NEW-SESSION\r\n'),
+        { sessionId: respawnedSessionId },
+      );
+      await expect.poll(() => readScreen(page), { timeout: 10000 }).toContain('LIVE-FROM-THE-NEW-SESSION');
+
       // Park: switch to Backlog. The coordinator must resolve the window's
       // LIVE session (the respawned id) - not the stale captured field - so
       // the RESPAWNED session is the one that leaves the focused set.
@@ -379,9 +404,21 @@ test.describe('Parked window: board session resolved by anchor, not the stale wi
       await expect(dialog).toBeAttached();
       await expect.poll(lastSetFocusedCall, { timeout: 5000 }).not.toContain(respawnedSessionId);
 
+      // Bytes of the new session that still arrive are dropped while it is parked.
+      await page.evaluate(
+        ({ sessionId, liveData, caughtUpContent }) => {
+          const testWindow = window as unknown as TestWindow;
+          testWindow.__mockFireSessionData?.(sessionId, `${liveData}\r\n`);
+          testWindow.__scrollbackValue = `${caughtUpContent}\r\n`;
+        },
+        { sessionId: respawnedSessionId, liveData: LIVE_WHILE_PARKED, caughtUpContent: CAUGHT_UP_CONTENT },
+      );
+
       // Reveal: switch back to Board. The respawned session is focused again.
       await page.locator('[data-testid="view-toggle-board"]').click();
       await expect(dialog).toBeVisible();
+      await expect.poll(() => readScreen(page), { timeout: 10000 }).toContain(CAUGHT_UP_CONTENT);
+      expect(await readScreen(page)).not.toContain(LIVE_WHILE_PARKED);
       await expect.poll(lastSetFocusedCall, { timeout: 5000 }).toContain(respawnedSessionId);
     } finally {
       await browser.close();

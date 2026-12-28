@@ -186,22 +186,24 @@ test.describe('task move revert on spawn failure', () => {
 
       const laneIds = await resolveLaneIds(page);
 
+      const todoCard = page.locator('[data-swimlane-name="To Do"]').getByText('Task To Revert');
+      const planningCard = page.locator('[data-swimlane-name="Planning"]').getByText('Task To Revert');
+
       // First move fails
       await page.evaluate(() => {
         (window as unknown as { __mockTaskMoveThrow?: string }).__mockTaskMoveThrow = 'boom';
       });
       await moveBoardTask(page, TASK_ID, laneIds.planning);
-      await expect.poll(
-        () => readTaskSwimlane(page, TASK_ID),
-        { timeout: 3000, intervals: [50, 100, 200, 300] },
-      ).toBe(laneIds.todo);
+      await expect(page.getByTestId('toast').filter({ hasText: "Couldn't move task" })).toBeVisible();
+      await expect(todoCard).toBeVisible();
+      await expect(planningCard).toHaveCount(0);
 
-      // Second move (hook cleared itself) should succeed
+      // Second move (hook cleared itself) should succeed, and stay
       await moveBoardTask(page, TASK_ID, laneIds.planning);
-      await expect.poll(
-        () => readTaskSwimlane(page, TASK_ID),
-        { timeout: 3000, intervals: [50, 100, 200, 300] },
-      ).toBe(laneIds.planning);
+      await expect(planningCard).toBeVisible();
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+      await expect(planningCard).toBeVisible();
+      await expect(todoCard).toHaveCount(0);
     } finally {
       await browser.close();
     }

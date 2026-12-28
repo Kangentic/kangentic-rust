@@ -15,6 +15,18 @@ test.describe.configure({ mode: 'parallel' });
 const MOCK_SCRIPT = path.join(__dirname, 'mock-electron-api.js');
 const VITE_URL = `http://localhost:${process.env.PLAYWRIGHT_VITE_PORT || '5173'}`;
 
+/** Waits until the page has drawn and played out every animation that ends. */
+async function drawnAndSettled(page: Page): Promise<void> {
+  const twoFrames = () => page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  }));
+  await twoFrames();
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter((animation) => animation.playState === 'running' && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)))
+    .map((animation) => animation.finished.catch(() => undefined))));
+  await twoFrames();
+}
+
 async function launch(): Promise<{ browser: Browser; page: Page }> {
   await waitForViteReady(VITE_URL);
   const browser = await chromium.launch({ headless: true });
@@ -165,6 +177,8 @@ test.describe('Onboarding checklist', () => {
   test('opens for a freshly created project, listing five steps at 0 of 5', async () => {
     test.setTimeout(30000);
     ({ browser, page } = await launch());
+    // The page's clock is Playwright's from here on, so that a long time can be passed at once.
+    await page.clock.install();
     await createProjectKeepingChecklist(page, 'walkthrough-fresh');
 
     const checklist = page.locator('[data-testid="onboarding-checklist"]');
@@ -177,9 +191,9 @@ test.describe('Onboarding checklist', () => {
 
     await test.step('stays on screen with no auto-dismiss timer', async () => {
       // The original WelcomeOverlay auto-dismissed after 15s, which fails WCAG 2.2.1
-      // (Timing Adjustable). There is no timer at all now, so the only way to prove a
-      // negative is to wait and re-check.
-      await page.waitForTimeout(3000);
+      // (Timing Adjustable). There is no timer at all now. The clock runs past those 15s.
+      await page.clock.runFor(20000);
+      await drawnAndSettled(page);
       await expect(checklist).toBeVisible();
     });
   });
@@ -223,14 +237,13 @@ test.describe('Onboarding checklist', () => {
     // checklist itself and never on ids.
     await createProjectKeepingChecklist(page, 'walkthrough-established-second');
 
-    // waitForBoard inside the helper is the positive anchor; asserting absence straight
-    // after the click would race the auto-open effect rather than prove it did not fire.
-    //
-    // The fixed settle window below is deliberate, not a missing conditional wait: there is
-    // no event that fires when an effect declines to open a dialog, so proving a negative
-    // costs real time. Same tool as the no-auto-dismiss and completed-flow assertions below.
-    await expect(page.locator('[data-testid="onboarding-checklist"]')).toHaveCount(0);
-    await page.waitForTimeout(1000);
+    // The first project's board is still up while the second one is opened, so wait for the second.
+    await expect.poll(() => page.evaluate(() => (window as unknown as {
+      __zustandStores?: { project: { getState: () => { currentProject: { name: string } | null } } };
+    }).__zustandStores?.project.getState().currentProject?.name)).toBe('walkthrough-established-second');
+    // The auto-open is an effect of the render that shows the new board, so it has had its say
+    // once that render and what it started are drawn.
+    await drawnAndSettled(page);
     await expect(page.locator('[data-testid="onboarding-checklist"]')).toHaveCount(0);
   });
 
@@ -505,7 +518,7 @@ test.describe('Onboarding checklist', () => {
 
     // And it does not come back on its own: completing every step retires onboarding for
     // this project the same way an explicit dismissal does.
-    await page.waitForTimeout(1000);
+    await drawnAndSettled(page);
     await expect(page.locator('[data-testid="onboarding-checklist"]')).toHaveCount(0);
   });
 

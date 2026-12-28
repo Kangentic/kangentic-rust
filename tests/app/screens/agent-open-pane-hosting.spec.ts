@@ -45,9 +45,7 @@ const BROWSER_ENABLED = `
 interface StoreHandles {
   __zustandStores: {
     session: { getState: () => { detailTaskId: string | null; browserOpenTasks: Set<string>; setDetailTaskId: (id: string | null) => void } };
-    window: { getState: () => { windows: Record<string, { id: string; kind: string; anchor: string; parked?: true }> } };
     popOut: { getState: () => { setOpen: (keys: string[]) => void } };
-    config: { getState: () => { onboardingStepsCompleted: Record<string, string[]> } };
   };
 }
 
@@ -62,49 +60,22 @@ async function browserOpenFlag(page: Page, taskId: string): Promise<boolean> {
   return page.evaluate((target) => (window as unknown as StoreHandles).__zustandStores.session.getState().browserOpenTasks.has(target), taskId);
 }
 
-async function detailWindowsFor(page: Page, taskId: string): Promise<Array<{ id: string; parked: boolean }>> {
-  return page.evaluate((target) => Object.values((window as unknown as StoreHandles).__zustandStores.window.getState().windows)
-    .filter((candidate) => candidate.kind === 'task-detail' && candidate.anchor === target)
-    .map((candidate) => ({ id: candidate.id, parked: candidate.parked === true })), taskId);
-}
-
 async function detailTaskId(page: Page): Promise<string | null> {
   return page.evaluate(() => (window as unknown as StoreHandles).__zustandStores.session.getState().detailTaskId);
 }
 
-async function onboardingSteps(page: Page): Promise<string[]> {
-  return page.evaluate((projectId) => (window as unknown as StoreHandles).__zustandStores.config.getState().onboardingStepsCompleted[projectId] ?? [], PROJECT_ID);
+/** The windows on the screen that show the task, the parked ones included. */
+function windowsOf(page: Page, title: string) {
+  return page.locator('[data-testid^="window-frame-"]').filter({ hasText: title });
 }
 
-/**
- * Record whether the board is ever asked to open a window for the task from now
- * on. A window the push wrongly mounted is dropped again at once by the
- * parked-window reaper (which runs inside the same store write), so reading the
- * store afterwards would miss it. Spies on `openWindow` instead.
- */
-async function watchForDetailWindow(page: Page, taskId: string): Promise<void> {
-  await page.evaluate((target) => {
-    const stash = window as unknown as { __sawDetailWindow: boolean };
-    stash.__sawDetailWindow = false;
-    type OpenInput = { anchor: string };
-    const store = (window as unknown as {
-      __zustandStores: { window: {
-        getState: () => { openWindow: (input: OpenInput) => string };
-        setState: (partial: { openWindow: (input: OpenInput) => string }) => void;
-      } };
-    }).__zustandStores.window;
-    const original = store.getState().openWindow;
-    store.setState({
-      openWindow: (input) => {
-        if (input.anchor === target) stash.__sawDetailWindow = true;
-        return original(input);
-      },
-    });
-  }, taskId);
-}
-
-async function sawDetailWindow(page: Page): Promise<boolean> {
-  return page.evaluate(() => (window as unknown as { __sawDetailWindow: boolean }).__sawDetailWindow);
+/** Open the welcome checklist and read whether it ticks the task detail step. */
+async function expectTaskOpenedStep(page: Page, done: boolean): Promise<void> {
+  await page.evaluate(() => {
+    (window as unknown as { __zustandStores: { config: { getState: () => { setOnboardingChecklistOpen: (open: boolean) => void } } } })
+      .__zustandStores.config.getState().setOnboardingChecklistOpen(true);
+  });
+  await expect(page.getByTestId(`onboarding-step-${ONBOARDING_STEP}`)).toHaveAttribute('data-done', String(done));
 }
 
 /** Two animation frames: React has committed and flushed the effects of whatever just changed. */
@@ -128,21 +99,24 @@ test.describe('an agent open_pane push, hosting and its side effects', () => {
         (window as unknown as StoreHandles).__zustandStores.session.getState().setDetailTaskId(target);
       }, TASK_B);
       expect(await detailTaskId(page)).toBe(TASK_B);
-      expect(await detailWindowsFor(page, TASK_B)).toEqual([]);
+      await expect(windowsOf(page, 'Hosting Task B')).toHaveCount(0);
       await page.evaluate(() => {
         const ownership = window.electronAPI.taskDetailOwnership as unknown as { requestOpen: unknown };
         ownership.requestOpen = (window as unknown as { __realRequestOpen: unknown }).__realRequestOpen;
       });
 
       await emitAgentOpen(page, TASK_B);
-      await expect.poll(() => detailWindowsFor(page, TASK_B), { timeout: 10000 }).toEqual([expect.objectContaining({ parked: true })]);
-      const parked = (await detailWindowsFor(page, TASK_B))[0];
+      const frame = windowsOf(page, 'Hosting Task B');
+      await expect(frame).toHaveCount(1, { timeout: 10000 });
+      await expect(frame).toHaveCSS('opacity', '0');
+      const parked = await frame.getAttribute('data-testid');
       // The signal is let go of, which is what lets the next click register.
       await expect.poll(() => detailTaskId(page), { timeout: 5000 }).toBeNull();
 
       await boardCard(page, TASK_B).click();
-      await expect.poll(() => detailWindowsFor(page, TASK_B), { timeout: 10000 })
-        .toEqual([{ id: parked.id, parked: false }]);
+      await expect(frame).toHaveCSS('opacity', '1', { timeout: 10000 });
+      await expect(frame).toHaveAttribute('data-testid', String(parked));
+      await expect(frame).toHaveCount(1);
     } finally {
       await browser.close();
     }
@@ -154,14 +128,11 @@ test.describe('an agent open_pane push, hosting and its side effects', () => {
       await page.evaluate(([projectId, target]) => {
         (window as unknown as StoreHandles).__zustandStores.popOut.getState().setOpen([`browser:${projectId}:${target}`]);
       }, [PROJECT_ID, TASK_A]);
-      await watchForDetailWindow(page, TASK_A);
-
       await emitAgentOpen(page, TASK_A);
       // The flag is set before the host is resolved, so once it shows the host decision has run.
       await expect.poll(() => browserOpenFlag(page, TASK_A), { timeout: 5000 }).toBe(true);
       await flushRenderEffects(page);
-      expect(await detailWindowsFor(page, TASK_A)).toEqual([]);
-      expect(await sawDetailWindow(page)).toBe(false);
+      await expect(page.locator('#window-layer-root [data-testid^="window-frame-"]')).toHaveCount(0);
     } finally {
       await browser.close();
     }
@@ -173,13 +144,10 @@ test.describe('an agent open_pane push, hosting and its side effects', () => {
       await openMonitor(page);
       await byTestId(page, 'monitor-page').locator(`[data-session-id="${sessionIdOf(TASK_A)}"] [data-testid="monitor-card-title"]`).click();
       await expect(page.locator('#monitor-detail-layer-root [data-testid^="window-frame-"]')).toHaveCount(1);
-      await watchForDetailWindow(page, TASK_A);
-
       await emitAgentOpen(page, TASK_A);
       await expect.poll(() => browserOpenFlag(page, TASK_A), { timeout: 5000 }).toBe(true);
       await flushRenderEffects(page);
-      expect(await detailWindowsFor(page, TASK_A)).toEqual([]);
-      expect(await sawDetailWindow(page)).toBe(false);
+      await expect(page.locator('#window-layer-root [data-testid^="window-frame-"]')).toHaveCount(0);
     } finally {
       await browser.close();
     }
@@ -188,13 +156,11 @@ test.describe('an agent open_pane push, hosting and its side effects', () => {
   test('an agent\'s parked window does not mark the user as having opened a task', async () => {
     const { browser, page } = await launch(SEED, BROWSER_ENABLED);
     try {
-      expect(await onboardingSteps(page)).not.toContain(ONBOARDING_STEP);
-
       await emitAgentOpen(page, TASK_A);
-      await expect.poll(() => detailWindowsFor(page, TASK_A), { timeout: 10000 }).toEqual([expect.objectContaining({ parked: true })]);
+      await expect(windowsOf(page, 'Hosting Task A')).toHaveCSS('opacity', '0', { timeout: 10000 });
       // The step is stamped by an effect on the window set, which has run by now.
       await flushRenderEffects(page);
-      expect(await onboardingSteps(page)).not.toContain(ONBOARDING_STEP);
+      await expectTaskOpenedStep(page, false);
     } finally {
       await browser.close();
     }
@@ -203,11 +169,9 @@ test.describe('an agent open_pane push, hosting and its side effects', () => {
   test('the user\'s own open of a task marks the onboarding step', async () => {
     const { browser, page } = await launch(SEED, BROWSER_ENABLED);
     try {
-      expect(await onboardingSteps(page)).not.toContain(ONBOARDING_STEP);
-
       await boardCard(page, TASK_A).click();
-      await expect.poll(() => detailWindowsFor(page, TASK_A), { timeout: 10000 }).toEqual([expect.objectContaining({ parked: false })]);
-      await expect.poll(() => onboardingSteps(page), { timeout: 5000 }).toContain(ONBOARDING_STEP);
+      await expect(windowsOf(page, 'Hosting Task A')).toHaveCSS('opacity', '1', { timeout: 10000 });
+      await expectTaskOpenedStep(page, true);
     } finally {
       await browser.close();
     }
