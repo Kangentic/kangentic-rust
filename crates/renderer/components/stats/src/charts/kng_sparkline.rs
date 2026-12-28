@@ -46,7 +46,7 @@ fn SparkStage(size: Size, points: Vec<TimePoint>, color_var: String, animate: bo
         is_clipped: false,
     };
     let layers = line_parts(&chart, &layout, &points, look, animate);
-    Stage {
+    Stage::<()> {
         size,
         plot: layout.field.plot,
         spots: Spots::Buckets(layout.field),

@@ -1,4 +1,4 @@
-//! What the four charts have in common: the room they take, the layers they draw in, their tooltip, and how they
+//! What all charts have in common: the room they take, the layers they draw in, their tooltip, and how they
 //! hear the pointer and the keyboard.
 //!
 //! After Recharts 3.11 (MIT, Copyright (c) 2015-present recharts): `ResponsiveContainer.js`,
@@ -11,12 +11,11 @@ use std::rc::Rc;
 
 use dioxus::core::current_scope_id;
 use dioxus::prelude::*;
-use kangentic_ui_common::page::{self, ElementRef, Frame, Listener, SizeWatch, WebEvent};
-use kangentic_ui_stores_board::screen::use_effect_on;
+use kangentic_page::effects::use_effect_on;
+use kangentic_page::page::{self, ElementRef, Frame, Listener, SizeWatch, WebEvent};
 use wasm_bindgen::JsCast;
 use web_sys::{Element as WebElement, HtmlElement};
 
-use super::chart_tooltip::{ChartTooltip, ChartTooltipRow};
 use super::layout::Size;
 use super::number::{text, text4};
 use super::pointing::{ChartKey, Field, Pointing, Seen, Spot, tip_place};
@@ -388,26 +387,27 @@ impl Spots {
     }
 }
 
-/// What the tooltip says of one bucket or part.
-#[derive(Debug, Clone, PartialEq, Default)]
-pub struct TipText {
-    pub title: String,
-    pub rows: Vec<ChartTooltipRow>,
+/// Gives what the tooltip says of a bucket or part, and draws it. Another one draws the open
+/// tooltip again.
+#[derive(Clone)]
+pub struct Tips<Tip> {
+    text_of: Rc<dyn Fn(usize) -> Tip>,
+    draw: fn(Tip) -> Element,
 }
 
-/// Gives the text of a bucket. Another one draws the open tooltip again.
-#[derive(Clone)]
-pub struct Tips(Rc<dyn Fn(usize) -> TipText>);
-
-impl Tips {
-    pub fn new(text_of: impl Fn(usize) -> TipText + 'static) -> Self {
-        Self(Rc::new(text_of))
+impl<Tip> Tips<Tip> {
+    /// The tooltip is measured again when `text_of` gives another value than before.
+    pub fn new(text_of: impl Fn(usize) -> Tip + 'static, draw: fn(Tip) -> Element) -> Self {
+        Self {
+            text_of: Rc::new(text_of),
+            draw,
+        }
     }
 }
 
-impl PartialEq for Tips {
+impl<Tip> PartialEq for Tips<Tip> {
     fn eq(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.0, &other.0)
+        Rc::ptr_eq(&self.text_of, &other.text_of)
     }
 }
 
@@ -436,14 +436,14 @@ pub struct Layers {
     pub labels: Option<Element>,
 }
 
-/// A chart in its room.
-pub struct Stage {
+/// A chart in its room. `Tip` is what its tooltip says.
+pub struct Stage<Tip> {
     pub size: Size,
     pub spots: Spots,
     /// The part the chart draws its values in.
     pub plot: Area,
     /// None for a chart with no tooltip.
-    pub tips: Option<Tips>,
+    pub tips: Option<Tips<Tip>>,
     /// Gets the bucket a click opens.
     pub onclick: Option<EventHandler<usize>>,
     pub layers: Layers,
@@ -468,7 +468,7 @@ fn is_on_surface(event: &web_sys::Event) -> bool {
     target.is_some_and(|target| target.class_list().contains("recharts-surface"))
 }
 
-impl Stage {
+impl<Tip: Clone + PartialEq + 'static> Stage<Tip> {
     pub fn draw(self, chart: &Chart) -> Element {
         let Self {
             size,
@@ -653,7 +653,12 @@ fn part_under(x: f64, y: f64) -> Option<usize> {
 
 /// The box a tooltip stands in. It is in the page all the time, so that it can be measured.
 #[component]
-fn TipBox(chart: Chart, tips: Tips, count: usize, room: Area) -> Element {
+fn TipBox<Tip: Clone + PartialEq + 'static>(
+    chart: Chart,
+    tips: Tips<Tip>,
+    count: usize,
+    room: Area,
+) -> Element {
     let element = page::use_element_ref();
     let watch = use_hook(|| Rc::new(RefCell::new(None::<SizeWatch>)));
     let escaped = chart.clone();
@@ -696,7 +701,7 @@ fn TipBox(chart: Chart, tips: Tips, count: usize, room: Area) -> Element {
     // An attribute of its own, because dioxus keeps what a changed `style` leaves out.
     let transform =
         place.map(|(_, place)| format!("translate({}px, {}px)", text(place.x), text(place.y)));
-    let tip = seen.index.map(|index| (tips.0)(index));
+    let tip = seen.index.map(|index| (tips.text_of)(index));
     let tip_size = chart.tip_size;
     // Another text is measured at once. The watch below tells only before the next picture.
     use_effect_on(tip.clone(), {
@@ -719,9 +724,7 @@ fn TipBox(chart: Chart, tips: Tips, count: usize, room: Area) -> Element {
                 }
                 *watch.borrow_mut() = observer;
             },
-            if let Some(TipText { title, rows }) = tip {
-                ChartTooltip { title, rows }
-            }
+            {tip.map(tips.draw)}
         }
     }
 }
@@ -774,14 +777,14 @@ fn layout_size(element: &WebElement) -> Option<(f64, f64)> {
 }
 
 /// The lines behind a chart with axes, at these heights.
-pub fn grid(plot: Area, lines: &[f64]) -> Element {
+pub fn grid(plot: Area, lines: &[f64], stroke: &'static str) -> Element {
     rsx! {
         g { class: "recharts-cartesian-grid",
             g { class: "recharts-cartesian-grid-horizontal",
                 for (index, y) in lines.iter().enumerate() {
                     line {
                         key: "{index}",
-                        stroke: "var(--kng-edge-subtle)",
+                        stroke,
                         stroke_width: "1",
                         fill: "none",
                         x: text(plot.x),
@@ -813,7 +816,7 @@ fn marks(class: &'static str, count: usize) -> Option<Element> {
 }
 
 /// The line under the chart, and the marks of both axes.
-pub fn axes(plot: Area, x_count: usize, y_count: usize) -> Element {
+pub fn axes(plot: Area, x_count: usize, y_count: usize, stroke: &'static str) -> Element {
     let ground = text(plot.bottom());
     rsx! {
         g { class: "recharts-layer recharts-cartesian-axis recharts-xAxis xAxis",
@@ -825,7 +828,7 @@ pub fn axes(plot: Area, x_count: usize, y_count: usize) -> Element {
                 x: text(plot.x),
                 y: "{ground}",
                 width: text(plot.width),
-                stroke: "var(--kng-edge-subtle)",
+                stroke,
                 fill: "none",
                 x1: text(plot.x),
                 y1: "{ground}",
@@ -848,7 +851,12 @@ pub fn axes(plot: Area, x_count: usize, y_count: usize) -> Element {
 pub type Label = (f64, String);
 
 /// The labels of both axes.
-pub fn labels(plot: Area, x_labels: Vec<Label>, y_labels: Vec<Label>) -> Element {
+pub fn labels(
+    plot: Area,
+    x_labels: Vec<Label>,
+    y_labels: Vec<Label>,
+    fill: &'static str,
+) -> Element {
     let under = text(plot.bottom() + 8.0);
     rsx! {
         if !x_labels.is_empty() {
@@ -857,12 +865,12 @@ pub fn labels(plot: Area, x_labels: Vec<Label>, y_labels: Vec<Label>) -> Element
                     g { key: "{index}", class: "recharts-layer recharts-cartesian-axis-tick-label",
                         text {
                             class: "recharts-text recharts-cartesian-axis-tick-value",
-                            style: "fill: var(--kng-fg-faint);",
+                            style: "fill: {fill};",
                             "orientation": "bottom",
                             width: text(plot.width),
                             height: "30",
                             stroke: "none",
-                            fill: "var(--kng-fg-faint)",
+                            fill,
                             font_size: "11",
                             x: text(at),
                             y: "{under}",
@@ -879,12 +887,12 @@ pub fn labels(plot: Area, x_labels: Vec<Label>, y_labels: Vec<Label>) -> Element
                     g { key: "{index}", class: "recharts-layer recharts-cartesian-axis-tick-label",
                         text {
                             class: "recharts-text recharts-cartesian-axis-tick-value",
-                            style: "fill: var(--kng-fg-faint);",
+                            style: "fill: {fill};",
                             "orientation": "left",
                             width: "52",
                             height: text(plot.height),
                             stroke: "none",
-                            fill: "var(--kng-fg-faint)",
+                            fill,
                             font_size: "11",
                             x: "44",
                             y: text(at),
@@ -900,7 +908,7 @@ pub fn labels(plot: Area, x_labels: Vec<Label>, y_labels: Vec<Label>) -> Element
 
 /// The light behind the bar that is pointed at.
 #[component]
-pub fn BarCursor(chart: Chart, field: Field, band: f64) -> Element {
+pub fn BarCursor(chart: Chart, field: Field, band: f64, fill: &'static str) -> Element {
     let seen = chart.seen(field.buckets.len());
     let Some(at) = seen.at.filter(|_| seen.index.is_some()) else {
         return rsx! {};
@@ -914,7 +922,7 @@ pub fn BarCursor(chart: Chart, field: Field, band: f64) -> Element {
     rsx! {
         path {
             class: "recharts-rectangle recharts-tooltip-cursor",
-            fill: "var(--kng-surface-hover)",
+            fill,
             fill_opacity: "0.35",
             stroke: "#ccc",
             pointer_events: "none",
@@ -930,7 +938,7 @@ pub fn BarCursor(chart: Chart, field: Field, band: f64) -> Element {
 
 /// The line through the point that is pointed at.
 #[component]
-pub fn LineCursor(chart: Chart, field: Field) -> Element {
+pub fn LineCursor(chart: Chart, field: Field, stroke: &'static str) -> Element {
     let seen = chart.seen(field.buckets.len());
     let Some(at) = seen.at.filter(|_| seen.index.is_some()) else {
         return rsx! {};
@@ -940,7 +948,7 @@ pub fn LineCursor(chart: Chart, field: Field) -> Element {
     rsx! {
         path {
             class: "recharts-curve recharts-tooltip-cursor",
-            stroke: "var(--kng-fg-faint)",
+            stroke,
             stroke_width: "1",
             fill: "#ccc",
             pointer_events: "none",

@@ -10,7 +10,27 @@ use super::number::between;
 use super::pointing::Field;
 use super::shapes::{Area, Point, on_circle};
 use super::ticks::{Keep, Shown, fixed_ticks, labels_that_fit, nice_ticks};
-use crate::use_stats_data::{DonutSlice, ModelStackRow, ModelStackSeries, TimePoint};
+
+/// A value at a place along the x axis, such as a time.
+pub trait Valued {
+    fn x(&self) -> f64;
+    fn y(&self) -> f64;
+}
+
+/// One stacked bar.
+pub trait Stack<Series> {
+    /// The place of its bucket along the x axis, such as a time. A motion finds it again by this.
+    fn x(&self) -> f64;
+    /// How much of it is of this series.
+    fn value_of(&self, series: &Series) -> f64;
+}
+
+/// One entry of a ring.
+pub trait Slice {
+    /// Finds it again among the entries that come next.
+    fn id(&self) -> &str;
+    fn value(&self) -> f64;
+}
 
 /// The width the labels of the y axis have.
 const Y_AXIS_WIDTH: f64 = 52.0;
@@ -182,7 +202,7 @@ pub struct BarLayout {
 
 impl BarLayout {
     #[must_use]
-    pub fn new(size: Size, series: &[ModelStackSeries], rows: &[ModelStackRow]) -> Self {
+    pub fn new<Series>(size: Size, series: &[Series], rows: &[impl Stack<Series>]) -> Self {
         let plot = plot(size);
         let stacks: Vec<Vec<f64>> = rows
             .iter()
@@ -191,7 +211,7 @@ impl BarLayout {
                 series
                     .iter()
                     .map(|series| {
-                        sum += row.value(&series.key);
+                        sum += row.value_of(series);
                         sum
                     })
                     .collect()
@@ -223,7 +243,7 @@ impl BarLayout {
                     let ground = position.checked_sub(1).map_or(0.0, |below| stack[below]);
                     let (from, to) = (up(ground), up(stack[position]));
                     Bar {
-                        bucket: row.x,
+                        bucket: row.x(),
                         area: Area {
                             x: start(index) + gap,
                             y: to,
@@ -334,14 +354,14 @@ pub struct LineLayout {
     pub line: Line,
 }
 
-fn highest(points: &[TimePoint]) -> f64 {
-    points.iter().map(|point| point.y).fold(0.0, f64::max)
+fn highest(points: &[impl Valued]) -> f64 {
+    points.iter().map(Valued::y).fold(0.0, f64::max)
 }
 
 impl LineLayout {
     /// `y_range` is a range of the y axis that the values do not change.
     #[must_use]
-    pub fn new(size: Size, points: &[TimePoint], y_range: Option<(f64, f64)>) -> Self {
+    pub fn new(size: Size, points: &[impl Valued], y_range: Option<(f64, f64)>) -> Self {
         let plot = plot(size);
         let field = Field {
             plot,
@@ -368,23 +388,20 @@ impl LineLayout {
             }
         };
         let up = scale(y_domain, (plot.bottom(), plot.y));
-        let first = points
-            .iter()
-            .map(|point| point.x)
-            .fold(f64::INFINITY, f64::min);
+        let first = points.iter().map(Valued::x).fold(f64::INFINITY, f64::min);
         let last = points
             .iter()
-            .map(|point| point.x)
+            .map(Valued::x)
             .fold(f64::NEG_INFINITY, f64::max);
         let along = scale((first, last), (plot.x, plot.right()));
         let line = Line {
             points: points
                 .iter()
                 .map(|point| LinePoint {
-                    bucket: point.x,
+                    bucket: point.x(),
                     at: Point {
-                        x: along(point.x),
-                        y: up(point.y),
+                        x: along(point.x()),
+                        y: up(point.y()),
                     },
                 })
                 .collect(),
@@ -409,7 +426,7 @@ impl LineLayout {
 
     /// A line with no axes. Its points stand evenly, whatever their times are.
     #[must_use]
-    pub fn bare(size: Size, points: &[TimePoint]) -> Self {
+    pub fn bare(size: Size, points: &[impl Valued]) -> Self {
         let plot = Area {
             x: 0.0,
             y: 2.0,
@@ -427,10 +444,10 @@ impl LineLayout {
                 .iter()
                 .enumerate()
                 .map(|(index, point)| LinePoint {
-                    bucket: point.x,
+                    bucket: point.x(),
                     at: Point {
                         x: step * index as f64,
-                        y: up(point.y),
+                        y: up(point.y()),
                     },
                 })
                 .collect(),
@@ -519,26 +536,26 @@ pub struct RingLayout {
 
 impl RingLayout {
     #[must_use]
-    pub fn new(size: Size, slices: &[DonutSlice]) -> Self {
+    pub fn new(size: Size, slices: &[impl Slice]) -> Self {
         const GAP: f64 = 1.0;
         let radius = size.width.min(size.height) / 2.0;
-        let filled = slices.iter().filter(|slice| slice.value != 0.0).count();
+        let filled = slices.iter().filter(|slice| slice.value() != 0.0).count();
         let gap = if filled <= 1 { 0.0 } else { GAP };
-        let first_filled = slices.iter().position(|slice| slice.value != 0.0);
-        let sum: f64 = slices.iter().map(|slice| slice.value).sum();
+        let first_filled = slices.iter().position(|slice| slice.value() != 0.0);
+        let sum: f64 = slices.iter().map(Slice::value).sum();
         let room = 360.0 - filled as f64 * gap;
         let mut angle = 0.0;
         let sectors = slices.iter().enumerate().map(|(index, slice)| {
             let is_first_of_filled = index > 0 && Some(index) == first_filled;
-            let padding = if slice.value != 0.0 && !is_first_of_filled {
+            let padding = if slice.value() != 0.0 && !is_first_of_filled {
                 gap
             } else {
                 0.0
             };
             let start = if index == 0 { 0.0 } else { angle + padding };
-            angle = start + slice.value / sum * room;
+            angle = start + slice.value() / sum * room;
             Sector {
-                id: slice.id.clone(),
+                id: slice.id().to_owned(),
                 start,
                 end: angle,
                 padding,

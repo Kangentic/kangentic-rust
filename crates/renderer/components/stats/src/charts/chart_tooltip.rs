@@ -9,6 +9,20 @@ pub struct ChartTooltipRow {
     pub color_var: Option<String>,
 }
 
+/// What the tooltip says of one bucket or part.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct TipText {
+    pub title: String,
+    pub rows: Vec<ChartTooltipRow>,
+}
+
+/// Draws the text as the charts' tooltip.
+pub(super) fn draw_tip(TipText { title, rows }: TipText) -> Element {
+    rsx! {
+        ChartTooltip { title, rows }
+    }
+}
+
 /// The tooltip all charts share: the values come first, then their labels. It draws only what it is given.
 #[component]
 pub fn ChartTooltip(title: String, rows: Vec<ChartTooltipRow>) -> Element {

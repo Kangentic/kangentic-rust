@@ -9,7 +9,7 @@ use std::hash::Hash;
 use std::rc::Rc;
 
 use dioxus::prelude::*;
-use kangentic_ui_common::page::{self, Frame};
+use kangentic_page::page::{self, Frame};
 
 /// `animationDuration` of every chart.
 const DURATION_MS: f64 = 250.0;

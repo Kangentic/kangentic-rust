@@ -1,14 +1,15 @@
 use dioxus::prelude::*;
 
-use super::chart_tooltip::ChartTooltipRow;
+use super::chart_tooltip::{ChartTooltipRow, TipText, draw_tip};
 use super::layout::{BarLayout, Bars, Size};
 use super::motion::use_motion;
 use super::number::{round4, text};
 use super::shapes::bar_outline;
 use super::stage::{
-    BarCursor, Format, Layers, Spots, Stage, TipText, Tips, axes, grid, labels, use_chart,
-    use_room, use_text_sizes,
+    BarCursor, Format, Layers, Spots, Stage, Tips, axes, grid, labels, use_chart, use_room,
+    use_text_sizes,
 };
+use super::{EDGE, FAINT};
 use crate::use_stats_data::{ModelStackRow, ModelStackSeries};
 
 /// Bars over time, each stacked from the parts in `series`. The server sends every bucket, empty ones too, so they
@@ -88,13 +89,18 @@ fn BarStage(
         }
     });
     let layers = Layers {
-        grid: Some(grid(plot, &layout.y_axis.lines(plot, &y_shown))),
+        grid: Some(grid(plot, &layout.y_axis.lines(plot, &y_shown), EDGE)),
         bar_cursor: Some(rsx! {
-            BarCursor { chart: chart.clone(), field: layout.field.clone(), band: layout.band }
+            BarCursor {
+                chart: chart.clone(),
+                field: layout.field.clone(),
+                band: layout.band,
+                fill: "var(--kng-surface-hover)",
+            }
         }),
         bars: (!rows.is_empty()).then(|| rsx! { {parts} }),
-        axes: Some(axes(plot, x_labels.len(), y_labels.len())),
-        labels: Some(labels(plot, x_labels, y_labels)),
+        axes: Some(axes(plot, x_labels.len(), y_labels.len(), EDGE)),
+        labels: Some(labels(plot, x_labels, y_labels, FAINT)),
         ..Layers::default()
     };
     let starts: Vec<f64> = rows.iter().map(|row| row.x).collect();
@@ -103,7 +109,7 @@ fn BarStage(
             on_bucket_click.call(*start);
         }
     });
-    let tips = Tips::new(move |index| {
+    let text_of = move |index: usize| {
         let Some(row) = rows.get(index) else {
             return TipText::default();
         };
@@ -118,12 +124,12 @@ fn BarStage(
                 })
                 .collect(),
         }
-    });
+    };
     Stage {
         size,
         plot,
         spots: Spots::Buckets(layout.field),
-        tips: Some(tips),
+        tips: Some(Tips::new(text_of, draw_tip)),
         onclick: on_bucket_click.map(|_| onclick),
         layers,
     }

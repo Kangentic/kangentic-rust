@@ -40,6 +40,7 @@ workspace = true
 dioxus.workspace = true
 indexmap.workspace = true
 jiff.workspace = true
+kangentic-charts.workspace = true
 kangentic-i18n.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
@@ -60,15 +61,10 @@ wasm-bindgen.workspace = true
 workspace = true
 features = [
     "Document",
-    "DomRect",
     "DomTokenList",
     "Element",
-    "Event",
-    "EventTarget",
     "HtmlElement",
     "MediaQueryList",
-    "Node",
-    "PointerEvent",
     "Window",
 ]
 

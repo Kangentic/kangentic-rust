@@ -2,13 +2,13 @@ use dioxus::prelude::*;
 use kangentic_i18n::t;
 use kangentic_ui_common::Tooltip;
 
-use super::chart_tooltip::ChartTooltipRow;
+use super::chart_tooltip::{ChartTooltipRow, TipText, draw_tip};
 use super::layout::{RingLayout, Sectors, Size};
 use super::motion::use_ring_motion;
 use super::number::text;
 use super::pointing::Spot;
 use super::shapes::{Area, Point, sector};
-use super::stage::{Chart, Format, Layers, Spots, Stage, TipText, Tips, use_chart, use_room};
+use super::stage::{Chart, Format, Layers, Spots, Stage, Tips, use_chart, use_room};
 use crate::use_stats_data::DonutSlice;
 
 /// A ring with a value in the middle.
@@ -100,7 +100,7 @@ fn RingStage(
         }),
         ..Layers::default()
     };
-    let tips = Tips::new(move |index| {
+    let text_of = move |index: usize| {
         slices
             .get(index)
             .map_or_else(TipText::default, |slice| TipText {
@@ -111,7 +111,7 @@ fn RingStage(
                     color_var: Some(slice.color_var.clone()),
                 }],
             })
-    });
+    };
     Stage {
         size,
         plot: Area {
@@ -120,7 +120,7 @@ fn RingStage(
             ..Area::default()
         },
         spots: Spots::Parts(spots),
-        tips: Some(tips),
+        tips: Some(Tips::new(text_of, draw_tip)),
         onclick: None,
         layers,
     }

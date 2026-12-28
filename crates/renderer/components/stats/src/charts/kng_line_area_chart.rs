@@ -1,14 +1,15 @@
 use dioxus::prelude::*;
 
-use super::chart_tooltip::ChartTooltipRow;
+use super::chart_tooltip::{ChartTooltipRow, TipText, draw_tip};
 use super::layout::{Line, LineLayout, Size};
 use super::motion::use_motion;
 use super::number::text;
 use super::shapes::{Area, area_under, line};
 use super::stage::{
-    Chart, Format, Layers, LineCursor, Spots, Stage, TipText, Tips, axes, grid, labels, use_chart,
-    use_room, use_text_sizes,
+    Chart, Format, Layers, LineCursor, Spots, Stage, Tips, axes, grid, labels, use_chart, use_room,
+    use_text_sizes,
 };
+use super::{EDGE, FAINT};
 use crate::use_stats_data::TimePoint;
 
 /// One line over time with the area under it.
@@ -109,12 +110,12 @@ fn LineStage(
     };
     let parts = line_parts(&chart, &layout, &points, look, animate);
     let layers = Layers {
-        grid: Some(grid(plot, &layout.y_axis.lines(plot, &y_shown))),
-        axes: Some(axes(plot, x_labels.len(), y_labels.len())),
+        grid: Some(grid(plot, &layout.y_axis.lines(plot, &y_shown), EDGE)),
+        axes: Some(axes(plot, x_labels.len(), y_labels.len(), EDGE)),
         line_cursor: Some(rsx! {
-            LineCursor { chart: chart.clone(), field: layout.field.clone() }
+            LineCursor { chart: chart.clone(), field: layout.field.clone(), stroke: FAINT }
         }),
-        labels: Some(labels(plot, x_labels, y_labels)),
+        labels: Some(labels(plot, x_labels, y_labels, FAINT)),
         ..parts
     };
     let starts: Vec<f64> = points.iter().map(|point| point.x).collect();
@@ -123,7 +124,7 @@ fn LineStage(
             on_bucket_click.call(*start);
         }
     });
-    let tips = Tips::new(move |index| {
+    let text_of = move |index: usize| {
         points
             .get(index)
             .map_or_else(TipText::default, |point| TipText {
@@ -134,12 +135,12 @@ fn LineStage(
                     color_var: Some(color_var.clone()),
                 }],
             })
-    });
+    };
     Stage {
         size,
         plot,
         spots: Spots::Buckets(layout.field),
-        tips: Some(tips),
+        tips: Some(Tips::new(text_of, draw_tip)),
         onclick: on_bucket_click.map(|_| onclick),
         layers,
     }

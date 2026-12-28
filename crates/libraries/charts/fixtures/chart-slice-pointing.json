@@ -1,0 +1,11 @@
+{
+  "sources": [],
+  "cases": [
+    {"input":[[["enter",1],["leave"]]],"output":[[1,10],[null,10]]},
+    {"input":[[["key",0],["enter",1],["leave"]]],"output":[[0,0],[1,10],[null,10]]},
+    {"input":[[["enter",1],["key",0],["leave"]]],"output":[[1,10],[1,10],[0,0]]},
+    {"input":[[["enter",1],["key",0],["click",1],["leave"]]],"output":[[1,10],[1,10],[1,10],[null,10]]},
+    {"input":[[["key",2],["click",1]]],"output":[[2,20],[null,null]]},
+    {"input":[[["click",1],["key",0],["enter",2],["click",2],["leave"],["key",1]]],"output":[[null,null],[0,0],[2,20],[2,20],[null,20],[1,10]]}
+  ]
+}
