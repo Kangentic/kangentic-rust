@@ -92,12 +92,12 @@ it('ends a paragraph where the next item, row or heading begins', () => {
   expect(linesOf('- 0.74.0 did\n  this\n- it does').map((line: { original: boolean }) => line.original)).toEqual([true, true, false]);
 });
 
-describe('sections that wait for another task', () => {
+describe('sections about the original', () => {
   const page = 'docs/contributing/developer-guide.md';
-  const text = ['# Guide', '## Testing', 'one', '### Unit Tests', 'two', '## Adding', 'three', '### New Test', 'four', '## Last', 'five'].join('\n');
+  const text = ['# Guide', '## Testing', 'one', '### The tests of the original', 'two', '#### Unit Tests', 'three', '## Last', 'four'].join('\n');
 
   it('takes out a section with all below it, and keeps the number of each line', () => {
-    expect(withoutLeftSections(page, text).split('\n')).toEqual(['# Guide', '## Testing', '', '', '', '## Adding', 'three', '### New Test', '', '## Last', 'five']);
+    expect(withoutLeftSections(page, text).split('\n')).toEqual(['# Guide', '## Testing', 'one', '### The tests of the original', '', '', '', '## Last', 'four']);
   });
 
   it('takes nothing out of another page', () => {

@@ -36,9 +36,9 @@ export const LEFT_ALONE = {
   'docs/log.md': 'history of the pages',
 };
 
-/** Parts of a page nobody keeps true yet, by the page and its headings, each with its reason. */
+/** Parts of a page that are not about the Rust app, by the page and its headings, each with its reason. */
 export const LEFT_SECTIONS = {
-  'docs/contributing/developer-guide.md': { 'Testing': 'the task test-suite writes it', 'New Test': 'the task test-suite writes it' },
+  'docs/contributing/developer-guide.md': { 'The tests of the original': 'it is about the tests of 0.74.0, which are frozen with it' },
 };
 
 /** Files of the Electron folders a page may name, each with its reason. */
