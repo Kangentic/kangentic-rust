@@ -1,7 +1,7 @@
 //! Adds up the tool calls of several runs.
 
 use indexmap::IndexMap;
-use kangentic_i18n::compare_text;
+use kangentic_activity_tracking::sort_by_calls;
 use kangentic_shared_types::{Number, PerToolStat};
 use serde::{Deserialize, Serialize};
 
@@ -41,17 +41,6 @@ pub fn merge_tool_breakdowns(groups: &[Vec<PerToolStat>]) -> Vec<PerToolStat> {
     let mut rows: Vec<PerToolStat> = by_tool.into_values().collect();
     sort_by_calls(&mut rows);
     rows
-}
-
-/// Most calls first, then by name.
-pub(crate) fn sort_by_calls(rows: &mut [PerToolStat]) {
-    rows.sort_by(|left, right| {
-        right
-            .call_count
-            .get()
-            .total_cmp(&left.call_count.get())
-            .then_with(|| compare_text(&left.tool_name, &right.tool_name))
-    });
 }
 
 /// The tokens each tool's results took, over all groups, or `None` when no group has any.

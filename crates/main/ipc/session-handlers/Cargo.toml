@@ -61,6 +61,7 @@ kangentic-shared-domain = { path = "../../../shared/domain" }
 kangentic-shared-types = { path = "../../../shared/types" }
 kangentic-agent-commands = { path = "../../agent/commands" }
 kangentic-transition-engine = { path = "../../transition-engine/engine" }
+kangentic-usage-stats = { path = "../../usage-stats" }
 kangentic-workflows = { path = "../../workflows" }
 rusqlite.workspace = true
 serde.workspace = true

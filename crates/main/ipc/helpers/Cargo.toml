@@ -110,6 +110,7 @@ kangentic-agent-commands = { path = "../../agent/commands" }
 kangentic-agent-mcp-http = { path = "../../agent/mcp-http" }
 kangentic-transition-engine = { path = "../../transition-engine/engine" }
 kangentic-transition-engine-session-startup = { path = "../../transition-engine/session-startup" }
+kangentic-usage-stats = { path = "../../usage-stats" }
 kangentic-workflows = { path = "../../workflows" }
 regex.workspace = true
 rusqlite.workspace = true

@@ -24,8 +24,8 @@ use super::project_usage_reader::{
     BackgroundCallGroupRow, DesignAgentGroupRow, GroupedTurnUsageRow, UsageCostGroupRow, UsageReadError,
     UsageReader, UsageRollupRow, UsageWindow, UsageWindowTotals,
 };
-use crate::ActivityTotals;
-use crate::local_time::{InvalidTime, LocalTime, parse_date};
+use kangentic_activity_tracking::ActivityTotals;
+use kangentic_activity_tracking::local_time::{InvalidTime, LocalTime, parse_date};
 
 /// A project in the list of all of them.
 #[derive(Debug, Clone, PartialEq, Eq)]

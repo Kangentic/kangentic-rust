@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use indexmap::IndexMap;
 use jiff::tz::TimeZone;
-use kangentic_activity_tracking::usage_stats::merge_tool_breakdowns;
+use kangentic_usage_stats::merge_tool_breakdowns;
 use kangentic_activity_tracking::{ActivityIntervalStore, EventLogs, replay_tool_breakdowns};
 use kangentic_agent_commands::retrieval::{SessionSummaries, TaskSubagentUsage, TaskSubagents};
 use kangentic_agent_common::Platform;

@@ -3,7 +3,7 @@
 use jiff::tz::TimeZone;
 use kangentic_shared_types::UsageTimePeriod;
 
-use crate::local_time::{LocalTime, iso_text};
+use kangentic_activity_tracking::local_time::{LocalTime, iso_text};
 
 /// The local midnight the period began at, as ISO text: today, this week's Monday or the first of the
 /// month. `None` for the live view and for all time, which have no such start.

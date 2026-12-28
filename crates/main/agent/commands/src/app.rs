@@ -12,7 +12,7 @@ use std::sync::Arc;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_accounts::task_switch::TaskAccountSwitchResult;
-use kangentic_activity_tracking::usage_stats::{UsageStatsHost, UsageStatsRequest, UsageStatsService};
+use kangentic_usage_stats::{UsageStatsHost, UsageStatsRequest, UsageStatsService};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_launch::issue_links::{IssueLinkHost, ready_issue_link_servers, resolve_issue_link};

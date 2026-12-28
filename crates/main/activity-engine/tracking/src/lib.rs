@@ -1,5 +1,5 @@
-//! What each agent is doing, its background shells, and the usage totals: `src/main/activity-engine/` of
-//! the original without its `engine/` folder, and `src/main/usage-stats/`.
+//! What each agent is doing, and its background shells: `src/main/activity-engine/` of
+//! the original without its `engine/` folder.
 //!
 //! Nothing here reads a clock, starts a process or opens a file by itself. Each of those is a trait, and
 //! the tests pass a fake.
@@ -24,7 +24,6 @@ mod timers;
 mod tool_breakdown_replay;
 mod trace_recorder;
 mod usage_accumulator;
-pub mod usage_stats;
 mod user_interrupt_coordinator;
 
 pub use activity_interval_recorder::{ActivityIntervalRecorder, IntervalHost, SEED_TRIGGER, StoreWork};
@@ -58,5 +57,5 @@ pub use session_telemetry::{
 pub use timers::{Clock, SystemClock, TimerId, Timers};
 pub use tool_breakdown_replay::{EventLogs, ToolBreakdownReplayResult, replay_tool_breakdowns};
 pub use trace_recorder::{TRACE_FILE_MAX_BYTES, TraceFiles, TraceRecorder};
-pub use usage_accumulator::UsageAccumulator;
+pub use usage_accumulator::{UsageAccumulator, sort_by_calls};
 pub use user_interrupt_coordinator::{InterruptHost, UserInterruptCoordinator, UserInterruptReason};

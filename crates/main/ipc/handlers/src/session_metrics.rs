@@ -11,7 +11,7 @@ use futures_util::FutureExt;
 use futures_util::future::{LocalBoxFuture, Shared, join, join_all};
 use indexmap::{IndexMap, IndexSet};
 use jiff::tz::TimeZone;
-use kangentic_activity_tracking::usage_stats::{merge_tool_breakdowns, sum_tool_result_tokens};
+use kangentic_usage_stats::{merge_tool_breakdowns, sum_tool_result_tokens};
 use kangentic_agent_common::agent::cli_target::parse_stored_cli_target;
 use kangentic_db_repositories::{
     EarlierRunRecord, RecordSessionUsageInput, RepositoryError, SessionMetricsInput, SessionRepository,

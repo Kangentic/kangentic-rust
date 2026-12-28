@@ -9,7 +9,7 @@ use indexmap::{IndexMap, IndexSet};
 use jiff::tz::TimeZone;
 use kangentic_activity_tracking::SessionActivityInterval;
 use kangentic_activity_tracking::local_time::{InvalidTime, iso_text, parse_date};
-use kangentic_activity_tracking::usage_stats::{LegReading, leg_deltas};
+use kangentic_usage_stats::{LegReading, leg_deltas};
 use kangentic_db_repositories::{
     DesignAgentUsageRow, TaskBackgroundCallRow, TaskReportSessionRecord, parse_tool_breakdown,
 };

@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use jiff::tz::TimeZone;
 use kangentic_activity_tracking::ActivityTotals;
-use kangentic_activity_tracking::usage_stats::{
+use kangentic_usage_stats::{
     BackgroundCallGroupRow, DesignAgentGroupRow, GroupedTurnUsageRow, RepresentedSums, UsageCostGroupRow,
     UsageProject, UsageReadError, UsageReader, UsageRollupRow, UsageStatsHost, UsageStatsService,
     UsageWindow, UsageWindowTotals,

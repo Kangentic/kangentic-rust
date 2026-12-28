@@ -49,6 +49,7 @@ kangentic-shared-content = { path = "../../../shared/content" }
 kangentic-shared-domain = { path = "../../../shared/domain" }
 kangentic-shared-types = { path = "../../../shared/types" }
 kangentic-transition-engine = { path = "../../transition-engine/engine" }
+kangentic-usage-stats = { path = "../../usage-stats" }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true

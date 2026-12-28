@@ -1,19 +1,19 @@
 // The usage page: its buckets, its sums, and the whole answer over projects made of canned rows.
 import { mock } from 'node:test';
-import { foldBackgroundUsage } from '../../../../../../src/main/usage-stats/background-usage';
+import { foldBackgroundUsage } from '../../../../../src/main/usage-stats/background-usage';
 import {
   bucketStartFor, buildAgentBreakdown, buildBucketStarts, buildEffortBreakdown, buildModelBreakdown, computeKpis,
   foldCostSeries, foldTokenModelSeries, foldTokenSeries, mergeSubagentTotals, mergeUsageTotals, nextBucketStart,
   resolveAllTimeBucketKinds, resolveBucketing, resolvePreviousWindow, type ChartBucketKind,
-} from '../../../../../../src/main/usage-stats/bucketing';
-import { foldDesignAgentUsage } from '../../../../../../src/main/usage-stats/design-agent-usage-fold';
-import type { AsyncProjectUsageReader } from '../../../../../../src/main/usage-stats/project-usage-reader';
-import { createUsageStatsService } from '../../../../../../src/main/usage-stats/usage-stats-service';
-import { RetrievalUnavailableError } from '../../../../../../src/main/retrieval/retrieval-client';
+} from '../../../../../src/main/usage-stats/bucketing';
+import { foldDesignAgentUsage } from '../../../../../src/main/usage-stats/design-agent-usage-fold';
+import type { AsyncProjectUsageReader } from '../../../../../src/main/usage-stats/project-usage-reader';
+import { createUsageStatsService } from '../../../../../src/main/usage-stats/usage-stats-service';
+import { RetrievalUnavailableError } from '../../../../../src/main/retrieval/retrieval-client';
 import type {
   LiveSessionRow, SubagentUsageTotals, UsageStatsScope, UsageTimePeriod,
-} from '../../../../../../src/shared/types';
-import { rolled, type Dice } from './helpers';
+} from '../../../../../src/shared/types';
+import { rolled, type Dice } from '../../../activity-engine/tracking/fixtures/record/helpers';
 
 const KINDS: ChartBucketKind[] = ['fiveMinutes', 'halfHour', 'hour', 'day', 'week'];
 const PERIODS: UsageTimePeriod[] = ['live', 'today', 'week', 'month', 'all'];

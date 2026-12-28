@@ -1,6 +1,6 @@
 [package]
 name = "kangentic-activity-tracking"
-description = "What each agent is doing, its background shells, and the usage totals"
+description = "What each agent is doing, and its background shells"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -27,14 +27,6 @@ sources = [
   "src/main/activity-engine/trace-recorder.ts",
   "src/main/activity-engine/usage-accumulator.ts",
   "src/main/activity-engine/user-interrupt-coordinator.ts",
-  "src/main/usage-stats/background-usage.ts",
-  "src/main/usage-stats/bucketing.ts",
-  "src/main/usage-stats/design-agent-usage-fold.ts",
-  "src/main/usage-stats/leg-deltas.ts",
-  "src/main/usage-stats/period-cutoff.ts",
-  "src/main/usage-stats/project-usage-reader.ts",
-  "src/main/usage-stats/tool-call-totals.ts",
-  "src/main/usage-stats/usage-stats-service.ts",
 ]
 open = []
 

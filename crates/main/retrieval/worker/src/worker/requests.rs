@@ -74,7 +74,7 @@ pub enum UsageRead {
     DesignAgentGroups(Option<String>, Option<String>, Option<Number>, Option<Number>),
 }
 
-/// The answer is what the read of that name gives (`kangentic_activity_tracking::usage_stats`).
+/// The answer is what the read of that name gives (`kangentic_usage_stats`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReadUsage {

@@ -2,7 +2,7 @@
 //!
 //! It outlives the agent's own transcript, and a search index that is made anew does not touch it.
 
-use kangentic_activity_tracking::usage_stats::GroupedTurnUsageRow;
+use kangentic_usage_stats::GroupedTurnUsageRow;
 use kangentic_database::write_transaction;
 use kangentic_retrieval_index::connection::IndexError;
 use kangentic_shared_types::{

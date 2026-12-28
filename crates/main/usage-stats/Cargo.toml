@@ -1,0 +1,38 @@
+[package]
+name = "kangentic-usage-stats"
+description = "The usage totals"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+  "src/main/usage-stats/background-usage.ts",
+  "src/main/usage-stats/bucketing.ts",
+  "src/main/usage-stats/design-agent-usage-fold.ts",
+  "src/main/usage-stats/leg-deltas.ts",
+  "src/main/usage-stats/period-cutoff.ts",
+  "src/main/usage-stats/project-usage-reader.ts",
+  "src/main/usage-stats/tool-call-totals.ts",
+  "src/main/usage-stats/usage-stats-service.ts",
+]
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-activity-tracking = { path = "../activity-engine/tracking" }
+kangentic-shared-domain = { path = "../../shared/domain" }
+kangentic-shared-types = { path = "../../shared/types" }
+serde.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+serde_json.workspace = true
+tokio.workspace = true

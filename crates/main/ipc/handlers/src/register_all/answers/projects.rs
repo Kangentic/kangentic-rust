@@ -5,7 +5,7 @@ use std::fmt;
 use std::rc::Rc;
 
 use kangentic_accounts::report::caught_of;
-use kangentic_activity_tracking::usage_stats::{ToolCallTotals, merge_tool_breakdowns};
+use kangentic_usage_stats::{ToolCallTotals, merge_tool_breakdowns};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{CappedColumnTask, RepositoryError, SessionRepository, TaskMoveRepository};

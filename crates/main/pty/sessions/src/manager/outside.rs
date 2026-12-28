@@ -6,7 +6,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_activity_tracking::usage_stats::ToolCallTotals;
+use kangentic_usage_stats::ToolCallTotals;
 use kangentic_agent_common::files::EntryKind;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_pty_lifecycle::Platform;

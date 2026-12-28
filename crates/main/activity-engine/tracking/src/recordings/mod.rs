@@ -6,8 +6,6 @@ mod ledgers;
 mod readers;
 mod shells;
 mod telemetry;
-mod usage_page;
-mod usage_totals;
 mod waiters;
 
 use kangentic_port_fixtures::Case;

@@ -9,7 +9,7 @@ use std::sync::Arc;
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_activity_tracking::usage_stats::merge_tool_breakdowns;
+use kangentic_usage_stats::merge_tool_breakdowns;
 use kangentic_agent_commands::MOVE_MESSAGE_MAX_CHARS;
 use kangentic_automations::app::ErrorFacts;
 use kangentic_config::config::{BoardConfigManager, ConfigManager, app_config};

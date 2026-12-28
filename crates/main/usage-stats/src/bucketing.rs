@@ -19,8 +19,8 @@ use super::period_cutoff::compute_period_cutoff;
 use super::project_usage_reader::{
     GroupedTurnUsageRow, UsageCostGroupRow, UsageRollupRow, UsageWindow, UsageWindowTotals,
 };
-use crate::ActivityTotals;
-use crate::local_time::{InvalidTime, LocalTime, iso_text, parse_date};
+use kangentic_activity_tracking::ActivityTotals;
+use kangentic_activity_tracking::local_time::{InvalidTime, LocalTime, iso_text, parse_date};
 
 pub const TURN_GROUP_MS: f64 = 5.0 * 60_000.0;
 pub const COST_GROUP_MS: f64 = 15.0 * 60_000.0;

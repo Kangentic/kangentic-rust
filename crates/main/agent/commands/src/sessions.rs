@@ -1,6 +1,6 @@
 //! The sessions of a task, and what an agent wrote down of one: from `analytics-commands.ts`.
 
-use kangentic_activity_tracking::usage_stats::{LegReading, leg_deltas};
+use kangentic_usage_stats::{LegReading, leg_deltas};
 use kangentic_agent_common::agent::cli_target::place_of_record;
 use kangentic_shared_domain::js::{first_units, to_fixed};
 use kangentic_shared_types::{Number, ValueLocation};

@@ -7,6 +7,7 @@
 use std::collections::HashMap;
 
 use indexmap::{IndexMap, IndexSet};
+use kangentic_i18n::compare_text;
 use kangentic_shared_types::{
     EventType, Number, PerToolStat, RateLimitWindow, SessionEvent, SessionUsage, SessionUsageContextWindow,
     SessionUsageCost, SessionUsageModel, SessionUsagePatch,
@@ -14,7 +15,6 @@ use kangentic_shared_types::{
 
 use crate::events::{is_permission_idle, named_tool};
 use crate::rate_limit_ledger::{RateLimitLedger, is_same_rate_limit_window, window_key};
-use crate::usage_stats::sort_by_calls;
 
 /// How many started calls with an id are kept for one session. Only calls that never end reach this.
 const MAX_PENDING_BY_ID: usize = 512;
@@ -605,4 +605,15 @@ impl UsageAccumulator {
         self.rate_limits.remove_session(session_id);
         self.caught_up.shift_remove(session_id);
     }
+}
+
+/// Most calls first, then by name.
+pub fn sort_by_calls(rows: &mut [PerToolStat]) {
+    rows.sort_by(|left, right| {
+        right
+            .call_count
+            .get()
+            .total_cmp(&left.call_count.get())
+            .then_with(|| compare_text(&left.tool_name, &right.tool_name))
+    });
 }

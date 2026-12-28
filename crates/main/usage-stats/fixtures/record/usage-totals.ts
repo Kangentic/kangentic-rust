@@ -1,10 +1,10 @@
 // The usage totals that need no other crate.
 import { mock } from 'node:test';
-import { legDeltas, type LegReading } from '../../../../../../src/main/usage-stats/leg-deltas';
-import { computePeriodCutoff } from '../../../../../../src/main/usage-stats/period-cutoff';
-import { mergeToolBreakdowns, sumToolResultTokens } from '../../../../../../src/main/usage-stats/tool-call-totals';
-import type { PerToolStat, UsageTimePeriod } from '../../../../../../src/shared/types';
-import { rolled, type Dice } from './helpers';
+import { legDeltas, type LegReading } from '../../../../../src/main/usage-stats/leg-deltas';
+import { computePeriodCutoff } from '../../../../../src/main/usage-stats/period-cutoff';
+import { mergeToolBreakdowns, sumToolResultTokens } from '../../../../../src/main/usage-stats/tool-call-totals';
+import type { PerToolStat, UsageTimePeriod } from '../../../../../src/shared/types';
+import { rolled, type Dice } from '../../../activity-engine/tracking/fixtures/record/helpers';
 
 const STARTS = ['2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.001Z', '2026-01-02T10:00:00.000Z', '2025-12-31T23:59:59.999Z'];
 

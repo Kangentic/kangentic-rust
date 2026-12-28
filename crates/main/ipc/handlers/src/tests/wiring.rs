@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_activity_tracking::usage_stats::ToolCallTotals;
+use kangentic_usage_stats::ToolCallTotals;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_opencode::task_detail::{DetailOwnerRegistry, OwnedDetail};
 use kangentic_analytics::analytics::umami::UmamiProps;

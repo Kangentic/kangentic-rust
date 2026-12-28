@@ -6,7 +6,7 @@ use std::future::Future;
 use kangentic_shared_types::{Number, SubagentUsageTotals};
 use serde::{Deserialize, Serialize};
 
-use crate::ActivityTotals;
+use kangentic_activity_tracking::ActivityTotals;
 
 /// A span of time, from `since` on and before `until`. Each end is given both ways, because one table keeps
 /// ISO text and another keeps milliseconds. A missing end is open.

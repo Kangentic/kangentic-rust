@@ -6,6 +6,8 @@ mod design_agent_usage;
 mod leg_deltas;
 mod period_cutoff;
 mod project_usage_reader;
+#[cfg(test)]
+mod recordings;
 mod service;
 mod tool_call_totals;
 
@@ -25,5 +27,4 @@ pub use project_usage_reader::{
     UsageReadError, UsageReader, UsageRollupRow, UsageWindow, UsageWindowTotals,
 };
 pub use service::{UsageProject, UsageStatsError, UsageStatsHost, UsageStatsRequest, UsageStatsService};
-pub(crate) use tool_call_totals::sort_by_calls;
 pub use tool_call_totals::{ToolCallTotals, merge_tool_breakdowns, sum_tool_result_tokens};

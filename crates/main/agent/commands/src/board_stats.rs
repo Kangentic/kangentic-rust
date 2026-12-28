@@ -1,7 +1,7 @@
 //! What the tasks of a board cost, and the board at a glance: the first half of `analytics-commands.ts`.
 
 use indexmap::IndexMap;
-use kangentic_activity_tracking::usage_stats::merge_tool_breakdowns;
+use kangentic_usage_stats::merge_tool_breakdowns;
 use kangentic_shared_content::board::label_palette::describe_label_palette;
 use kangentic_shared_content::board::label_usage::{LabelCounts, tally_label_usage};
 use kangentic_shared_domain::js::{length, to_fixed, to_iso_string};

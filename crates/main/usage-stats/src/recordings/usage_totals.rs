@@ -1,6 +1,6 @@
 //! The usage totals.
 
-use crate::usage_stats::{compute_period_cutoff, leg_deltas, merge_tool_breakdowns, sum_tool_result_tokens};
+use crate::{compute_period_cutoff, leg_deltas, merge_tool_breakdowns, sum_tool_result_tokens};
 use jiff::tz::TimeZone;
 
 use super::load;

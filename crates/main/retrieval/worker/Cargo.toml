@@ -64,6 +64,7 @@ kangentic-shared-content = { path = "../../../shared/content" }
 kangentic-shared-domain = { path = "../../../shared/domain" }
 kangentic-shared-types = { path = "../../../shared/types" }
 kangentic-agent-commands = { path = "../../agent/commands" }
+kangentic-usage-stats = { path = "../../usage-stats" }
 regex.workspace = true
 rusqlite.workspace = true
 serde.workspace = true

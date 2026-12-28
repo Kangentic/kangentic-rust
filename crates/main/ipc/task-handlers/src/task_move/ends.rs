@@ -1,6 +1,6 @@
 //! A move into a column where no agent runs: To Do, Done, or one that starts none.
 
-use kangentic_activity_tracking::usage_stats::merge_tool_breakdowns;
+use kangentic_usage_stats::merge_tool_breakdowns;
 use kangentic_analytics::analytics::umami::{PropValue, UmamiProps};
 use kangentic_analytics::analytics::usage::OnboardingMilestone;
 use kangentic_db_repositories::resolve_own_session_record;

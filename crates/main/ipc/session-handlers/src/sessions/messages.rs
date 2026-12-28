@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use indexmap::IndexMap;
-use kangentic_activity_tracking::usage_stats::merge_tool_breakdowns;
+use kangentic_usage_stats::merge_tool_breakdowns;
 use kangentic_agent_commands::retrieval::SessionSummaries;
 use kangentic_agent_common::terminal_links::resolve_link_path::SessionLinkFacts;
 use kangentic_agent_launch::launch::resolve_execution_target;

@@ -15,8 +15,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use super::load;
-use crate::ActivityTotals;
-use crate::usage_stats::{
+use kangentic_activity_tracking::ActivityTotals;
+use crate::{
     BackgroundCallGroupRow, ChartBucketKind, DesignAgentGroupRow, GroupedTurnUsageRow, RepresentedSums,
     UsageCostGroupRow, UsageProject, UsageReadError, UsageReader, UsageRollupRow, UsageStatsError,
     UsageStatsHost, UsageStatsRequest, UsageStatsService, UsageWindow, UsageWindowTotals, bucket_start_for,

@@ -1,7 +1,7 @@
 //! Where in its transcript each turn began, and what a task's earlier runs add up to.
 
 use kangentic_activity_tracking::TurnStartCause;
-use kangentic_activity_tracking::usage_stats::ToolCallTotals;
+use kangentic_usage_stats::ToolCallTotals;
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_shared_types::{Number, OpeningPromptDelivery, Session};
 

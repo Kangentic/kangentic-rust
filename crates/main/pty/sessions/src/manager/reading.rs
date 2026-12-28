@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_activity_tracking::usage_stats::merge_tool_breakdowns;
+use kangentic_usage_stats::merge_tool_breakdowns;
 use kangentic_activity_tracking::{BackgroundShellServiceOutcome, SessionTelemetry};
 use kangentic_i18n::Locale;
 use kangentic_pty_host::client::RawScrollbackOptions;
