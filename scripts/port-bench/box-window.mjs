@@ -30,7 +30,7 @@ export async function startPortInBox(program, environment, port, log) {
     fs.mkdirSync(folder, { recursive: true });
     const script = path.join(folder, 'window.js');
     fs.writeFileSync(script, boxPageScript(window.port));
-    server = await startServer({ folder: path.join(repositoryRoot, 'crates', 'app', 'screens'), before: [script] });
+    server = await startServer({ folder: program.page ?? path.join(repositoryRoot, 'crates', 'app', 'screens'), before: [script] });
     browser = spawn(chromium.executablePath(), [
       ...KEEP_DRAWING, ...BOX_BROWSER, ...WINDOW,
       '--no-first-run', '--no-default-browser-check', '--disable-component-update', '--password-store=basic',

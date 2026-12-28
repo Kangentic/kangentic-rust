@@ -2,15 +2,19 @@
 //
 //   cargo run -p kangentic-app -- screens --small
 //   node scripts/port-actions/port-box-agents.mjs [--probe <name>] [--runs <n>] [--only <parts>] [--program <p>] [--hold <ms>] [--against <build>] [--profile]
-//                                                 [--screens <folder>] [--wait-minutes <n>]
+//                                                 [--steps <list>] [--minutes <n>] [--screens <folder>] [--wait-minutes <n>]
 //
 //   --probe <name>      agents (the default): what agents cost while they work. launch: how long each start takes.
-//                       With a comma it plays both in one turn, and the switches below then are the launch probe's
+//                       ladder: what more and more busy agents do to a key and a drag (scripts/port-bench/ladder.mjs).
+//                       soak: hours with everything on, and what only grows (scripts/port-bench/soak.mjs).
+//                       With commas it plays several in one turn. `probes.mjs` says which takes which switch
 //   --only <parts>      only these parts of the probe, with commas
-//   --program <p>       only electron or only port. For the launch probe
-//   --hold <ms>         hold the page at each press, which every number has to show. For the launch probe
-//   --against <build>   measure an earlier build of the port too. A run prints the name of its build. For the launch probe
-//   --profile           also write what the page's thread did. For leads, and for the launch probe
+//   --program <p>       only electron or only port
+//   --hold <ms>         hold the page at each press, which every number has to show
+//   --against <build>   measure an earlier build of the port too. A run prints the name of its build
+//   --profile           also write what the page's thread did. For leads
+//   --steps <list>      how many busy agents at each step of the ladder
+//   --minutes <n>       how long the soak runs (default 120)
 //   --runs <n>          measured starts per program (default 3)
 //   --screens <folder>  the port's built page (default crates/app/screens)
 //   --wait-minutes <n>  how long it waits for its turn before it gives up (default 60)
@@ -32,6 +36,7 @@ import { containers, takeSources } from '../port-box.mjs';
 import { BASE, NAME, openDocker } from '../port-box/docker.mjs';
 import { openMachine } from '../port-box/machine.mjs';
 import { memoryGate } from '../port-memory.mjs';
+import { checkSwitches, PROBE_SWITCHES } from './probes.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FOUND = '/box/out/agents';
@@ -41,11 +46,7 @@ const LINUX_SIDE = ['box-window.mjs', 'system-linux.mjs', 'gestures.mjs'];
 const { values: options } = parseArgs({
   options: {
     probe: { type: 'string', default: 'agents' },
-    only: { type: 'string' },
-    program: { type: 'string' },
-    hold: { type: 'string' },
-    against: { type: 'string' },
-    profile: { type: 'boolean' },
+    ...PROBE_SWITCHES,
     runs: { type: 'string', default: '3' },
     screens: { type: 'string', default: path.join(ROOT, 'crates', 'app', 'screens') },
     'wait-minutes': { type: 'string', default: '60' },
@@ -58,12 +59,7 @@ async function main() {
   const runs = Number(options.runs);
   if (!Number.isInteger(runs) || runs < 1) throw new Error('--runs has to be a whole number above 0');
   const probes = options.probe.split(',');
-  if (probes.some((probe) => !['agents', 'launch'].includes(probe))) throw new Error('--probe is agents, launch or both with a comma');
-  const ofLaunch = ['program', 'hold', 'against', 'profile'].filter((name) => options[name] !== undefined);
-  if (ofLaunch.length > 0 && !probes.includes('launch')) throw new Error(`--${ofLaunch[0]} is for the launch probe: --probe launch`);
-  const passed = ['only', 'program', 'hold', 'against'].flatMap((name) => (options[name] === undefined ? [] : [`--${name}`, options[name]]));
-  if (options.profile) passed.push('--profile');
-  if (passed.some((word) => !/^[\w,-]+$/.test(word))) throw new Error('--only, --program, --hold and --against take letters, digits and commas');
+  const passed = checkSwitches(probes, options);
   const waitMinutes = Number(options['wait-minutes']);
   if (!(waitMinutes > 0)) throw new Error('--wait-minutes has to be a number above 0');
   const missing = LINUX_SIDE.filter((name) => !fs.existsSync(path.join(ROOT, 'scripts', 'port-bench', name)));

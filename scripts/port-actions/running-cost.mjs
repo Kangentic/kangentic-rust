@@ -9,7 +9,8 @@ import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { sleep } from '../port-bench/cdp.mjs';
-import { programProcesses, readProcesses } from '../port-bench/system.mjs';
+import { kindOfProcess } from '../port-bench/numbers.mjs';
+import { commandLineOf, programProcesses, readProcesses } from '../port-bench/system.mjs';
 
 const SYSTEM_PROCESS_INFORMATION = 5;
 const STATUS_INFO_LENGTH_MISMATCH = 0xc0000004;
@@ -107,8 +108,32 @@ export function countsSince(before, after) {
   return total;
 }
 
-/** The processes of a program, without the agents and shells it runs. */
-const pidsOf = (running) => new Set(programProcesses(readProcesses(), running.root, running.options).program.map((entry) => entry.pid));
+/** The processes of a program, without the agents and shells it runs, and what each one is. */
+const kindsOf = (running) => new Map(programProcesses(readProcesses(), running.root, running.options).program
+  .map((entry) => [entry.pid, kindOfProcess(entry.name, commandLineOf(entry.pid))]));
+
+const inMinutes = ({ writes, writtenBytes, diskBytes, switches }, seconds) => ({
+  kilobytesPerMinute: (writtenBytes / 1024 / seconds) * 60,
+  ...(process.platform === 'linux' ? { diskKilobytesPerMinute: (diskBytes / 1024 / seconds) * 60 } : {}),
+  writesPerMinute: (writes / seconds) * 60,
+  wakeUpsPerSecond: switches / seconds,
+});
+
+/** The same for each kind of process, the one that writes most first. */
+export function costByKind(before, after, kinds, seconds) {
+  const names = [...new Set(kinds.values())];
+  return names.map((kind) => {
+    const those = new Map([...after].filter(([key]) => kinds.get(Number(key.split(':')[0])) === kind));
+    return { kind, ...inMinutes(countsSince(before, those), seconds) };
+  }).sort((left, right) => right.kilobytesPerMinute - left.kilobytesPerMinute);
+}
+
+/** One line for each kind of process. */
+export function costParts(parts) {
+  return parts.map(({ kind, kilobytesPerMinute, diskKilobytesPerMinute, writesPerMinute, wakeUpsPerSecond }) => (
+    `${kind}: ${Math.round(kilobytesPerMinute)} KB${diskKilobytesPerMinute === undefined ? '' : ` (${Math.round(diskKilobytesPerMinute)} KB to the disk)`} in ${Math.round(writesPerMinute)} writes a minute, ${wakeUpsPerSecond.toFixed(1)} wake-ups a second`
+  ));
+}
 
 /** Watch a program for `milliseconds`, and say what it cost in a minute and in a second. */
 export async function watchCost(running, home, milliseconds) {
@@ -118,17 +143,15 @@ export async function watchCost(running, home, milliseconds) {
   });
   watcher.on('error', () => {});
   const startedAt = performance.now();
-  const before = readCounts(pidsOf(running));
+  const before = readCounts(new Set(kindsOf(running).keys()));
   await sleep(milliseconds);
-  const after = readCounts(pidsOf(running));
+  const kinds = kindsOf(running);
+  const after = readCounts(new Set(kinds.keys()));
   const seconds = (performance.now() - startedAt) / 1000;
   watcher.close();
-  const { writes, writtenBytes, diskBytes, switches } = countsSince(before, after);
   return {
-    kilobytesPerMinute: (writtenBytes / 1024 / seconds) * 60,
-    ...(process.platform === 'linux' ? { diskKilobytesPerMinute: (diskBytes / 1024 / seconds) * 60 } : {}),
-    writesPerMinute: (writes / seconds) * 60,
-    wakeUpsPerSecond: switches / seconds,
+    ...inMinutes(countsSince(before, after), seconds),
+    parts: costByKind(before, after, kinds, seconds),
     changedFiles: [...changes].sort((left, right) => right[1] - left[1]).slice(0, 12),
   };
 }

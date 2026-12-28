@@ -74,6 +74,19 @@ async function relayTo(server, holdMs) {
   return { server: { ...server, url }, close: () => relay.close() };
 }
 
+/** Every caller asks each of these once, all callers at the same time. */
+export async function callTools(project, tools) {
+  const server = await toolServer(project);
+  const agents = Array.from({ length: CALLERS }, () => new http.Agent({ keepAlive: true, maxSockets: 1 }));
+  try {
+    await Promise.all(agents.map(async (agent) => {
+      for (const { name, arguments: toolArguments } of tools) await call(server, agent, name, toolArguments);
+    }));
+  } finally {
+    for (const agent of agents) agent.destroy();
+  }
+}
+
 /** The middle time of one tool, with one caller and with twenty at once. */
 export async function timeTool(project, name, toolArguments, holdMs) {
   const direct = await toolServer(project);

@@ -16,6 +16,7 @@ const DRAG_STEPS = 75;
 /** For a drag that only moves a card. */
 const QUICK_DRAG_STEPS = 12;
 const LETTER = { key: 'x', code: 'KeyX', keyCode: 88, text: 'x' };
+const FLOOD = { key: 'F', code: 'KeyF', keyCode: 70, text: 'F', modifiers: 8 };
 const ERASE = { key: 'Backspace', code: 'Backspace', keyCode: 8 };
 
 /** `openWindow` starts a measuring window of `startWindow`. */
@@ -124,6 +125,16 @@ export function gesturesOn({ page, screen, refreshMs, openWindow }) {
     return { times, keys, outsidePercent: end().outsidePercent };
   });
 
+  /** Megabytes a second of a terminal whose agent prints `bytes` as fast as it is read, until its last picture shows. */
+  const timeFlood = async (bytes) => {
+    await focusTerminal();
+    await page.evaluate(watchForSwap);
+    const end = openWindow();
+    await page.press(FLOOD);
+    const { milliseconds } = await waitForSwap(120_000);
+    return { rate: bytes / 1024 / 1024 / (milliseconds / 1000), outsidePercent: end().outsidePercent };
+  };
+
   /** Four drags of a card between two columns. The first drags after a start have to be done before. */
   const timeDrags = async (card, home, away) => atFullRate(async () => {
     await page.evaluate(startFrameLog);
@@ -147,5 +158,5 @@ export function gesturesOn({ page, screen, refreshMs, openWindow }) {
     await sleep(3000);
   };
 
-  return { place, dragCard, timeKeys, timeDrags, startAgents, waitForSwap };
+  return { place, dragCard, timeKeys, timeFlood, timeDrags, startAgents, waitForSwap };
 }
