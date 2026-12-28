@@ -1,10 +1,8 @@
 use std::sync::Arc;
 
 use kangentic_agent_common::clock::Clock;
-use kangentic_agent_opencode::task_detail::{
-    DetailOwnerRegistry, OwnedDetail, is_task_left_open_in_background,
-};
 use kangentic_shared_types::{Number, TaskDetailHost, TaskDetailOwner};
+use kangentic_task_detail::{DetailOwnerRegistry, OwnedDetail, is_task_left_open_in_background};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 

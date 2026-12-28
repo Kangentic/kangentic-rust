@@ -1,6 +1,6 @@
 [package]
 name = "kangentic-agent-opencode"
-description = "The OpenCode and Goose adapters, and which window shows a task's detail"
+description = "The OpenCode and Goose adapters"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -42,8 +42,6 @@ sources = [
     "src/main/agent/adapters/opencode/transcript-usage.ts",
     "src/main/agent/adapters/opencode/v2-messages.ts",
     "src/main/agent/adapters/opencode/version.ts",
-    "src/main/task-detail/detail-owner-registry.ts",
-    "src/main/task-detail/left-open-task-windows.ts",
 ]
 open = []
 

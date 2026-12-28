@@ -1,9 +1,9 @@
 //! The messages of this crate.
 
-use kangentic_agent_opencode::task_detail::OwnedDetail;
 use kangentic_artifact_viewer::bridge::messages;
 use kangentic_config::config::Values;
 use kangentic_shared_types::{BoardConfigGetShortcutsResultItem, BoardProfile, Number};
+use kangentic_task_detail::OwnedDetail;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};

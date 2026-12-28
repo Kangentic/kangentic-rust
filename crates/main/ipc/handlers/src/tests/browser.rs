@@ -8,7 +8,6 @@ use std::thread;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
-use kangentic_agent_opencode::task_detail::{DetailOwnerRegistry, OwnedDetail};
 use kangentic_automations::app::PasteErrors;
 use kangentic_automations::turn_app::{PasteOptions, TerminalPaste};
 use kangentic_browser_sessions::guest_stores::{GuestId, ViewportMechanism, ViewportOverride, ViewportSize};
@@ -22,6 +21,7 @@ use kangentic_ipc_helpers::task_write_announce::SenderPage;
 use kangentic_shared_types::{
     BrowserOffscreenSurface, BrowserPaneVisibility, CommandTerminalBrowserState, Number, TaskDetailHost, ipc,
 };
+use kangentic_task_detail::{DetailOwnerRegistry, OwnedDetail};
 use serde_json::{Value, json};
 
 use super::bench::{Answer, Bench, Values, replay};

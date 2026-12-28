@@ -9,11 +9,11 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use kangentic_agent_opencode::task_detail::is_task_left_open_in_background;
 use kangentic_config::config::Values;
 use kangentic_ipc_helpers::task_windows::PopOutWindows;
 use kangentic_shared_domain::pop_out::task_detail_pop_out_key;
 use kangentic_shared_types::ipc;
+use kangentic_task_detail::is_task_left_open_in_background;
 use kangentic_workflows::app::Projects;
 use serde_json::Value;
 

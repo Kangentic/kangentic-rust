@@ -7,8 +7,8 @@ use std::collections::HashSet;
 use std::fmt;
 use std::rc::Rc;
 
-use kangentic_agent_opencode::task_detail::{DetailOwnerRegistry, OwnedDetail, RegistrySnapshot};
 use kangentic_shared_types::{Number, TaskDetailDestination, TaskDetailHost, TaskDetailOwner, ipc};
+use kangentic_task_detail::{DetailOwnerRegistry, OwnedDetail, RegistrySnapshot};
 use serde_json::{Value, json};
 
 /// The pages of the app, by the number each has, and the windows they are in.

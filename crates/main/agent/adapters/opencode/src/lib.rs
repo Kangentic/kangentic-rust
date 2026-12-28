@@ -1,7 +1,6 @@
-//! The OpenCode and Goose adapters, and which window shows a task's detail.
+//! The OpenCode and Goose adapters.
 //!
 //! - [`goose`] is the Goose adapter, and [`opencode`] is the one of OpenCode.
-//! - [`task_detail`] is `src/main/task-detail/` of the original.
 //! - [`spawn`] is what the app hands an adapter.
 //! - [`store`] opens the database a CLI keeps for itself. [`handoff`] is what the handoff's crate gives.
 //!
@@ -15,6 +14,5 @@ pub mod handoff;
 pub mod opencode;
 pub mod spawn;
 pub mod store;
-pub mod task_detail;
 
 pub use paging::TranscriptTail;

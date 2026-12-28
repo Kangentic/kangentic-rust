@@ -8,7 +8,6 @@ use std::sync::Arc;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_agent_opencode::task_detail::{DetailOwnerRegistry, OwnedDetail};
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::AnalyticsFeature;
 use kangentic_automations::stop_script::TerminalStopTask;
@@ -32,6 +31,7 @@ use kangentic_shared_types::{
     AppConfig, CommandTerminalHistorySearchResult, NotificationInput, Number, Project, Session, Task,
     TaskDetailHost, TaskDetailOwner, ipc,
 };
+use kangentic_task_detail::{DetailOwnerRegistry, OwnedDetail};
 use kangentic_transition_engine::column_capacity::ColumnHolder;
 use kangentic_usage_stats::ToolCallTotals;
 use kangentic_workflows::agent_app::{Background, McpConnection, Settings};

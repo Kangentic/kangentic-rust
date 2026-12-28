@@ -1,0 +1,28 @@
+[package]
+name = "kangentic-task-detail"
+description = "Which window shows a task's detail"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/task-detail/detail-owner-registry.ts",
+    "src/main/task-detail/left-open-task-windows.ts",
+]
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+kangentic-agent-common = { path = "../agent/common" }
+kangentic-shared-types = { path = "../../shared/types" }
+
+indexmap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true

@@ -138,6 +138,7 @@ kangentic-agent-codex = { path = "../main/agent/adapters/codex" }
 kangentic-agent-copilot = { path = "../main/agent/adapters/copilot" }
 kangentic-agent-gemini = { path = "../main/agent/adapters/gemini" }
 kangentic-agent-opencode = { path = "../main/agent/adapters/opencode" }
+kangentic-task-detail = { path = "../main/task-detail" }
 kangentic-analytics = { path = "../main/analytics" }
 kangentic-config = { path = "../main/config" }
 kangentic-mobile-bridge-relay = { path = "../main/mobile-bridge/relay" }

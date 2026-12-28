@@ -3,8 +3,8 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use kangentic_agent_opencode::task_detail::{DetailOwnerRegistry, OwnedDetail};
 use kangentic_shared_types::Number;
+use kangentic_task_detail::{DetailOwnerRegistry, OwnedDetail};
 use serde::Deserialize;
 use serde_json::{Value, json};
 

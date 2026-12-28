@@ -14,7 +14,6 @@ use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
 use kangentic_agent_core::server::DevtoolsRegister;
-use kangentic_agent_opencode::task_detail::DetailOwnerRegistry;
 use kangentic_database::SystemStamps;
 use kangentic_devtools::app_data::AppData;
 use kangentic_devtools::artifact_picture::SavedArtifactBoards;
@@ -41,6 +40,7 @@ use kangentic_startup::running::developer::ToolsForDevelopers;
 use kangentic_startup::running::outside::DeveloperTools as _;
 use kangentic_startup::start::StartupTimer;
 use kangentic_startup::worktree_task::find_task_by_worktree_path;
+use kangentic_task_detail::DetailOwnerRegistry;
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
 

@@ -4632,6 +4632,7 @@ dependencies = [
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "kangentic-startup",
+ "kangentic-task-detail",
  "kangentic-terminal-view",
  "kangentic-transcription",
  "kangentic-transition-engine",
@@ -5394,7 +5395,6 @@ dependencies = [
  "kangentic-agent-core",
  "kangentic-agent-launch",
  "kangentic-agent-mcp-http",
- "kangentic-agent-opencode",
  "kangentic-analytics",
  "kangentic-artifact-viewer",
  "kangentic-artifacts",
@@ -5429,6 +5429,7 @@ dependencies = [
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
+ "kangentic-task-detail",
  "kangentic-transcription",
  "kangentic-transition-engine",
  "kangentic-usage-stats",
@@ -6324,6 +6325,18 @@ dependencies = [
  "tracing",
  "url",
  "uuid",
+]
+
+[[package]]
+name = "kangentic-task-detail"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "kangentic-agent-common",
+ "kangentic-port-fixtures",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

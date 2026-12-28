@@ -15,7 +15,6 @@ mod opencode_plugin;
 mod opencode_remote;
 mod opencode_store;
 mod support;
-mod task_detail;
 
 use kangentic_port_fixtures::Case;
 

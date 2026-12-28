@@ -6,7 +6,6 @@ import opencode from './record/opencode';
 import openCodeAdapter from './record/opencode-adapter';
 import openCodeRemote from './record/opencode-remote';
 import openCodeStore from './record/opencode-store';
-import taskDetail from './record/task-detail';
 import '../../../launch/fixtures/record/loading-ends';
 
 export default {
@@ -16,5 +15,4 @@ export default {
   ...openCodeAdapter,
   ...openCodeRemote,
   ...openCodeStore,
-  ...taskDetail,
 };

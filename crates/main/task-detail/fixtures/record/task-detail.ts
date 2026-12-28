@@ -1,6 +1,6 @@
-import { DetailOwnerRegistry } from '../../../../../../../src/main/task-detail/detail-owner-registry';
-import type { DetailHost, OwnedDetail } from '../../../../../../../src/main/task-detail/detail-owner-registry';
-import { isTaskLeftOpenInBackground } from '../../../../../../../src/main/task-detail/left-open-task-windows';
+import { DetailOwnerRegistry } from '../../../../../src/main/task-detail/detail-owner-registry';
+import type { DetailHost, OwnedDetail } from '../../../../../src/main/task-detail/detail-owner-registry';
+import { isTaskLeftOpenInBackground } from '../../../../../src/main/task-detail/left-open-task-windows';
 
 type Step =
   | { do: 'open'; window: number; host: DetailHost; project: string; task: string }
