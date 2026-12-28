@@ -1,8 +1,8 @@
 //! The timers and frames of one window, with the numbers the browser gives them kept whole.
 //!
 //! `web-sys` keeps such a number in 32 bits. A page whose clock is replaced, as Playwright does it, gives numbers from
-//! 10^12 up. Cut to 32 bits they name no timer, so it rings after its closure is gone. `page_timers` of `ui-kit` is
-//! the same for the page the program runs in.
+//! 10^12 up. Cut to 32 bits they name no timer, so it rings after its closure is gone. `page_timers` of `page` is
+//! the same for the page the program runs in, and needs Dioxus.
 
 use js_sys::Function;
 use wasm_bindgen::prelude::*;

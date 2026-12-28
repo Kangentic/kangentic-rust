@@ -1,8 +1,8 @@
 //! Timers and frames that stop when their holder goes away, apart from those of `ui-common` as in `listen.rs`.
 //!
 //! `web-sys` keeps their numbers in 32 bits. A page whose clock is replaced, as Playwright does it, gives numbers from
-//! 10^12 up. Cut to 32 bits they name no timer, so it rings after its closure is gone. `page_timers` of `ui-kit` is the
-//! same, and this crate does not build on the kit.
+//! 10^12 up. Cut to 32 bits they name no timer, so it rings after its closure is gone. `page_timers` of `page` is the
+//! same, but that crate needs Dioxus, and this one does without.
 
 use js_sys::Function;
 use wasm_bindgen::JsCast;
