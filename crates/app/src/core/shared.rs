@@ -12,8 +12,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_agent_antigravity::pop_out::PopOutWindowManager;
 use kangentic_analytics::analytics::caught::Caught;
+use kangentic_artifacts::artifacts::{ArtifactError, outside as artifacts};
 use kangentic_automations::app::ErrorFacts;
 use kangentic_automations::held_messages::{HeldMessages, HeldParts};
 use kangentic_automations::turn_end::{
@@ -24,7 +24,6 @@ use kangentic_config::config::{BoardConfigManager, ConfigManager, app_config};
 use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{DevPortListeners, LocalAttachmentFiles, ProjectRepository, RepositoryError};
-use kangentic_artifacts::artifacts::{ArtifactError, outside as artifacts};
 use kangentic_ipc_handlers::app::Windows;
 use kangentic_ipc_handlers::ipc_context::{AppWindow, IpcContext};
 use kangentic_ipc_handlers::register_all::messages::caught;
@@ -40,6 +39,7 @@ use kangentic_ipc_session_handlers::task_parts::BulkDeletePage;
 use kangentic_ipc_task_handlers::projects::{ProjectWindow, ShownProject};
 use kangentic_ipc_task_handlers::session_resume_controllers::ResumesInFlight;
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
+use kangentic_pop_out::PopOutWindowManager;
 use kangentic_pr::linking::ProjectContext;
 use kangentic_retrieval_index::app as index;
 use kangentic_shared_types::{

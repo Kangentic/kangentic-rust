@@ -18,6 +18,11 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_mcp_http::caller_url::append_caller_session;
+use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_artifacts::artifacts::outside::{
+    CliQuestion, DesignAccount, DesignAgentHost, DesignerSessions, HostFiles, ResumedOnAccount,
+    SessionOutputs, Sessions, SpawnCli, SpawnPlaces, ToolServer, TurnWrite,
+};
 use kangentic_artifacts::service::LocalArtifacts;
 use kangentic_automations::app::PasteErrors;
 use kangentic_automations::turn_app::{AgentSessions, TerminalPaste};
@@ -25,11 +30,6 @@ use kangentic_automations::turn_end::{OwnerTurns, TypedMessages};
 use kangentic_browser_sessions::automation_config::resolve_browser_automation_config;
 use kangentic_browser_sessions::design_browser::DesignBrowser;
 use kangentic_browser_sessions::registry::PaneUnregisterReason;
-use kangentic_artifacts::artifacts::ArtifactError;
-use kangentic_artifacts::artifacts::outside::{
-    CliQuestion, DesignAccount, DesignAgentHost, DesignerSessions, HostFiles, ResumedOnAccount,
-    SessionOutputs, Sessions, SpawnCli, SpawnPlaces, ToolServer, TurnWrite,
-};
 use kangentic_git_worktrees::worktrees::Worktrees;
 use kangentic_ipc_handlers::ipc_context::IpcContext;
 use kangentic_ipc_handlers::register_all::messages::caught;

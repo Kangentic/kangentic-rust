@@ -8,6 +8,8 @@ use futures_util::future::BoxFuture;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_artifacts::actions::{ArtifactActions, ArtifactRemoval, ArtifactScope};
+use kangentic_artifacts::artifacts::design_agent::{DesignAgentStarter, DesignAgents};
+use kangentic_artifacts::artifacts::outside::ProjectDatabases;
 use kangentic_artifacts::delivery::{ArtifactDeliveries, DeliveryScope, DesignSession, DrawingFolder};
 use kangentic_artifacts::error::{ArtifactError, Result};
 use kangentic_artifacts::originals::brought::{
@@ -29,8 +31,6 @@ use kangentic_artifacts::store::{
     ArtifactFileInput, LocalArtifactStore, RetakenOriginal, SaveOriginalInput, SaveVersionInput,
     StagedOriginal,
 };
-use kangentic_artifacts::artifacts::design_agent::{DesignAgentStarter, DesignAgents};
-use kangentic_artifacts::artifacts::outside::ProjectDatabases;
 use kangentic_remote_hosts::disk::Disk;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{

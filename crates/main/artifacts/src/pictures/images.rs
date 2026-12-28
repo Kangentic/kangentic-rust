@@ -2,6 +2,7 @@
 
 use std::sync::Arc;
 
+use crate::picture::{BitmapOrder, BitmapShape, PictureThreads, RgbaPicture, Stop, encode_png, scale_down};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use image::ExtendedColorType;
@@ -9,9 +10,6 @@ use image::codecs::jpeg::JpegEncoder;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, ErrorReports, ReportLevel, ran_for_bucket,
-};
-use crate::picture::{
-    BitmapOrder, BitmapShape, PictureThreads, RgbaPicture, Stop, encode_png, scale_down,
 };
 use kangentic_shared_domain::js;
 use serde::Serialize;

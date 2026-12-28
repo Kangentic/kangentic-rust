@@ -8,13 +8,13 @@ use std::sync::Arc;
 
 use kangentic_accounts::accounts::AccountsOfApp;
 use kangentic_agent_core::project_context::{AgentSlotSessions, Approvals};
+use kangentic_artifacts::artifacts::outside as artifacts;
 use kangentic_automations::app::{AnswerAgents, BackgroundAccounts, PasteErrors, StoppedTasks};
 use kangentic_automations::turn_app::{
     AgentSessions, CommentHost, KeyScheduler, MessageRules, PromptVariables, TerminalPaste, TurnWaits,
 };
 use kangentic_boards_shared::monitor::MonitorSessions;
 use kangentic_config::config::RuntimeSettings;
-use kangentic_artifacts::artifacts::outside as artifacts;
 use kangentic_ipc_handlers::app::RestartedSessions;
 use kangentic_ipc_handlers::auto_spawn_reconcile::{TaskStarts, TypedMessages};
 use kangentic_ipc_handlers::board::{AutomationReruns, PlanApprovals};

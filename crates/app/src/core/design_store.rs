@@ -7,13 +7,13 @@ use async_trait::async_trait;
 use futures_util::FutureExt as _;
 use kangentic_agent_core::adapter::Feature;
 use kangentic_agent_launch::board_prompts::{PasteFailure, TaskSendTarget};
+use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_artifacts::artifacts::outside::{DesignerSessions, Sessions as _};
 use kangentic_artifacts::outside::{
     AgentPaste, AgentTerminals, DeliveredFile, SessionFile, SessionFileTarget, SessionFiles, TaskAgents,
 };
 use kangentic_automations::held_messages::{self, task_send_target};
 use kangentic_automations::turn_app::PasteOptions;
-use kangentic_artifacts::artifacts::ArtifactError;
-use kangentic_artifacts::artifacts::outside::{DesignerSessions, Sessions as _};
 use kangentic_ipc_handlers::register_all::messages::caught;
 use kangentic_ipc_helpers::session_file_delivery as delivery;
 use kangentic_shared_types::{BoardPromptSendResultOutcome, ChangesCommentResultOutcome};

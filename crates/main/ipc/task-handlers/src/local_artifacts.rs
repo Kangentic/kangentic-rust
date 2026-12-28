@@ -20,6 +20,8 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
 use kangentic_agent_common::clock::Clock;
 use kangentic_artifacts::actions::ArtifactRemoval;
+use kangentic_artifacts::artifacts::drawing_folder::{agent_run_folder_for, drawing_folder_for};
+use kangentic_artifacts::artifacts::outside::{Announcements, ProjectDatabases, Projects};
 use kangentic_artifacts::blank_canvas::{BLANK_CANVAS_NAME, blank_canvas_files};
 use kangentic_artifacts::board_pick::{PickInput, ViewerPages, pick_board_element};
 use kangentic_artifacts::delivery::{DesignSession, DrawingFolder};
@@ -40,8 +42,6 @@ use kangentic_artifacts::service::RefreshedIndex;
 use kangentic_artifacts::store::{ArtifactFileInput, RetakenOriginal};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
-use kangentic_artifacts::artifacts::drawing_folder::{agent_run_folder_for, drawing_folder_for};
-use kangentic_artifacts::artifacts::outside::{Announcements, ProjectDatabases, Projects};
 use kangentic_ipc_helpers::clipboard_image::Clipboard;
 use kangentic_shared_content::artifacts::local_artifacts::{
     clean_artifact_name, is_artifact_task_id, is_local_artifact_id, link_key, never_copied,

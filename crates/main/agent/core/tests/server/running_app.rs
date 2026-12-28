@@ -31,6 +31,7 @@ use kangentic_agent_mcp_http::steering_tools::{
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::{FlagWriter, UsageAnalytics, UsageEvents};
 use kangentic_analytics::outside::SystemFiles;
+use kangentic_artifacts::artifacts::design_agent::send::DesignSend;
 use kangentic_automations::held_messages::{HoldOutcome, HoldTaskMessage};
 use kangentic_browser_cdp::ShotFiles;
 use kangentic_browser_sessions::engine::browser_engine;
@@ -39,7 +40,6 @@ use kangentic_browser_sessions::pane_detach::PaneDetacher;
 use kangentic_browser_sessions::registry::RegisterSurface;
 use kangentic_browser_sessions::throttle::Throttles;
 use kangentic_config::disk::LocalDisk;
-use kangentic_artifacts::artifacts::design_agent::send::DesignSend;
 use kangentic_mcp_server::NetworkConfig;
 use kangentic_remote_hosts::host_transfer::ProjectHosts;
 use kangentic_shared_types::{

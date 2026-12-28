@@ -4,13 +4,13 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use crate::picture::RgbaPicture;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use futures_util::FutureExt;
 use futures_util::future::{BoxFuture, Shared};
 use indexmap::IndexMap;
 use kangentic_analytics::analytics::handled_report::ErrorReports;
-use crate::picture::RgbaPicture;
 use kangentic_shared_content::artifacts::local_artifacts::{latest_version, shown_pdf, version_revision};
 use kangentic_shared_domain::js::decode_uri_component;
 use kangentic_shared_types::{

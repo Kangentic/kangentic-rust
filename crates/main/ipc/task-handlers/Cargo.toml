@@ -48,7 +48,7 @@ kangentic-activity-tracking = { path = "../../activity-engine/tracking" }
 kangentic-agent-common = { path = "../../agent/common" }
 kangentic-agent-core = { path = "../../agent/core" }
 kangentic-agent-launch = { path = "../../agent/launch" }
-kangentic-agent-antigravity = { path = "../../agent/adapters/antigravity" }
+kangentic-pop-out = { path = "../../pop-out" }
 kangentic-analytics = { path = "../../analytics" }
 kangentic-config = { path = "../../config" }
 kangentic-ipc-helpers = { path = "../helpers" }

@@ -4,7 +4,7 @@
 //! corner, and what lies on it is measured from there in its own scale. A display never gets larger by that, so none
 //! covers another. With one display at the corner of the desktop these are the numbers Electron has.
 
-use kangentic_agent_antigravity::pop_out::{Display, Rect};
+use kangentic_pop_out::{Display, Rect};
 use tauri::{AppHandle, Manager as _, PhysicalPosition, PhysicalSize, WebviewWindow};
 
 #[cfg(windows)]

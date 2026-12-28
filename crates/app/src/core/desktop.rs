@@ -12,7 +12,6 @@ use base64::engine::general_purpose::STANDARD;
 use futures_util::future::LocalBoxFuture;
 use image::imageops::FilterType;
 use image::{DynamicImage, ImageFormat, ImageReader};
-use kangentic_agent_antigravity::pop_out::MessageTarget;
 use kangentic_ipc_handlers::notifications::app_badge_display::BadgeWindow;
 use kangentic_ipc_handlers::notifications::badge_overlay_image::{DrawingPage, OverlayImage};
 use kangentic_ipc_helpers::app::Failure;
@@ -24,6 +23,7 @@ use kangentic_ipc_session_handlers::system::notifications::{DesktopNotice, Deskt
 use kangentic_ipc_session_handlers::system::settings::GlobalShortcuts;
 use kangentic_ipc_session_handlers::system::shell::ExternalLinks;
 use kangentic_ipc_session_handlers::system::windows::{AppWindow, PagePicture, Pages};
+use kangentic_pop_out::MessageTarget;
 use kangentic_shared_types::{WindowCaptureRegionRect, ipc};
 use serde_json::Value;
 use tokio::sync::mpsc::UnboundedReceiver;

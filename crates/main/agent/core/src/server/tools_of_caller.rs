@@ -36,6 +36,7 @@ use kangentic_agent_mcp_http::{
 };
 use kangentic_analytics::analytics::handled_report::ChokepointDetails;
 use kangentic_analytics::analytics::usage::{AnalyticsFeature, UsageAnalytics};
+use kangentic_artifacts::artifacts::design_roles::{DesignCaller, DesignRole, design_role_of};
 use kangentic_artifacts::browser::AgentBrowser;
 use kangentic_browser_cdp::{DriveTier, ShotFiles};
 use kangentic_browser_sessions::automation_config::ResolvedBrowserAutomationConfig;
@@ -46,7 +47,6 @@ use kangentic_browser_sessions::pane_opener::{PaneCaller, PaneOpener};
 use kangentic_browser_sessions::registry::PaneRegistry;
 use kangentic_browser_sessions::throttle::Throttles;
 use kangentic_browser_sessions::viewport::Viewports;
-use kangentic_artifacts::artifacts::design_roles::{DesignCaller, DesignRole, design_role_of};
 use kangentic_mcp_server::{Caller, ToolHost, Tools};
 use kangentic_remote_hosts::host_transfer::ProjectHosts;
 use serde_json::Value;

@@ -14,7 +14,7 @@ pub mod windows;
 use std::fmt;
 use std::rc::Rc;
 
-use kangentic_agent_antigravity::pop_out::{MessageTarget, WindowBroadcast};
+use kangentic_pop_out::{MessageTarget, WindowBroadcast};
 
 /// `broadcast(mainWindow, channel)`: tells the main window, and each other window that listens to the channel.
 pub trait Broadcasts {

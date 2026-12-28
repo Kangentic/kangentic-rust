@@ -16,6 +16,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_launch::issue_links::{IssueLinkHost, ready_issue_link_servers, resolve_issue_link};
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
+use kangentic_artifacts::artifacts::outside::Agents;
 use kangentic_artifacts::design_kit::is_ancestor_of_head;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_config::config::{PriorityLevel, PrunedReferences};
@@ -25,7 +26,6 @@ use kangentic_db_repositories::{
     AttachmentFiles, DevPortListeners, DevPortRepository, FailureLog, RepositoryError, TaskRepository,
     WorkflowHomeLinks,
 };
-use kangentic_artifacts::artifacts::outside::Agents;
 use kangentic_git_core::GitError;
 use kangentic_git_worktrees::{WorktreeError, Worktrees};
 use kangentic_pr::linking::PrLinkResult;

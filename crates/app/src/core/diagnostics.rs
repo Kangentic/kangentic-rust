@@ -8,7 +8,6 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_agent_antigravity::pop_out::MessageTarget as _;
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::AnalyticsFeature;
 use kangentic_boards_shared::error::BoardError;
@@ -34,6 +33,7 @@ use kangentic_ipc_task_handlers::leftover_processes::{
 use kangentic_ipc_task_handlers::monitor::{
     AppMonitorReads, MonitorMessages, MonitorParts, MonitorPushes, track_peeks,
 };
+use kangentic_pop_out::MessageTarget as _;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, AppConfig, LeftoverStopOutcome, MonitorSnapshot, Number, Project,

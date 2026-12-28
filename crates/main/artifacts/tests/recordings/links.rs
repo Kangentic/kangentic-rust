@@ -10,6 +10,7 @@ use async_trait::async_trait;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_analytics::analytics::run_state::Tags;
+use kangentic_artifacts::artifacts::domain_report::MessageReports;
 use kangentic_artifacts::error::{ArtifactError, Result};
 use kangentic_artifacts::live_link_guests::LiveLinkGuests;
 use kangentic_artifacts::live_page::{
@@ -34,12 +35,11 @@ use kangentic_artifacts::originals::link::{
 use kangentic_artifacts::originals::pane::{
     CAPTURE_OPENED_PAGE_NOTE, CallerBrowser, PaneAnswer, kit_from_pane, original_from_pane,
 };
+use kangentic_artifacts::picture::RgbaPicture;
 use kangentic_artifacts::picture_size::PictureCrop;
 use kangentic_artifacts::pictures::PicturePngs;
 use kangentic_artifacts::store::{ArtifactFileInput, FileContent};
 use kangentic_browser_sessions::pane_driver::DriveRefusal;
-use kangentic_artifacts::artifacts::domain_report::MessageReports;
-use kangentic_artifacts::picture::RgbaPicture;
 use kangentic_remote_hosts::disk::Disk;
 use kangentic_shared_domain::browser::design_agent_browser_owner;
 use kangentic_shared_types::{LocalArtifactOriginalKind, Number};

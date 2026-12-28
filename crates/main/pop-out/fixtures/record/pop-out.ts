@@ -1,5 +1,5 @@
-import { cascadePopOutPosition } from '../../../../../../../src/main/pop-out/cascade';
-import { choosePopOutPlacement, type PlacementDisplay, type PlacementRect, type PlacementSize } from '../../../../../../../src/main/pop-out/placement';
+import { cascadePopOutPosition } from '../../../../../src/main/pop-out/cascade';
+import { choosePopOutPlacement, type PlacementDisplay, type PlacementRect, type PlacementSize } from '../../../../../src/main/pop-out/placement';
 
 const rect = (x: number, y: number, width: number, height: number): PlacementRect => ({ x, y, width, height });
 const display = (bounds: PlacementRect, taskbar = 40): PlacementDisplay => ({ bounds, workArea: { ...bounds, height: bounds.height - taskbar } });

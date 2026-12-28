@@ -12,11 +12,11 @@ use kangentic_agent_commands::{
 use kangentic_agent_common::Platform;
 use kangentic_agent_mcp_http::context::{Answering, CallFacts, CommandContext};
 use kangentic_agent_mcp_http::error::ToolError;
+use kangentic_artifacts::artifacts::outside::Projects;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{RepositoryError, SwimlaneRepository, TaskRepository};
-use kangentic_artifacts::artifacts::outside::Projects;
 use kangentic_remote_hosts::host_paths::AgentPaths;
 use kangentic_shared_types::{Project, Swimlane, Task};
 use rusqlite::Connection;

@@ -4,13 +4,13 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_agent_antigravity::pop_out::{MessageTarget, Rect, SavedBounds};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::run_uptime::{PreviousRun, RecordedExit};
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_config::config::Values;
 use kangentic_devtools::server::app::NativeMenuKind;
 use kangentic_diagnostics::gpu_health::{FeatureStatus, GpuEscalationRecord};
+use kangentic_pop_out::{MessageTarget, Rect, SavedBounds};
 use kangentic_pty_sessions::manager::PtyKillReport;
 use kangentic_shared_types::{CrashNotice, HostMemorySample, Project};
 use serde_json::Value;

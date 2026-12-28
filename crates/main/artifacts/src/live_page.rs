@@ -5,9 +5,9 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::picture::RgbaPicture;
 use async_trait::async_trait;
 use futures_util::future::join_all;
-use crate::picture::RgbaPicture;
 use serde_json::Value;
 
 use crate::error::{Result, failed};

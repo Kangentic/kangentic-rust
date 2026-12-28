@@ -5,7 +5,6 @@ use std::path::PathBuf;
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
 
-use kangentic_agent_antigravity::pop_out::PopOutWindowManager;
 use kangentic_agent_common::agent::cli_print::CliRuns;
 use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_browser_sessions::idle_sweep::IdleBrowserSweep;
@@ -16,6 +15,7 @@ use kangentic_config::databases::Databases;
 use kangentic_config::disk::Disk;
 use kangentic_git_core::diff_watcher::DiffWatcher;
 use kangentic_git_worktrees::spare_worktree::SpareWorktreePool;
+use kangentic_pop_out::PopOutWindowManager;
 use kangentic_pty_sessions::reports::abandoned::record_abandoned_launches;
 use kangentic_retrieval_index::answer_session_pool::AnswerSessionPool;
 use kangentic_transition_engine::terminal_submit_scheduler::TerminalSubmitScheduler;

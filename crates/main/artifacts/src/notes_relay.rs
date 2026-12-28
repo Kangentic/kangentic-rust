@@ -3,15 +3,15 @@
 
 use std::sync::Arc;
 
+use crate::artifacts::design_agent::send::DesignAgentGateway;
+use crate::artifacts::design_agent::{DesignAgentStarter, DesignAgents};
+use crate::artifacts::drawing_folder::drawing_folder_for;
+use crate::artifacts::outside::{ProjectDatabases, Projects};
 use futures_util::FutureExt;
 use futures_util::future::BoxFuture;
 use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
-use crate::artifacts::design_agent::send::DesignAgentGateway;
-use crate::artifacts::design_agent::{DesignAgentStarter, DesignAgents};
-use crate::artifacts::drawing_folder::drawing_folder_for;
-use crate::artifacts::outside::{ProjectDatabases, Projects};
 use kangentic_shared_types::{ArtifactNoteSender, Number, Task};
 use serde_json::json;
 

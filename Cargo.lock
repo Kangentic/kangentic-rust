@@ -4111,15 +4111,12 @@ dependencies = [
 name = "kangentic-agent-antigravity"
 version = "0.74.0"
 dependencies = [
- "base64 0.23.1",
  "futures-util",
  "indexmap",
  "jiff",
  "kangentic-activity-tracking",
  "kangentic-agent-common",
  "kangentic-agent-launch",
- "kangentic-analytics",
- "kangentic-browser-sessions",
  "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
@@ -4617,6 +4614,7 @@ dependencies = [
  "kangentic-ipc-task-handlers",
  "kangentic-mobile-bridge",
  "kangentic-mobile-bridge-relay",
+ "kangentic-pop-out",
  "kangentic-pr",
  "kangentic-protocol",
  "kangentic-pty-host",
@@ -5456,7 +5454,6 @@ dependencies = [
  "jiff",
  "kangentic-accounts",
  "kangentic-activity-tracking",
- "kangentic-agent-antigravity",
  "kangentic-agent-codex",
  "kangentic-agent-commands",
  "kangentic-agent-common",
@@ -5474,6 +5471,7 @@ dependencies = [
  "kangentic-git-core",
  "kangentic-git-worktrees",
  "kangentic-i18n",
+ "kangentic-pop-out",
  "kangentic-port-fixtures",
  "kangentic-pr",
  "kangentic-protocol",
@@ -5510,7 +5508,6 @@ dependencies = [
  "jiff",
  "kangentic-accounts",
  "kangentic-activity-tracking",
- "kangentic-agent-antigravity",
  "kangentic-agent-claude-sessions",
  "kangentic-agent-commands",
  "kangentic-agent-common",
@@ -5528,6 +5525,7 @@ dependencies = [
  "kangentic-i18n",
  "kangentic-ipc-helpers",
  "kangentic-ipc-task-handlers",
+ "kangentic-pop-out",
  "kangentic-port-fixtures",
  "kangentic-pr",
  "kangentic-protocol",
@@ -5563,7 +5561,6 @@ dependencies = [
  "indexmap",
  "jiff",
  "kangentic-activity-tracking",
- "kangentic-agent-antigravity",
  "kangentic-agent-common",
  "kangentic-agent-core",
  "kangentic-agent-launch",
@@ -5583,6 +5580,7 @@ dependencies = [
  "kangentic-i18n",
  "kangentic-ipc-helpers",
  "kangentic-mobile-bridge-relay",
+ "kangentic-pop-out",
  "kangentic-port-fixtures",
  "kangentic-pr",
  "kangentic-protocol",
@@ -5711,6 +5709,27 @@ dependencies = [
  "tracing",
  "url",
  "webpki-roots",
+]
+
+[[package]]
+name = "kangentic-pop-out"
+version = "0.74.0"
+dependencies = [
+ "base64 0.23.1",
+ "futures-util",
+ "indexmap",
+ "kangentic-activity-tracking",
+ "kangentic-agent-common",
+ "kangentic-analytics",
+ "kangentic-browser-sessions",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -6255,7 +6274,6 @@ dependencies = [
  "jiff",
  "kangentic-accounts",
  "kangentic-activity-tracking",
- "kangentic-agent-antigravity",
  "kangentic-agent-common",
  "kangentic-agent-core",
  "kangentic-agent-launch",
@@ -6281,6 +6299,7 @@ dependencies = [
  "kangentic-ipc-session-handlers",
  "kangentic-ipc-task-handlers",
  "kangentic-mcp-server",
+ "kangentic-pop-out",
  "kangentic-port-fixtures",
  "kangentic-pr",
  "kangentic-pty-host",

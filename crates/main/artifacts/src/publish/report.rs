@@ -4,8 +4,8 @@
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
-use kangentic_analytics::analytics::run_state::Tags;
 use crate::artifacts::domain_report::MessageReports;
+use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_shared_types::ArtifactPublishFailure;
 
 use crate::lock;

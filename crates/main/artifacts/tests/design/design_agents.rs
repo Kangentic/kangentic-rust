@@ -1,8 +1,8 @@
 //! The start and the end of a Design agent. The cases are the ones of `design-agent.test.ts`.
 
 use std::slice::from_ref;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use indexmap::IndexMap;
@@ -10,11 +10,11 @@ use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace
 use kangentic_agent_common::files::Files as _;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ReportDetails, ReportLevel};
-use kangentic_database::SystemStamps;
-use kangentic_db_repositories::DesignAgentUsageRepository;
 use kangentic_artifacts::artifacts::design_agent::{CLOSED_CHECK, DesignAgentStarter};
 use kangentic_artifacts::artifacts::design_agent_prompt::{DESIGN_AGENT_PROMPT, DESIGN_AGENT_REMINDER};
 use kangentic_artifacts::artifacts::outside::{CommandConversation, DesignAccount, TurnWrite};
+use kangentic_database::SystemStamps;
+use kangentic_db_repositories::DesignAgentUsageRepository;
 use kangentic_shared_types::{
     ActivityState, AgentAccountKind, ProjectRemote, SessionIdCreationOutcome, SessionStatus, SessionUsage,
     StoredCliTarget,

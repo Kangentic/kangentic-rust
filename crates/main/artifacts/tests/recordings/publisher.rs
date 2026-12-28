@@ -9,6 +9,7 @@ use async_trait::async_trait;
 use futures_util::future::ready;
 use kangentic_agent_common::agent::artifact_publishing::PublishCalls;
 use kangentic_agent_launch::board_prompts::PasteFailure;
+use kangentic_artifacts::artifacts::design_agent_prompt::DesignAgentBriefs;
 use kangentic_artifacts::delivery_order::DeliveryOrder;
 use kangentic_artifacts::error::{ArtifactError, Result};
 use kangentic_artifacts::publish::build::{PublishBuild, UnfinishedPage};
@@ -21,7 +22,6 @@ use kangentic_artifacts::publish::report::{PublishReports, PublishToolOutcome};
 use kangentic_artifacts::publish::wiring::{AppPublishHost, AppPublishParts};
 use kangentic_artifacts::store::{ArtifactFileInput, LocalArtifactStore, SaveVersionInput};
 use kangentic_db_repositories::TaskRepository;
-use kangentic_artifacts::artifacts::design_agent_prompt::DesignAgentBriefs;
 use kangentic_shared_content::artifacts::local_artifacts::publish_button_key;
 use kangentic_shared_types::{
     ArtifactPublishEndedEvent, ArtifactPublishEndedEventOutcome, ArtifactPublishFailure, ArtifactPublishing,

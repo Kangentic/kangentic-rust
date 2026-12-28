@@ -5,9 +5,9 @@
 
 use std::sync::LazyLock;
 
-use kangentic_agent_antigravity::pop_out::{Display, PopOutWindow, Rect, SavedBounds, WindowError};
 use kangentic_agent_common::Platform;
 use kangentic_config::config::Values;
+use kangentic_pop_out::{Display, PopOutWindow, Rect, SavedBounds, WindowError};
 use kangentic_shared_types::{AppConfig, Number, OrUnknown, PopOutKind, ThemeChoice, ThemeMode};
 use regex::Regex;
 use serde_json::{Map, Value, json};
@@ -240,7 +240,7 @@ pub fn pop_out_bounds_change(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use kangentic_agent_antigravity::pop_out::{MessageTarget, PopOutPage};
+    use kangentic_pop_out::{MessageTarget, PopOutPage};
     use kangentic_port_fixtures::load;
 
     fn rect(place: &Value) -> Rect {

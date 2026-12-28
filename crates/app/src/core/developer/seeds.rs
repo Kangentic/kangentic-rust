@@ -10,6 +10,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_artifact_viewer::bridge::messages::dev::SeedKnowledgeGraphDemo;
+use kangentic_artifacts::artifacts::linking::ArtifactLinks;
 use kangentic_artifacts::originals::conversions::FileConversions;
 use kangentic_artifacts::outside::TaskLocks;
 use kangentic_artifacts::service::LocalArtifacts;
@@ -26,7 +27,6 @@ use kangentic_devtools_screens::messages::{
     SeedLargeConversation, SeedUsageData, SimulateLowMemory,
 };
 use kangentic_devtools_screens::worker::{self as messages, BuildGraphNow, PurgeCorpora, RecordTurns};
-use kangentic_artifacts::artifacts::linking::ArtifactLinks;
 use kangentic_diagnostics::host_memory::HostMemory;
 use kangentic_ipc_handlers::app::{Failure, OpenProject as _};
 use kangentic_ipc_handlers::register_all::messages::{Answering, Answers};

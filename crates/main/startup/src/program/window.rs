@@ -9,7 +9,6 @@ use base64::engine::general_purpose::STANDARD;
 use futures_util::FutureExt as _;
 use futures_util::future::{LocalBoxFuture, Shared};
 use kangentic_activity_tracking::TimerId;
-use kangentic_agent_antigravity::pop_out::SavedBounds;
 use kangentic_agent_common::Platform;
 use kangentic_analytics::analytics::umami::{PropValue, UmamiProps};
 use kangentic_devtools::server::app::NativeMenuKind;
@@ -18,6 +17,7 @@ use kangentic_diagnostics::renderer_recovery::{
     is_recoverable_renderer_death,
 };
 use kangentic_i18n::t;
+use kangentic_pop_out::SavedBounds;
 use kangentic_shared_domain::browser::GuestKeyInput;
 use kangentic_shared_types::{Number, Project, ipc};
 use serde_json::{Value, json};

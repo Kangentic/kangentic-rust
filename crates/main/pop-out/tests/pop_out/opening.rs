@@ -4,8 +4,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use base64::Engine as _;
-use kangentic_agent_antigravity::pop_out::*;
 use kangentic_agent_common::Platform;
+use kangentic_pop_out::*;
 use kangentic_shared_types::{
     PopOutDescriptor, PopOutKind, PopOutProjectParams, PopOutWorkflowsParams, Session, ipc,
 };
@@ -285,7 +285,7 @@ fn terminal_window(bench: &Bench) -> (PopOutDescriptor, Session, Rc<FakeWindow>)
     let descriptor: Value = json!({ "kind": "command-terminal", "params": { "projectId": "project-1", "projectName": "Kangentic" } });
     let descriptor: PopOutDescriptor = serde_json::from_value(descriptor).unwrap();
     let samples = kangentic_port_fixtures::load(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../../../../shared/types"),
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../shared/types"),
         "samples-sessions",
     );
     let sample = samples

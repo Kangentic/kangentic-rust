@@ -3,11 +3,7 @@
 use std::sync::Arc;
 
 use futures_util::future::{BoxFuture, FutureExt};
-use kangentic_automations::held_messages::{HoldOutcome, HoldTaskMessage};
-use kangentic_database::SystemStamps;
-use kangentic_db_repositories::{
-    HeldMessageCaller, SentSessionMessageRepository, SessionRepository, TaskRepository,
-};
+
 use kangentic_artifacts::artifacts::design_agent::send::{
     DesignAgentDelivery, DesignAgentGateway, DesignSend,
 };
@@ -15,6 +11,9 @@ use kangentic_artifacts::artifacts::design_roles::{
     DesignRole, DesignSendArrival, DesignSendRefusal, SEND_FOR_EVALUATION_PARAMETER, design_send_reply,
     send_agent_parameter, send_description_lead, send_task_id_parameter,
 };
+use kangentic_automations::held_messages::{HoldOutcome, HoldTaskMessage};
+use kangentic_database::SystemStamps;
+use kangentic_db_repositories::{HeldMessageCaller, SentSessionMessageRepository, SessionRepository, TaskRepository};
 use kangentic_mcp_server::schema::{SchemaExt, boolean, number, object, one_of, string};
 use kangentic_mcp_server::{Access, Definition, ToolCall, ToolResult};
 use kangentic_shared_content::error_reporting::refusal::RefusalError;

@@ -5,9 +5,9 @@
 
 use std::sync::LazyLock;
 
-use kangentic_agent_antigravity::pop_out::Rect;
 use kangentic_browser_sessions::loopback::is_loopback_host;
 use kangentic_i18n::t;
+use kangentic_pop_out::Rect;
 use kangentic_shared_domain::browser::{
     EMBEDDED_BROWSER_SCHEMES, EXTERNAL_OPEN_SCHEMES, is_allowed_external_url,
 };

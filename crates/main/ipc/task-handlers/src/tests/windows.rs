@@ -8,7 +8,7 @@ use std::time::Duration;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_activity_tracking::Clock;
-use kangentic_agent_antigravity::pop_out::Rect;
+use kangentic_pop_out::Rect;
 use kangentic_shared_types::{
     AutoCommandResultNotice, ConversationExpiredNotice, LeftoverProcessReport, McpConnectionCheck,
     MobileBridgeStatus, MobileCapabilityVerb, MobilePairedDevice, MobilePairingSasPayload,

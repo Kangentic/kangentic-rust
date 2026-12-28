@@ -5,11 +5,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use indexmap::IndexSet;
-use kangentic_agent_antigravity::pop_out::PopOutWindowManager;
 use kangentic_browser_sessions::design_browser::DesignBrowser;
 use kangentic_browser_sessions::lanes::LaneManager;
 use kangentic_browser_sessions::passkeys::PasskeyGuard;
 use kangentic_browser_sessions::registry::PaneUnregisterReason;
+use kangentic_pop_out::PopOutWindowManager;
 use kangentic_shared_domain::js;
 use kangentic_shared_domain::pop_out::parse_pop_out_instance_key;
 use kangentic_shared_types::{PopOutDescriptor, PopOutTaskParams};

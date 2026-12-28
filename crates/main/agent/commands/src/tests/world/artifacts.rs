@@ -12,6 +12,8 @@ use kangentic_agent_common::clock::Clock;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_artifacts::actions::{ArtifactActions, ArtifactScope, OneOffFiles};
+use kangentic_artifacts::artifacts::design_guide_source::DesignGuideSource;
+use kangentic_artifacts::artifacts::design_roles::DesignRole;
 use kangentic_artifacts::builds::ArtifactBuilds;
 use kangentic_artifacts::design_kit::{KitLocks, PageKit};
 use kangentic_artifacts::error::ArtifactError;
@@ -21,6 +23,9 @@ use kangentic_artifacts::notes_relay::{RelayOutcome, RelayedNotes};
 use kangentic_artifacts::originals::brought::OriginalInput;
 use kangentic_artifacts::originals::conversions::FileConversions;
 use kangentic_artifacts::outside::{Machine, TaskLocks};
+use kangentic_artifacts::picture::{
+    DecodedPicture, PictureError, PictureJob, PictureThreads, PictureWork, RgbaPicture, Stop,
+};
 use kangentic_artifacts::pictures::talk::{PictureTarget, SelectorMiss};
 use kangentic_artifacts::pictures::{
     DrawError, DrawnPicture, LabeledFrame, PicturePurpose, ShownPicture, ShownPictureType,
@@ -31,11 +36,6 @@ use kangentic_artifacts::service::{LocalArtifacts, TaskArtifactIndex};
 use kangentic_artifacts::store::ArtifactFileInput;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_design_serve::{ServeFailure, ServeState, ServedBuild};
-use kangentic_artifacts::artifacts::design_guide_source::DesignGuideSource;
-use kangentic_artifacts::artifacts::design_roles::DesignRole;
-use kangentic_artifacts::picture::{
-    DecodedPicture, PictureError, PictureJob, PictureThreads, PictureWork, RgbaPicture, Stop,
-};
 use kangentic_protocol::crypto::random::{RandomError, RandomSource};
 use kangentic_remote_hosts::host_transfer::{HostAccess, ProjectHosts};
 use kangentic_shared_types::{

@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
+use kangentic_artifacts::artifacts::design_roles::DesignRole;
 use kangentic_artifacts::builds::build_turn_of;
 use kangentic_artifacts::canvas_sheet::with_canvas_sheet;
 use kangentic_artifacts::design_kit::without_unused_kit;
 use kangentic_artifacts::store::{Content, ReplaceVersion, SaveVersionInput, SavedVersion};
-use kangentic_artifacts::artifacts::design_roles::DesignRole;
 use kangentic_shared_content::artifacts::local_artifacts::{clean_artifact_name, is_local_artifact_id};
 use kangentic_shared_domain::js::trim;
 use kangentic_shared_types::{LocalArtifactKind, Number};

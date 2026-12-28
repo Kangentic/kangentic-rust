@@ -3,8 +3,8 @@
 use std::time::Duration;
 
 use futures_util::FutureExt as _;
-use kangentic_agent_antigravity::pop_out::*;
 use kangentic_agent_common::Platform;
+use kangentic_pop_out::*;
 use kangentic_shared_types::{PopOutAdoption, PopOutDescriptor, PopOutKind, ipc};
 use serde_json::{Value, json};
 

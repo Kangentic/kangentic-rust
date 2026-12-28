@@ -6,7 +6,7 @@ mod desk;
 mod opening;
 mod warm;
 
-use kangentic_agent_antigravity::pop_out::*;
+use kangentic_pop_out::*;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_domain::pop_out::WindowSize;
 use kangentic_shared_types::{Number, PopOutChangesFileParams, PopOutDescriptor, PopOutTaskParams};

@@ -9,7 +9,6 @@ use std::time::Duration;
 use std::{fs, io};
 
 use futures_util::future::{BoxFuture, LocalBoxFuture};
-use kangentic_agent_antigravity::pop_out::Display;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::ExecOptions;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
@@ -27,6 +26,7 @@ use kangentic_db_repositories::RepositoryError;
 use kangentic_devtools::app_data::AppData;
 use kangentic_diagnostics::gpu_health::FeatureStatus;
 use kangentic_ipc_session_handlers::system::windows::AppWindow;
+use kangentic_pop_out::Display;
 use kangentic_remote_hosts::remote_hosting::system_host_name;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{Project, ipc};

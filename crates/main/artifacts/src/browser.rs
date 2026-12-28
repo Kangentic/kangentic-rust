@@ -3,12 +3,12 @@
 
 use std::sync::Arc;
 
+use crate::picture::RgbaPicture;
 use async_trait::async_trait;
 use kangentic_browser_cdp::NO_NETWORK_CONDITIONS;
 use kangentic_browser_sessions::guest_stores::ViewportSize;
 use kangentic_browser_sessions::guests::{Guest, GuestPage};
 use kangentic_browser_sessions::lanes::{self, ArtifactStill, LaneManager, OneShotError};
-use crate::picture::RgbaPicture;
 
 use crate::error::{ArtifactError, Result, failed};
 use crate::live_page::{

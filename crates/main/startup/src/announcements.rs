@@ -11,9 +11,9 @@ use futures_util::future::LocalBoxFuture;
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
 use kangentic_activity_tracking::{TimerId, Timers};
-use kangentic_agent_antigravity::pop_out::MessageTarget;
 use kangentic_config::config::atomic_write_json;
 use kangentic_config::disk::Disk;
+use kangentic_pop_out::MessageTarget;
 use kangentic_pty_lifecycle::main_thread::Tasks;
 use kangentic_shared_domain::release::{
     ANNOUNCEMENT_ARCHIVE_CAP, ANNOUNCEMENTS_URL, AnnouncementTargetContext, append_to_archive,

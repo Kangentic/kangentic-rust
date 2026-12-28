@@ -4,9 +4,9 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use kangentic_analytics::analytics::caught::Caught;
+use kangentic_artifacts::artifacts::ArtifactError;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
-use kangentic_artifacts::artifacts::ArtifactError;
 use kangentic_git_core::{Git, GitError};
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::git_queue::GitQueueClearedError;

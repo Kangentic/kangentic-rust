@@ -9,7 +9,6 @@ use std::time::Duration;
 use futures_util::FutureExt as _;
 use futures_util::future::{LocalBoxFuture, Shared};
 use kangentic_activity_tracking::{TimerId, Timers};
-use kangentic_agent_antigravity::pop_out::MessageTarget;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::utility_process::off_main_exec::{
     ExecError, ExecFailureKind, ExecOptions, ExecOutput, exec_run_failure_of,
@@ -22,6 +21,7 @@ use kangentic_analytics::analytics::handled_report::{
 use kangentic_analytics::analytics::umami::PropValue;
 use kangentic_analytics::analytics::usage::UsageEvents;
 use kangentic_i18n::t;
+use kangentic_pop_out::MessageTarget;
 use kangentic_pty_lifecycle::main_thread::Tasks;
 use kangentic_shared_content::error_reporting::handled_error_copy::{error_code_of, error_name_of};
 use kangentic_shared_domain::js;

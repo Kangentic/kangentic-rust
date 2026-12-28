@@ -18,6 +18,8 @@ use kangentic_agent_core::project_context::{
     TaskWork,
 };
 use kangentic_agent_launch::running_work::{ApprovalTask, OwnerApproval};
+use kangentic_artifacts::artifacts::design_guide_source::DesignGuideSource;
+use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
 use kangentic_artifacts::error::Result as StoreResult;
 use kangentic_artifacts::notes_relay::RelayDesigner;
 use kangentic_automations::held_messages::{HeldMessages, HoldOutcome, HoldTaskMessage};
@@ -26,8 +28,6 @@ use kangentic_config::config::Values;
 use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{DevPortListeners, DevPortRepository};
-use kangentic_artifacts::artifacts::design_guide_source::DesignGuideSource;
-use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
 use kangentic_git_core::Git;
 use kangentic_ipc_handlers::board::{BoardMessages, typed_profiles};
 use kangentic_ipc_handlers::task_lifecycle_lock::TaskLifecycleLocks;

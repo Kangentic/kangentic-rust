@@ -8,14 +8,14 @@ use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use kangentic_agent_antigravity::pop_out::{
-    Display, MessageTarget, NewWindow, OpenContext, PopOutApp, PopOutPage, PopOutServices, PopOutWindow,
-    PopOutWindowManager, Rect, SavedBounds, WindowError, WindowEvent, WindowSystem,
-};
 use kangentic_agent_common::Platform;
 use kangentic_config::config::ConfigManager;
 use kangentic_ipc_task_handlers::app::PageEvent;
 use kangentic_ipc_task_handlers::pop_out::{Desk as Displays, OpenerWindow, PopOutMessages};
+use kangentic_pop_out::{
+    Display, MessageTarget, NewWindow, OpenContext, PopOutApp, PopOutPage, PopOutServices, PopOutWindow,
+    PopOutWindowManager, Rect, SavedBounds, WindowError, WindowEvent, WindowSystem,
+};
 use kangentic_shared_types::{Number, PopOutKind, ipc};
 use kangentic_startup::windows::{pop_out_bounds_change, saved_pop_out_bounds, window_background_color};
 use serde_json::{Value, json};

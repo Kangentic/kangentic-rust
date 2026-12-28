@@ -9,10 +9,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use kangentic_activity_tracking::{Clock, Timers};
-use kangentic_agent_antigravity::pop_out::*;
 use kangentic_agent_common::Platform;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
+use kangentic_pop_out::*;
 use kangentic_shared_types::{PopOutDescriptor, PopOutKind};
 use serde_json::{Value, json};
 

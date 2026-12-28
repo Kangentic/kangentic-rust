@@ -6,7 +6,7 @@ use std::rc::Rc;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use futures_util::future::LocalBoxFuture;
-use kangentic_agent_antigravity::pop_out::MessageTarget;
+use kangentic_pop_out::MessageTarget;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, WindowCaptureRegionRect};
 use serde_json::Value;

@@ -17,11 +17,11 @@ use kangentic_agent_launch::running_work::{
     ApprovalHost, ConversationAgent, ConversationFacts, ConversationSessions, OwnerApprovals,
 };
 use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter};
-use kangentic_automations::turn_end::AGENT_REPLY_TIMEOUT_MS;
 use kangentic_artifacts::artifacts::ArtifactError;
 use kangentic_artifacts::artifacts::design_guide_source::{DesignGuideSources, TerminalConversations};
 use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
 use kangentic_artifacts::artifacts::outside::{DesignAgentHost as _, DesignerSessions as _, Sessions as _};
+use kangentic_automations::turn_end::AGENT_REPLY_TIMEOUT_MS;
 use kangentic_retrieval_index::calls::{CallTimeout, RetrievalRequest, call};
 use kangentic_retrieval_index::remote_targets::{RemoteTargets, collect_remote_targets};
 use kangentic_retrieval_worker::worker::requests::{ReadLatestTurnMessages, ReadOwnerReplies, TrailFacts};

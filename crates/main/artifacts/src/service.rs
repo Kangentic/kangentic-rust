@@ -3,11 +3,9 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+use crate::artifacts::drawing_folder::{DRAWINGS_FOLDER, PUBLISH_FOLDER_SUFFIX, agent_run_folder_for};
 use kangentic_agent_common::Platform;
 use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
-use crate::artifacts::drawing_folder::{
-    DRAWINGS_FOLDER, PUBLISH_FOLDER_SUFFIX, agent_run_folder_for,
-};
 use kangentic_remote_hosts::host_paths::AgentPaths;
 use kangentic_remote_hosts::host_transfer::{HostAccess, HostAccessLookup, ProjectHosts};
 use kangentic_shared_content::artifacts::local_artifacts::summarize_local_artifact;

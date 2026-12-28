@@ -21,13 +21,13 @@ use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::{FlagWriter, UsageAnalytics, UsageEvents};
 use kangentic_analytics::outside::{self as analytics_outside, SystemFiles};
-use kangentic_boards_shared::error::{BoardError, DefectKind};
-use kangentic_database::{SystemStamps, project_in_memory};
-use kangentic_db_repositories::TaskRepository;
 use kangentic_artifacts::artifacts::ArtifactError;
 use kangentic_artifacts::artifacts::outside::{
     Announcements, ProjectDatabases, Projects, Sessions, Settings,
 };
+use kangentic_boards_shared::error::{BoardError, DefectKind};
+use kangentic_database::{SystemStamps, project_in_memory};
+use kangentic_db_repositories::TaskRepository;
 use kangentic_diagnostics::project_log::current_project_log;
 use kangentic_git_core::Git;
 use kangentic_git_core::error::PlainError;

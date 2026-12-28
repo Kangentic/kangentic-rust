@@ -1,10 +1,10 @@
 //! The messages the Artifacts view sends an agent. An agent reads them, so they are English in every language of
 //! the app.
 
-use kangentic_agent_common::shared::escape_html::escape_html;
 use crate::artifacts::design_guide_block::design_guide_block_lines;
 use crate::artifacts::design_roles::DESIGN_GUIDE_TOOL;
 use crate::artifacts::outside::WireframeBoard;
+use kangentic_agent_common::shared::escape_html::escape_html;
 use kangentic_shared_content::artifacts::canvas_manifest::{MAX_CANVAS_BOARDS, board_letter};
 use kangentic_shared_content::artifacts::local_artifacts::latest_version;
 use kangentic_shared_domain::js::{round, trim};

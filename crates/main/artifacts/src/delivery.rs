@@ -7,6 +7,12 @@
 
 use std::sync::Arc;
 
+use crate::artifacts::design_agent_prompt::DesignAgentBriefs;
+use crate::artifacts::design_guide_delivery::{DesignGuideDeliveries, GuideConversation};
+use crate::artifacts::design_note_id::note_id_of;
+use crate::artifacts::outside::{
+    BriefAbout, DesignDeliveries, ProjectDatabases, Sessions, Settings, WireframeBoard,
+};
 use async_trait::async_trait;
 use futures_util::FutureExt;
 use futures_util::future::{BoxFuture, OptionFuture, join_all};
@@ -15,12 +21,6 @@ use kangentic_analytics::analytics::handled_report::{ChokepointDetails, Chokepoi
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SentSessionMessageRepository;
 use kangentic_design_serve::join_design_lines;
-use crate::artifacts::design_agent_prompt::DesignAgentBriefs;
-use crate::artifacts::design_guide_delivery::{DesignGuideDeliveries, GuideConversation};
-use crate::artifacts::design_note_id::note_id_of;
-use crate::artifacts::outside::{
-    BriefAbout, DesignDeliveries, ProjectDatabases, Sessions, Settings, WireframeBoard,
-};
 use kangentic_shared_content::artifacts::canvas_manifest::CANVAS_MANIFEST_FILE;
 use kangentic_shared_content::artifacts::design_guide_changes::design_guide_in_effect;
 use kangentic_shared_content::artifacts::local_artifacts::{MAX_MESSAGE_IMAGES, latest_version};

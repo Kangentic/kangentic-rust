@@ -11,6 +11,7 @@ use kangentic_agent_launch::board_prompts::{
     PromptFilesHost, RawPromptEntries, apply_project_board_prompt_change, read_project_prompt_files,
 };
 use kangentic_agent_launch::running_work::{ApprovalHost, ApprovalTask, OwnerApproval, OwnerApprovals};
+use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
 use kangentic_artifacts::error::ArtifactError;
 use kangentic_automations::held_messages::HeldMessages;
 use kangentic_automations::turn_app::TaskAgentState;
@@ -18,7 +19,6 @@ use kangentic_automations::turn_end::{MovesFromRows, OwnerTurns};
 use kangentic_config::config::{BoardConfigManager, BoardFile, BoardFileError, ConfigManager, Values};
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
-use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
 use kangentic_i18n::Locale;
 use kangentic_pr::linking::{PrLinkRequest, PrLinkResult, PrLinks};
 use kangentic_pr::registry::PullRequestRegistry;

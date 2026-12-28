@@ -4,7 +4,7 @@ use std::fmt;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_agent_antigravity::pop_out::{OpenOptions, PopOutWindowManager, Rect};
+use kangentic_pop_out::{OpenOptions, PopOutWindowManager, Rect};
 use kangentic_shared_domain::sessions::{is_command_terminal_session, is_live_session_status};
 use kangentic_shared_types::{PopOutAdoption, PopOutDescriptor, PopOutKind, Session};
 use serde_json::Value;

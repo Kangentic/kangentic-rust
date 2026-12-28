@@ -12,6 +12,7 @@ use kangentic_agent_common::agent::artifact_publishing::{
 use kangentic_agent_common::clock::Clock;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_artifacts::actions::ArtifactRemoval;
+use kangentic_artifacts::artifacts::outside::{Announcements, ProjectDatabases, Projects};
 use kangentic_artifacts::board_pick::{PickInput, ViewerPages};
 use kangentic_artifacts::delivery::{DesignSession, DrawingFolder};
 use kangentic_artifacts::delivery_order::DeliveryOrder;
@@ -22,14 +23,13 @@ use kangentic_artifacts::live_page::PageFrame;
 use kangentic_artifacts::originals::brought::{FileTransfer, OriginalInput};
 use kangentic_artifacts::originals::link::{LinkOriginal, LinkRequest};
 use kangentic_artifacts::outside::{TaskLocks, ViewWindows};
+use kangentic_artifacts::picture::RgbaPicture;
 use kangentic_artifacts::picture_size::PictureCrop;
 use kangentic_artifacts::pictures::DrawnPicture;
 use kangentic_artifacts::publish::build::{PublishBuild, UnfinishedPage};
 use kangentic_artifacts::publish::buttons::PublishButtonsShown;
 use kangentic_artifacts::service::RefreshedIndex;
 use kangentic_artifacts::store::{ArtifactFileInput, RetakenOriginal};
-use kangentic_artifacts::artifacts::outside::{Announcements, ProjectDatabases, Projects};
-use kangentic_artifacts::picture::RgbaPicture;
 use kangentic_ipc_helpers::clipboard_image::{Clipboard, ClipboardEntry, Picture};
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_shared_types::{

@@ -14,6 +14,7 @@ use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_core::project_context::AppAgents;
 use kangentic_analytics::analytics::usage::OnboardingMilestone;
 use kangentic_analytics::outside as analytics;
+use kangentic_artifacts::artifacts::design_agent::DesignAgents;
 use kangentic_automations::ChokepointReports;
 use kangentic_automations::app::Reports as _;
 use kangentic_config::config::{
@@ -23,7 +24,6 @@ use kangentic_config::platform::StayAwake;
 use kangentic_database::Stamps as _;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{ProjectGroupRepository, RepositoryError, WorkflowRepository};
-use kangentic_artifacts::artifacts::design_agent::DesignAgents;
 use kangentic_git_core::error::Cause;
 use kangentic_git_worktrees::git_fetch_scheduler::{AutoFetchApp, GitFetchScheduler};
 use kangentic_i18n::Text;

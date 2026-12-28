@@ -5,13 +5,13 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use kangentic_agent_antigravity::pop_out::{BoundsSaveHold, OpenOptions, PopOutWindowManager};
 use kangentic_browser_cdp::{CommandError, Subscription};
 use kangentic_browser_sessions::app_windows::{AppWindow, Display, PanePlaces, PaneSizeReply, ScreenRect};
 use kangentic_browser_sessions::guest_stores::ViewportSize;
 use kangentic_browser_sessions::guests::Guest;
 use kangentic_browser_sessions::pop_out::{PopOutOwner, PopOutWindow, PopOutWindows};
 use kangentic_ipc_handlers::main_thread::MainThread;
+use kangentic_pop_out::{BoundsSaveHold, OpenOptions, PopOutWindowManager};
 use kangentic_shared_types::{PopOutDescriptor, PopOutProjectParams, PopOutTaskParams, ipc};
 use serde_json::json;
 

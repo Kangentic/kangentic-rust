@@ -1,6 +1,6 @@
 [package]
 name = "kangentic-agent-antigravity"
-description = "The Antigravity and Qwen Code adapters, and windows that open on their own"
+description = "The Antigravity and Qwen Code adapters"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -44,10 +44,6 @@ sources = [
     "src/main/agent/adapters/qwen-code/transcript-metrics.ts",
     "src/main/agent/adapters/qwen-code/transcript-parser.ts",
     "src/main/agent/adapters/qwen-code/trust-manager.ts",
-    "src/main/pop-out/cascade.ts",
-    "src/main/pop-out/placement.ts",
-    "src/main/pop-out/pop-out-window-manager.ts",
-    "src/main/pop-out/window-broadcast.ts",
 ]
 open = []
 
@@ -58,14 +54,11 @@ workspace = true
 kangentic-activity-tracking = { path = "../../../activity-engine/tracking" }
 kangentic-agent-common = { path = "../../common" }
 kangentic-agent-launch = { path = "../../launch" }
-kangentic-analytics = { path = "../../../analytics" }
-kangentic-browser-sessions = { path = "../../../browser/sessions" }
 kangentic-i18n = { path = "../../../../shared/i18n" }
 kangentic-shared-content = { path = "../../../../shared/content" }
 kangentic-shared-domain = { path = "../../../../shared/domain" }
 kangentic-shared-types = { path = "../../../../shared/types" }
 
-base64.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true

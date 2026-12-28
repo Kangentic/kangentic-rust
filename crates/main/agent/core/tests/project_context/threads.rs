@@ -13,12 +13,12 @@ use kangentic_agent_core::project_context::{
 };
 use kangentic_agent_mcp_http::context::{Answering, CallFacts, CommandContext, CommandResponse};
 use kangentic_agent_mcp_http::error::ToolError;
+use kangentic_artifacts::artifacts::outside::Projects;
 use kangentic_config::config::{AppPaths, LaunchEnvironment};
 use kangentic_config::databases::{Databases, ProjectAccess};
 use kangentic_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SwimlaneRepository;
-use kangentic_artifacts::artifacts::outside::Projects;
 use serde_json::{Map, Value, json};
 use tokio::sync::oneshot;
 use tokio::task::LocalSet;

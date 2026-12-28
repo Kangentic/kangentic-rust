@@ -29,8 +29,9 @@ use kangentic_agent_mcp_http::tool_call_logging::{
 };
 use kangentic_agent_mcp_http::workflow_agent_scope::workflow_agent_may_use;
 use kangentic_agent_mcp_http::{CallFacts, ToolError, Toolbox};
-use kangentic_browser_sessions::registry::{BrowserPaneEntry, BrowserPaneStatus, BrowserSurfaceKind};
+
 use kangentic_artifacts::artifacts::design_roles::DesignRole;
+use kangentic_browser_sessions::registry::{BrowserPaneEntry, BrowserPaneStatus, BrowserSurfaceKind};
 use kangentic_git_worktrees::worktree_list::WorktreeBaseRefInput;
 use kangentic_mcp_server::schema::{SchemaExt, object, string};
 use kangentic_mcp_server::{Access, Content, Definition, ToolResult};

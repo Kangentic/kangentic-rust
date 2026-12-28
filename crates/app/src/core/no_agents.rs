@@ -52,6 +52,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_agent_commands::{MOVE_MESSAGE_MAX_CHARS, agent_can_run};
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::prompt::TemplateVars;
+use kangentic_artifacts::artifacts::{ArtifactError, outside as artifacts};
 use kangentic_automations::AbortSignal;
 use kangentic_automations::app::{
     AnswerAgent, AnswerAgents, BackgroundAccounts, BackgroundRunAccount, Failure, InjectionOutcome,
@@ -62,7 +63,6 @@ use kangentic_automations::turn_app::{
     PromptVariables, TerminalPaste, TurnCompletion, TurnWait, TurnWaits,
 };
 use kangentic_config::outside::Later;
-use kangentic_artifacts::artifacts::{ArtifactError, outside as artifacts};
 use kangentic_ipc_handlers::browser::PaneSessions;
 use kangentic_pr::git_actions::action_target::GitActionSessions;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;

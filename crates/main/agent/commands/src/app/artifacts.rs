@@ -5,12 +5,17 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use kangentic_artifacts::actions::{ArtifactActions, ArtifactScope, OneOffFiles};
+use kangentic_artifacts::artifacts::design_guide_source::{
+    DesignGuideSource, DesignGuideSources, TerminalConversations,
+};
+use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
 use kangentic_artifacts::builds::ArtifactBuilds;
 use kangentic_artifacts::design_kit::KitLocks;
 use kangentic_artifacts::error::ArtifactError;
 use kangentic_artifacts::motion_steps::MotionStep;
 use kangentic_artifacts::notes_relay::{NotesRelay, RelayOutcome, RelayedNotes};
 use kangentic_artifacts::originals::conversions::FileConversions;
+use kangentic_artifacts::picture::RgbaPicture;
 use kangentic_artifacts::pictures::talk::PictureTarget;
 use kangentic_artifacts::pictures::{
     ArtifactPictures, DrawError, DrawnPicture, LabeledFrame, PictureFor, PicturePngs, PicturePurpose,
@@ -18,11 +23,6 @@ use kangentic_artifacts::pictures::{
 };
 use kangentic_artifacts::server::artifact_server_key;
 use kangentic_artifacts::service::TaskArtifactIndex;
-use kangentic_artifacts::artifacts::design_guide_source::{
-    DesignGuideSource, DesignGuideSources, TerminalConversations,
-};
-use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
-use kangentic_artifacts::picture::RgbaPicture;
 use kangentic_design_serve::{DesignServes, ServedBuild};
 use kangentic_remote_hosts::disk::Disk;
 use kangentic_shared_types::{DesignGuideChange, LocalArtifact, Task, ValueLocation, ViewerVersionRef};

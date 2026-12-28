@@ -10,9 +10,9 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 use kangentic_analytics::analytics::run_state::Tags;
+use kangentic_artifacts::artifacts::design_agent_usage::DesignAgentUsage;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{SessionRepository, TaskRepository};
-use kangentic_artifacts::artifacts::design_agent_usage::DesignAgentUsage;
 use kangentic_ipc_handlers::session_metrics::SessionMetrics;
 use kangentic_pty_sessions::manager::{PtyKillReport, SessionManager};
 use kangentic_remote_hosts::record_host::host_of_record;

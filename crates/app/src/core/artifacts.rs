@@ -14,6 +14,12 @@ use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_artifacts::actions::ArtifactActions;
 use kangentic_artifacts::answer_turns::AnswerTurns;
+use kangentic_artifacts::artifacts::design_agent::send::DesignAgentGateway;
+use kangentic_artifacts::artifacts::design_agent_prompt::DesignAgentBriefs;
+use kangentic_artifacts::artifacts::design_guide_delivery::{DesignGuideDeliveries, GuideConversation};
+use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
+use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
+use kangentic_artifacts::artifacts::linking::{ArtifactLinks, ArtifactLinksParts};
 use kangentic_artifacts::browser::HiddenPages;
 use kangentic_artifacts::builds::ArtifactBuilds;
 use kangentic_artifacts::delivery::{ArtifactDeliveries, DeliveryParts};
@@ -26,6 +32,9 @@ use kangentic_artifacts::originals::claude::ClaudeLayoutReports;
 use kangentic_artifacts::originals::conversions::FileConversions;
 use kangentic_artifacts::originals::link::LinkOriginals;
 use kangentic_artifacts::outside::{self as store, HeldFor, Machine, ProjectArtifactIndex, ViewWindows};
+use kangentic_artifacts::picture::{
+    ENCODE_TIMEOUT, HeifDecoder, HeifImage, PICTURE_THREAD_TIMEOUT, PictureThreads, PictureWorker,
+};
 use kangentic_artifacts::pictures::{ArtifactPictures, CaptureOrder, PicturePngs};
 use kangentic_artifacts::publish::build::PublishBuilder;
 use kangentic_artifacts::publish::buttons::PublishButtonsShown;
@@ -35,15 +44,6 @@ use kangentic_artifacts::server::ArtifactServers;
 use kangentic_artifacts::server::site::ViewerFolder;
 use kangentic_artifacts::service::LocalArtifacts;
 use kangentic_automations::held_messages::{HeldMessages, HoldOutcome, HoldTaskMessage};
-use kangentic_artifacts::artifacts::design_agent::send::DesignAgentGateway;
-use kangentic_artifacts::artifacts::design_agent_prompt::DesignAgentBriefs;
-use kangentic_artifacts::artifacts::design_guide_delivery::{DesignGuideDeliveries, GuideConversation};
-use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
-use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
-use kangentic_artifacts::artifacts::linking::{ArtifactLinks, ArtifactLinksParts};
-use kangentic_artifacts::picture::{
-    ENCODE_TIMEOUT, HeifDecoder, HeifImage, PICTURE_THREAD_TIMEOUT, PictureThreads, PictureWorker,
-};
 use kangentic_git_worktrees::disk::DiskError;
 use kangentic_git_worktrees::worktrees::{DirectoryMoves, Worktrees};
 use kangentic_ipc_handlers::register_all::messages::caught;
