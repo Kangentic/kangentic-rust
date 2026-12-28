@@ -1,6 +1,6 @@
 [package]
 name = "kangentic-ui-settings-panel"
-description = "The usage dashboard, the frame of the settings panel, and the accounts"
+description = "The frame of the settings panel, and the accounts"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -34,29 +34,6 @@ sources = [
     "src/renderer/components/settings/shared.tsx",
     "src/renderer/components/settings/split-path-list.ts",
     "src/renderer/components/settings/use-settings-project.ts",
-    "src/renderer/components/stats/charts/ChartTooltip.tsx",
-    "src/renderer/components/stats/charts/KngBarChart.tsx",
-    "src/renderer/components/stats/charts/KngDonut.tsx",
-    "src/renderer/components/stats/charts/KngLineAreaChart.tsx",
-    "src/renderer/components/stats/charts/KngSparkline.tsx",
-    "src/renderer/components/stats/BackgroundCard.tsx",
-    "src/renderer/components/stats/BackgroundHistoryCard.tsx",
-    "src/renderer/components/stats/BreakdownCard.tsx",
-    "src/renderer/components/stats/ChartCard.tsx",
-    "src/renderer/components/stats/CompactTile.tsx",
-    "src/renderer/components/stats/DesignAgentsCard.tsx",
-    "src/renderer/components/stats/KpiTiles.tsx",
-    "src/renderer/components/stats/LazyStatsDashboard.tsx",
-    "src/renderer/components/stats/PerProjectTable.tsx",
-    "src/renderer/components/stats/StatsCustomRangePicker.tsx",
-    "src/renderer/components/stats/StatsDashboardBody.tsx",
-    "src/renderer/components/stats/StatsFilterRow.tsx",
-    "src/renderer/components/stats/StatsMetricToggle.tsx",
-    "src/renderer/components/stats/StatsPage.tsx",
-    "src/renderer/components/stats/StatsScopePicker.tsx",
-    "src/renderer/components/stats/background-display.ts",
-    "src/renderer/components/stats/period-options.ts",
-    "src/renderer/components/stats/useStatsData.ts",
 ]
 
 [lints]
@@ -69,7 +46,6 @@ devtools = []
 [dependencies]
 dioxus.workspace = true
 indexmap.workspace = true
-jiff.workspace = true
 kangentic-i18n = { path = "../../../../shared/i18n" }
 kangentic-shared-content = { path = "../../../../shared/content" }
 kangentic-shared-domain = { path = "../../../../shared/domain" }
@@ -80,10 +56,8 @@ kangentic-ui-utils-board = { path = "../../../utils/board" }
 kangentic-ui-utils-text = { path = "../../../utils/text" }
 kangentic-ui-hooks = { path = "../../../hooks" }
 kangentic-ui-kit.workspace = true
-kangentic-ui-pop-out = { path = "../../../pop-out" }
 kangentic-ui-stores = { path = "../../../stores/app" }
 kangentic-ui-stores-board = { path = "../../../stores/board" }
-serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 wasm-bindgen.workspace = true
@@ -115,10 +89,9 @@ dioxus-html = { version = "=0.7.10", default-features = false, features = ["seri
 dioxus-ssr.workspace = true
 # For the answers of the window in the example pages, whose type it is.
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
-# For the example page around the usage dashboard, whose header has a button for a window of its own.
-kangentic-artifact-viewer = { path = "../../../../artifact-viewer" }
-js-sys.workspace = true
+jiff.workspace = true
 kangentic-port-fixtures.workspace = true
+serde.workspace = true
 
 [dev-dependencies.web-sys]
 workspace = true

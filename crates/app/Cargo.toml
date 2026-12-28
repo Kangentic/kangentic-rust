@@ -71,6 +71,7 @@ kangentic-ui-pop-out = { path = "../renderer/pop-out" }
 kangentic-ui-settings-tabs = { path = "../renderer/components/settings/tabs" }
 kangentic-ui-sidebar = { path = "../renderer/components/sidebar" }
 kangentic-ui-settings-panel = { path = "../renderer/components/settings/panel" }
+kangentic-ui-stats = { path = "../renderer/components/stats" }
 kangentic-ui-stores = { path = "../renderer/stores/app" }
 kangentic-ui-stores-board = { path = "../renderer/stores/board" }
 kangentic-ui-task-detail = { path = "../renderer/components/dialogs/task-detail/window" }

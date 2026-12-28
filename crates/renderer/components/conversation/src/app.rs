@@ -21,7 +21,7 @@ use kangentic_ui_dialogs::leftover_processes_dialog::LeftoverProcessesDialog;
 use kangentic_ui_dialogs::project_path_missing_dialog::ProjectPathMissingDialog;
 use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_settings_panel::settings::lazy_settings_panel::SettingsPanel;
-use kangentic_ui_settings_panel::stats::stats_page::StatsPage;
+use kangentic_ui_stats::stats_page::StatsPage;
 use kangentic_ui_stores::announcements::Announcements;
 use kangentic_ui_stores::config::Configs;
 use kangentic_ui_stores::knowledge_graph::KnowledgeGraph;

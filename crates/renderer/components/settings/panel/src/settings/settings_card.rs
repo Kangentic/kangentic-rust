@@ -15,7 +15,7 @@ use wasm_bindgen::JsCast as _;
 
 use super::settings_search::{use_any_setting_visible, use_setting_visible};
 use super::shared::ToggleSwitch;
-use crate::stats::charts::number::text;
+use kangentic_ui_utils_text::number::text;
 
 /// From the edge of a card to its tiles.
 const CARD_BODY_INSET: &str = "12px";

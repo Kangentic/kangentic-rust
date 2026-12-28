@@ -1,0 +1,89 @@
+[package]
+name = "kangentic-ui-stats"
+description = "The usage dashboard and its charts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/components/stats/charts/ChartTooltip.tsx",
+    "src/renderer/components/stats/charts/KngBarChart.tsx",
+    "src/renderer/components/stats/charts/KngDonut.tsx",
+    "src/renderer/components/stats/charts/KngLineAreaChart.tsx",
+    "src/renderer/components/stats/charts/KngSparkline.tsx",
+    "src/renderer/components/stats/BackgroundCard.tsx",
+    "src/renderer/components/stats/BackgroundHistoryCard.tsx",
+    "src/renderer/components/stats/BreakdownCard.tsx",
+    "src/renderer/components/stats/ChartCard.tsx",
+    "src/renderer/components/stats/CompactTile.tsx",
+    "src/renderer/components/stats/DesignAgentsCard.tsx",
+    "src/renderer/components/stats/KpiTiles.tsx",
+    "src/renderer/components/stats/LazyStatsDashboard.tsx",
+    "src/renderer/components/stats/PerProjectTable.tsx",
+    "src/renderer/components/stats/StatsCustomRangePicker.tsx",
+    "src/renderer/components/stats/StatsDashboardBody.tsx",
+    "src/renderer/components/stats/StatsFilterRow.tsx",
+    "src/renderer/components/stats/StatsMetricToggle.tsx",
+    "src/renderer/components/stats/StatsPage.tsx",
+    "src/renderer/components/stats/StatsScopePicker.tsx",
+    "src/renderer/components/stats/background-display.ts",
+    "src/renderer/components/stats/period-options.ts",
+    "src/renderer/components/stats/useStatsData.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-i18n = { path = "../../../shared/i18n" }
+kangentic-shared-content = { path = "../../../shared/content" }
+kangentic-shared-domain = { path = "../../../shared/domain" }
+kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-ui-common = { path = "../common" }
+kangentic-ui-utils-board = { path = "../../utils/board" }
+kangentic-ui-utils-text = { path = "../../utils/text" }
+kangentic-ui-hooks = { path = "../../hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-pop-out = { path = "../../pop-out" }
+kangentic-ui-settings-panel = { path = "../settings/panel" }
+kangentic-ui-stores = { path = "../../stores/app" }
+kangentic-ui-stores-board = { path = "../../stores/board" }
+serde.workspace = true
+wasm-bindgen.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "Document",
+    "DomRect",
+    "DomTokenList",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlElement",
+    "MediaQueryList",
+    "Node",
+    "PointerEvent",
+    "Window",
+]
+
+[dev-dependencies]
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-ssr.workspace = true
+# For the answers of the window in the example pages, whose type it is.
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+js-sys.workspace = true
+# For the example page around the usage dashboard, whose header has a button for a window of its own.
+kangentic-artifact-viewer = { path = "../../../artifact-viewer" }
+kangentic-port-fixtures.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies.web-sys]
+workspace = true
+features = ["console", "KeyboardEvent", "Location"]

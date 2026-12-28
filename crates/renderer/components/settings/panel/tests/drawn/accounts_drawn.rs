@@ -11,8 +11,9 @@ use kangentic_ui_settings_panel::settings::accounts::account_row_layout as layou
 use kangentic_ui_settings_panel::settings::accounts::account_row_skeleton::AccountRowSkeleton;
 
 use super::accounts::{ListedRow, LoginCase, PlainMeter, RowCase};
+use super::drawing::{assert_alike, difference, draw, load};
 use super::quiet_window::{Answers, quiet_app_with};
-use super::screens::{assert_alike, difference, draw, load, same_ids};
+use super::screens::same_ids;
 
 fn app() -> kangentic_ui_settings_panel::app::StatsAccountsApp {
     quiet_app_with(Answers::default(), Rc::new(PlainMeter))

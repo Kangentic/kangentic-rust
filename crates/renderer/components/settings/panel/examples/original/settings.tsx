@@ -20,8 +20,8 @@ import { StatsPage } from '../../../../../../../src/renderer/components/stats/St
 import { useConfigStore } from '../../../../../../../src/renderer/stores/config-store';
 import { useUsageDashboardStore } from '../../../../../../../src/renderer/stores/usage-dashboard-store';
 import { LOGINS, ROWS, fillLogin, rowInList } from '../../fixtures/record/accounts';
-import { fill } from '../../fixtures/record/dashboard';
-import { DASHBOARDS } from '../../fixtures/record/dashboard-cases';
+import { fill } from '../../../../stats/fixtures/record/dashboard';
+import { DASHBOARDS } from '../../../../stats/fixtures/record/dashboard-cases';
 import { PANELS, fillPanel } from '../../fixtures/record/settings-panel';
 import { PIECES } from '../../fixtures/record/settings-pieces';
 import { LiveSettings } from './settings-live';

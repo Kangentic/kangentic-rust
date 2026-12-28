@@ -5,9 +5,7 @@
     reason = "a case that does not read as expected fails its test"
 )]
 
-mod charts;
 mod settings;
-mod stats;
 
 use kangentic_port_fixtures::Case;
 

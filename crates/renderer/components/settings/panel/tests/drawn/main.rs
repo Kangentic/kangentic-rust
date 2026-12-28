@@ -8,11 +8,7 @@
 #[path = "../../examples/pages/accounts.rs"]
 mod accounts;
 mod accounts_drawn;
-#[path = "../../examples/pages/charts.rs"]
-mod charts;
-mod charts_drawn;
-#[path = "../../examples/pages/dashboard.rs"]
-mod dashboard;
+mod drawing;
 mod panel;
 mod pieces;
 #[path = "../../examples/pages/quiet_window.rs"]
