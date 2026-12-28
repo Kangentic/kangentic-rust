@@ -30,6 +30,26 @@ describe('port-wait', () => {
     expect(await waiting).toEqual({ code: 0, said: 'Build completed in 3 s\n' });
   });
 
+  it('looks only at what is written after it began with --new, also when the next run empties the log', async () => {
+    fs.writeFileSync(log, `test of_the_run_before ... FAILED\n${'compiling\n'.repeat(50)}`);
+    const waiting = wait(log, 'FAILED$', '0.5', '--new');
+    // The wait has to see the old log first. It says nothing until it ends, so there is nothing to poll.
+    await new Promise((resolve) => { setTimeout(resolve, 2_000); });
+    fs.writeFileSync(log, 'compiling\n');
+    await new Promise((resolve) => { setTimeout(resolve, 1_500); });
+    fs.appendFileSync(log, 'test of_this_run ... FAILED\n');
+    expect(await waiting).toEqual({ code: 0, said: 'test of_this_run ... FAILED\n' });
+  });
+
+  it('says so when the line may be of an earlier run', async () => {
+    fs.writeFileSync(log, 'Rust checks: passed\n');
+    const earlier = new Date(Date.now() - 900_000);
+    fs.utimesSync(log, earlier, earlier);
+    const { code, said } = await wait(log, 'Rust checks');
+    expect(code).toBe(0);
+    expect(said).toContain('may be of an earlier run');
+  });
+
   it('fails with the end of the log when the time is up', async () => {
     fs.writeFileSync(log, 'starting\nstill compiling\n');
     const { code, said } = await wait(log, 'ready', '0.01');
