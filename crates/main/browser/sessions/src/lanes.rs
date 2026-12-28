@@ -199,8 +199,8 @@ fn swept() -> DriveRefusal {
     DriveRefusal::new("lane-swept", LANE_SWEPT_DETAIL)
 }
 
-/// Takes off what an agent or a person had set for the pane. A lane begins without any of it.
-async fn lay_bare(guest: &Guest) {
+/// Takes off what an agent or a person had set for the place where the page was.
+pub(crate) async fn lay_bare(guest: &Guest) {
     if guest.driver.device_metrics().is_some() {
         guest.driver.clear_device_metrics().await;
     }

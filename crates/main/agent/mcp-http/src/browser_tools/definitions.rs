@@ -1009,11 +1009,12 @@ fn pop_out() -> Definition {
             coordinates and screenshots that are the thing itself. The response carries `display`, the \
             usable size of the monitor the window landed on, so sizing relative to the screen (half \
             the width, full height) takes no extra call. Pass width and height in CSS pixels, or \
-            maximized. IMPORTANT: this MOVES the page, which RELOADS it - sessionStorage and in-memory \
-            state are lost and your current surface handle dies, so use the sessionId this returns \
-            from now on. Cookies and localStorage carry over. If you are midway through a signed-in \
-            flow, use kangentic_browser_set_viewport instead; it changes the viewport in place and \
-            keeps the page. Returns only once the new window's pane is driveable. If the window cannot \
+            maximized. This MOVES the page as it is: it does not reload, so its document, \
+            sessionStorage and in-memory state stay. Read the `note` of the response all the same: when \
+            the page could not be moved, it says that the page RELOADED, and then those are lost and \
+            your earlier surface handle is dead. Use the sessionId this returns from now on. \
+            kangentic_browser_set_viewport changes the viewport in place and opens no window. \
+            Returns only once the new window's pane is driveable. If the window cannot \
             bring the pane up, it is closed again and the error names the surface your task has now, \
             usually the pane back in the task window; use that handle. Does not take the user's \
             keyboard focus. Put it back with kangentic_browser_dock.{PANE_LOCK_NOTE}"
@@ -1067,9 +1068,10 @@ fn dock() -> Definition {
     Definition::new("kangentic_browser_dock")
         .description(format!(
             "Put YOUR OWN task's detached Browser window back into the task, undoing \
-            kangentic_browser_pop_out. Like detaching, this MOVES the page and therefore RELOADS it: \
-            sessionStorage and in-memory state are lost and the detached window's handle dies, so use \
-            the sessionId this returns from now on. Returns only once the docked pane is driveable \
+            kangentic_browser_pop_out. Like detaching, this MOVES the page as it is, with no reload. \
+            When the page could not be moved, the `note` of the response says that it RELOADED, and \
+            then sessionStorage, in-memory state and the detached window's handle are lost. Use the \
+            sessionId this returns from now on. Returns only once the docked pane is driveable \
             again. Fails with not-detached when the pane is already in the task window.{PANE_LOCK_NOTE}"
         ))
         .arguments(object())

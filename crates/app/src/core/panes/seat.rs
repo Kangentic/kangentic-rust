@@ -80,6 +80,11 @@ impl Seat {
         matches!(self.at().held, Held::LetGo(_) | Held::Kept)
     }
 
+    /// Whether nobody has it at all.
+    pub fn is_let_go(&self) -> bool {
+        matches!(self.at().held, Held::LetGo(_))
+    }
+
     pub fn is_kept(&self) -> bool {
         self.at().held == Held::Kept
     }

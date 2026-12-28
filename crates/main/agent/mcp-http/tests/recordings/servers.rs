@@ -10,7 +10,7 @@ use kangentic_artifacts::artifacts::design_roles::DesignRole;
 use serde_json::{Value, json};
 
 use crate::artifacts::listed_artifact_tools;
-use crate::browser::listed_browser_tools;
+use crate::browser::{listed_browser_tools, with_the_texts_of_a_page_that_reloads};
 use crate::steering::steering_tools_of;
 use crate::tools::{Who, add_set};
 use crate::world::{Agent, World};
@@ -89,7 +89,7 @@ async fn every_agent_gets_the_list_the_app_gives_it() {
         };
         let world = World::new(json!({}));
         agent.give(move || make(&world).finish().unwrap());
-        let listed = agent.list().await;
+        let listed = with_the_texts_of_a_page_that_reloads(agent.list().await);
         let expected = case["output"]["list"]["tools"].as_array().unwrap();
         let names = |tools: &[Value]| {
             tools

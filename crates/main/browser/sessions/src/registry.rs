@@ -18,8 +18,11 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 use uuid::Uuid;
 
-use crate::guest_stores::{GuestId, ThrottleOwners, ViewportOverrides, ViewportSize};
+use crate::guest_stores::{
+    GuestId, ThrottleOwners, ViewportMechanism, ViewportOverrides, ViewportSize,
+};
 use crate::guests::{Guest, GuestKind, Guests};
+use crate::lanes::lay_bare;
 use crate::outside::Reports;
 use crate::surface_reach::surface_is_listed_for;
 use crate::sync::{guarded, lock};
@@ -27,6 +30,9 @@ use crate::targets::{Surfaces, TargetRefusal, TargetSelector, surface_owner_phra
 
 /// How many pages that went are remembered, so their handles still get a true answer.
 const RETIRED_SURFACE_MEMORY: usize = 64;
+
+/// How long a page has to take off what an agent had set. One that hangs moves all the same.
+const LAY_BARE_TIMEOUT: Duration = Duration::from_secs(1);
 
 /// A pane comes before a hidden window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -71,7 +77,8 @@ pub struct BrowserPaneEntry {
     pub widget_size: Option<ViewportSize>,
     /// Whether the user can see it. An agent can drive it either way.
     pub visibility: BrowserPaneVisibility,
-    /// How often it came to another window and went on living there. The original loads a new page each time.
+    /// Grows whenever its page comes to another window, or out of sight, and goes on living there. The original loads a
+    /// new page each time.
     #[serde(skip)]
     pub moves: u32,
 }
@@ -186,6 +193,8 @@ struct State {
     deliberate_closes: HashSet<String>,
     /// On their way to another window, whose page has not registered them yet.
     moving: HashSet<GuestId>,
+    /// How many pages came to another place so far. One count for all, so that a page never has an old number again.
+    moves: u32,
 }
 
 impl State {
@@ -324,12 +333,18 @@ impl PaneRegistry {
         let was_lane = (kind == BrowserSurfaceKind::Pane)
             .then(|| state.take_lane_of(input.guest, now))
             .flatten();
+        if has_moved || was_lane.is_some() || kind == BrowserSurfaceKind::Lane {
+            state.moves += 1;
+        }
+        let moves = state.moves;
         let existing = state
             .panes
             .iter_mut()
             .find(|entry| entry.guest == input.guest);
         if let Some(existing) = existing {
-            existing.moves += u32::from(has_moved);
+            if has_moved {
+                existing.moves = moves;
+            }
             existing.owner_session_id = input.owner_session_id;
             existing.task_id = input.task_id;
             existing.project_id = input.project_id;
@@ -363,7 +378,7 @@ impl PaneRegistry {
                 BrowserSurfaceKind::Lane => BrowserPaneVisibility::Offscreen,
                 BrowserSurfaceKind::Pane => BrowserPaneVisibility::Showing,
             }),
-            moves: was_lane.as_ref().map_or(0, |lane| lane.moves + 1),
+            moves,
         };
         // A handle that is brought twice names the newer page, as in the original's map.
         match state
@@ -448,9 +463,46 @@ impl PaneRegistry {
         }
     }
 
-    /// The page lives on in another window, and that window's page registers it next.
-    pub fn note_moving(&self, guest: GuestId) {
-        lock(&self.state).moving.insert(guest);
+    /// The page goes on in another window, whose page registers it next. As with the new page of the original, nothing
+    /// stays there that an agent had set for the old window: no size, no zoom that fitted it, no throttle.
+    ///
+    /// A lane is a pane again from here on. So what ends it now ends it as any other pane.
+    pub async fn move_page(&self, guest: &Guest) {
+        if let Some(lane) = self
+            .by_guest(guest.id)
+            .filter(|entry| entry.kind == BrowserSurfaceKind::Lane)
+        {
+            self.register(RegisterSurface {
+                owner_session_id: lane.owner_session_id,
+                task_id: lane.task_id,
+                project_id: lane.project_id,
+                guest: guest.id,
+                url: lane.url,
+                handle: None,
+                kind: None,
+                visibility: Some(BrowserPaneVisibility::Hidden),
+            });
+        }
+        let sized = self.viewports.get(guest.id);
+        if tokio::time::timeout(LAY_BARE_TIMEOUT, lay_bare(guest))
+            .await
+            .is_err()
+        {
+            tracing::warn!(
+                "[browser-pane] a page did not answer when it went to another window wc={}",
+                guest.id
+            );
+        }
+        if let Some(sized) = &sized
+            && sized.mechanism == ViewportMechanism::DeviceEmulation
+        {
+            guest.page.set_zoom_factor(sized.zoom_before);
+        }
+        if self.viewports.forget(guest.id) {
+            self.viewports.push(guest.id, None);
+        }
+        self.throttles.forget(guest.id);
+        lock(&self.state).moving.insert(guest.id);
     }
 
     pub fn unregister(&self, handle: &str, reason: PaneUnregisterReason) {

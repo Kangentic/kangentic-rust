@@ -541,7 +541,39 @@ async fn lists_the_browser_tools_as_the_original_does() {
     let agent = Agent::start().await;
     give(&agent, listed_browser_tools());
     for case in cases("browser-list") {
-        case.assert_returns(&agent.list().await);
+        case.assert_returns(&with_the_texts_of_a_page_that_reloads(agent.list().await));
+    }
+}
+
+/// The original's page loads again when its pane moves, and ours goes on. So these two tools say something else. All
+/// but their text is compared with the original's.
+pub fn with_the_texts_of_a_page_that_reloads(listed: Vec<Value>) -> Vec<Value> {
+    let recorded: Value =
+        serde_json::from_str(include_str!("../../fixtures/browser-list.json")).unwrap();
+    let with_text = |mut tool: Value| {
+        let name = tool["name"].as_str().unwrap().to_owned();
+        if ["kangentic_browser_pop_out", "kangentic_browser_dock"].contains(&&*name) {
+            let original = described(&recorded, &name).expect("the original has the tool");
+            assert!(original.contains("RELOADS it"), "{name}: {original}");
+            let ours = tool["description"].as_str().unwrap();
+            assert!(ours.contains("MOVES the page as it is"), "{name}: {ours}");
+            assert!(ours.contains("`note`"), "{name}: {ours}");
+            tool["description"] = original.into();
+        }
+        tool
+    };
+    listed.into_iter().map(with_text).collect()
+}
+
+/// The description of a tool, wherever its list lies in the recording.
+fn described(value: &Value, name: &str) -> Option<String> {
+    match value {
+        Value::Object(fields) if fields.get("name").and_then(Value::as_str) == Some(name) => {
+            fields.get("description")?.as_str().map(str::to_owned)
+        }
+        Value::Object(fields) => fields.values().find_map(|field| described(field, name)),
+        Value::Array(items) => items.iter().find_map(|item| described(item, name)),
+        _ => None,
     }
 }
 

@@ -85,6 +85,10 @@ fn hand_off(
             entry.guest,
             reason.as_str()
         );
+        // The session can have ended just before there was a lane for it to close.
+        if !host.has_live_session(&owner) {
+            lanes.destroy(&lane_id, PaneUnregisterReason::LaneDestroyed);
+        }
         return;
     }
     let opening = lanes.open(lane);
