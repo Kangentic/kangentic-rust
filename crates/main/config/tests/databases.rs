@@ -19,7 +19,7 @@ use std::time::Duration;
 use kangentic_config::config::{AppPaths, LaunchEnvironment};
 use kangentic_config::databases::{
     ConnectionClosed, Databases, DialogWindows, GlobalDatabaseDialog, MessageBox, OpenError,
-    ProjectAccess, SoftDatabase, SoftlyOptions,
+    ProjectAccess, SoftDatabase, SoftlyOptions, debug_assert_none_held,
 };
 use kangentic_config::disk::LocalDisk;
 use kangentic_config::outside::{
@@ -100,6 +100,34 @@ fn checkpoint(connection: &Connection) -> i64 {
     connection
         .query_row("PRAGMA wal_autocheckpoint", [], |row| row.get(0))
         .unwrap()
+}
+
+#[test]
+fn a_thread_with_a_database_may_not_wait_for_another_one() {
+    let app = app();
+    let is_refused = || std::panic::catch_unwind(debug_assert_none_held).is_err();
+    assert!(!is_refused());
+    let first = app.databases.project("one").unwrap();
+    let second = app.databases.global().unwrap();
+    assert!(is_refused());
+    assert!(
+        !thread::spawn(|| std::panic::catch_unwind(debug_assert_none_held).is_err())
+            .join()
+            .unwrap()
+    );
+    let handle = first.handle();
+    drop(first);
+    assert!(is_refused());
+    drop(second);
+    assert!(!is_refused());
+    let again = handle.connection().unwrap();
+    assert!(is_refused());
+    drop(again);
+    let peeked = app
+        .databases
+        .peek_project("one", |_| Ok::<_, rusqlite::Error>(is_refused()));
+    assert_eq!(peeked.unwrap(), Some(true));
+    assert!(!is_refused());
 }
 
 #[test]

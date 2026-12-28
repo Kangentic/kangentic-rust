@@ -8,8 +8,9 @@
 //! A [`DatabaseConnection`] is not `Send`, so it cannot be kept across an `.await` of a task that moves between
 //! threads. Work that takes a [`DatabaseHandle`] across one asks for the connection again afterwards.
 
-use std::cell::{OnceCell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::error::Error;
+use std::marker::PhantomData;
 use std::ops::Deref;
 use std::path::PathBuf;
 use std::sync::{Arc, Weak};
@@ -21,7 +22,9 @@ use kangentic_database::{
     set_wal_auto_checkpoint,
 };
 use kangentic_db_repositories::{GlobalDatabase, RepositoryError};
-use parking_lot::{ArcReentrantMutexGuard, RawMutex, RawThreadId, ReentrantMutex};
+use parking_lot::{
+    ArcReentrantMutexGuard, RawMutex, RawThreadId, ReentrantMutex, ReentrantMutexGuard,
+};
 use rusqlite::{Connection, OpenFlags};
 
 use super::OpenError;
@@ -55,6 +58,49 @@ pub type ProjectInitializer =
 /// because the search worker cannot report.
 pub type OpenFailureNotifier = Arc<dyn Fn(&OpenError) + Send + Sync>;
 
+thread_local! {
+    /// How often this thread has the databases. Only a debug build counts.
+    static HELD: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Counts one more for as long as it is there. It stays on its thread.
+struct HeldHere(PhantomData<*const ()>);
+
+impl HeldHere {
+    fn new() -> Self {
+        if cfg!(debug_assertions) {
+            HELD.set(HELD.get() + 1);
+        }
+        Self(PhantomData)
+    }
+}
+
+impl Drop for HeldHere {
+    fn drop(&mut self) {
+        if cfg!(debug_assertions) {
+            HELD.set(HELD.get() - 1);
+        }
+    }
+}
+
+/// Call this before a thread waits for another one. The other may want a database first, and then both wait for ever.
+///
+/// # Panics
+/// In a debug build, when this thread has a database.
+pub fn debug_assert_none_held() {
+    debug_assert_eq!(
+        HELD.get(),
+        0,
+        "this thread waits for another one while it has a database"
+    );
+}
+
+/// See [`Databases::hold`].
+pub(crate) struct Turn<'databases> {
+    _open: ReentrantMutexGuard<'databases, RefCell<Open>>,
+    _here: HeldHere,
+}
+
 /// Every open database of this process.
 pub struct Databases {
     paths: AppPaths,
@@ -79,6 +125,7 @@ pub struct DatabaseConnection {
     // Dropped in this order, so no other thread gets the turn while the connection is still held.
     connection: Held<Connection>,
     turn: Held<RefCell<Open>>,
+    _here: HeldHere,
 }
 
 impl Deref for DatabaseConnection {
@@ -122,6 +169,7 @@ impl DatabaseHandle {
         Ok(DatabaseConnection {
             connection: shared.lock_arc(),
             turn,
+            _here: HeldHere::new(),
         })
     }
 }
@@ -154,8 +202,11 @@ impl Databases {
 
     /// Keeps every other thread away from the databases, without opening one. A caller with a lock of its own
     /// takes this first, or it could wait for a thread that waits for that lock.
-    pub(crate) fn hold(&self) -> impl Drop + '_ {
-        self.open.lock()
+    pub(crate) fn hold(&self) -> Turn<'_> {
+        Turn {
+            _open: self.open.lock(),
+            _here: HeldHere::new(),
+        }
     }
 
     /// Set the write-ahead log's checkpoint, in pages, on every project's connection and on those opened later.
@@ -344,6 +395,7 @@ fn held(shared: &Shared, turn: Held<RefCell<Open>>) -> DatabaseConnection {
     DatabaseConnection {
         connection: shared.lock_arc(),
         turn,
+        _here: HeldHere::new(),
     }
 }
 

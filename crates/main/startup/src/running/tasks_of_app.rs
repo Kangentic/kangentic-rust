@@ -15,6 +15,7 @@ use kangentic_agent_mcp_http::steering_tools::{
     ResumeEnd, ResumeOutcome, ResumeRefusal, ResumeRequest,
 };
 use kangentic_automations::held_messages::{Admit, HeldMessages, HoldOutcome, HoldTaskMessage};
+use kangentic_config::databases::debug_assert_none_held;
 use kangentic_ipc_task_handlers::session_resume_for_agent::{
     ResumeForAgent, ResumeForAgentOutcome, ResumeForAgentRefusal, ResumesForAgents,
 };
@@ -117,6 +118,7 @@ impl tools::HeldMessages for TasksOfApp {
             let parts = parts.upgrade().ok_or_else(closing)?;
             return parts.held.hold(&message, admit).map_err(tool_error);
         }
+        debug_assert_none_held();
         // `admit` stays on this thread, and this thread does nothing but wait, so the main one may ask it back.
         let (tell, told) = mpsc::channel();
         let (answer, answered) = mpsc::channel();

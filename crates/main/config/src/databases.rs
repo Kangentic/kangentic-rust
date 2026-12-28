@@ -14,7 +14,7 @@ pub use lent::{GlobalWork, LentGlobal};
 pub use lock_probe::write_lock_held_elsewhere;
 pub use open::{
     ConnectionClosed, DatabaseConnection, DatabaseHandle, Databases, GlobalWhenNeeded,
-    OpenFailureNotifier, ProjectAccess, ProjectInitializer,
+    OpenFailureNotifier, ProjectAccess, ProjectInitializer, debug_assert_none_held,
 };
 pub use small::{recorded_pty_grid, table_exists};
 pub use soft::{GlobalDatabaseFailureNotifier, SoftDatabase, SoftlyOptions};

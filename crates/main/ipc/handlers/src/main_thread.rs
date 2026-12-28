@@ -7,6 +7,7 @@ use std::rc::{Rc, Weak};
 use std::sync::mpsc::sync_channel;
 use std::time::Duration;
 
+use kangentic_config::databases::debug_assert_none_held;
 use tokio::sync::mpsc;
 
 use crate::app::Background;
@@ -60,7 +61,8 @@ impl<App: 'static> MainThread<App> {
         app.downcast().ok()
     }
 
-    /// Waits for the answer, which is `gone` when the app is.
+    /// Waits for the answer, which is `gone` when the app is. Never ask while you have a database: the app's thread
+    /// may be waiting for it.
     pub fn ask<Answer: Send + 'static>(
         &self,
         gone: Answer,
@@ -69,6 +71,7 @@ impl<App: 'static> MainThread<App> {
         if let Some(app) = Self::here() {
             return question(&app);
         }
+        debug_assert_none_held();
         let (answer, answered) = sync_channel(1);
         let job: Job<App> = Box::new(move |app| {
             // Whoever asked can have given up.
