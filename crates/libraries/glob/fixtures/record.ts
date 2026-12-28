@@ -1,3 +1,4 @@
+import '../../mcp-server/fixtures/no-builtin-modules';
 import path from 'node:path';
 
 /** The paths a glob matches, or what Node says of a glob it refuses. */
@@ -57,7 +58,7 @@ const SAME_LETTERS = [
 const deepGlob = (count: number): string => `${'**/a/'.repeat(count)}**/b`;
 const deepPath = (count: number): string => `${'a/'.repeat(count)}b`;
 
-export const recordings = {
+export default {
   'matches-glob': {
     call: matching,
     inputs: [

@@ -12,14 +12,15 @@ use indexmap::{IndexMap, IndexSet};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, FileStat};
 use kangentic_agent_common::shared::path_containment::relative_stays_inside;
+use kangentic_git_core::error::PlainError;
 use kangentic_git_core::worktree_errors::WorktreeCopyLimitError;
+use kangentic_glob::Glob;
 use serde::{Deserialize, Serialize};
 
 use super::entry_path::{
     PRUNED_FOLDER_NAMES, absolute_path, glob_base_segments, glob_max_depth, has_glob_magic,
     is_at_or_under, is_claude_path, normalize_entry,
 };
-use super::match_glob::Glob;
 use crate::disk::{DiskError, DiskResult, LinkKind, WorktreeDisk};
 use crate::error::WorktreeError;
 use crate::link_check::{has_link_on_path, is_link_entry};
@@ -230,7 +231,13 @@ impl Planner<'_> {
                 // Read here, because the original refuses a glob at the first path it holds against it.
                 let glob = match &glob {
                     Some(glob) => glob,
-                    None => glob.insert(Glob::new(text, self.platform)?),
+                    None => {
+                        // `nocase`
+                        let ignore_case = self.platform != Platform::Linux;
+                        let read = Glob::new(text, ignore_case)
+                            .map_err(|error| PlainError::new(error.to_string()))?;
+                        glob.insert(read)
+                    }
                 };
                 let matches = glob.matches(&relative);
                 match child.stat.kind {

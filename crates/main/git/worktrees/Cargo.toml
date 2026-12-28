@@ -46,7 +46,6 @@ open = []
 workspace = true
 
 [dependencies]
-fancy-regex.workspace = true
 futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
@@ -59,6 +58,7 @@ kangentic-database.workspace = true
 kangentic-db-repositories.workspace = true
 kangentic-diagnostics.workspace = true
 kangentic-git-core.workspace = true
+kangentic-glob.workspace = true
 kangentic-i18n.workspace = true
 kangentic-mobile-bridge-relay.workspace = true
 kangentic-shared-content.workspace = true

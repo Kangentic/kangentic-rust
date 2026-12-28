@@ -1,7 +1,5 @@
-//! One part of a glob, between two slashes, as the regular expression minimatch makes of it. [`match_glob`] says
+//! One part of a glob, between two slashes, as the regular expression minimatch makes of it. The top of the crate says
 //! more.
-//!
-//! [`match_glob`]: super::match_glob
 
 /// `startNoTraversal`
 const NO_DOTS_ALONE: &str = r"(?!(?:^|/)\.\.?(?:$|/))";

@@ -1,0 +1,22 @@
+[package]
+name = "kangentic-glob"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "Whether a path fits a glob, as Node answers it"
+
+# No original does this. It stands in for `path.matchesGlob` of Node, which is `minimatch`.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[dependencies]
+fancy-regex.workspace = true
+kangentic-shared-domain.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true

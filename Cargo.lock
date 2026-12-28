@@ -5812,7 +5812,6 @@ dependencies = [
 name = "kangentic-git-worktrees"
 version = "0.74.0"
 dependencies = [
- "fancy-regex 0.22.0",
  "futures-util",
  "indexmap",
  "jiff",
@@ -5825,6 +5824,7 @@ dependencies = [
  "kangentic-db-repositories",
  "kangentic-diagnostics",
  "kangentic-git-core",
+ "kangentic-glob",
  "kangentic-i18n",
  "kangentic-mobile-bridge-relay",
  "kangentic-port-fixtures",
@@ -5842,6 +5842,16 @@ dependencies = [
  "tokio-util",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "kangentic-glob"
+version = "0.74.0"
+dependencies = [
+ "fancy-regex 0.22.0",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "thiserror 2.0.24",
 ]
 
 [[package]]

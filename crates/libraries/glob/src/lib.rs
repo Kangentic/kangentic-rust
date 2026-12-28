@@ -8,13 +8,14 @@
 //! A pattern becomes the same source of a regular expression as there, because its odd corners come from how
 //! those texts are joined: `!(@(a))` takes any name, and `[[:alpha:]]-*` is refused.
 
+mod glob_part;
+
 use std::collections::HashSet;
 
 use fancy_regex::{Regex, RegexBuilder};
-use kangentic_agent_common::Platform;
-use kangentic_git_core::error::PlainError;
+use thiserror::Error;
 
-use super::glob_part::PartPattern;
+use self::glob_part::PartPattern;
 
 /// `EXPANSION_MAX`: how many patterns the braces of one may make.
 const EXPANSION_MAX: usize = 100_000;
@@ -33,19 +34,22 @@ enum Matcher {
     Pattern(Box<Regex>, bool),
 }
 
+/// Why a glob was refused, in the words of JavaScript.
+#[derive(Debug, Clone, PartialEq, Eq, Error)]
+#[error("{0}")]
+pub struct GlobError(String);
+
 /// A glob, ready to be matched against many paths.
-pub(crate) struct Glob {
+pub struct Glob {
     patterns: Vec<Vec<Matcher>>,
 }
 
 impl Glob {
-    /// Reads a glob with `/` between its parts. The original reads it again for each path.
+    /// Reads a glob with `/` between its parts. Node reads it again for each path, and ignores the case on Windows and macOS.
     ///
     /// # Errors
     /// When JavaScript refuses the expression it becomes.
-    pub fn new(glob: &str, platform: Platform) -> Result<Self, PlainError> {
-        // `nocase`
-        let ignore_case = platform != Platform::Linux;
+    pub fn new(glob: &str, ignore_case: bool) -> Result<Self, GlobError> {
         let mut seen = HashSet::new();
         let expanded = expand_braces(glob)?.into_iter();
         let parts = expanded
@@ -65,6 +69,7 @@ impl Glob {
     }
 
     /// `path.matchesGlob(path, glob)`, for a path with `/` between its parts.
+    #[must_use]
     pub fn matches(&self, path: &str) -> bool {
         let file: Vec<&str> = path.split('/').collect();
         self.patterns
@@ -112,7 +117,7 @@ fn slash_split(pattern: &str) -> Vec<String> {
 
 impl Matcher {
     /// `parse(pattern)`
-    fn new(part: &str, ignore_case: bool) -> Result<Self, PlainError> {
+    fn new(part: &str, ignore_case: bool) -> Result<Self, GlobError> {
         if part == "**" {
             return Ok(Self::Globstar);
         }
@@ -130,7 +135,7 @@ impl Matcher {
                 if unicode { "u" } else { "" },
             ]
             .concat();
-            PlainError::new(format!(
+            GlobError(format!(
                 "Invalid regular expression: /^{source}$/{flags}: {why}"
             ))
         };
@@ -192,7 +197,7 @@ fn has_identity_escape(source: &str) -> bool {
 // The patterns of one glob.
 
 /// `braceExpand(pattern)`
-fn expand_braces(pattern: &str) -> Result<Vec<String>, PlainError> {
+fn expand_braces(pattern: &str) -> Result<Vec<String>, GlobError> {
     let has_braces = pattern.match_indices('{').any(|(at, _)| {
         let inside = pattern[at + 1..].split('{').next().unwrap_or_default();
         inside.contains('}')
@@ -255,7 +260,7 @@ fn comma_parts(text: &str) -> Vec<String> {
 }
 
 /// `expand_(text, max, isTop)`
-fn expand(text: &str, is_top: bool) -> Result<Vec<String>, PlainError> {
+fn expand(text: &str, is_top: bool) -> Result<Vec<String>, GlobError> {
     let Some((before, inside, after)) = balanced(text) else {
         return Ok(vec![text.to_owned()]);
     };
@@ -308,7 +313,7 @@ fn expand(text: &str, is_top: bool) -> Result<Vec<String>, PlainError> {
     Ok(expanded.collect())
 }
 
-fn expand_all(parts: &[String]) -> Result<Vec<String>, PlainError> {
+fn expand_all(parts: &[String]) -> Result<Vec<String>, GlobError> {
     let mut expanded = Vec::new();
     for part in parts {
         expanded.extend(expand(part, false)?);
@@ -320,7 +325,7 @@ fn expand_all(parts: &[String]) -> Result<Vec<String>, PlainError> {
 ///
 /// # Errors
 /// When the step is zero. The original then counts for seconds, until its list is as long as one can be.
-fn sequence_of(text: &str) -> Result<Option<Vec<String>>, PlainError> {
+fn sequence_of(text: &str) -> Result<Option<Vec<String>>, GlobError> {
     let parts: Vec<&str> = text.split("..").collect();
     let (from, to, step) = match parts.as_slice() {
         [from, to] => (*from, *to, None),
@@ -352,7 +357,7 @@ fn sequence_of(text: &str) -> Result<Option<Vec<String>>, PlainError> {
     let padded = parts.iter().any(is_padded);
     let step = step.map_or(1, |step| number(step).saturating_abs());
     if step == 0 {
-        return Err(PlainError::new("Invalid array length"));
+        return Err(GlobError("Invalid array length".to_owned()));
     }
     let step = if end < start { -step } else { step };
     let counted = std::iter::successors(Some(start), |at| at.checked_add(step))
@@ -615,7 +620,7 @@ mod tests {
     fn answers_as_node_does() {
         for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), "matches-glob") {
             let (glob, paths): (String, Vec<String>) = (case.argument(0), case.argument(1));
-            let matched: Vec<String> = match Glob::new(&glob, Platform::Windows) {
+            let matched: Vec<String> = match Glob::new(&glob, true) {
                 Ok(glob) => {
                     let matched = paths.into_iter().filter(|path| glob.matches(path));
                     matched.collect()
@@ -641,14 +646,10 @@ mod tests {
     }
 
     #[test]
-    fn minds_the_case_on_linux_and_that_of_plain_text_everywhere() {
-        for (platform, ignores) in [
-            (Platform::Windows, true),
-            (Platform::MacOs, true),
-            (Platform::Linux, false),
-        ] {
-            let glob = Glob::new("src/*.JSON", platform).unwrap();
-            assert_eq!(glob.matches("src/a.json"), ignores);
+    fn minds_the_case_when_told_and_that_of_plain_text_always() {
+        for ignore_case in [true, false] {
+            let glob = Glob::new("src/*.JSON", ignore_case).unwrap();
+            assert_eq!(glob.matches("src/a.json"), ignore_case);
             assert!(!glob.matches("SRC/a.JSON"));
         }
     }
