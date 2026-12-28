@@ -27,7 +27,7 @@ use kangentic_ui_dialogs::new_task_dialog::{NewTaskDialog, use_close_form};
 use kangentic_ui_dialogs::task_changes_dialog::TaskChangesDialog;
 use kangentic_ui_sidebar::board_manager::automation_drafts::{runnable_automation_counts, to_draft};
 use kangentic_ui_sidebar::board_manager::board_manager_dialog::BoardManagerDialog;
-use kangentic_ui_sidebar::completed_tasks::completed_tasks_dialog::CompletedTasksDialog;
+use kangentic_ui_completed_tasks::completed_tasks_dialog::CompletedTasksDialog;
 use kangentic_ui_stores::workflows_page::WorkflowOrigin;
 use kangentic_ui_stores_board::Shared;
 use kangentic_ui_stores_board::board::AutomationCounts;

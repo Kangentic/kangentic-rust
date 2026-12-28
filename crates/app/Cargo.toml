@@ -57,6 +57,7 @@ kangentic-ui-changes = { path = "../renderer/components/dialogs/task-detail/chan
 kangentic-ui-changes-list = { path = "../renderer/components/dialogs/task-detail/changes-list" }
 kangentic-ui-command-bar = { path = "../renderer/components/command-bar" }
 kangentic-ui-common = { path = "../renderer/components/common" }
+kangentic-ui-completed-tasks = { path = "../renderer/components/dialogs/completed-tasks" }
 kangentic-ui-conversation = { path = "../renderer/components/conversation" }
 kangentic-ui-dialogs = { path = "../renderer/components/dialogs/forms" }
 kangentic-diff-editor = { path = "../libraries/diff-editor" }

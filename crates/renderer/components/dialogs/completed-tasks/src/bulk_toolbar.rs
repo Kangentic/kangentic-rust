@@ -6,7 +6,7 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{ROTATE_CCW, TRASH_2};
 use kangentic_ui_stores_board::Rows;
 
-use crate::completed_tasks::restore_popover::RestorePopover;
+use crate::restore_popover::RestorePopover;
 
 /// What can be done with the selected tasks, over the foot of the list.
 #[component]

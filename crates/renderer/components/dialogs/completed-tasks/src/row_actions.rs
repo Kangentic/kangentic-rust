@@ -7,7 +7,7 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{EYE, ROTATE_CCW, TRASH_2};
 use kangentic_ui_stores_board::Rows;
 
-use crate::completed_tasks::restore_popover::RestorePopover;
+use crate::restore_popover::RestorePopover;
 
 /// The buttons of one row: open the task, put it back on the board, delete it.
 #[component]

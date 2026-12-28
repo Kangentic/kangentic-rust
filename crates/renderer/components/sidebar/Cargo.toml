@@ -1,6 +1,6 @@
 [package]
 name = "kangentic-ui-sidebar"
-description = "The project sidebar, the board manager and the list of completed tasks"
+description = "The project sidebar and the board manager"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,7 +9,6 @@ publish.workspace = true
 [package.metadata.port]
 sources = [
     "src/renderer/components/dialogs/BoardManagerDialog.tsx",
-    "src/renderer/components/dialogs/CompletedTasksDialog.tsx",
     "src/renderer/components/dialogs/board-manager/AddAutomationPicker.tsx",
     "src/renderer/components/dialogs/board-manager/AutomationTypePicker.tsx",
     "src/renderer/components/dialogs/board-manager/AutomationsPane.tsx",
@@ -24,12 +23,6 @@ sources = [
     "src/renderer/components/dialogs/board-manager/automation-drafts.ts",
     "src/renderer/components/dialogs/board-manager/automation-icons.tsx",
     "src/renderer/components/dialogs/board-manager/form-layout.tsx",
-    "src/renderer/components/dialogs/completed-tasks/BulkToolbar.tsx",
-    "src/renderer/components/dialogs/completed-tasks/RestorePopover.tsx",
-    "src/renderer/components/dialogs/completed-tasks/RowActions.tsx",
-    "src/renderer/components/dialogs/completed-tasks/StaleTaskWarning.tsx",
-    "src/renderer/components/dialogs/completed-tasks/tooltip.ts",
-    "src/renderer/components/dialogs/completed-tasks/useCompletedColumns.tsx",
     "src/renderer/components/sidebar/ProjectSidebar.tsx",
     "src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx",
     "src/renderer/components/sidebar/project-sidebar/GroupHeader.tsx",
@@ -65,7 +58,6 @@ kangentic-shared-content = { path = "../../../shared/content" }
 kangentic-shared-domain = { path = "../../../shared/domain" }
 kangentic-shared-types = { path = "../../../shared/types" }
 kangentic-ui-backlog = { path = "../backlog" }
-kangentic-ui-board = { path = "../board" }
 kangentic-ui-common = { path = "../common" }
 kangentic-ui-dialogs = { path = "../dialogs/forms" }
 kangentic-ui-utils-board = { path = "../../utils/board" }
@@ -90,6 +82,8 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 js-sys.workspace = true
 kangentic-core-link.workspace = true
 kangentic-port-fixtures.workspace = true
+kangentic-ui-board = { path = "../board" }
+kangentic-ui-completed-tasks = { path = "../dialogs/completed-tasks" }
 kangentic-ui-pop-out = { path = "../../pop-out" }
 tracing.workspace = true
 wasm-bindgen-futures.workspace = true

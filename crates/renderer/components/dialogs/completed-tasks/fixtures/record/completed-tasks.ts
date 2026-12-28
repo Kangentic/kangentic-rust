@@ -1,10 +1,10 @@
 /** The parts of the list of completed tasks that say how old a task is, and which tools it used. */
 import { createElement } from 'react';
-import { drawn } from '../../../../../../scripts/port-record-page';
-import { pieces } from '../../../dialogs/forms/fixtures/record/pieces';
-import { StaleTaskWarning } from '../../../../../../src/renderer/components/dialogs/completed-tasks/StaleTaskWarning';
-import { buildToolsTooltip } from '../../../../../../src/renderer/components/dialogs/completed-tasks/tooltip';
-import type { PerToolStat, SessionSummary } from '../../../../../../src/shared/types';
+import { drawn } from '../../../../../../../scripts/port-record-page';
+import { pieces } from '../../../forms/fixtures/record/pieces';
+import { StaleTaskWarning } from '../../../../../../../src/renderer/components/dialogs/completed-tasks/StaleTaskWarning';
+import { buildToolsTooltip } from '../../../../../../../src/renderer/components/dialogs/completed-tasks/tooltip';
+import type { PerToolStat, SessionSummary } from '../../../../../../../src/shared/types';
 
 const tool = (toolName: string, callCount: number, interruptedCount = 0): PerToolStat => ({ toolName, callCount, totalDurationMs: 0, interruptedCount });
 const summary = (toolCallCount: number, ...toolBreakdown: PerToolStat[]): SessionSummary => ({

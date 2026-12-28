@@ -1,0 +1,42 @@
+[package]
+name = "kangentic-ui-completed-tasks"
+description = "The list of every finished task of a board"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/components/dialogs/CompletedTasksDialog.tsx",
+    "src/renderer/components/dialogs/completed-tasks/BulkToolbar.tsx",
+    "src/renderer/components/dialogs/completed-tasks/RestorePopover.tsx",
+    "src/renderer/components/dialogs/completed-tasks/RowActions.tsx",
+    "src/renderer/components/dialogs/completed-tasks/StaleTaskWarning.tsx",
+    "src/renderer/components/dialogs/completed-tasks/tooltip.ts",
+    "src/renderer/components/dialogs/completed-tasks/useCompletedColumns.tsx",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+indexmap.workspace = true
+jiff = { workspace = true, features = ["js"] }
+kangentic-artifact-viewer = { path = "../../../../artifact-viewer" }
+kangentic-i18n = { path = "../../../../shared/i18n" }
+kangentic-shared-domain = { path = "../../../../shared/domain" }
+kangentic-shared-types = { path = "../../../../shared/types" }
+kangentic-ui-backlog = { path = "../../backlog" }
+kangentic-ui-board = { path = "../../board" }
+kangentic-ui-common = { path = "../../common" }
+kangentic-ui-utils-board = { path = "../../../utils/board" }
+kangentic-ui-hooks = { path = "../../../hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores-board = { path = "../../../stores/board" }
+serde_json.workspace = true
+
+[dev-dependencies]
+dioxus-ssr.workspace = true
+kangentic-port-fixtures.workspace = true

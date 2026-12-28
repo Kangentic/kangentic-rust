@@ -4911,6 +4911,7 @@ dependencies = [
  "kangentic-ui-changes-list",
  "kangentic-ui-command-bar",
  "kangentic-ui-common",
+ "kangentic-ui-completed-tasks",
  "kangentic-ui-conversation",
  "kangentic-ui-dialogs",
  "kangentic-ui-hooks",
@@ -7283,6 +7284,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-ui-completed-tasks"
+version = "0.74.0"
+dependencies = [
+ "dioxus",
+ "dioxus-ssr",
+ "indexmap",
+ "jiff",
+ "kangentic-artifact-viewer",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "kangentic-ui-backlog",
+ "kangentic-ui-board",
+ "kangentic-ui-common",
+ "kangentic-ui-hooks",
+ "kangentic-ui-kit",
+ "kangentic-ui-stores-board",
+ "kangentic-ui-utils-board",
+ "serde_json",
+]
+
+[[package]]
 name = "kangentic-ui-conversation"
 version = "0.74.0"
 dependencies = [
@@ -7561,6 +7585,7 @@ dependencies = [
  "kangentic-ui-backlog",
  "kangentic-ui-board",
  "kangentic-ui-common",
+ "kangentic-ui-completed-tasks",
  "kangentic-ui-dialogs",
  "kangentic-ui-hooks",
  "kangentic-ui-kit",

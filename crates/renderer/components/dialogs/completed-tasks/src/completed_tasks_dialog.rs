@@ -24,8 +24,8 @@ use kangentic_ui_utils_board::format_session::format_cost;
 use kangentic_ui_utils_board::format_tokens::format_token_count;
 use serde_json::{Map, Value};
 
-use crate::completed_tasks::bulk_toolbar::BulkToolbar;
-use crate::completed_tasks::use_completed_columns::{ColumnsInput, TaskRow, use_completed_columns};
+use crate::bulk_toolbar::BulkToolbar;
+use crate::use_completed_columns::{ColumnsInput, TaskRow, use_completed_columns};
 
 type Summaries = Shared<IndexMap<String, Shared<SessionSummary>>>;
 

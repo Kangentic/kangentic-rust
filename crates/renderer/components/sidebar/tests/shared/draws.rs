@@ -33,7 +33,7 @@ use kangentic_ui_sidebar::board_manager::pattern_lines_field::PatternLinesField;
 use kangentic_ui_sidebar::board_manager::profile_bar::ProfileBar;
 use kangentic_ui_sidebar::board_manager::profile_name_dialog::{ProfileNameDialog, ProfileNameMode};
 use kangentic_ui_sidebar::board_manager::text_match_patterns_tip::TextMatchPatternsTip;
-use kangentic_ui_sidebar::completed_tasks::completed_tasks_dialog::CompletedTasksDialog;
+use kangentic_ui_completed_tasks::completed_tasks_dialog::CompletedTasksDialog;
 use kangentic_ui_sidebar::sidebar::project_sidebar::ProjectSidebar;
 use kangentic_ui_stores::Shared;
 use kangentic_ui_utils_board::dnd_accessibility::{

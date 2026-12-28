@@ -2,8 +2,8 @@
 
 use dioxus::prelude::*;
 use kangentic_shared_types::SessionSummary;
-use kangentic_ui_sidebar::completed_tasks::stale_task_warning::StaleTaskWarning;
-use kangentic_ui_sidebar::completed_tasks::tooltip::build_tools_tooltip;
+use kangentic_ui_completed_tasks::stale_task_warning::StaleTaskWarning;
+use kangentic_ui_completed_tasks::tooltip::build_tools_tooltip;
 
 use crate::drawn::drawn;
 use crate::load;

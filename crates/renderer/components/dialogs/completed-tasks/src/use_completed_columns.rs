@@ -16,9 +16,9 @@ use kangentic_ui_stores_board::{Ids, Rows, Shared};
 use kangentic_ui_utils_board::format_session::{format_cost, format_span};
 use kangentic_ui_utils_board::format_tokens::format_token_count;
 
-use crate::completed_tasks::row_actions::RowActions;
-use crate::completed_tasks::stale_task_warning::StaleTaskWarning;
-use crate::completed_tasks::tooltip::build_tools_tooltip;
+use crate::row_actions::RowActions;
+use crate::stale_task_warning::StaleTaskWarning;
+use crate::tooltip::build_tools_tooltip;
 
 /// One finished task, with what its sessions came to. That is missing until it is read, and for a task that never
 /// had a session.

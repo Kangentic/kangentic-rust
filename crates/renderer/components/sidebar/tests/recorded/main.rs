@@ -7,7 +7,6 @@
 
 mod automation_drafts;
 mod column_drafts;
-mod completed_tasks;
 mod conditions;
 #[path = "../../../dialogs/forms/tests/drawn/mod.rs"]
 mod drawn;
