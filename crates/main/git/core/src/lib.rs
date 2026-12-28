@@ -1,6 +1,6 @@
 //! Running git, and what the app reads with it: status, diffs, blame, history, branches and line counts.
 //!
-//! Each module is one file of `src/main/git/`, and [`design_serve`] is `src/main/design-serve/`. A function
+//! Each module is one file of `src/main/git/`. A function
 //! that reads `process.platform` in the original takes a [`kangentic_agent_common::Platform`].
 
 pub mod base_branch;
@@ -9,7 +9,6 @@ pub mod blame;
 pub mod branch_adds_nothing;
 pub mod branch_summary;
 pub mod commit_graph;
-pub mod design_serve;
 pub mod diff_service;
 pub mod diff_subscription_registry;
 pub mod diff_watcher;

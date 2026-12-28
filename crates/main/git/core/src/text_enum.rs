@@ -1,6 +1,7 @@
 //! A TypeScript union of string literals, as a Rust enum.
 
 /// Declares an enum whose values are fixed texts, in JSON and in `Display` alike.
+#[macro_export]
 macro_rules! text_enum {
     (
         $(#[$meta:meta])*

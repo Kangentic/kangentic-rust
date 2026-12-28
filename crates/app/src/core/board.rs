@@ -12,7 +12,7 @@ use kangentic_boards_jira::gitlab::GitLabAccounts;
 use kangentic_boards_shared::board_registry::BoardRegistry;
 use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
-use kangentic_git_core::design_serve::DesignServes;
+use kangentic_design_serve::DesignServes;
 use kangentic_git_worktrees::worktrees::Worktrees;
 use kangentic_ipc_handlers::attachments::{AttachmentOpener, SystemAttachmentOpener};
 use kangentic_ipc_handlers::auto_spawn_reconcile::AutoSpawnReconcile;

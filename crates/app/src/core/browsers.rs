@@ -45,7 +45,7 @@ use kangentic_browser_sessions::registry::PaneRegistry;
 use kangentic_browser_sessions::state_files::{BrowserUrlStore, CommandTerminalBrowserStore};
 use kangentic_browser_sessions::throttle::Throttles;
 use kangentic_browser_sessions::viewport::{Viewports, ViewportsParts};
-use kangentic_git_core::design_serve::DesignServes;
+use kangentic_design_serve::DesignServes;
 use kangentic_ipc_handlers::app::Background as _;
 use kangentic_ipc_handlers::browser::{
     AppBrowser, BrowserMessages, BrowserParts as MessageParts, DiskCaptures,

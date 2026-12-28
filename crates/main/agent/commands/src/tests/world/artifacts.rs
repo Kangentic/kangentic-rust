@@ -35,7 +35,7 @@ use kangentic_diagnostics::artifacts::design_roles::DesignRole;
 use kangentic_diagnostics::picture::{
     DecodedPicture, PictureError, PictureJob, PictureThreads, PictureWork, RgbaPicture, Stop,
 };
-use kangentic_git_core::design_serve::{ServeFailure, ServeState, ServedBuild};
+use kangentic_design_serve::{ServeFailure, ServeState, ServedBuild};
 use kangentic_protocol::crypto::random::{RandomError, RandomSource};
 use kangentic_remote_hosts::host_transfer::{HostAccess, ProjectHosts};
 use kangentic_shared_types::{

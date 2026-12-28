@@ -158,6 +158,7 @@ kangentic-devtools-screens = { path = "../devtools/screens" }
 kangentic-diagnostics = { path = "../main/diagnostics" }
 kangentic-transcription = { path = "../main/transcription" }
 kangentic-retrieval-embedder = { path = "../main/retrieval/embedder" }
+kangentic-design-serve = { path = "../main/design-serve" }
 kangentic-git-core = { path = "../main/git/core" }
 kangentic-git-worktrees = { path = "../main/git/worktrees" }
 kangentic-mobile-bridge = { path = "../main/mobile-bridge/bridge" }

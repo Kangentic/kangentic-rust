@@ -8,7 +8,6 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
-    "src/main/design-serve/design-serve.ts",
     "src/main/git/base-branch.ts",
     "src/main/git/base-ref.ts",
     "src/main/git/blame.ts",
@@ -54,7 +53,6 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common = { path = "../../agent/common" }
-kangentic-agent-launch = { path = "../../agent/launch" }
 kangentic-analytics = { path = "../../analytics" }
 kangentic-db-repositories = { path = "../../db/repositories" }
 kangentic-remote-link = { path = "../../remote/link" }
@@ -64,12 +62,10 @@ kangentic-shared-types = { path = "../../../shared/types" }
 notify = "9.0.1"
 serde.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tokio-util = "0.7"
 tracing.workspace = true
-uuid.workspace = true
 
 [dev-dependencies]
 kangentic-database = { path = "../../db/database" }

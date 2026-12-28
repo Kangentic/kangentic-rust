@@ -4265,6 +4265,7 @@ dependencies = [
  "kangentic-config",
  "kangentic-database",
  "kangentic-db-repositories",
+ "kangentic-design-serve",
  "kangentic-diagnostics",
  "kangentic-git-core",
  "kangentic-git-worktrees",
@@ -4613,6 +4614,7 @@ dependencies = [
  "kangentic-core-link",
  "kangentic-database",
  "kangentic-db-repositories",
+ "kangentic-design-serve",
  "kangentic-devtools",
  "kangentic-devtools-screens",
  "kangentic-diagnostics",
@@ -4756,6 +4758,7 @@ dependencies = [
  "kangentic-browser-sessions",
  "kangentic-database",
  "kangentic-db-repositories",
+ "kangentic-design-serve",
  "kangentic-diagnostics",
  "kangentic-git-core",
  "kangentic-i18n",
@@ -5110,6 +5113,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-design-serve"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "indexmap",
+ "jiff",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-analytics",
+ "kangentic-git-core",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "uuid",
+]
+
+[[package]]
 name = "kangentic-devtools"
 version = "0.74.0"
 dependencies = [
@@ -5276,7 +5302,6 @@ dependencies = [
  "indexmap",
  "jiff",
  "kangentic-agent-common",
- "kangentic-agent-launch",
  "kangentic-analytics",
  "kangentic-database",
  "kangentic-db-repositories",
@@ -5291,13 +5316,11 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
- "sha2",
  "tempfile",
  "thiserror 2.0.24",
  "tokio",
  "tokio-util",
  "tracing",
- "uuid",
 ]
 
 [[package]]
@@ -5399,6 +5422,7 @@ dependencies = [
  "kangentic-core-link",
  "kangentic-database",
  "kangentic-db-repositories",
+ "kangentic-design-serve",
  "kangentic-diagnostics",
  "kangentic-git-core",
  "kangentic-git-worktrees",
@@ -5561,6 +5585,7 @@ dependencies = [
  "kangentic-config",
  "kangentic-database",
  "kangentic-db-repositories",
+ "kangentic-design-serve",
  "kangentic-diagnostics",
  "kangentic-git-core",
  "kangentic-git-worktrees",

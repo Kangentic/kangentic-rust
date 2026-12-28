@@ -14,8 +14,8 @@ import {
   wrapServeCommand,
   type DesignServeDeps,
   type WorktreeBuild,
-} from '../../../../../../src/main/design-serve/design-serve';
-import type { SpawnRemote, SpawnSessionInput } from '../../../../../../src/shared/types';
+} from '../../../../../src/main/design-serve/design-serve';
+import type { SpawnRemote, SpawnSessionInput } from '../../../../../src/shared/types';
 
 const COMMIT = 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678';
 const PROJECT_PATH = '/projects/app';

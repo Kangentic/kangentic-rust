@@ -23,12 +23,19 @@ use sha2::{Digest, Sha256};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::error::Cause;
-use crate::git::blocking;
-use crate::git_worktree_report::report;
-use crate::text_enum::text_enum;
+use kangentic_git_core::error::Cause;
+use kangentic_git_core::git::blocking;
+use kangentic_git_core::git_worktree_report::report;
+use kangentic_git_core::text_enum;
 
 pub mod app_deps;
+// The tests share stand-ins with kangentic-git-core, which look for its modules here.
+#[cfg(test)]
+use kangentic_git_core::{error, git, git_object_reader, line_count, remote_git, spawn_with_abort};
+#[cfg(test)]
+#[path = "../../git/core/src/test_support.rs"]
+#[expect(dead_code, reason = "these tests need less of it")]
+mod test_support;
 
 /// How long a server has to listen.
 pub const SERVE_LISTEN_TIMEOUT: Duration = Duration::from_secs(5 * 60);

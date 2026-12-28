@@ -20,7 +20,7 @@ use kangentic_diagnostics::artifacts::design_note_id::note_id_of;
 use kangentic_diagnostics::artifacts::outside::{
     BriefAbout, DesignDeliveries, ProjectDatabases, Sessions, Settings, WireframeBoard,
 };
-use kangentic_git_core::design_serve::join_design_lines;
+use kangentic_design_serve::join_design_lines;
 use kangentic_shared_content::artifacts::canvas_manifest::CANVAS_MANIFEST_FILE;
 use kangentic_shared_content::artifacts::design_guide_changes::design_guide_in_effect;
 use kangentic_shared_content::artifacts::local_artifacts::{MAX_MESSAGE_IMAGES, latest_version};

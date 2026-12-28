@@ -17,8 +17,8 @@ use super::{
     Answer, DesignServeDeps, DesignServes, ReleaseOutput, ServeShell, ServeTarget, WorktreeBuild,
     diff_hash_of, serve_ledger_key,
 };
-use crate::error::Cause;
-use crate::git::{Git, blocking};
+use kangentic_git_core::error::Cause;
+use kangentic_git_core::git::{Git, blocking};
 
 const CONNECT_TIMEOUT: Duration = Duration::from_millis(1000);
 

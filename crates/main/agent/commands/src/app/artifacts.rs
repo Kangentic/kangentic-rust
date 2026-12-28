@@ -23,7 +23,7 @@ use kangentic_diagnostics::artifacts::design_guide_source::{
 };
 use kangentic_diagnostics::artifacts::design_guide_store::DesignGuideStore;
 use kangentic_diagnostics::picture::RgbaPicture;
-use kangentic_git_core::design_serve::{DesignServes, ServedBuild};
+use kangentic_design_serve::{DesignServes, ServedBuild};
 use kangentic_remote_hosts::disk::Disk;
 use kangentic_shared_types::{DesignGuideChange, LocalArtifact, Task, ValueLocation, ViewerVersionRef};
 

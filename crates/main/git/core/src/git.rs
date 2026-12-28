@@ -154,7 +154,7 @@ pub(crate) async fn on_disk<T: Send + 'static>(
 }
 
 /// Work that blocks, off the threads that must not wait for it.
-pub(crate) async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
+pub async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
     joined(tokio::task::spawn_blocking(work)).await
 }
 

@@ -14,7 +14,7 @@ use kangentic_artifacts::outside::ProjectArtifactIndex;
 use kangentic_artifacts::service::{LocalArtifacts, TaskArtifactIndex};
 use kangentic_diagnostics::artifacts::outside::ProjectDatabases;
 use kangentic_diagnostics::artifacts::view_state::close_artifacts_view;
-use kangentic_git_core::design_serve::DesignServes;
+use kangentic_design_serve::DesignServes;
 use kangentic_ipc_helpers::task_cleanup::outside::DesignAgentEnds;
 use kangentic_ipc_helpers::task_windows::TaskWindows;
 use kangentic_pr::linking::PrLinks;

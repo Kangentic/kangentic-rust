@@ -5,7 +5,7 @@ use std::sync::Mutex;
 use tokio::net::TcpListener;
 
 use super::*;
-use crate::design_serve::build_key_of;
+use crate::build_key_of;
 use crate::error::PlainError;
 use crate::test_support::{Reports, Repository, fake_git, real_git};
 

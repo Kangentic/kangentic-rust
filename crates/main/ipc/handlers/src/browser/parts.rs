@@ -24,7 +24,7 @@ use kangentic_browser_sessions::registry::{
 use kangentic_browser_sessions::state_files::{BrowserUrlStore, CommandTerminalBrowserStore};
 use kangentic_browser_sessions::viewport::Viewports;
 use kangentic_config::config::{ConfigManager, Values};
-use kangentic_git_core::design_serve::{DesignServes, ServeState};
+use kangentic_design_serve::{DesignServes, ServeState};
 use kangentic_ipc_helpers::task_write_announce::SenderPage;
 use kangentic_shared_types::{BrowserOffscreenSurface, BrowserPaneVisibility, CommandTerminalBrowserState};
 use serde_json::Value;

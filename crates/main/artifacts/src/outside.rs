@@ -10,7 +10,7 @@ use kangentic_agent_launch::board_prompts::{PasteFailure, TaskSendTarget};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_diagnostics::artifacts::outside::ProjectDatabases;
-use kangentic_git_core::design_serve::DesignServes;
+use kangentic_design_serve::DesignServes;
 use kangentic_protocol::crypto::primitives::bytes_to_hex;
 use kangentic_protocol::crypto::random::RandomSource;
 use kangentic_shared_domain::js::to_iso_string;
