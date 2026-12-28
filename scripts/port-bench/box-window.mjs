@@ -34,6 +34,8 @@ export async function startPortInBox(program, environment, port, log) {
     browser = spawn(chromium.executablePath(), [
       ...KEEP_DRAWING, ...BOX_BROWSER, ...WINDOW,
       '--no-first-run', '--no-default-browser-check', '--disable-component-update', '--password-store=basic',
+      // As the app gives it to WebView2 (`BROWSER_ARGUMENTS` in `crates/app/src/pages.rs`), or the writes counted here are not the app's.
+      '--js-flags=--wasm-caching-threshold=500000',
       `--remote-debugging-port=${port}`,
       `--user-data-dir=${path.join(folder, 'browser')}`,
       `--app=http://localhost:${server.port}/`,
