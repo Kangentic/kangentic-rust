@@ -1116,11 +1116,19 @@ async fn a_spare_that_cannot_move_to_what_origin_brings_leaves_no_branch() {
     origin.write("first.txt", "newer");
     origin.commit("newer");
     fixture.fake.clock.advance(60_000);
+    let outcomes = Arc::new(Mutex::new(Vec::new()));
+    let told = Arc::clone(&outcomes);
     let claim = SpareClaim {
         inputs: changing,
+        on_fetch_outcome: Some(Arc::new(move |outcome: &FetchIfStaleOutcome| {
+            told.lock().unwrap().push(outcome.clone());
+        })),
         ..fixture.claim_of()
     };
-    assert!(fixture.pool.claim(claim).await.unwrap().is_none());
+    let claimed = fixture.pool.claim(claim).await.unwrap();
+    // Without what origin brings, there is nothing to move to and the spare is taken.
+    assert_eq!(*outcomes.lock().unwrap(), [FetchIfStaleOutcome::Fetched]);
+    assert!(claimed.is_none());
     assert_eq!((fixture.spares().len(), fixture.records().len()), (0, 0));
     assert_eq!(fixture.repository.git(&["branch", "--list", BRANCH]), "");
 }
