@@ -262,8 +262,9 @@ async fn a_window_passes_on_what_the_system_tells() {
         assert_eq!(run()["exit"], Value::Null);
         let _ = window.request(&StopCore {}).await;
     }
-    // By itself, and long before the failsafe would end a core that waits for ever.
-    let ended = tokio::time::timeout(Duration::from_secs(4), core).await;
+    // By itself, and before the failsafe, which ends a core that waits for ever after 6 s. Beside many tests the first look
+    // of the search index is still at the disk, and `WorkerHere` waits up to 3 s for it. The app does not.
+    let ended = tokio::time::timeout(Duration::from_secs(5), core).await;
     ended.expect("the core ends by itself").unwrap().unwrap();
     let ended = run();
     let by = if cfg!(windows) { "user" } else { "os" };

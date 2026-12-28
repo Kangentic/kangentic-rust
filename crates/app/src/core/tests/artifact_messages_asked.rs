@@ -52,9 +52,11 @@ async fn a_task_that_is_done_loses_its_artifacts_only_when_the_setting_says_so()
         // They go after the answer to the move.
         let gone = async {
             loop {
-                let listed = desktop.send::<asked::List>(of_task.clone()).await.unwrap();
-                if listed.is_empty() && !folder.join(&canvas.id).exists() {
-                    break;
+                match desktop.send::<asked::List>(of_task.clone()).await {
+                    Ok(listed) if listed.is_empty() && !folder.join(&canvas.id).exists() => break,
+                    // Windows refuses a look at a file that is just being deleted.
+                    Err(error) if is_kept => panic!("{error:?}"),
+                    _ => {}
                 }
                 tokio::time::sleep(Duration::from_millis(50)).await;
             }
