@@ -26,7 +26,7 @@ export const PROBES = {
     ),
   },
   soak: {
-    script: path.join('scripts', 'port-bench', 'soak.mjs'),
+    script: path.join('scripts', 'port-actions', 'soak.mjs'),
     takes: ['program', 'minutes'],
     argumentsFor: (executable, _runs, folder, given) => [executable, folder, ...asSwitches(given)],
   },

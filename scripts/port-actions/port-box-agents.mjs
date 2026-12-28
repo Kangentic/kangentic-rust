@@ -6,7 +6,7 @@
 //
 //   --probe <name>      agents (the default): what agents cost while they work. launch: how long each start takes.
 //                       ladder: what more and more busy agents do to a key and a drag (scripts/port-bench/ladder.mjs).
-//                       soak: hours with everything on, and what only grows (scripts/port-bench/soak.mjs).
+//                       soak: hours with everything on, and what only grows (scripts/port-actions/soak.mjs).
 //                       With commas it plays several in one turn. `probes.mjs` says which takes which switch
 //   --only <parts>      only these parts of the probe, with commas
 //   --program <p>       only electron or only port

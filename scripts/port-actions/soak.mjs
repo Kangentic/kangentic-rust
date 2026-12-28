@@ -1,7 +1,7 @@
 // Runs one program for hours with everything on, and says what only grows. In the test container only, because it starts
 // agents: node scripts/port-actions/port-box-agents.mjs --probe soak [--minutes 120] [--program electron]
 //
-//   node scripts/port-bench/soak.mjs <the port's program> <folder for what it finds> [--minutes <n>] [--program <p>]
+//   node scripts/port-actions/soak.mjs <the port's program> <folder for what it finds> [--minutes <n>] [--program <p>]
 //
 // Twenty mock agents work all the time. Beside them it does what a day does, again and again: pauses and resumes, moves
 // between columns, new and deleted tasks, tools with twenty callers, searches, task windows, floods of output and changes
@@ -12,20 +12,20 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { callTools } from '../port-actions/tool-calls.mjs';
-import { findTask } from '../port-actions/actions.mjs';
-import { clickOn, ESCAPE, installClock, waitUntilShown } from '../port-actions/press.mjs';
+import { callTools } from './tool-calls.mjs';
+import { findTask } from './actions.mjs';
+import { clickOn, ESCAPE, installClock, waitUntilShown } from './press.mjs';
 import { isTestBox } from '../port-spec/box.mjs';
 import { bridgeScript } from '../port-spec/page-bridge.mjs';
 import { readShapes } from '../port-spec/shapes.mjs';
 import { readTable } from '../port-spec/table.mjs';
-import { sleep } from './cdp.mjs';
-import { growthTable, kindOfProcess } from './numbers.mjs';
-import { waitForBoard } from './page-probes.mjs';
-import { buildEnvironment, homeFolders, programsToCompare, repositoryRoot, startProgram } from './programs.mjs';
-import { AGENT_LANE, SEARCH_WORD, seedHome } from './seed.mjs';
-import { stopCore } from './start.mjs';
-import { commandLineOf, programProcesses, readProcesses } from './system.mjs';
+import { sleep } from '../port-bench/cdp.mjs';
+import { growthTable, kindOfProcess } from '../port-bench/numbers.mjs';
+import { waitForBoard } from '../port-bench/page-probes.mjs';
+import { buildEnvironment, homeFolders, programsToCompare, repositoryRoot, startProgram } from '../port-bench/programs.mjs';
+import { AGENT_LANE, SEARCH_WORD, seedHome } from '../port-bench/seed.mjs';
+import { stopCore } from '../port-bench/start.mjs';
+import { commandLineOf, programProcesses, readProcesses } from '../port-bench/system.mjs';
 
 const AGENTS = 20;
 const SAMPLE_MS = 60_000;
