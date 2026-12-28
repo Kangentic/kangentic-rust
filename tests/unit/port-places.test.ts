@@ -35,8 +35,8 @@ describe('the place of a crate', () => {
 });
 
 it('finds a file that a rebase left in the old folder of its crate', () => {
-  // An old place in one piece would get its new name with the move.
-  const files = ['crates/main/git/core/src/lib.rs', ['crates', 'main', 'git', 'core', 'src/new.rs'].join('/'), 'crates/main/git/new.rs'];
+  // A made-up crate, because the move writes the new place wherever it finds a real one.
+  const files = ['crates/main/git/core/src/lib.rs', 'crates/old-core/src/new.rs', 'crates/main/git/new.rs'];
   const found = strays(files, [crate('core', 'crates/main/git/core', [])]);
   expect(found.map((words) => words.split(' ')[0])).toEqual(files.slice(1));
 });
