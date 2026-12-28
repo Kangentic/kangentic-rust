@@ -193,6 +193,15 @@ const activeId = (page: Page) =>
 const twoFrames = (page: Page) =>
   page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 
+/**
+ * The guard looks at focus again 150 ms after a drive ends. A check that it did nothing has to come well after
+ * that, so this waits until 400 ms have passed on the page's own clock.
+ */
+async function pastTheGuardTail(page: Page): Promise<void> {
+  const startedAt = await page.evaluate(() => performance.now());
+  await page.waitForFunction((since) => performance.now() - since >= 400, startedAt);
+}
+
 test.beforeAll(async () => {
   await waitForViteReady(VITE_URL);
   sharedBrowser = await chromium.launch({ headless: true });
@@ -244,8 +253,8 @@ test.describe('agent input focus guard', () => {
       window.__mockBrowser?.emitAgentInput(guestId + 1, false);
     }, GUEST_ID);
 
-    // A restore for the wrong guest runs right when its drive ends, so a drawn page is later than it.
-    await twoFrames(sharedPage);
+    // A restore for the wrong guest would run as its drive ends, or 150 ms later when the guard looks again.
+    await pastTheGuardTail(sharedPage);
     expect(await activeId(sharedPage)).toBe('WEBVIEW');
   });
 
@@ -258,8 +267,8 @@ test.describe('agent input focus guard', () => {
       window.__mockBrowser?.emitAgentInput(guestId, false);
     }, GUEST_ID);
 
-    // The guard looks at focus right when the drive ends, so a drawn page is later than that look.
-    await twoFrames(sharedPage);
+    // The guard looks at focus as the drive ends and again 150 ms later, so the check comes well after both.
+    await pastTheGuardTail(sharedPage);
     expect(await activeId(sharedPage)).toBe('guard-victim');
   });
 

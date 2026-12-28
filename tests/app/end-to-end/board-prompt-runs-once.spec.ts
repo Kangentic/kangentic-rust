@@ -1,5 +1,5 @@
 /**
- * The last part of the original's `tests/e2e/board-prompts.spec.ts`, for a prompt that is saved as 0.74.0 saves it, in
+ * The last part of `tests/app/end-to-end/board-prompts.spec.ts`, for a prompt that is saved as 0.74.0 saves it, in
  * the board's own file. The original's spec writes the form from before that, which another card reads.
  *
  * `node scripts/port-box.mjs specs board-prompt-runs-once` plays it.

@@ -17,7 +17,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { environmentOf, KEYS, openWindow, until } from '../../scripts/port-bench/app-window.mjs';
+import { environmentOf, KEYS, openWindow, stopAtTheEnd, until } from '../../scripts/port-bench/app-window.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { isTestBox } from '../../scripts/port-spec/box.mjs';
 
@@ -164,7 +164,7 @@ try {
 } finally {
   app?.kill();
   site.close();
-  say(stopCore());
+  say(stopAtTheEnd(program, env));
   // The core runs from a copy of the program, of some 200 MB. The rest is of use only after a failure.
   try { removeFolder(passed ? home : path.join(data, 'core')); } catch (error) { say(`a part of ${home} stays: ${error.message}`); }
   if (!passed) say(`data: ${data}, pictures: ${pictures}`);

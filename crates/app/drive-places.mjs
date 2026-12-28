@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AppWindow, environmentOf, openWindow, until } from '../../scripts/port-bench/app-window.mjs';
+import { AppWindow, environmentOf, openWindow, stopAtTheEnd, until } from '../../scripts/port-bench/app-window.mjs';
 import { attachToPage, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { foregroundPid, placeWindow, windowStatesOf } from '../../scripts/port-bench/system.mjs';
@@ -78,7 +78,8 @@ async function aPlaceThatIsNoPlaceIsNotTaken() {
     await start();
     const place = await placeNow();
     assert.ok(isOnTheScreen(place, await screenOf()), `${why}: ${JSON.stringify(place)}`);
-    assert.ok(place.width >= 400 && place.height >= 300, `${why}: ${JSON.stringify(place)}`);
+    // A window opens with 1400 by 900 by itself. Both sizes above would show as 1000 by 700 at most.
+    assert.ok(place.width > 1000 && place.height > 700, `${why}: ${JSON.stringify(place)}`);
     await quit();
   }
   say('a saved place off every screen, and one without a size, are not taken');
@@ -126,7 +127,6 @@ async function aNewLanguageStartsItAgain() {
   await app.pressNamed('[data-testid="language-restart-confirm"]', 'Restart now');
   await app.ended();
   const page = await attachToPage(port, { timeoutMs: 60_000, isAlive: () => true });
-  await page.waitFor(() => document.documentElement.lang === 'de' && document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the German board' });
   const isGone = async () => fetch(`http://127.0.0.1:${port}/json/list`).then(() => false, () => true);
   app = new AppWindow({
     page,
@@ -138,6 +138,7 @@ async function aNewLanguageStartsItAgain() {
     },
     kill: () => { page.evaluate(() => { setTimeout(() => window.close(), 0); }).catch(() => {}); },
   });
+  await page.waitFor(() => document.documentElement.lang === 'de' && document.querySelectorAll('[data-swimlane-name]').length === 7, undefined, { timeoutMs: 60_000, what: 'the German board' });
   await quit();
   save({ displayLanguage: 'en' });
   say('a new language started it again by itself, in German');
@@ -182,7 +183,7 @@ try {
   throw error;
 } finally {
   app?.kill();
-  say(stopCore());
+  say(stopAtTheEnd(program, env));
   // The core runs from a copy of the program, of some 200 MB. The rest is of use only after a failure.
   try { removeFolder(passed ? home : path.join(data, 'core')); } catch (error) { say(`a part of ${home} stays: ${error.message}`); }
   if (!passed) say(`data: ${home}`);

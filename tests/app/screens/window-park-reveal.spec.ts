@@ -417,8 +417,13 @@ test.describe('Parked window: board session resolved by anchor, not the stale wi
       // Reveal: switch back to Board. The respawned session is focused again.
       await page.locator('[data-testid="view-toggle-board"]').click();
       await expect(dialog).toBeVisible();
-      await expect.poll(() => readScreen(page), { timeout: 10000 }).toContain(CAUGHT_UP_CONTENT);
-      expect(await readScreen(page)).not.toContain(LIVE_WHILE_PARKED);
+      let caughtUpScreen = '';
+      await expect.poll(async () => {
+        caughtUpScreen = await readScreen(page);
+        return caughtUpScreen;
+      }, { timeout: 10000 }).toContain(CAUGHT_UP_CONTENT);
+      // The same text that held the caught-up output. A second read can come back empty.
+      expect(caughtUpScreen).not.toContain(LIVE_WHILE_PARKED);
       await expect.poll(lastSetFocusedCall, { timeout: 5000 }).toContain(respawnedSessionId);
     } finally {
       await browser.close();

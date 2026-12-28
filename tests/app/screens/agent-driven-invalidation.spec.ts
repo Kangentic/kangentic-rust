@@ -8,7 +8,7 @@
  * restores what was kept of it and reads nothing again.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { loadApp, toastCountRightNow } from './helpers';
+import { loadApp, settleFrames, toastCountRightNow } from './helpers';
 
 const PROJECT_A_ID = 'proj-inv-a';
 const PROJECT_B_ID = 'proj-inv-b';
@@ -261,12 +261,22 @@ test.describe('Cross-project shortcuts isolation via warm cache', () => {
     await switchTo(page, 'Inv Beta');
     await expect.poll(held).toEqual(['Beta Shortcut']);
 
-    // The way back reads the shortcuts again. Until that answer comes, the other project has none to lend.
+    // The first way back reads the whole board again, because the first visit to Beta wrote settings. It keeps
+    // Alpha's shortcuts for the round trip after it, which restores them.
+    await switchTo(page, 'Inv Alpha');
+    await expect.poll(held).toEqual(['Alpha Shortcut']);
+    await switchTo(page, 'Inv Beta');
+    await expect.poll(held).toEqual(['Beta Shortcut']);
+
+    // The second way back reads the shortcuts again. Until that answer comes, Alpha shows the ones it had.
     await page.evaluate(() => { (window as unknown as PushWindow).__holdShortcuts = true; });
     await switchTo(page, 'Inv Alpha');
+    await expect.poll(() => page.evaluate(() => (window as unknown as PushWindow).__releaseShortcuts?.length ?? 0))
+      .toBeGreaterThan(0);
     await card(page, ALPHA_TITLE).click();
     await expect(page.getByTestId('task-detail-dialog')).toBeVisible();
     await expect(page.getByTestId('task-detail-close')).toBeVisible();
+    await expect(alphaPill).toBeVisible();
     await expect(betaPill).toHaveCount(0);
 
     await page.evaluate(() => {
@@ -274,6 +284,7 @@ test.describe('Cross-project shortcuts isolation via warm cache', () => {
       pageWindow.__holdShortcuts = false;
       pageWindow.__releaseShortcuts.forEach((release) => release());
     });
+    await settleFrames(page);
     await expect(alphaPill).toBeVisible();
     await expect(betaPill).toHaveCount(0);
   });

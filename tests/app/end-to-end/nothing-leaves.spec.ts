@@ -71,11 +71,12 @@ test('a first run adds no start with the system, no link scheme and no server fo
     await createProject(page, SUITE, project);
     await createTask(page, 'A first card');
 
-    // 0.74.0's build of the tests has its tools for developers, and so has a port built with `--tools`.
+    // 0.74.0's build of the tests has its tools for developers, and so has a port played with `--devtools`.
     if (process.env.PORT_SPEC_PROGRAM !== 'original') {
       const lockfile = path.join(project, '.kangentic', 'preview.lock');
-      if (process.env.PORT_SPEC_TOOLS) await expect.poll(() => existsSync(lockfile)).toBe(true);
-      else expect(existsSync(lockfile)).toBe(false);
+      // A server that must not come gets the time that the wanted one has.
+      const came = await expect.poll(() => existsSync(lockfile), { timeout: 5_000 }).toBe(true).then(() => true, () => false);
+      expect(came).toBe(Boolean(process.env.PORT_SPEC_TOOLS));
     }
 
     await closeAppAndWaitForExit(app);

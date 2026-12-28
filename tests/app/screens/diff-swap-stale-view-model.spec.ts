@@ -6,11 +6,17 @@
  * on its way back from it. The port compares in the page and starts after a message the page sends itself. That
  * message is held, so there the old comparison goes on after the file has gone, and has to be dropped before it
  * starts its work. Everything else is read from what is drawn.
+ *
+ * Dropped from the old spec: "a close before the editor reports mounted cancels its view model, and its late
+ * diff rejects nothing". It closes the window between monaco creating its editor and the editor reporting that
+ * it is mounted, which only monaco's own creation event reaches. The port draws its diff with an editor of its
+ * own (crates/libraries/diff-editor), so it has no such event. The close before the first diff below comes later
+ * than that, so it does not stand in for it.
  */
 import { test, expect, type Page } from '@playwright/test';
 import { loadApp, collectPageErrors } from './helpers';
 
-const IS_ORIGINAL = process.env.PORT_SPEC_PROGRAM === 'original';
+const IS_ORIGINAL = process.env.PORT_SPEC_PROGRAM !== 'port';
 
 const PROJECT_ID = 'proj-diff-swap';
 const TASK_ID = 'task-diff-swap';

@@ -15,7 +15,7 @@
  * fall over if the guard let Send run.
  *
  * Every Enter case here is a NEGATIVE. The affirmative one lives in
- * tests/ui/browser-pane-agent-input-focus.spec.ts, beside the intercepted-Enter
+ * tests/app/screens/browser-pane-agent-input-focus.spec.ts, beside the intercepted-Enter
  * case: openPaneWithGuest stubs a guest on the webview, so a plain Enter drives
  * handleSend far enough to fail for want of a real guest and report it in the
  * error strip, and the strip appearing is what proves Send ran. Read it before

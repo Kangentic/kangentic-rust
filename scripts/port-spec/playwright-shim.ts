@@ -155,6 +155,8 @@ function viewOf(browser: Browser): Browser {
   view.newContext = async (options) => {
     const context = await browser.newContext(options);
     opened.add(context);
+    // A case can close its browser through its page, and the others still play in this one.
+    context.browser = () => view;
     context.on('close', () => opened.delete(context));
     return context;
   };

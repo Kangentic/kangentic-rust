@@ -1,10 +1,10 @@
 /**
  * The app's real window for a script that uses it as a person does: it opens, is pressed and typed into, and closes. On
  * Windows its page is reached with the browser's debugging protocol (cdp.mjs), and on Linux, in the test container, with
- * WebKit's driver (webdriver.mjs). `crates/app/drive-installed.mjs` and `drive-starts.mjs` use it.
+ * WebKit's driver (webdriver.mjs). `drive-installed.mjs`, `drive-places.mjs` and `drive-starts.mjs` of `crates/app` use it.
  */
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { attachToPage, freePort, sleep } from './cdp.mjs';
 import { openWebKitWindow } from './webdriver.mjs';
@@ -28,6 +28,16 @@ export const withDebugging = (env, port) => ({
   WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
     `--disable-features=CalculateNativeWinOcclusion --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --remote-debugging-port=${port}`,
 });
+
+/** Ends the core for a script that is over, and says how that went. It throws nothing, which would hide why the script failed. */
+export function stopAtTheEnd(program, env) {
+  try {
+    return execFileSync(program, ['stop'], { env, encoding: 'utf8' }).trim();
+  } catch (error) {
+    process.exitCode = 1;
+    return `the core was not stopped: ${error.message}`;
+  }
+}
 
 async function openWebView2(program, args, env) {
   const port = await freePort();

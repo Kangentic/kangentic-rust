@@ -4,8 +4,8 @@
  * the wrong field, or Escape can throw away the page a person is typing in.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { loadApp } from './helpers';
-import { openWorkflowOnPage } from './helpers/workflows-page';
+import { loadApp, markSessionFirstOutput, settleFrames, writtenToSession } from './helpers';
+import { openWorkflowOnPage, workflowRow } from './helpers/workflows-page';
 
 test.describe.configure({ mode: 'parallel', timeout: 45_000 });
 test.use({ viewport: { width: 1700, height: 1000 } });
@@ -83,6 +83,9 @@ test('open on board for a task of another project switches the board and opens t
   await page.getByText('Open on board').click();
 
   await expect(page.getByTestId('task-detail-dialog')).toHaveAttribute('data-detail-task-id', 'task-there');
+  await expect(page.getByTestId('monitor-page')).toHaveCount(0);
+  await expect(page.locator('[data-task-id="task-there"]')).toBeVisible();
+  await expect(page.locator('[data-task-id="task-here"]')).toHaveCount(0);
 });
 
 test('a quick find hit of another project switches to it and opens its own task, not the one with the same number here', async ({ page }) => {
@@ -254,12 +257,12 @@ test('a late answer for what was typed before does not replace the file list, an
   await expect(items).toHaveCount(1);
   await answer('al', ['old/answer.ts', 'old/other.ts']);
   // The late answer has been handled once a later task of the page has run.
-  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await settleFrames(page);
   await expect(items).toHaveCount(1);
   await expect(items).toContainText('alpha notes');
 
   await description.press('Enter');
-  await expect(description).toHaveValue(/^see @\S*.*alpha notes \u00e9t\u00e9\.md/);
+  await expect(description).toHaveValue('see @docs/alpha notes \u00e9t\u00e9.md ');
 });
 
 test('with no matching file, Enter in the description is swallowed by the open menu', async ({ page }) => {
@@ -286,21 +289,27 @@ test('Escape in the workflows search box or in the workflow agent terminal leave
   const search = page.getByTestId('workflows-search');
   await search.fill('Esc');
   await search.press('Escape');
-  await expect(search).toBeVisible();
+  // Typing on and opening the row are later than anything Escape did. Neither opens a closed page.
+  await search.pressSequentially('ape');
+  await expect(search).toHaveValue('Escape');
   await expect(workflows).toBeVisible();
 
-  await openWorkflowOnPage(page, 'Escape plan');
+  await workflowRow(page, 'Escape plan').getByTestId('workflows-row-name').click();
+  await expect(page.getByTestId('workflows-view')).toBeVisible();
   const terminal = page.getByTestId('workflow-agent-terminal-pane');
   const session = await page.waitForFunction(() => document.querySelector('[data-testid="workflow-agent-terminal-pane"]')?.getAttribute('data-session-id') ?? null);
-  await page.evaluate((sessionId) => {
-    (window as unknown as { __zustandStores: { session: { getState: () => { markFirstOutput: (id: string) => void } } } })
-      .__zustandStores.session.getState().markFirstOutput(sessionId);
-  }, String(await session.jsonValue()));
+  const sessionId = String(await session.jsonValue());
+  await markSessionFirstOutput(page, sessionId);
   const input = terminal.locator('.xterm-helper-textarea');
   await input.focus();
   await input.press('Escape');
   await input.press('Escape');
+  // A key that reaches the agent afterwards is surely later than anything the two presses did.
+  await input.press('x');
+  await expect.poll(() => writtenToSession(page, sessionId)).toContain('x');
   await expect(input).toBeFocused();
+  // Escape on an open workflow would go back to the list, so the workflow itself has to be there still.
+  await expect(page.getByTestId('workflows-view')).toBeVisible();
   await expect(workflows).toBeVisible();
 });
 
@@ -372,7 +381,7 @@ test('a far scrollbar drag through turns with no time shows no date, and a page 
   await expect(page.getByTestId('conversation-skeleton')).toHaveCount(0);
   await page.evaluate(() => (window as unknown as { __releasePage: () => void }).__releasePage());
   await page.mouse.up();
-  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await settleFrames(page);
   await expect(newest).toBeVisible();
   await expect(page.getByTestId('conversation-skeleton')).toHaveCount(0);
 });

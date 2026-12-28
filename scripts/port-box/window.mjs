@@ -63,7 +63,7 @@ const parts = {
     const play = (...words) => run(process.execPath, ['crates/app/drive-panes.mjs', programIn('debug'), ...words]);
     return await play() || play('--without-graphics-card');
   },
-  starts: () => run(process.execPath, ['crates/app/drive-starts.mjs', programIn('debug')]),
+  starts: () => run(process.execPath, ['crates/app/drive-starts.mjs', programIn('debug'), path.join(OUT, 'starts')]),
   installed: () => run(process.execPath, ['crates/app/drive-installed.mjs', unpackedProgram(), path.join(OUT, 'installed'), '--with-agent']),
   agent: () => run(process.execPath, ['crates/app/drive-agent-page.mjs', programIn('debug'), path.join(OUT, 'agent')]),
   system: () => run(process.execPath, ['scripts/port-box/window-system.mjs', programIn('debug'), path.join(OUT, 'system')]),

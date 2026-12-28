@@ -19,43 +19,28 @@ import {
   createProject,
   createTask,
   createTempProject,
+  currentProjectId,
   dismissOnboardingChecklist,
   getSwimlaneIds,
   getTaskIdByTitle,
   getTestDataDir,
+  isProcessAlive,
   launchApp,
   moveTaskIpc,
+  recordedLaunches,
   waitForBoard,
   waitForTaskSession,
+  writeRecordingAgent,
 } from './helpers';
-
-/** The mock Claude, but it records each start and lives ten minutes where the mock ends after 30 seconds. */
-function writeRecordingAgent(dataDir: string, recordFile: string): string {
-  const mock = path.join(__dirname, '..', '..', 'fixtures', 'mock-claude.js');
-  const script = path.join(dataDir, 'recording-claude.js');
-  fs.writeFileSync(script, [
-    '#!/usr/bin/env node',
-    "const fs = require('node:fs');",
-    `fs.appendFileSync(${JSON.stringify(recordFile)}, JSON.stringify(process.argv.slice(2)) + '\\n');`,
-    'const later = global.setTimeout;',
-    'global.setTimeout = (run, delay, ...rest) => later(run, delay === 30000 ? 600000 : delay, ...rest);',
-    `require(${JSON.stringify(mock)});`,
-    '',
-  ].join('\n'));
-  fs.chmodSync(script, 0o755);
-  if (process.platform !== 'win32') return script;
-  const command = path.join(dataDir, 'recording-claude.cmd');
-  fs.writeFileSync(command, `@echo off\r\nnode "${script}" %*\r\n`);
-  return command;
-}
+import type { RecordedLaunch } from './helpers';
 
 interface Run {
   dataDir: string;
   projectPath: string;
   app: ElectronApplication;
   page: Page;
-  /** The arguments of each start of an agent, in order. */
-  launches: () => string[][];
+  /** Each start of an agent, in order. */
+  launches: () => RecordedLaunch[];
   /** The conversations the agents have on disk. */
   conversations: () => string[];
 }
@@ -67,7 +52,7 @@ async function start(suite: string): Promise<Run> {
   const recordFile = path.join(dataDir, 'claude-launches.jsonl');
   fs.writeFileSync(recordFile, '');
   fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({
-    agent: { cliPaths: { claude: writeRecordingAgent(dataDir, recordFile) }, maxConcurrentSessions: 6 },
+    agent: { cliPaths: { claude: writeRecordingAgent(dataDir, 'claude', recordFile) }, maxConcurrentSessions: 6 },
     git: { worktreesEnabled: false },
     skipDeleteConfirm: true,
   }));
@@ -80,20 +65,13 @@ async function start(suite: string): Promise<Run> {
     projectPath,
     app,
     page,
-    launches: () => fs.readFileSync(recordFile, 'utf8').split('\n').filter(Boolean)
-      .map((line) => JSON.parse(line) as string[])
-      .filter((args) => args.includes('--session-id') || args.includes('--resume')),
+    launches: () => recordedLaunches(recordFile)
+      .filter(({ args }) => args.includes('--session-id') || args.includes('--resume')),
     conversations: () => {
       const folder = path.join(claudeHomeForDataDir(dataDir), 'projects', suite);
       return fs.existsSync(folder) ? fs.readdirSync(folder) : [];
     },
   };
-}
-
-async function projectId(page: Page): Promise<string> {
-  const id = await page.evaluate(async () => (await window.electronAPI.projects.getCurrent())?.id ?? null);
-  if (!id) throw new Error('No project is open');
-  return id;
 }
 
 async function runningSessions(page: Page, taskId: string): Promise<string[]> {
@@ -153,14 +131,14 @@ async function agentMoves(client: Client, taskId: string, column: string): Promi
   return JSON.stringify(result.content);
 }
 
-test('only an open by a person lifts an idle pause, and two opens at once start one agent', async () => {
+test('opening a task lifts an idle pause and not one the person made, and two opens at once start one agent', async () => {
   test.setTimeout(150_000);
   const suite = 'moves-paused-open';
   let run: Run | undefined;
   try {
     run = await start(suite);
     const { page, launches, conversations } = run;
-    const project = await projectId(page);
+    const project = await currentProjectId(page);
     const title = 'Paused work';
     const taskId = await taskInPlanning(page, title);
     const open = () => page.evaluate(
@@ -184,7 +162,7 @@ test('only an open by a person lifts an idle pause, and two opens at once start 
       await Promise.all([open(), open()]);
       await waitForTaskSession(page, taskId, 30_000);
       await expect.poll(() => launches().length).toBe(2);
-      expect(launches()[1]).toContain('--resume');
+      expect(launches()[1].args).toContain('--resume');
     });
 
     await test.step('a click on the card is such an open', async () => {
@@ -245,7 +223,18 @@ test('a move by an agent does what a drag does, and is refused where it would en
 
     await test.step('a drag and a move by an agent at once leave one column and one agent', async () => {
       await Promise.all([moveTaskIpc(page, other, next.id), agentMoves(client!, otherNumber, planning.name)]);
-      await expect.poll(async () => (await runningSessions(page, other)).length, { timeout: 30_000 }).toBe(1);
+      // Both have ended once nothing has changed for two seconds.
+      let before = '';
+      let unchanged = 0;
+      await expect.poll(async () => {
+        const now = JSON.stringify([await runningSessions(page, other), await columnOf(page, other), launches().length]);
+        unchanged = now === before ? unchanged + 1 : 0;
+        before = now;
+        return unchanged;
+      }, { timeout: 45_000, intervals: [500] }).toBeGreaterThanOrEqual(4);
+      expect(await runningSessions(page, other)).toHaveLength(1);
+      // The caller's agent, and one of the task.
+      await expect.poll(() => launches().filter(({ pid }) => isProcessAlive(pid)).length, { timeout: 15_000 }).toBe(2);
       expect([planning.id, next.id]).toContain(await columnOf(page, other));
     });
 
@@ -277,9 +266,9 @@ test('a row of the monitor acts on its own project while another one is open', a
   try {
     run = await start(suite);
     const { page } = run;
-    const project = await projectId(page);
+    const project = await currentProjectId(page);
     await createProject(page, path.basename(otherPath), otherPath);
-    const other = await projectId(page);
+    const other = await currentProjectId(page);
     const deleted = await taskInPlanning(page, 'Row to delete');
     const demoted = await taskInPlanning(page, 'Row for the backlog');
     const moved = await taskInPlanning(page, 'Row to move');
@@ -307,7 +296,7 @@ test('a row of the monitor acts on its own project while another one is open', a
     );
     await expect.poll(() => runningSessions(page, moved), { timeout: 45_000 }).toEqual([]);
 
-    expect(await projectId(page)).toBe(project);
+    expect(await currentProjectId(page)).toBe(project);
     expect(await page.evaluate(async () => (await window.electronAPI.tasks.list()).map((task) => task.id))).toEqual([kept]);
     expect(await page.evaluate(async () => (await window.electronAPI.backlog.list()).length)).toBe(0);
     expect(await runningSessions(page, kept)).toHaveLength(1);

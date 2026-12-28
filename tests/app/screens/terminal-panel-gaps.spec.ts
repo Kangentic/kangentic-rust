@@ -4,7 +4,7 @@
  * stays covered.
  */
 import { test, expect, type Page } from '@playwright/test';
-import { loadApp, writtenToSession } from './helpers';
+import { collectPageErrors, fireSessionData, loadApp, settleFrames, writtenToSession } from './helpers';
 
 interface Seed {
   /** How many tasks have a running agent. */
@@ -76,16 +76,26 @@ test('a height saved on a tall screen covers a short board until the window chan
   await expect(pane(page).locator('.xterm-screen')).toBeVisible();
   await expect(page.locator('[data-swimlane-name="Executing"]')).not.toBeInViewport();
   await page.setViewportSize({ width: 1200, height: 601 });
-  // The window changed its height, and the panel now takes no more than half of the column.
-  await expect.poll(async () => (await heights(page)).panel).toBeLessThan(301);
+  // The window changed its height, and the panel now takes half of the column: less than half of
+  // the window, and far more than its smallest height.
+  await expect.poll(async () => {
+    const { panel: height } = await heights(page);
+    return height > 200 && height < 301 ? 'half' : String(height);
+  }).toBe('half');
   expect((await heights(page)).board).toBeGreaterThan(100);
 });
 
 test('a panel switched off in the settings is not there at start, and the board takes its place', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 800 });
   await loadApp(page, { beforeLoad: (target) => seed(target, { agents: 1, panelVisible: false }) });
   await expect(page.locator('[data-task-id="task-1"]')).toBeVisible();
   await expect(panel(page)).toHaveCount(0);
   await expect(page.getByTestId('terminal-session-tab')).toHaveCount(0);
+  // With the panel open below it, the column would end far above the foot of the window.
+  await expect.poll(async () => {
+    const box = await page.locator('[data-swimlane-name="Executing"]').boundingBox();
+    return box ? box.y + box.height : 0;
+  }).toBeGreaterThan(700);
 });
 
 test('a drag of the panel edge tells the program its new size once, and folding it sends no size of zero', async ({ page }) => {
@@ -93,14 +103,19 @@ test('a drag of the panel edge tells the program its new size once, and folding 
   await loadApp(page, { beforeLoad: (target) => seed(target, { agents: 1, panelHeight: 200 }) });
   await expect(pane(page).locator('.xterm-screen')).toBeVisible();
   const sizes = () => page.evaluate(() => window.electronAPI.sessions.__resizeCalls.map((call) => `${call.cols}x${call.rows}`));
-  // The sizes of the mount have stopped coming once two looks, a while apart, see the same.
-  let before = -1;
-  await expect.poll(async () => {
-    const count = (await sizes()).length;
-    const settled = count > 0 && count === before;
-    before = count;
-    return settled;
-  }, { intervals: [600] }).toBe(true);
+  const count = async () => (await sizes()).length;
+  // The sizes have stopped coming once two looks, a while apart, see the same.
+  const settledCount = async () => {
+    let last = -1;
+    await expect.poll(async () => {
+      const now = await count();
+      const settled = now > 0 && now === last;
+      last = now;
+      return settled;
+    }, { intervals: [600] }).toBe(true);
+    return last;
+  };
+  const before = await settledCount();
 
   const handle = await page.getByTestId('terminal-resize-handle').boundingBox();
   if (!handle) throw new Error('No resize handle');
@@ -108,14 +123,16 @@ test('a drag of the panel edge tells the program its new size once, and folding 
   await page.mouse.down();
   await page.mouse.move(handle.x + 300, handle.y - 200, { steps: 25 });
   await page.mouse.up();
-  await expect.poll(async () => (await sizes()).length).toBe(before + 1);
+  await expect.poll(count).toBeGreaterThan(before);
+  const afterDrag = await settledCount();
+  expect(afterDrag).toBe(before + 1);
 
   await page.getByRole('button', { name: 'Collapse terminal panel' }).click();
   await expect(panel(page)).toHaveAttribute('data-collapsed', 'true');
   await expect(pane(page)).toHaveCount(0);
   // Opened again, it sends a size once more, and by then every size of the fold has gone out.
   await page.getByRole('button', { name: 'Expand terminal panel' }).click();
-  await expect.poll(async () => (await sizes()).length).toBeGreaterThan(before + 1);
+  await expect.poll(count).toBeGreaterThan(afterDrag);
   const all = await sizes();
   expect(all.filter((size) => /(^|x)0(x|$)/.test(size))).toEqual([]);
 });
@@ -135,22 +152,29 @@ test('a tab takes the keyboard to its terminal, and a double click opens its tas
 });
 
 test('a session that ends between the two clicks of a double click opens no empty window', async ({ page }) => {
-  await loadApp(page, { beforeLoad: (target) => seed(target, { agents: 1 }) });
-  const box = await tab(page, 1).boundingBox();
+  await loadApp(page, { beforeLoad: (target) => seed(target, { agents: 2 }) });
+  // The last tab is the one that goes, so that no other tab moves under the pointer.
+  const box = await tab(page, 2).boundingBox();
   if (!box) throw new Error('No tab');
-  const place = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-  await page.mouse.click(place.x, place.y);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
   await page.evaluate(() => {
-    const row = { id: 'sess-1', taskId: 'task-1', projectId: 'proj-panel', pid: 7001, status: 'running', shell: 'bash',
+    const row = { id: 'sess-2', taskId: 'task-2', projectId: 'proj-panel', pid: 7002, status: 'running', shell: 'bash',
       cwd: '/mock/panel', startedAt: new Date().toISOString(), exitCode: null };
     (window as unknown as { __mockFireRemoved: (id: string, session: object, projectId: string) => void })
       .__mockFireRemoved(row.id, row, row.projectId);
   });
-  await expect(tab(page, 1)).toHaveCount(0);
-  await page.mouse.click(place.x, place.y, { clickCount: 2 });
-  // A window opened by the clicks would be up before the card's own, which a later click opens.
+  await expect(tab(page, 2)).toHaveCount(0);
+  // The second click of the double click, on the place the pointer never left.
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  // Looked at before anything else is clicked, since a click outside a window closes it.
+  const frames = page.locator('[data-testid^="window-frame-"]');
+  await settleFrames(page, 4);
+  await expect(frames).toHaveCount(0);
+  // The later sign that a window does open here: the card of another task opens its own.
   await page.locator('[data-task-id="task-1"]').click();
-  await expect(page.getByTestId('task-detail-dialog')).toHaveCount(1);
+  await expect(frames).toContainText(['Task number 1']);
+  await expect(frames).toHaveCount(1);
 });
 
 test('with one agent Ctrl+Tab leaves the keyboard where it is and sends it no Tab', async ({ page }) => {
@@ -209,32 +233,75 @@ test('the veil over a terminal lifts when reading its history fails, and the ter
   await expect.poll(() => page.evaluate(() => (window as unknown as { __reads: number }).__reads)).toBeGreaterThan(0);
   await page.evaluate(() => (window as unknown as { __fail: () => void }).__fail());
   await expect(veil).toHaveCount(0);
-  await tab(page, 1).click();
-  await pane(page).locator('.xterm-screen').click();
+  // Nothing was clicked: the terminal takes the keyboard by itself.
   await typingGoesTo(page, 1);
 });
 
 test('terminals go on drawing when the graphics card takes their contexts away', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await loadApp(page, { beforeLoad: (target) => seed(target, { agents: 1 }) });
+  const errors = collectPageErrors(page);
+  await loadApp(page, {
+    beforeLoad: async (target) => {
+      await seed(target, { agents: 1 });
+      // Keep the contexts the app asks for itself. To ask a canvas from here could make one.
+      await target.addInitScript(() => {
+        const made: WebGL2RenderingContext[] = [];
+        (window as unknown as { __madeContexts: WebGL2RenderingContext[] }).__madeContexts = made;
+        const original = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...given: unknown[]) {
+          const context: unknown = Reflect.apply(original, this, given);
+          if (context instanceof WebGL2RenderingContext && !made.includes(context)) made.push(context);
+          return context;
+        } as typeof original;
+      });
+    },
+  });
   const screen = pane(page).locator('.xterm-screen');
   await expect(screen).toBeVisible();
-  const liveContexts = () => screen.evaluate((element) => Array.from(element.querySelectorAll('canvas'))
-    .filter((canvas) => canvas.getContext('webgl2')?.isContextLost() === false).length);
-  await expect.poll(liveContexts).toBeGreaterThan(0);
 
-  await screen.evaluate((element) => {
-    for (const canvas of element.querySelectorAll('canvas')) canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
-  });
-  await page.evaluate(() => (window as unknown as { __mockFireSessionData: (id: string, data: string) => void })
-    .__mockFireSessionData('sess-1', 'drawn after the loss\r\n'));
-  // Either a new context draws it, or the rows of the page do.
+  /** How many pixels of the terminal are bright, as its text is on the dark ground. */
+  const brightPixels = async () => {
+    const picture = (await screen.screenshot()).toString('base64');
+    return page.evaluate(async (data) => {
+      // Decoded here and not fetched, so that no content policy of a page stands in the way.
+      const bytes = Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+      if (!context) throw new Error('No 2d context');
+      context.drawImage(bitmap, 0, 0);
+      const pixels = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+      let bright = 0;
+      for (let index = 0; index < pixels.length; index += 4) {
+        if (pixels[index] > 128 && pixels[index + 1] > 128 && pixels[index + 2] > 128) bright += 1;
+      }
+      return bright;
+    }, picture);
+  };
+  const text = 'MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM\r\n'.repeat(5);
+  // Output that lands during the mount's replay is dropped, so it is fired until it shows.
   await expect.poll(async () => {
-    if (await liveContexts() > 0) return true;
-    return (await screen.innerText()).includes('drawn after the loss');
-  }, { timeout: 10_000 }).toBe(true);
-  expect(errors).toEqual([]);
+    await fireSessionData(page, 'sess-1', text);
+    return brightPixels();
+  }).toBeGreaterThan(500);
+  // A clear screen with no cursor on it.
+  await fireSessionData(page, 'sess-1', '\x1b[2J\x1b[3J\x1b[H\x1b[?25l');
+  await expect.poll(brightPixels).toBeLessThan(50);
+
+  const lost = await screen.evaluate((element) => {
+    const live = (window as unknown as { __madeContexts: WebGL2RenderingContext[] }).__madeContexts
+      .filter((context) => context.canvas instanceof HTMLCanvasElement && element.contains(context.canvas) && !context.isContextLost());
+    for (const context of live) context.getExtension('WEBGL_lose_context')?.loseContext();
+    return live.length;
+  });
+  expect(lost).toBeGreaterThan(0);
+  await fireSessionData(page, 'sess-1', text);
+  // Either a new context draws it, or the rows of the page do. Text lights a part of the terminal,
+  // and a dead canvas that paints white would light far more.
+  const whole = await screen.evaluate((element) => element.clientWidth * element.clientHeight);
+  await expect.poll(async () => {
+    const bright = await brightPixels();
+    return bright > 500 && bright < whole / 4 ? 'text' : String(bright);
+  }, { timeout: 10_000 }).toBe('text');
+  expect(errors()).toEqual([]);
 });
 
 test('the shell pane gives its new shell the keyboard, and a long folder leaves its buttons inside', async ({ page }) => {
@@ -261,7 +328,7 @@ test('the shell pane gives its new shell the keyboard, and a long folder leaves 
   });
 
   await test.step('the shell after an exit takes the keys, and the old one none', async () => {
-    await shellPane.locator('.xterm-screen').click();
+    await expect(shellPane.locator('.xterm-helper-textarea')).toBeFocused();
     await page.keyboard.type('exit');
     await expect.poll(() => writtenToSession(page, firstShell)).toBe('exit');
     await page.evaluate((shell) => (window as unknown as { __mockShellExit: (id: string) => void }).__mockShellExit(shell), firstShell);
@@ -269,7 +336,7 @@ test('the shell pane gives its new shell the keyboard, and a long folder leaves 
     await page.getByTestId('shell-toggle').click();
     await expect(shellPane).not.toHaveAttribute('data-session-id', firstShell);
     const secondShell = await shellPane.getAttribute('data-session-id') ?? '';
-    await shellPane.locator('.xterm-screen').click();
+    await expect(shellPane.locator('.xterm-helper-textarea')).toBeFocused();
     await page.keyboard.type('pwd');
     await expect.poll(() => writtenToSession(page, secondShell)).toBe('pwd');
     expect(await writtenToSession(page, firstShell)).toBe('exit');

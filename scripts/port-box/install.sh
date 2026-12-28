@@ -90,13 +90,13 @@ if [ "$what" = fetch ]; then
     apt-get remove -y -qq "$name" > /dev/null
     check_gone
     apt-get install -y -qq --no-install-recommends \
-      ca-certificates curl xz-utils procps xvfb xauth dbus openbox x11-utils xdotool webkit2gtk-driver > /dev/null
+      ca-certificates curl git xz-utils procps xvfb xauth dbus openbox x11-utils xdotool webkit2gtk-driver > /dev/null
   else
     dnf remove -y -q --setopt=clean_requirements_on_remove=False "$name" > /dev/null
     check_gone
     # The driver by its file, because it has no package of its own here.
     dnf install -y -q --setopt=install_weak_deps=False \
-      ca-certificates curl xz tar procps-ng util-linux xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon openbox \
+      ca-certificates curl git xz tar procps-ng util-linux xorg-x11-server-Xvfb xorg-x11-xauth dbus-daemon openbox \
       xwininfo xdotool /usr/bin/WebKitWebDriver > /dev/null
   fi
   curl -fsSL --retry 3 "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-x64.tar.xz" -o /tmp/node.tar.xz

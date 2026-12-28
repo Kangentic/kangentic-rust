@@ -82,6 +82,7 @@ test('rename and delete from a project menu hit that row and leave an open task 
     await expect.poll(() => storedNames(page)).toEqual(['Alpha', 'Delta']);
     await expect(row(page, 'Beta')).toHaveCount(0);
     await expect(row(page, 'Alpha')).toHaveAttribute('data-active', 'true');
+    await expect(taskWindow).toBeVisible();
   });
 });
 
@@ -172,11 +173,12 @@ test('a project deleted while its menu is open takes no other project with it', 
     (window as unknown as { __mockFireProjectListChanged: () => void }).__mockFireProjectListChanged();
   });
   await expect(row(page, 'Beta')).toHaveCount(0);
-  if (await menu(page).count() > 0) {
-    await menu(page).getByRole('button', { name: 'Delete' }).click();
-    await page.getByTestId('sidebar-area').getByRole('button', { name: 'Delete', exact: true }).click();
-    await expect(page.getByTestId('sidebar-area').getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
-  }
+  // 0.74.0 leaves the menu of the gone project open, and its Delete still asks and answers.
+  await expect(menu(page)).toBeVisible();
+  await menu(page).getByRole('button', { name: 'Delete' }).click();
+  await page.getByTestId('sidebar-area').getByRole('button', { name: 'Delete', exact: true }).click();
+  // The notice comes once this second delete has answered.
+  await expect(page.getByTestId('toast').filter({ hasText: 'Project deleted' })).toBeVisible();
   await expect.poll(() => storedNames(page)).toEqual(['Alpha', 'Gamma']);
   await expect(row(page, 'Alpha')).toBeVisible();
   await expect(row(page, 'Gamma')).toBeVisible();

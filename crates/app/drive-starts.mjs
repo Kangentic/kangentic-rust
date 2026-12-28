@@ -3,7 +3,7 @@
  *
  *   cargo run -p kangentic-app -- screens
  *   cargo build -p kangentic-app
- *   node crates/app/drive-starts.mjs [the program]
+ *   node crates/app/drive-starts.mjs [the program] [a folder for pictures]
  *
  * On Windows the core has the next window ready once the first is closed. The next start shows that very window, with
  * what changed meanwhile.
@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AppWindow, environmentOf, openWindow, until, withDebugging } from '../../scripts/port-bench/app-window.mjs';
+import { AppWindow, environmentOf, openWindow, stopAtTheEnd, until, withDebugging } from '../../scripts/port-bench/app-window.mjs';
 import { attachToPage, sleep } from '../../scripts/port-bench/cdp.mjs';
 import { removeFolder } from '../../scripts/port-bench/folders.mjs';
 import { findWaitingWindow } from '../../scripts/port-bench/programs.mjs';
@@ -31,13 +31,17 @@ import { processesOf } from '../../scripts/port-bench/webdriver.mjs';
 const isLinux = process.platform === 'linux';
 const program = path.resolve(process.argv[2] ?? fileURLToPath(new URL(`../../target/debug/kangentic-app${isLinux ? '' : '.exe'}`, import.meta.url)));
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'drive-starts-'));
+const pictures = path.resolve(process.argv[3] ?? home);
 const data = path.join(home, 'data');
 fs.mkdirSync(data);
+fs.mkdirSync(pictures, { recursive: true });
 const env = environmentOf(data);
 // Without it a window that a script opens is not the only one, and none waits after it.
 const LIKE_A_PERSON = '--like-a-person';
 const say = (text) => console.log(text);
 let app = null;
+/** Ends the window that waited. Once it shows, it stays when the core ends. */
+let endWaiting = () => {};
 let passed = false;
 
 /** Starts the program once more, and gives the code it ends with. */
@@ -62,6 +66,8 @@ async function theNextWindowWaits() {
 
   const own = { kind: 'port', executable: program };
   const waiting = await until('a window that waits', () => findWaitingWindow(own, core), 30_000);
+  const isGone = () => identify(waiting.root.pid)?.startedAt !== waiting.root.startedAt;
+  endWaiting = () => { if (!isGone()) process.kill(waiting.root.pid); };
   // It is there before its page is, and the page has the port of the first one.
   await sleep(2_000);
   assert.equal(hasShownWindow(waiting.root.pid), false, 'nobody sees it');
@@ -74,8 +80,7 @@ async function theNextWindowWaits() {
   say(`it showed ${Math.round(performance.now() - asked)} ms after the start`);
   assert.notEqual(foregroundPid(), waiting.root.pid, 'it did not take the keyboard');
 
-  const page = await attachToPage(port, { timeoutMs: 20_000, isAlive: () => identify(waiting.root.pid) !== null });
-  const isGone = () => identify(waiting.root.pid)?.startedAt !== waiting.root.startedAt;
+  const page = await attachToPage(port, { timeoutMs: 20_000, isAlive: () => !isGone() });
   app = new AppWindow({
     page,
     pid: waiting.root.pid,
@@ -84,7 +89,7 @@ async function theNextWindowWaits() {
       await until('the window to end', isGone);
       return 0;
     },
-    kill: () => { if (!isGone()) process.kill(waiting.root.pid); },
+    kill: endWaiting,
   });
   await app.boardIsThere();
   assert.equal(await app.cardOf('Kept'), kept, 'the board of now is in it');
@@ -149,7 +154,7 @@ function namesOfWindows() {
   }
 }
 
-const pictureOfTheScreen = (name) => execFileSync('import', ['-window', 'root', path.join(home, name)]);
+const pictureOfTheScreen = (name) => execFileSync('import', ['-window', 'root', path.join(pictures, name)]);
 
 /** The database of all projects holds junk. The question comes, Quit ends the program, and the file is as it was. */
 async function aBrokenListOfProjectsAsks() {
@@ -174,7 +179,7 @@ async function aBrokenListOfProjectsAsks() {
     say(`a broken list of the projects asked ("${question.name}"), and Quit left the file alone`);
   } finally {
     started.child.kill();
-    execFileSync(program, ['stop'], { env: environment });
+    say(stopAtTheEnd(program, environment));
   }
 }
 
@@ -210,13 +215,13 @@ try {
   }
   passed = true;
 } catch (error) {
-  if (app) await app.picture(path.join(home, 'failed.png')).catch(() => {});
+  if (app) await app.picture(path.join(pictures, 'failed.png')).catch(() => {});
   throw error;
 } finally {
   app?.kill();
-  // The window that waits goes with its core.
-  say(execFileSync(program, ['stop'], { env, encoding: 'utf8' }).trim());
+  endWaiting();
+  say(stopAtTheEnd(program, env));
   // The core runs from a copy of the program, of some 200 MB. The rest is of use only after a failure.
   try { removeFolder(passed ? home : path.join(data, 'core')); } catch (error) { say(`a part of ${home} stays: ${error.message}`); }
-  if (!passed) say(`data: ${home}`);
+  if (!passed) say(`data: ${home}, pictures: ${pictures}`);
 }

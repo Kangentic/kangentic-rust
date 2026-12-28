@@ -5,8 +5,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileOf, helpersOf } from './files.mjs';
 
-/** What the rig puts around the port's page. The original's page brings its own mock, and the rig adds nothing. */
-const PLAYED_WITH = ['playwright-shim.ts', 'serve.mjs', 'page-core.mjs', 'page-editor.mjs', 'page-fill.mjs', 'shapes.mjs', 'table.mjs'];
+/** What the rig puts around both pages. */
+const PLAYED_WITH = ['playwright-shim.ts', 'clock.ts', 'playwright.config.ts', 'serve.mjs'];
+/** And around the port's alone. The original's page brings its own mock. */
+const PORT_PLAYED_WITH = ['page-core.mjs', 'page-editor.mjs', 'page-fill.mjs', 'shapes.mjs', 'table.mjs'];
 
 /** Says whether two runs played the same thing: the built page, what the rig puts around it, and what the specs load. */
 export function buildKey(root, folder, isOriginal) {
@@ -15,7 +17,7 @@ export function buildKey(root, folder, isOriginal) {
     .filter((one) => one.isFile())
     .map((one) => path.join(one.parentPath, one.name))
     .sort();
-  for (const name of isOriginal ? [] : PLAYED_WITH) files.push(path.join(root, 'scripts', 'port-spec', name));
+  for (const name of isOriginal ? PLAYED_WITH : [...PLAYED_WITH, ...PORT_PLAYED_WITH]) files.push(path.join(root, 'scripts', 'port-spec', name));
   files.push(...helpersOf(root, 'ui'));
   for (const file of files) hash.update(path.basename(file)).update(fs.readFileSync(file));
   return hash.digest('hex').slice(0, 16);

@@ -18,6 +18,11 @@
  * that the sidebar / status bar update on switch, but never asserts
  * IPC traffic counts or detail-dialog persistence. Both of those are
  * the user-visible signatures of the cache layer landing correctly.
+ *
+ * Dropped as a case of its own: "A -> B -> A round-trip re-lists no tasks, backlog or config on return". Its
+ * counts are checked on the last warm return of the profiles case. What a switch asks the core, cold and warm,
+ * is also compared with the original's in `a_switch_does_what_the_original_did`
+ * (crates/renderer/app/tests/recorded/project_switch.rs).
  */
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';
@@ -504,6 +509,19 @@ test.describe('Project switch warm cache', () => {
         await countAutomationReads(page);
         await switchTo(page, 'Alpha');
         await waitForAutomationsRead(page);
+        await nextFrames(page);
+        // Read before anything else is opened. The board, the backlog, the settings and the sessions come from
+        // what was kept.
+        const counts = await page.evaluate(() =>
+          (window as unknown as { __getIpcCallCounts: () => Record<string, number> }).__getIpcCallCounts(),
+        );
+        for (const read of [
+          'tasks.list', 'tasks.listArchived', 'tasks.listArchivedPreview', 'swimlanes.list', 'backlog.list',
+          'config.get', 'config.getGlobal', 'sessions.list', 'sessions.getUsage', 'sessions.getActivity',
+          'sessions.getActivityReasons', 'sessions.getEventsCache',
+        ]) {
+          expect(counts[read] ?? 0, read).toBe(0);
+        }
         // Held, so the Column Manager cannot fetch the list itself and hide a switch that does not.
         await holdColumnManagerReads(page);
         await openColumnManager(page);
@@ -511,10 +529,6 @@ test.describe('Project switch warm cache', () => {
         await closeColumnManager(page);
         await page.locator(`[data-task-id="${TASK_A_ID}"]`).first().click();
         await expect(page.getByTestId('task-detail-dialog').getByTestId('shortcut-pill-alpha-editor')).toBeVisible();
-        const counts = await page.evaluate(() =>
-          (window as unknown as { __getIpcCallCounts: () => Record<string, number> }).__getIpcCallCounts(),
-        );
-        expect(counts['tasks.list'] ?? 0).toBe(0);
       });
     } finally {
       await browser.close();

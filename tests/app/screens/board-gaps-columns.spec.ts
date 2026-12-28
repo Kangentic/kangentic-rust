@@ -3,7 +3,7 @@
  * column, or the width of the project panel, or see a board that was never stored.
  */
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { loadApp, settleDndKitKeyboardSensor } from './helpers';
+import { loadApp, readSidebarStyleWidth, settleDndKitKeyboardSensor, settleFrames } from './helpers';
 
 test.use({ viewport: { width: 1600, height: 900 } });
 
@@ -229,7 +229,7 @@ test('an applied personal board file is read again, and only for the open projec
     .__getIpcCallCounts()['swimlanes.list'] ?? 0);
   await applyFile(page, 'From the file', 'proj-beta');
   // Two frames are surely later than the queued reload.
-  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await settleFrames(page);
   expect(await reads()).toBe(0);
   await expect(column(page, 'Testing')).toBeVisible();
   await applyFile(page, 'From my file', 'proj-alpha');
@@ -260,7 +260,12 @@ test('a read of the board that answers after a project switch does not paint the
   await page.getByTestId('project-row-proj-beta').click();
   await expect(page.getByTestId('project-row-proj-beta')).toHaveAttribute('data-active', 'true');
   await expect(column(page, 'Testing')).toBeVisible();
+  // The read of the board just opened has landed, so it cannot cover what the old answer paints.
+  await settleFrames(page);
   await page.evaluate(() => (window as unknown as { __release: () => void }).__release());
+  await settleFrames(page);
+  await expect(column(page, 'From my file')).toHaveCount(0);
+  await expect(column(page, 'Testing')).toBeVisible();
   // A later read for the project now open shows that the old answer has been handled.
   await applyFile(page, 'Read after', 'proj-beta');
   await expect(column(page, 'Read after')).toBeVisible();
@@ -289,11 +294,20 @@ test('the app starts with the project panel at the saved width', async ({ page }
   await expect.poll(async () => Math.abs(await sidebarWidth(page) - 300)).toBeLessThan(10);
 });
 
+/**
+ * The width the panel is set to once the saved settings are in. The hidden status bar, which each
+ * caller saves too, shows that they are. 400 is also the width before that.
+ */
+async function widthAfterConfig(page: Page): Promise<number> {
+  await expect(page.getByTestId('app-status-bar')).toHaveCount(0);
+  await settleFrames(page);
+  return readSidebarStyleWidth(page);
+}
+
 // 0.74.0 reads whether the panel is shown from its first config, before the saved one has arrived.
 test('with no width ever saved the project panel still has one', async ({ page }) => {
-  await open(page, { config: { sidebarVisible: true, sidebar: {} } });
-  await expect.poll(() => sidebarWidth(page)).toBeGreaterThan(180);
-  expect(await sidebarWidth(page)).toBeLessThan(420);
+  await open(page, { config: { sidebarVisible: true, sidebar: {}, statusBarVisible: false } });
+  expect(Math.abs(await widthAfterConfig(page) - 400)).toBeLessThan(10);
 });
 
 // 0.74.0 reads whether the panel is shown from its first config, before the saved one has arrived.
@@ -305,7 +319,8 @@ test('a panel saved as hidden is shown again at start, at the saved width', asyn
 
 test('a saved panel wider than the window leaves the board in view', async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 700 });
-  await open(page, { config: { sidebarVisible: true, sidebar: { width: 3000 } } });
-  await expect.poll(() => sidebarWidth(page)).toBeLessThan(600);
+  await open(page, { config: { sidebarVisible: true, sidebar: { width: 3000 }, statusBarVisible: false } });
+  // A saved width out of range is not taken, so the panel keeps its widest.
+  expect(Math.abs(await widthAfterConfig(page) - 400)).toBeLessThan(10);
   await expect(column(page, 'To Do')).toBeInViewport();
 });

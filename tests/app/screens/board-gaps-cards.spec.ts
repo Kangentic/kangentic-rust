@@ -292,4 +292,6 @@ test('a notice about a task that was deleted opens no window', async ({ page }) 
   await card(page, 'task-second').click();
   await expect(page.locator('[data-detail-task-id="task-second"]')).toBeVisible();
   await expect(page.getByTestId('task-detail-dialog')).toHaveCount(1);
+  // An empty window would have no dialog in it, so the windows are counted too.
+  await expect(page.locator('[data-testid^="window-frame-"]')).toHaveCount(1);
 });

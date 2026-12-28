@@ -506,4 +506,4 @@ test('selecting the Activity tab makes the panel dead space light-dismiss the op
 // It is a non-issue under the denylist. A window-owned session renders no pane wrapper at
 // all, so there is nothing to exclude and nothing to keep in sync - the old
 // `hasLiveTerminal` conditional this test chased has been deleted. The panel's actual
-// force-collapse behavior is covered by `tests/ui/terminal-no-flash-on-switch.spec.ts`.
+// force-collapse behavior is covered by `tests/app/screens/terminal-no-flash-on-switch.spec.ts`.

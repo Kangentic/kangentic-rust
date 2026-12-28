@@ -11,7 +11,7 @@
  * `agentList` entry (`s.agentList.find((a) => a.name === project.default_agent)`),
  * so they can no longer disagree. `window.__mockAgentListOverrides` lets a
  * test control per-agent `found` state; it must be injected before the app
- * boots (see `tests/ui/agent-tab-auth-warning.spec.ts`).
+ * boots (see `tests/app/screens/agent-tab-auth-warning.spec.ts`).
  */
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';

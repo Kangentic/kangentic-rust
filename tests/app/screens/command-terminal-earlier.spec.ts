@@ -1,6 +1,6 @@
 /**
  * UI tests for the Command Terminal rail's Earlier list: the behavior that
- * `tests/ui/command-terminal.spec.ts` leaves out.
+ * `tests/app/screens/command-terminal.spec.ts` leaves out.
  *
  *  - A row whose name field is open stays mounted when it scrolls out of the
  *    virtualized window (`rangeExtractor`, `editingKey`).

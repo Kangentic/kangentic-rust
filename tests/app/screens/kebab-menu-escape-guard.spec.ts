@@ -9,7 +9,7 @@
  * menu would ALSO close the whole task-detail window underneath it.
  *
  * The existing coverage of this guard
- * (tests/ui/task-detail-changes-diffviewer-toolbar.spec.ts) exercises it
+ * (tests/app/screens/task-detail-changes-diffviewer-toolbar.spec.ts) exercises it
  * through DiffViewOptionsMenu, whose children are flat KebabMenuCheckItem /
  * KebabMenuItem rows with no keyboard handling of their own. This is NOT the
  * same propagation situation as TaskDetailHeader's "Actions" kebab: for a

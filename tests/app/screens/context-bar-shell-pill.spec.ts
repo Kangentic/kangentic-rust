@@ -11,7 +11,7 @@
  * bash reads `bash` either way. The task
  * and session are seeded through `__mockPreConfigure`, with usage pushed through
  * `session-store.updateUsage` so the bar renders past its "Starting agent..." line, the pattern
- * of `tests/ui/context-bar-version-pill.spec.ts`.
+ * of `tests/app/screens/context-bar-version-pill.spec.ts`.
  */
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';

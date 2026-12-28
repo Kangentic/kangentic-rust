@@ -3,7 +3,7 @@
  * what does not fit folds into its +N list, the agent and the model and effort
  * pickers stay, and nothing wraps to a second row.
  *
- * Pattern-matched off `tests/ui/context-bar-version-pill.spec.ts`: a task and
+ * Pattern-matched off `tests/app/screens/context-bar-version-pill.spec.ts`: a task and
  * its session pre-seeded, with usage pushed through `session-store.updateUsage`
  * so the bottom panel's bar renders past its spinner. The window is then made
  * narrow so the bar has to fold.

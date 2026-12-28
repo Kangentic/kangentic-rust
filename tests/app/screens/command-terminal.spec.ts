@@ -6461,7 +6461,7 @@ test.describe('Command Terminal', () => {
   // "a ring is showing" and "which state it is": there is no separate stop-square element to
   // assert, and no lucide `animate-spin` class - the working ring rotates via the packaged
   // `.kng-spin`, whose own contract (period, composited property, reduced motion) is pinned in
-  // tests/ui/activity-marks.spec.ts rather than re-asserted here.
+  // tests/app/screens/activity-marks.spec.ts rather than re-asserted here.
   //
   // Each test uses a deterministic spawnTransient override (known session id) so
   // page.evaluate can call updateActivity + markFirstOutput on that exact id

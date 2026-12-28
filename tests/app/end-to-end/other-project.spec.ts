@@ -16,6 +16,7 @@ import {
   createProject,
   createTask,
   createTempProject,
+  currentProjectId,
   cleanupTempProject,
   getTestDataDir,
   cleanupTestDataDir,
@@ -36,12 +37,6 @@ function writeAppConfig(dataDir: string): void {
       git: { worktreesEnabled: false },
     }),
   );
-}
-
-async function currentProjectId(page: Page): Promise<string> {
-  const id = await page.evaluate(async () => (await window.electronAPI.projects.getCurrent())?.id ?? null);
-  if (!id) throw new Error('No project is open');
-  return id;
 }
 
 async function switchByRow(page: Page, projectId: string): Promise<void> {
@@ -122,11 +117,15 @@ test('the projects that are not open get their agents back, and a gone or foreig
     fs.writeFileSync(otherDatabase, '');
     const markerPath = path.join(foreignDir, '.kangentic', 'project-owner.json');
     fs.writeFileSync(markerPath, JSON.stringify({ token: 'of-another-copy', database: otherDatabase, projectPath: foreignDir }));
-    const orphan = path.join(foreignDir, '.kangentic', 'tasks', 'not-on-this-board');
-    fs.mkdirSync(orphan, { recursive: true });
-    fs.writeFileSync(path.join(orphan, 'kept.txt'), 'kept');
+    // A folder of no task, old enough to be cleared. In the project that is this app's own it has to go.
     const old = new Date(Date.now() - 60 * 60 * 1000);
-    fs.utimesSync(orphan, old, old);
+    const [orphan, ownOrphan] = [foreignDir, hiddenDir].map((folder) => {
+      const place = path.join(folder, '.kangentic', 'tasks', 'not-on-this-board');
+      fs.mkdirSync(place, { recursive: true });
+      fs.writeFileSync(path.join(place, 'kept.txt'), 'kept');
+      fs.utimesSync(place, old, old);
+      return place;
+    });
     const markerBefore = fs.readFileSync(markerPath, 'utf8');
 
     launched = await launchApp({ dataDir });
@@ -138,6 +137,7 @@ test('the projects that are not open get their agents back, and a gone or foreig
     await expect(card(page, 'Agent nobody looks at')).toBeVisible();
     expect(await runningSessions(page, hidden.taskId)).toBe(1);
 
+    await expect.poll(() => fs.existsSync(ownOrphan), { timeout: 30_000 }).toBe(false);
     expect(await runningSessions(page, foreign.taskId)).toBe(0);
     expect(fs.existsSync(path.join(orphan, 'kept.txt'))).toBe(true);
     expect(fs.readFileSync(markerPath, 'utf8')).toBe(markerBefore);

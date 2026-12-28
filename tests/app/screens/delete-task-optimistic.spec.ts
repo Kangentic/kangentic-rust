@@ -494,6 +494,9 @@ test.describe('deleteTask - rapid double delete', () => {
 
       const secondResult = await startDeleteTask(page, TASK_ID);
       expect(secondResult.ok).toBe(true);
+      // Both deletes reach the core, which puts them in order.
+      expect(await page.evaluate((taskId) => (window as unknown as { __mockTaskDeleteCallCount?: Record<string, number> })
+        .__mockTaskDeleteCallCount?.[taskId], TASK_ID)).toBe(2);
 
       // Release the first deferred IPC
       await page.evaluate(() => {
@@ -538,13 +541,7 @@ test.describe('deleteTask - TaskCard context menu caller survives re-throw', () 
 
       // skipDeleteConfirm is false by default, so a ConfirmDialog appears.
       // The dialog title is "Delete task" and the confirm button is "Delete".
-      // We cannot use .fixed.inset-0 (anti-pattern 8). Use the confirm button
-      // text scoped inside a dialog that contains "This will permanently delete".
-      const confirmButton = page.locator('button', { hasText: 'Delete' }).filter({
-        // The danger variant button; scoped by being inside a dialog with the
-        // "This action cannot be undone." warning text.
-        has: page.locator(':scope'),
-      }).last();
+      // We cannot use .fixed.inset-0 (anti-pattern 8).
       // Wait for the ConfirmDialog footer confirm button to appear.
       // The confirm button appears in the BaseDialog footer.
       await expect(

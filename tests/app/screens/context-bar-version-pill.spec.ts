@@ -10,13 +10,13 @@
  * same `agentList` entry keyed by the task's own agent
  * (`s.agentList.find((a) => a.name === taskAgent)`), so they can never
  * disagree - mirroring the same-entry-for-both-fields fix pattern used for
- * the footer warning in `tests/ui/status-bar-agent-not-found.spec.ts`.
+ * the footer warning in `tests/app/screens/status-bar-agent-not-found.spec.ts`.
  *
- * Pattern-matched off `tests/ui/cursor-context-bar.spec.ts`: a task+session
+ * Pattern-matched off `tests/app/screens/cursor-context-bar.spec.ts`: a task+session
  * pre-seeded via `__mockPreConfigure`, with usage pushed through
  * `session-store.updateUsage` (the same store update the real `usage` IPC
  * event triggers) so the ContextBar renders past its "Starting agent..."
- * spinner. `__mockAgentListOverrides` (see `tests/ui/agent-auth-warning.spec.ts`)
+ * spinner. `__mockAgentListOverrides` (see `tests/app/screens/agent-auth-warning.spec.ts`)
  * seeds distinct claude/codex versions so a version mix-up is observable.
  */
 import { test, expect } from '@playwright/test';
@@ -137,7 +137,7 @@ test.describe('ContextBar version pill resolves from the task\'s own agent', () 
       await page.locator('[data-swimlane-name="To Do"]').waitFor({ state: 'visible', timeout: 15000 });
 
       // Bottom-panel ContextBar (disambiguated via `.min-h-8`, same pattern as
-      // tests/ui/cursor-context-bar.spec.ts and tests/ui/context-bar-popover.spec.ts).
+      // tests/app/screens/cursor-context-bar.spec.ts and tests/app/screens/context-bar-popover.spec.ts).
       const contextBar = page.locator('[data-testid="usage-bar"].min-h-8');
       await expect(contextBar).toBeVisible({ timeout: 10000 });
       await expect(contextBar).toContainText('Starting agent...');

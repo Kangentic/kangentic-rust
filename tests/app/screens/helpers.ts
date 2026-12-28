@@ -62,6 +62,24 @@ export async function openContextMenuOn(target: Locator): Promise<void> {
   });
 }
 
+/** A closing window plays its leave animation before it goes, so wait that out before looking. */
+export async function letAnyCloseFinish(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const finite = document.getAnimations().filter((animation) => animation.effect?.getTiming().iterations !== Infinity);
+    await Promise.allSettled(finite.map((animation) => animation.finished));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+}
+
+/** A second task window over the first. The first covers the cards, so it opens the way a card click ends. */
+export async function openAlso(page: Page, taskId: string): Promise<void> {
+  await page.evaluate((id) => {
+    (window as unknown as {
+      __zustandStores: { session: { getState: () => { setDetailTaskId: (target: string) => void } } };
+    }).__zustandStores.session.getState().setDetailTaskId(id);
+  }, taskId);
+}
+
 /**
  * Count the toasts on screen RIGHT NOW, with no assertion retry.
  *

@@ -4,7 +4,7 @@
  */
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { loadApp, markSessionFirstOutput } from './helpers';
+import { collectPageErrors, loadApp, markSessionFirstOutput, openAlso, settleFrames } from './helpers';
 
 const PROJECT_ID = 'proj-changes-gaps';
 const FIRST = { task: 'task-changes-gaps-1', session: 'sess-changes-gaps-1', title: 'First diff task' };
@@ -106,8 +106,31 @@ test('the Changes key opens and closes the panel, and two quick presses leave it
   await page.keyboard.press('ControlOrMeta+Shift+G');
   await expect(tree).toHaveCount(0);
   await page.keyboard.press('ControlOrMeta+Shift+G');
+  await expect(tree).toBeVisible();
+  await expect.poll(widthOf).toBe(openWidth);
+
+  // The button's description says Hide while the panel is open. Each change of that is counted,
+  // so that a press that is ignored is seen.
+  const toggle = dialog.getByTestId('changes-toggle');
+  await expect(toggle).toHaveAccessibleDescription(/^Hide changes/);
+  await toggle.evaluate((button) => {
+    const isOpen = (description: string | null) => description?.startsWith('Hide') ?? false;
+    const states = [isOpen(button.getAttribute('aria-description'))];
+    (window as unknown as { __changesStates: boolean[] }).__changesStates = states;
+    new MutationObserver((records) => {
+      for (const record of records) states.push(isOpen(record.oldValue));
+      states.push(isOpen(button.getAttribute('aria-description')));
+    }).observe(button, { attributes: true, attributeFilter: ['aria-description'], attributeOldValue: true });
+  });
+  const toggles = () => page.evaluate(() => {
+    const states = (window as unknown as { __changesStates: boolean[] }).__changesStates;
+    return states.filter((state, index) => index > 0 && state !== states[index - 1]).length;
+  });
   await page.keyboard.press('ControlOrMeta+Shift+G');
   await page.keyboard.press('ControlOrMeta+Shift+G');
+  await expect.poll(toggles).toBe(2);
+  await settleFrames(page);
+  expect(await toggles()).toBe(2);
   await expect(tree).toBeVisible();
   await expect.poll(widthOf).toBe(openWidth);
 });
@@ -116,12 +139,7 @@ test('the file keys step the Changes panel of the front window only', async ({ p
   await load(page, TWO_FILES);
   const first = await openChanges(page);
   await row(first, 'src/a.ts').click();
-  // The first window covers the board, so the second opens the way a card click ends.
-  await page.evaluate((taskId) => {
-    (window as unknown as {
-      __zustandStores: { session: { getState: () => { setDetailTaskId: (id: string) => void } } };
-    }).__zustandStores.session.getState().setDetailTaskId(taskId);
-  }, SECOND.task);
+  await openAlso(page, SECOND.task);
   const second = dialogOf(page, SECOND.title);
   await second.getByTestId('changes-toggle').click();
   await row(second, 'src/a.ts').click();
@@ -134,16 +152,16 @@ test('the file keys step the Changes panel of the front window only', async ({ p
 
 test('with no changed files the file and change keys do nothing and the window stays usable', async ({ page }) => {
   await load(page, []);
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+  const errors = collectPageErrors(page);
   const dialog = await openWindow(page);
   await dialog.getByTestId('changes-toggle').click();
+  await expect(dialog.getByTestId('diff-no-changes')).toBeVisible();
   await expect(dialog.getByTestId('changes-file-row')).toHaveCount(0);
   for (const keys of ['Alt+Shift+ArrowDown', 'Alt+Shift+ArrowUp', 'Alt+ArrowDown', 'Alt+ArrowUp']) await page.keyboard.press(keys);
   await page.keyboard.press('ControlOrMeta+Shift+G');
   await expect(dialog.getByTestId('changes-toggle')).toBeVisible();
   await expect(dialog.locator('.xterm-screen').first()).toBeVisible();
-  expect(errors).toEqual([]);
+  expect(errors()).toEqual([]);
 });
 
 test('a binary file says it cannot be shown in place of its bytes', async ({ page }) => {
@@ -198,9 +216,17 @@ test('the line that opens a block stays at the top while its body scrolls past',
   await row(dialog, 'src/long.ts').click();
   const area = dialog.getByTestId('diff-editor-area');
   await expect(area).toContainText('after');
-  await area.locator('.view-lines').last().hover();
+  // The diff opens at its first change, inside the block, so go to the top before the scroll.
+  const lines = area.locator('.view-lines').last();
+  const stuck = area.locator('.sticky-line-content').filter({ hasText: 'enclosingBlock' }).last();
+  await expect(lines).toContainText("const changed = 'after'");
+  await lines.click();
+  await page.keyboard.press('Control+Home');
+  await expect(lines).toContainText('enclosingBlock');
+  await settleFrames(page);
+  await expect(stuck).toBeHidden();
   await page.mouse.wheel(0, 1500);
-  await expect(area.locator('.sticky-line-content').filter({ hasText: 'enclosingBlock' }).last()).toBeVisible();
+  await expect(stuck).toBeVisible();
 });
 
 test('a file that cannot be read leaves the window working and the next file still opens', async ({ page }) => {

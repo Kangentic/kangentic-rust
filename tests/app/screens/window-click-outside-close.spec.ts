@@ -34,7 +34,7 @@
  * unit-tested in `tests/unit/light-dismiss-resolve-targets.test.ts`; we do not
  * re-test state permutations here.
  *
- * Setup mirrors `tests/ui/window-auto-close-on-done.spec.ts`: each describe
+ * Setup mirrors `tests/app/screens/window-auto-close-on-done.spec.ts`: each describe
  * block owns its browser/page (no shared state across blocks), and each test
  * opens windows from a known initial state.
  */

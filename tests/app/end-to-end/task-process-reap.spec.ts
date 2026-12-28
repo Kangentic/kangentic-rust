@@ -47,7 +47,7 @@
  *
  * Running locally:
  *   npm run build
- *   npx playwright test tests/e2e/task-process-reap.spec.ts
+ *   npx playwright test tests/app/end-to-end/task-process-reap.spec.ts
  */
 import { test, expect } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';

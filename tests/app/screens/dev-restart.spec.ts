@@ -117,11 +117,11 @@ async function openBoard(browser: Browser, agentActivity: 'thinking' | 'idle', e
   return page;
 }
 
-/** What dev.js's `kangentic:main-stale` event hands the window. */
 /** Waits until the page has drawn twice, which is after everything that was already queued at once. */
 const twoFrames = (page: Page) =>
   page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
 
+/** What dev.js's `kangentic:main-stale` event hands the window. */
 async function reportMainStale(page: Page, bundles: string[]): Promise<void> {
   await page.evaluate(async (staleBundles) => {
     const devRestart = await import('/src/renderer/utils/dev-restart.ts' as string) as {

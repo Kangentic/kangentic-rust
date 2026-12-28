@@ -11,6 +11,7 @@ import type { Page } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { boxEnvironment } from '../../../scripts/port-spec/box.mjs';
 import {
   cleanupTempProject,
   cleanupTestDataDir,
@@ -57,7 +58,7 @@ test('a second program on the same data folder ends by itself, and no card or se
     // Another build than the first, as after an update.
     const started = spawn(executable, ['core', 'another-build'], {
       cwd: profile,
-      env: { ...process.env, KANGENTIC_DATA_DIR: profile, NODE_ENV: 'test' },
+      env: boxEnvironment({ ...process.env, KANGENTIC_DATA_DIR: profile, NODE_ENV: 'test' }),
       stdio: 'ignore',
     });
     second = started;

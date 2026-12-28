@@ -10,8 +10,12 @@
  *    `mountParkedDetailWindow`; the click is read as "no change" and the window
  *    stays parked.
  * 2. With the task's Browser popped out, or the in-app Agent Monitor showing its
- *    detail, the push mounts no board window. Red: report either fact as false in
- *    `hostPane` and a parked window appears.
+ *    detail, the push mounts no board window. Red for the pop-out: report it as
+ *    false in `hostPane` and a parked window appears. The Monitor case cannot see
+ *    that fault, because the parked window reaper closes such a window at once.
+ *    The Rust test `the_bridges_of_the_board`
+ *    (crates/renderer/window-manager/tests/recorded/bridges.rs) plays that push
+ *    on the port and notes every write of a window store.
  * 3. An agent's parked window does not tick the "user has opened a task"
  *    onboarding step; the user's own open does. Red: count dormant windows in
  *    AppLayout's `taskDetailWindowOpen`.

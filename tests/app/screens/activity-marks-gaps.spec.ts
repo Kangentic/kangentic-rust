@@ -100,14 +100,16 @@ test('a mark is 12 px in its tip, keeps the card as high when it turns idle, and
 
   await test.step('on the app rail in another theme', async () => {
     const railMark = page.getByTestId('app-rail-workflows').locator('svg[data-mark]');
-    const color = () => railMark.evaluate((node) => getComputedStyle(node).color);
+    // A line of the drawing itself: the svg's own color only repeats the button's.
+    const line = railMark.locator('path').first();
+    const color = () => line.evaluate((node) => getComputedStyle(node).stroke);
     const before = await color();
     await setConfig(page, { theme: 'light' });
     await expect.poll(color).not.toBe(before);
     // The color eases to the new one, so both are read in one look.
-    await expect.poll(() => railMark.evaluate((node) => {
+    await expect.poll(() => line.evaluate((node) => {
       const button = node.closest('button');
-      return button !== null && getComputedStyle(node).color === getComputedStyle(button).color;
+      return button !== null && getComputedStyle(node).stroke === getComputedStyle(button).color;
     })).toBe(true);
   });
 

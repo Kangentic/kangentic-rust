@@ -1,5 +1,5 @@
 /**
- * Tooltip behaviour that tests/ui/tooltip.spec.ts leaves open: the Escape exceptions, nested
+ * Tooltip behaviour that tests/app/screens/tooltip.spec.ts leaves open: the Escape exceptions, nested
  * triggers, the block a keyboard click leaves behind, a tip that is held shut and then not, every
  * way an open tip closes, a live rebind, pointers that cannot hover, an unmount while open, and
  * the two pills that must stay a plain span under a tip.

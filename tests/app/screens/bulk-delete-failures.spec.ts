@@ -282,12 +282,20 @@ test.describe('Bulk delete - partial failure + hard failure UI behavior', () => 
     await expect(progressPill()).toBeVisible();
     await expect(deleteButton).toHaveCount(0);
 
+    // A row picked while the delete runs brings no toolbar until the progress is gone.
+    await expect(rows()).toHaveCount(TASK_COUNT - 2);
+    const remaining = rows().first().getByRole('checkbox');
+    await remaining.check();
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    await expect(deleteButton).toHaveCount(0);
+
     await releaseBulkDelete();
     await expect(progressPill()).toHaveCount(0);
-
-    // The next selection brings the toolbar back.
-    await rows().first().getByRole('checkbox').check();
     await expect(deleteButton).toBeVisible();
+
+    // That row was all that was selected: the deleted ones were let go of.
+    await remaining.uncheck();
+    await expect(deleteButton).toHaveCount(0);
   });
 
   // -------------------------------------------------------------------------

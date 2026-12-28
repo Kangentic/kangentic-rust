@@ -5,7 +5,7 @@
  */
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { loadApp, openCommandTerminal } from './helpers';
+import { letAnyCloseFinish, loadApp, openAlso, openCommandTerminal } from './helpers';
 
 const PROJECT_ID = 'proj-window-gaps';
 const FIRST = { task: 'task-window-gaps-1', session: 'sess-window-gaps-1', title: 'First window task' };
@@ -68,15 +68,6 @@ async function openByCard(page: Page, taskId: string): Promise<void> {
   await page.locator(`[data-task-id="${taskId}"]`).click();
 }
 
-/** A second window over the first. The first covers the cards, so it opens the way a card click ends. */
-async function openAlso(page: Page, taskId: string): Promise<void> {
-  await page.evaluate((id) => {
-    (window as unknown as {
-      __zustandStores: { session: { getState: () => { setDetailTaskId: (target: string) => void } } };
-    }).__zustandStores.session.getState().setDetailTaskId(id);
-  }, taskId);
-}
-
 /** Put the windows side by side, as a drag onto the other window's edge does. */
 async function dockRight(page: Page, draggedIndex: number, targetIndex: number): Promise<void> {
   await page.evaluate(([dragged, target]) => {
@@ -102,6 +93,8 @@ async function boxOf(target: Locator): Promise<Box> {
 async function dragFrom(page: Page, x: number, y: number, toX: number, toY: number): Promise<void> {
   await page.mouse.move(x, y);
   await page.mouse.down();
+  // A drag takes hold on a move over what was pressed, and the first long step can already be off it.
+  await page.mouse.move(x + 5, y + 5);
   await page.mouse.move(toX, toY, { steps: 12 });
   await page.mouse.up();
 }
@@ -110,15 +103,6 @@ async function dragFrom(page: Page, x: number, y: number, toX: number, toY: numb
 async function middleClickHeader(page: Page): Promise<void> {
   const header = await boxOf(page.getByTestId('task-detail-titlebar'));
   await page.mouse.click(header.x + header.width * 0.3, header.y + header.height / 2, { button: 'middle' });
-}
-
-/** A closing window plays its leave animation before it goes, so wait that out before looking. */
-async function letAnyCloseFinish(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const finite = document.getAnimations().filter((animation) => animation.effect?.getTiming().iterations !== Infinity);
-    await Promise.allSettled(finite.map((animation) => animation.finished));
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  });
 }
 
 /** Count the calls that would stop an agent. */
@@ -229,10 +213,19 @@ test('a second press of the close key while a window is closing leaves the windo
   await openByCard(page, FIRST.task);
   await openAlso(page, SECOND.task);
   await expect(dialogs(page)).toHaveCount(2);
-  await page.keyboard.press('ControlOrMeta+Shift+W');
-  await page.keyboard.press('ControlOrMeta+Shift+W');
-  await letAnyCloseFinish(page);
+  // Both presses go in one call, so that the close cannot end between them on a fast computer.
+  await page.evaluate(async () => {
+    const mac = window.electronAPI.platform === 'darwin';
+    for (let press = 0; press < 2; press += 1) {
+      (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', {
+        key: 'W', code: 'KeyW', shiftKey: true, ctrlKey: !mac, metaKey: mac, bubbles: true, cancelable: true,
+      }));
+      // The page takes the first press in before the second one.
+      await Promise.resolve();
+    }
+  });
   await expect(dialogOf(page, SECOND.title)).toHaveCount(0);
+  await letAnyCloseFinish(page);
   await expect(dialogOf(page, FIRST.title)).toHaveCount(1);
 });
 
@@ -326,18 +319,28 @@ test('a header drag released far outside the board leaves the whole window insid
   await load(page);
   await openByCard(page, FIRST.task);
   const frame = frameOf(page, FIRST.title);
+  await expect(frame).toHaveClass(/rounded-lg/);
+  await expect(frame.locator('.xterm').first()).toBeVisible();
+  await letAnyCloseFinish(page);
   const overlay = await boxOf(page.getByTestId('window-overlay'));
-  // A nudge first: the window floats at its opening size, with room to move on every side.
+  // Released past an edge the window docks there, so its edges on that side reach the board's.
   for (const [farX, farY] of [[-600, -600], [2600, 1700], [-600, 1700], [2600, -600]]) {
     await test.step(`released towards ${farX}, ${farY}`, async () => {
+      const before = await boxOf(frame);
       const title = await boxOf(frame.getByTestId('task-title-text'));
       await dragFrom(page, title.x + title.width / 2, title.y + title.height / 2, farX, farY);
       await expect.poll(async () => {
         const box = await boxOf(frame);
-        return box.x >= overlay.x - 1 && box.y >= overlay.y - 1
+        const moved = Math.abs(box.x - before.x) > 20 || Math.abs(box.y - before.y) > 20
+          || Math.abs(box.width - before.width) > 20 || Math.abs(box.height - before.height) > 20;
+        const inside = box.x >= overlay.x - 1 && box.y >= overlay.y - 1
           && box.x + box.width <= overlay.x + overlay.width + 1
           && box.y + box.height <= overlay.y + overlay.height + 1;
-      }).toBe(true);
+        const offSide = farX < 0 ? box.x - overlay.x : overlay.x + overlay.width - box.x - box.width;
+        const offEnd = farY < 0 ? box.y - overlay.y : overlay.y + overlay.height - box.y - box.height;
+        return moved && inside && Math.abs(offSide) <= 2 && Math.abs(offEnd) <= 2
+          ? 'docked' : JSON.stringify({ before, box, overlay });
+      }).toBe('docked');
     });
   }
 });

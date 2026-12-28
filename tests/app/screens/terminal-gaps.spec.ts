@@ -70,9 +70,12 @@ async function openTerminal(page: Page): Promise<OpenTerminal> {
   }).toContain('ready-mark');
   await fireSessionData(page, sessionId, '\x1b[2J\x1b[3J\x1b[H');
   await expect(rows).not.toContainText('ready-mark');
-  await expect.poll(() => page.evaluate(() => window.electronAPI.sessions.__resizeCalls.length)).toBeGreaterThan(0);
-  const columns = await page.evaluate((id) => window.electronAPI.sessions.__resizeCalls
-    .filter((call) => call.sessionId === id).at(-1)?.cols ?? 0, sessionId);
+  let columns = 0;
+  await expect.poll(async () => {
+    columns = await page.evaluate((id) => window.electronAPI.sessions.__resizeCalls
+      .filter((call) => call.sessionId === id).at(-1)?.cols ?? 0, sessionId);
+    return columns;
+  }).toBeGreaterThan(0);
   return { sessionId, columns };
 }
 
@@ -158,10 +161,10 @@ test('an empty clipboard pastes nothing, not even the brackets', async ({ page }
 test('copying a selection takes a wrapped line whole, and Ctrl+C interrupts only with nothing selected', async ({ page }) => {
   await loadApp(page, { beforeLoad: seed });
   const { sessionId, columns } = await openTerminal(page);
-  const rows = page.locator(`${TERMINAL} .xterm-rows`);
   const command = `run ${'--flag '.repeat(Math.ceil(columns / 5))}end-of-command`;
   await fireSessionData(page, sessionId, `${command}\r\n`);
-  await expect(rows).toContainText('end-of-command');
+  // The command has to wrap: its end is on the second row of the screen.
+  await expect(page.locator(`${TERMINAL} .xterm-rows > div`).nth(1)).toContainText('end-of-command');
 
   await test.step('Ctrl+C with no selection interrupts and copies nothing', async () => {
     await page.keyboard.press('Control+c');

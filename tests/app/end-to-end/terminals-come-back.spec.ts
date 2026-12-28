@@ -19,6 +19,7 @@ import {
   createProject,
   createTask,
   createTempProject,
+  currentProjectId,
   dismissOnboardingChecklist,
   getSwimlaneIds,
   getTaskIdByTitle,
@@ -26,17 +27,15 @@ import {
   isProcessAlive,
   launchApp,
   moveTaskIpc,
+  recordedLaunches,
   waitForBoard,
   waitForTaskSession,
+  writeRecordingAgent,
 } from './helpers';
+import type { RecordedLaunch } from './helpers';
 
 /** The Claude home this run was started with. A fresh one holds a relaunch for half a minute. */
 const REAL_CLAUDE_HOME = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude');
-
-interface Launch {
-  pid: number;
-  args: string[];
-}
 
 interface TerminalRow {
   id: string;
@@ -52,27 +51,7 @@ interface Run {
   environment: Record<string, string>;
   transcripts: string;
   /** Each start of an agent, in order. A new terminal names no conversation, but each start names its settings. */
-  launches: () => Launch[];
-}
-
-/** The mock Claude, but it records each start and lives ten minutes where the mock ends after 30 seconds. */
-function writeRecordingAgent(dataDir: string, recordFile: string): string {
-  const mock = path.join(__dirname, '..', '..', 'fixtures', 'mock-claude.js');
-  const script = path.join(dataDir, 'recording-claude.js');
-  fs.writeFileSync(script, [
-    '#!/usr/bin/env node',
-    "const fs = require('node:fs');",
-    `fs.appendFileSync(${JSON.stringify(recordFile)}, JSON.stringify({ pid: process.pid, args: process.argv.slice(2) }) + '\\n');`,
-    'const later = global.setTimeout;',
-    'global.setTimeout = (run, delay, ...rest) => later(run, delay === 30000 ? 600000 : delay, ...rest);',
-    `require(${JSON.stringify(mock)});`,
-    '',
-  ].join('\n'));
-  fs.chmodSync(script, 0o755);
-  if (process.platform !== 'win32') return script;
-  const command = path.join(dataDir, 'recording-claude.cmd');
-  fs.writeFileSync(command, `@echo off\r\nnode "${script}" %*\r\n`);
-  return command;
+  launches: () => RecordedLaunch[];
 }
 
 function prepare(suite: string): Run {
@@ -81,7 +60,7 @@ function prepare(suite: string): Run {
   fs.mkdirSync(dataDir, { recursive: true });
   const recordFile = path.join(dataDir, 'claude-launches.jsonl');
   fs.writeFileSync(recordFile, '');
-  const agent = writeRecordingAgent(dataDir, recordFile);
+  const agent = writeRecordingAgent(dataDir, 'claude', recordFile);
   fs.writeFileSync(path.join(dataDir, 'config.json'), JSON.stringify({
     agent: { cliPaths: { claude: agent }, permissionMode: 'default', maxConcurrentSessions: 5 },
     git: { worktreesEnabled: false },
@@ -93,8 +72,7 @@ function prepare(suite: string): Run {
     projectPath,
     environment: { CLAUDE_CONFIG_DIR: REAL_CLAUDE_HOME, MOCK_CLAUDE_TRANSCRIPT_FOLDER: folder },
     transcripts: path.join(REAL_CLAUDE_HOME, 'projects', folder),
-    launches: () => fs.readFileSync(recordFile, 'utf8').split('\n').filter(Boolean)
-      .map((line) => JSON.parse(line) as Launch)
+    launches: () => recordedLaunches(recordFile)
       .filter(({ args }) => args.includes('--settings') && !args.includes('--print') && !args.includes('-p')),
   };
 }
@@ -159,12 +137,6 @@ async function startFirstTerminal(page: Page): Promise<void> {
 
 async function scrollback(page: Page, sessionId: string): Promise<string> {
   return page.evaluate((id) => window.electronAPI.sessions.getScrollback(id), sessionId);
-}
-
-async function projectId(page: Page): Promise<string> {
-  const id = await page.evaluate(async () => (await window.electronAPI.projects.getCurrent())?.id ?? null);
-  if (!id) throw new Error('No project is open');
-  return id;
 }
 
 /** The processes that are the Rust app of this data folder. The window of the box is not one of them. */
@@ -242,7 +214,7 @@ test('a killed app brings its running terminal back as it was, and starts nothin
     const first = await firstLaunch(run);
     app = first.app;
     let { page } = first;
-    const project = await projectId(page);
+    const project = await currentProjectId(page);
     await startFirstTerminal(page);
     await waitForTerminals(page, 1);
     await page.getByTestId('command-terminal-new').click();
@@ -293,7 +265,7 @@ test('the panel opens after a restart only when it was showing and a terminal ca
     const first = await firstLaunch(run);
     app = first.app;
     let { page } = first;
-    const project = await projectId(page);
+    const project = await currentProjectId(page);
     await startFirstTerminal(page);
     const [terminal] = await waitForTerminals(page, 1);
     await type(page, terminal.id);
@@ -313,6 +285,16 @@ test('the panel opens after a restart only when it was showing and a terminal ca
       await expect(page.getByTestId('command-terminal-window')).toHaveCount(1, { timeout: 15_000 });
       await expect.poll(() => panelOpenProject(run), { timeout: 15_000 }).toBe(project);
       await closeAppAndWaitForExit(next.app);
+    });
+
+    await test.step('it was showing: the terminal comes back and the panel opens over it', async () => {
+      const next = await relaunch(run);
+      app = next.app;
+      page = next.page;
+      await waitForTerminals(page, 1);
+      await expect(page.getByTestId('command-terminal-window')).toHaveCount(1, { timeout: 20_000 });
+      await closeAppAndWaitForExit(next.app);
+      expect(panelOpenProject(run)).toBe(project);
     });
 
     fs.rmSync(path.join(run.transcripts, `${terminal.agentSessionId}.jsonl`));
@@ -398,7 +380,7 @@ test('picking another branch ends the agent of the terminal and starts one new o
     const first = await firstLaunch(run);
     app = first.app;
     const { page } = first;
-    const project = await projectId(page);
+    const project = await currentProjectId(page);
     await startFirstTerminal(page);
     const [before] = await waitForTerminals(page, 1);
     await type(page, before.id);
@@ -437,7 +419,7 @@ test('the task windows of a project come back after a switch away and after a re
     const first = await firstLaunch(run);
     app = first.app;
     let { page } = first;
-    const project = await projectId(page);
+    const project = await currentProjectId(page);
     const titles = ['Window one', 'Window two'];
     const { planning } = await getSwimlaneIds(page);
     const taskIds: string[] = [];
@@ -470,7 +452,7 @@ test('the task windows of a project come back after a switch away and after a re
 
     await test.step('another project shows none of them, and they are there on the way back', async () => {
       await createProject(page, path.basename(otherPath), otherPath);
-      const other = await projectId(page);
+      const other = await currentProjectId(page);
       await expect(dialogs).toHaveCount(0);
       // Both switches by the sidebar, with the page kept, which is the path that puts the windows back.
       await page.getByTestId(`project-name-${project}`).click();

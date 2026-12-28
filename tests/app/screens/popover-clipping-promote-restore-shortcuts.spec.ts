@@ -155,11 +155,6 @@ async function readBacklogPromoteCalls(page: Page): Promise<Array<{ backlogTaskI
   }).__backlogPromoteCalls ?? []);
 }
 
-/**
- * Switch to the Backlog view, select the row, and open the selection toolbar's Move-to-board
- * popover. Rows have no move button of their own since task #1137 (their menu holds Move to),
- * so the bulk toolbar is where PromotePopover mounts now, inside the backlog view's clip.
- */
 /** Waits until what was just asked of the page has been drawn and no animation with an end is still running. */
 async function settled(page: Page): Promise<void> {
   const twoFrames = () =>
@@ -170,6 +165,11 @@ async function settled(page: Page): Promise<void> {
   await twoFrames();
 }
 
+/**
+ * Switch to the Backlog view, select the row, and open the selection toolbar's Move-to-board
+ * popover. Rows have no move button of their own since task #1137 (their menu holds Move to),
+ * so the bulk toolbar is where PromotePopover mounts now, inside the backlog view's clip.
+ */
 async function openPromotePopover(page: Page): Promise<void> {
   // Explicit load rather than trusting the initial-mount project-open path:
   // BacklogView renders nothing until `hydrated` is true, and `hydrated`

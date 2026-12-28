@@ -1067,6 +1067,49 @@ export async function getTaskIdByTitle(page: Page, title: string): Promise<strin
   return taskId;
 }
 
+/** The id of the project that is open. */
+export async function currentProjectId(page: Page): Promise<string> {
+  const id = await page.evaluate(async () => (await window.electronAPI.projects.getCurrent())?.id ?? null);
+  if (!id) throw new Error('No project is open');
+  return id;
+}
+
+/** One start of an agent that `writeRecordingAgent` wrote. */
+export interface RecordedLaunch {
+  pid: number;
+  args: string[];
+}
+
+/**
+ * The agent's mock, but it records each start in `recordFile`. `stays` keeps it up for ten minutes where the mock ends
+ * after 30 seconds. Gives back the path for `agent.cliPaths`.
+ */
+export function writeRecordingAgent(dataDir: string, agent: string, recordFile: string, stays = true): string {
+  const mock = path.join(__dirname, '..', '..', 'fixtures', `mock-${agent}.js`);
+  const script = path.join(dataDir, `recording-${agent}.js`);
+  fs.writeFileSync(script, [
+    '#!/usr/bin/env node',
+    "const fs = require('node:fs');",
+    `fs.appendFileSync(${JSON.stringify(recordFile)}, JSON.stringify({ pid: process.pid, args: process.argv.slice(2) }) + '\\n');`,
+    ...(stays ? [
+      'const later = global.setTimeout;',
+      'global.setTimeout = (run, delay, ...rest) => later(run, delay === 30000 ? 600000 : delay, ...rest);',
+    ] : []),
+    `require(${JSON.stringify(mock)});`,
+    '',
+  ].join('\n'));
+  fs.chmodSync(script, 0o755);
+  if (process.platform !== 'win32') return script;
+  const command = path.join(dataDir, `recording-${agent}.cmd`);
+  fs.writeFileSync(command, `@echo off\r\nnode "${script}" %*\r\n`);
+  return command;
+}
+
+/** Each start in that file, in order. */
+export function recordedLaunches(recordFile: string): RecordedLaunch[] {
+  return fs.readFileSync(recordFile, 'utf8').split('\n').filter(Boolean).map((line) => JSON.parse(line) as RecordedLaunch);
+}
+
 /** Look up swimlane IDs by name and role. */
 export async function getSwimlaneIds(page: Page): Promise<{ planning: string; done: string }> {
   const swimlaneIds = await page.evaluate(async () => {

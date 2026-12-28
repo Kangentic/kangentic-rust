@@ -21,30 +21,10 @@ import {
   getTestDataDir,
   launchApp,
   moveTaskIpc,
+  recordedLaunches,
   waitForTaskSession,
+  writeRecordingAgent,
 } from './helpers';
-
-/** The agent's mock, but it records each start. `stays` keeps it up where the mock ends after 30 seconds. */
-function writeRecordingAgent(dataDir: string, agent: string, recordFile: string, stays: boolean): string {
-  const mock = path.join(__dirname, '..', '..', 'fixtures', `mock-${agent}.js`);
-  const script = path.join(dataDir, `recording-${agent}.js`);
-  fs.writeFileSync(script, [
-    '#!/usr/bin/env node',
-    "const fs = require('node:fs');",
-    `fs.appendFileSync(${JSON.stringify(recordFile)}, JSON.stringify(process.argv.slice(2)) + '\\n');`,
-    ...(stays ? [
-      'const later = global.setTimeout;',
-      'global.setTimeout = (run, delay, ...rest) => later(run, delay === 30000 ? 600000 : delay, ...rest);',
-    ] : []),
-    `require(${JSON.stringify(mock)});`,
-    '',
-  ].join('\n'));
-  fs.chmodSync(script, 0o755);
-  if (process.platform !== 'win32') return script;
-  const command = path.join(dataDir, `recording-${agent}.cmd`);
-  fs.writeFileSync(command, `@echo off\r\nnode "${script}" %*\r\n`);
-  return command;
-}
 
 interface Run {
   projectPath: string;
@@ -75,8 +55,8 @@ async function start(suite: string, agent: string, stays: boolean): Promise<Run>
     projectPath,
     app,
     page,
-    launches: () => fs.readFileSync(recordFile, 'utf8').split('\n').filter(Boolean)
-      .map((line) => JSON.parse(line) as string[])
+    launches: () => recordedLaunches(recordFile)
+      .map(({ args }) => args)
       .filter((args) => !args.some((argument) => ['--version', '-v', '-V', '--help', 'models', 'list', 'dump-debug-info'].includes(argument))),
   };
 }
@@ -109,7 +89,7 @@ function valueAfter(args: string[], ...flags: string[]): string | undefined {
   return index === -1 ? undefined : args[index + 1];
 }
 
-for (const agent of ['gemini', 'grok', 'qwen', 'opencode']) {
+for (const [agent, flag] of [['gemini', '--resume'], ['grok', '--resume'], ['qwen', '--resume'], ['opencode', '--session']]) {
   test(`${agent}: a paused task comes back to the conversation it had`, async () => {
     test.setTimeout(120_000);
     const suite = `resume-whole-${agent}`;
@@ -127,7 +107,7 @@ for (const agent of ['gemini', 'grok', 'qwen', 'opencode']) {
       await pauseAndResume(page, taskId);
 
       await expect.poll(() => launches().length, { timeout: 30_000 }).toBe(2);
-      expect(launches()[1].join(' ')).toContain(conversation);
+      expect(valueAfter(launches()[1], flag)).toBe(conversation);
       await expect.poll(async () => (await sessionOf(page, taskId))?.conversation, { timeout: 30_000 }).toBe(conversation);
     } finally {
       await closeApp(run?.app);

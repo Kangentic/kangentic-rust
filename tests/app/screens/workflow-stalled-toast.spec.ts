@@ -4,13 +4,15 @@
  * stands in for main's `workflow:stalled` push (a `WorkflowStalledEvent`).
  *
  * - A click on the card opens the task.
+ * - The setting is read at each push, so switching it off and on again while the
+ *   app runs holds from the next push on.
  *
- * Which pushes raise the toast, its text and the setting that turns it off are
- * held by the Rust recording of the app's news of workflows.
+ * Which pushes raise the toast and its text are held by the Rust recording of
+ * the app's news of workflows.
  */
 import { test, expect } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
-import { launchPage } from './helpers';
+import { launchPage, toastCountRightNow } from './helpers';
 
 const PROJECT_ID = 'proj-workflow-stalled';
 const OTHER_PROJECT_ID = 'proj-workflow-stalled-other';
@@ -125,6 +127,28 @@ async function fireWorkflowStalled(
 }
 
 test.describe('Workflow stalled toast', () => {
+  test('no toast while the setting is off, and one again once it is back on', async () => {
+    const { browser, page } = await launchOnProject();
+    try {
+      // Each push has a reason of its own, so its toast can be told from the others.
+      const toasts = page.getByTestId('toast');
+      await fireWorkflowStalled(page, { reason: 'the first stall.' });
+      await expect(toasts).toHaveCount(1);
+
+      await patchToastSettings(page, { onWorkflowStalled: false });
+      await fireWorkflowStalled(page, { reason: 'the stall while off.' });
+
+      // The toast of the next push is the later sign: one for the push before it would be here by now.
+      await patchToastSettings(page, { onWorkflowStalled: true });
+      await fireWorkflowStalled(page, { reason: 'the stall once on again.' });
+      await expect(toasts.filter({ hasText: 'the stall once on again.' })).toHaveCount(1);
+      expect(await toastCountRightNow(page, 'the stall while off.')).toBe(0);
+      expect(await toastCountRightNow(page)).toBe(2);
+    } finally {
+      await browser.close();
+    }
+  });
+
   test('a click on the toast opens the task it names', async () => {
     const { browser, page } = await launchOnProject();
     try {

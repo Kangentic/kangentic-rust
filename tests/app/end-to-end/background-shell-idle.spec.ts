@@ -86,7 +86,7 @@
  * ------------------------------------------------------------------
  *
  *   npm run build
- *   npx playwright test tests/e2e/background-shell-idle.spec.ts
+ *   npx playwright test tests/app/end-to-end/background-shell-idle.spec.ts
  *
  * Manual ground-truth reproduction against the real Claude CLI:
  *

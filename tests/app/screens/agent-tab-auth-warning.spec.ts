@@ -23,7 +23,7 @@
  *
  * The test fixture uses __mockAgentListOverrides to inject the desired
  * authenticated state into the agents.list() mock, mirrors the pattern from
- * tests/ui/agent-auth-warning.spec.ts (welcome-screen flow).
+ * tests/app/screens/agent-auth-warning.spec.ts (welcome-screen flow).
  */
 
 import { test, expect, chromium, type Browser, type Page } from '@playwright/test';

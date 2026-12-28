@@ -112,7 +112,7 @@ const KEBAB_TASK_TITLE = 'Move Column Kebab Task';
 // Fixture 10: archived, in the Done lane. Used for the `!isArchived` half of
 // columnStepEnabled: an archived task has no board card, so its window is
 // only reachable via setDetailTaskId (mirrors
-// tests/ui/task-detail-update-from-base.spec.ts's openDetailWindow).
+// tests/app/screens/task-detail-update-from-base.spec.ts's openDetailWindow).
 const ARCHIVED_TASK_ID = 'task-move-column-archived';
 const ARCHIVED_SESSION_ID = 'sess-move-column-archived';
 const ARCHIVED_TASK_TITLE = 'Move Column Archived Task';

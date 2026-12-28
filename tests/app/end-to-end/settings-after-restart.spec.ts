@@ -13,6 +13,7 @@ import {
   createProject,
   createTask,
   createTempProject,
+  currentProjectId,
   cleanupTempProject,
   getTestDataDir,
   cleanupTestDataDir,
@@ -53,19 +54,11 @@ function savedWindows(dataDir: string, projectId: string): SavedWindow[] {
   return workspaces?.[projectId]?.windows ?? [];
 }
 
-async function currentProjectId(page: Page): Promise<string> {
-  const id = await page.evaluate(async () => (await window.electronAPI.projects.getCurrent())?.id ?? null);
-  if (!id) throw new Error('No project is open');
-  return id;
-}
-
-/** `closeApp` kills a quit that hangs and passes, so a test of a quit has to time it itself. */
+/** The launcher of these specs ends a quit that hangs, after 10 s at the earliest, and says nothing. So it is timed. */
 async function quitEnds(app: ElectronApplication): Promise<boolean> {
-  let timer: NodeJS.Timeout | undefined;
-  const limit = new Promise<boolean>((resolve) => { timer = setTimeout(() => resolve(false), 20_000); });
-  const ended = await Promise.race([app.close().then(() => true), limit]);
-  clearTimeout(timer);
-  return ended;
+  const began = Date.now();
+  await app.close();
+  return Date.now() - began < 10_000;
 }
 
 test('a layout changed right before the quit is saved, and a settings file that cannot be written does not hang the quit', async () => {

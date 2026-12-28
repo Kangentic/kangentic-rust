@@ -752,7 +752,7 @@ test.describe('New Backlog Task Dialog - Header, Delete, Meta', () => {
   });
 
   // Coverage gap: only addFile's failure toast (useAttachments.ts, covered in
-  // tests/ui/attachment-add-failure.spec.ts) had a test - removeAttachment's
+  // tests/app/screens/attachment-add-failure.spec.ts) had a test - removeAttachment's
   // failure toast for a SAVED attachment (the backlogAttachments.remove IPC
   // path, not the pending/local-only branch) had none.
   test('a rejected backlogAttachments.remove surfaces the "Couldn\'t remove" warning toast, and the chip stays', async () => {

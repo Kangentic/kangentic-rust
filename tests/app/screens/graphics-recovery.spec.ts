@@ -10,14 +10,6 @@
  * push would lose the notice permanently. The mock mirrors main's consume-on-
  * read, so "fires exactly once" is a real assertion here rather than a
  * coincidence of test ordering.
- *
- * Every "no toast" case counts through `toastCountRightNow` rather than
- * `toHaveCount(0)`, for the same reason it does in idle-toast.spec.ts: a toast
- * that auto-dismisses inside the retry window makes a negative case pass
- * against code that raised one. That file also pushes `durationSeconds` out to
- * a minute; this one cannot, because the notice fires during bootstrap and a
- * post-load config patch arrives too late to reach it. The auto-dismiss case
- * below calibrates against a control toast instead.
  */
 import { test, expect } from '@playwright/test';
 import { chromium, type Browser, type Page } from '@playwright/test';
@@ -41,12 +33,11 @@ interface LaunchOptions {
   graphicsAccelerationOffBy?: 'app' | 'user' | null;
   /**
    * Simulates main's whenReady write landing AFTER this renderer's first
-   * config reads: every config.get()/getGlobal() before the notice is read says
-   * acceleration is on, and every one after that says main's real write.
+   * config reads: every config.get()/getGlobal() asked before the notice's
+   * answer arrives says acceleration is on, and every one asked after it says
+   * main's real write.
    */
   accelerationWriteLandsAfterBoot?: boolean;
-  /** Makes the mock's gpuHealth.readStatus() invoke reject instead of resolving. */
-  readStatusRejects?: boolean;
   /**
    * Skips seeding a current project, so `currentProject` stays null through
    * boot. `useProjectSwitchEffect` re-reads config as a side effect of ITS
@@ -64,32 +55,36 @@ interface LaunchOptions {
 
 async function launchWithState(
   options: LaunchOptions = {},
-): Promise<{ browser: Browser; page: Page; pageErrors: Error[] }> {
+): Promise<{ browser: Browser; page: Page }> {
   await waitForViteReady(VITE_URL);
   const browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
   const page = await context.newPage();
-
-  const pageErrors: Error[] = [];
-  page.on('pageerror', (error) => pageErrors.push(error));
 
   await page.addInitScript({ path: MOCK_SCRIPT });
   await page.addInitScript(`
     window.__mockGpuNoticePending = ${options.noticePending === true};
     window.__mockGpuSoftwareRendering = ${options.softwareRendering === true};
     window.__mockGraphicsAccelerationWriteLandsAfterBoot = false;
-    window.__mockGpuHealthReadStatusRejects = ${options.readStatusRejects === true};
     window.__mockGraphicsRestartRejects = ${options.restartRejects === true};
     if (${options.accelerationWriteLandsAfterBoot === true}) {
       (function () {
         var landed = false;
         var readStatus = window.electronAPI.gpuHealth.readStatus;
-        window.electronAPI.gpuHealth.readStatus = function () { landed = true; return readStatus.apply(this, arguments); };
+        window.electronAPI.gpuHealth.readStatus = async function () {
+          var status = await readStatus.apply(this, arguments);
+          // Two frames, so that every read of the start has been asked by now.
+          await new Promise(function (resolve) { requestAnimationFrame(function () { requestAnimationFrame(resolve); }); });
+          landed = true;
+          return status;
+        };
         ['get', 'getGlobal'].forEach(function (name) {
           var read = window.electronAPI.config[name];
           window.electronAPI.config[name] = async function () {
+            // Taken when the read is asked, not when its answer comes.
+            var enabled = !landed;
             var config = await read.apply(this, arguments);
-            return Object.assign({}, config, { graphicsAccelerationEnabled: !landed });
+            return Object.assign({}, config, { graphicsAccelerationEnabled: enabled });
           };
         });
       })();
@@ -132,7 +127,7 @@ async function launchWithState(
   await page.waitForLoadState('load');
   await page.waitForSelector('text=Kangentic', { timeout: 15000 });
 
-  return { browser, page, pageErrors };
+  return { browser, page };
 }
 
 /** Opens the settings panel straight to Performance, the way the toast's own
@@ -268,17 +263,16 @@ test.describe('Settings > Performance', () => {
     // "the re-read happened" apart from "config was already correct at
     // boot" - deleting the re-read would not fail that case. Seeding the
     // STALE `true` value and arming accelerationWriteLandsAfterBoot makes
-    // config.get()/getGlobal() report it until the notice is read, so only a
-    // read after the notice can produce the corrected toggle.
+    // config.get()/getGlobal() report it to every read asked before the
+    // notice's answer arrives, so only a read after that can produce the
+    // corrected toggle.
     //
     // omitProject: true is load-bearing, not incidental. With a project open,
     // useProjectSwitchEffect's cold-path switch re-reads config a SECOND time
     // once the project resolves - entirely unrelated to the GPU notice - and
-    // that incidental read would consume the mock's stale-call budget on its
-    // own, making this pass whether or not App.tsx's own re-read exists. With
-    // no project, that hook only ever runs its inert null branch once, on
-    // mount, and never again (see the mock's comment on the budget for the
-    // exact accounting).
+    // that later read would correct the toggle on its own, making this pass
+    // whether or not App.tsx's own re-read exists. With no project, that hook
+    // only runs its null branch once, on mount.
     const { browser, page } = await launchWithState({
       noticePending: true,
       softwareRendering: true,

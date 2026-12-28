@@ -281,7 +281,6 @@ async function launchWithState(preConfigScript: string, clockTime?: Date): Promi
   return { browser, page };
 }
 
-/** Write a global config field through the real path the settings controls use. */
 /** Waits until what was just asked of the page has been drawn and no animation with an end is still running. */
 async function settled(page: Page): Promise<void> {
   const twoFrames = () =>
@@ -292,6 +291,7 @@ async function settled(page: Page): Promise<void> {
   await twoFrames();
 }
 
+/** Write a global config field through the real path the settings controls use. */
 async function setConfig(page: Page, partial: Record<string, string | boolean>): Promise<void> {
   await page.evaluate((value) => {
     const stores = (window as unknown as {

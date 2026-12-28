@@ -5,7 +5,7 @@
  */
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { loadApp, markSessionFirstOutput, writtenToSession } from './helpers';
+import { letAnyCloseFinish, loadApp, markSessionFirstOutput, settleFrames, writtenToSession } from './helpers';
 
 const PROJECT_ID = 'proj-taskwindow-gaps';
 const TASK_ID = 'task-taskwindow-gaps';
@@ -80,15 +80,6 @@ async function openRunning(page: Page): Promise<Locator> {
   await expect(dialog.locator('.xterm-screen').first()).toBeVisible();
   await showAgent(page);
   return dialog;
-}
-
-/** A closing window plays its leave animation before it goes, so wait that out before looking. */
-async function letAnyCloseFinish(page: Page): Promise<void> {
-  await page.evaluate(async () => {
-    const finite = document.getAnimations().filter((animation) => animation.effect?.getTiming().iterations !== Infinity);
-    await Promise.allSettled(finite.map((animation) => animation.finished));
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  });
 }
 
 /** Note every pause, resume and resume prompt the page asks for. A pause takes a while, as the real one does. */
@@ -238,7 +229,10 @@ test('Commands sends the highlighted match to the agent, once, and hundreds of t
     await search.press('Enter');
     await page.keyboard.press('Enter');
     await expect.poll(calls).toContain('resume /skill-120');
-    expect((await calls()).filter((call) => call.startsWith('resume'))).toEqual(['resume /skill-120']);
+    // A second send would pause the session before it resumed it, so the whole list is read.
+    await expect(dialog.locator('[data-testid="header-toggle-session-btn"][data-session-state="active"]')).toBeVisible();
+    await settleFrames(page);
+    expect(await calls()).toEqual(['suspend', 'resume /skill-120']);
   });
 });
 

@@ -249,7 +249,6 @@ test.describe('failure reports from the renderer, on a board with a project', ()
 
   test('New Task: a paste whose converter did not load lands as plain text and is reported', async () => {
     const newTaskDialog = page.locator('.fixed.inset-0');
-    const createButton = newTaskDialog.locator('button[type="submit"]:has-text("Create")');
 
     await page.evaluate((message) => {
       window.electronAPI.tasks.create = async () => { throw new TypeError(message); };
@@ -282,6 +281,34 @@ test.describe('failure reports from the renderer, on a board with a project', ()
         await page.unroute(turndownChunk, abortChunk);
       }
     });
+
+    // Leave the board clean for the next test: close the dialog without creating.
+    await page.keyboard.press('Escape');
+    const discard = page.locator('button', { hasText: 'Discard' });
+    await expect.poll(async () => (await discard.isVisible()) || (await newTaskDialog.isHidden())).toBe(true);
+    if (await discard.isVisible()) await discard.click();
+    await expect(newTaskDialog).toBeHidden({ timeout: 5000 });
+    await clearToasts(page);
+  });
+
+  test('New Task: a paste whose HTML the converter refuses lands as plain text and is reported', async () => {
+    const newTaskDialog = page.locator('.fixed.inset-0');
+    await page.locator('[data-swimlane-name="To Do"]').locator('text=Add task').click();
+    const description = newTaskDialog.locator('textarea').first();
+    await description.focus();
+    await clearReports(page);
+
+    await page.evaluate(() => {
+      const textarea = document.querySelector('.fixed.inset-0 textarea');
+      if (!textarea) throw new Error('no description textarea');
+      const transfer = new DataTransfer();
+      // The converter asks for the first row of each table.
+      transfer.setData('text/html', '<h2>Fix the gate</h2><table></table>');
+      transfer.setData('text/plain', 'Fix the gate, in plain text');
+      textarea.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer }));
+    });
+    await expect(description).toHaveValue('Fix the gate, in plain text', { timeout: 5000 });
+    await expectOneReport(page, { area: 'description', operation: 'paste_markdown', errorName: IS_ORIGINAL ? 'TypeError' : 'Error' });
 
     // Leave the board clean for the next test: close the dialog without creating.
     await page.keyboard.press('Escape');
@@ -701,7 +728,7 @@ test.describe('failure reports from the renderer, on a running task', () => {
     await expectNoFrameHold(page, 8000);
   });
 
-  test('Browser pane: a Mark pick and a Mark stroke each report their own failure and keep the user in the pane', async () => {
+  test('Browser pane: a Mark pick and, on 0.74.0 only, a Mark stroke each report their own failure and keep the user in the pane', async () => {
     const dialog = await openTaskWindow();
     await clearToasts(page);
     // The pane's draft load answered with a failure in the first test, which this one does not drive.
@@ -826,7 +853,7 @@ test.describe('failure reports from the renderer, on a running task', () => {
     ],
   };
 
-  test('Changes panel: a markdown preview reports a pipeline that did not load, then a colorizer that throws, and shows the text', async () => {
+  test('Changes panel: a markdown preview shows the text with its pipeline stopped (reported on 0.74.0 only), reports a colorizer that throws (0.74.0 only) and an image it cannot read', async () => {
     const dialog = await openTaskWindow();
     await clearToasts(page);
     await clearReports(page);
@@ -881,6 +908,7 @@ test.describe('failure reports from the renderer, on a running task', () => {
 
     // The image read is an IPC call and then the renderer's own work on the answer. An answer
     // the renderer cannot read fails in that second half, which main never sees.
+    // The port reads the answer into the message's type, and names a failure there a `LinkError`.
     await test.step('markdown/image_load reports an image answer the preview cannot read, and shows the alt text', async () => {
       await clearReports(page);
       await page.evaluate(() => {

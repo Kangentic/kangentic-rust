@@ -18,7 +18,7 @@
  *
  * Detail windows are opened by driving the session store's setDetailTaskId
  * directly (not by clicking a board card), mirroring
- * tests/ui/task-detail-archived-no-resume.spec.ts: this is the only way to
+ * tests/app/screens/task-detail-archived-no-resume.spec.ts: this is the only way to
  * reach an archived task's window (no board card exists for it), and it
  * sidesteps TaskCard's own initialEdit heuristic - calling setDetailTaskId
  * with no options always opens the header view, never the edit form,

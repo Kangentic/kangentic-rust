@@ -23,7 +23,7 @@
  * (window.__monaco, a dev-only debug handle - see monacoConfig.ts), not
  * simulated. Clipboard writes are asserted via the mock's
  * window.electronAPI.clipboard.__writeTextCalls log (same pattern as
- * tests/ui/terminal-osc52-copy.spec.ts).
+ * tests/app/screens/terminal-osc52-copy.spec.ts).
  *
  * The `showTerminalAwareContextMenu` main-process wiring itself (which
  * CustomEvent name fires for which click target) is not covered here - it is
