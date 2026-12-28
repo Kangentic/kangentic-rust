@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_agent_copilot::AgentServices;
-use kangentic_agent_copilot::kimi::KimiAdapter;
+use kangentic_agent_kimi::AgentServices;
+use kangentic_agent_kimi::KimiAdapter;
 use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_types::{

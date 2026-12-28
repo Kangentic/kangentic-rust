@@ -1,6 +1,6 @@
 //! `command-injection-verifier.ts`: whether a text that was typed into Grok became a message of the user.
 
-use kangentic_agent_copilot::cursor::cursor_displayed_user_text;
+use kangentic_agent_cursor::cursor_displayed_user_text;
 use kangentic_agent_launch::conversation::{SubmittedTextReader, TranscriptTailCache, UserTurnRecord};
 use kangentic_shared_types::SubmissionContext;
 

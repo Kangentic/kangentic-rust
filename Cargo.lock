@@ -4182,7 +4182,9 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-agent-copilot",
  "kangentic-agent-core",
+ "kangentic-agent-cursor",
  "kangentic-agent-gemini",
+ "kangentic-agent-kimi",
  "kangentic-agent-launch",
  "kangentic-agent-opencode",
  "kangentic-agent-qwen-code",
@@ -4361,9 +4363,9 @@ version = "0.74.0"
 dependencies = [
  "indexmap",
  "jiff",
+ "kangentic-agent-adapters-shared",
  "kangentic-agent-common",
  "kangentic-agent-launch",
- "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
  "kangentic-shared-domain",
@@ -4397,7 +4399,9 @@ dependencies = [
  "kangentic-agent-commands",
  "kangentic-agent-common",
  "kangentic-agent-copilot",
+ "kangentic-agent-cursor",
  "kangentic-agent-gemini",
+ "kangentic-agent-kimi",
  "kangentic-agent-launch",
  "kangentic-agent-mcp-http",
  "kangentic-agent-opencode",
@@ -4445,13 +4449,35 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-agent-cursor"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "jiff",
+ "kangentic-agent-adapters-shared",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-agent-gemini"
 version = "0.74.0"
 dependencies = [
  "indexmap",
  "jiff",
+ "kangentic-agent-adapters-shared",
  "kangentic-agent-common",
- "kangentic-agent-copilot",
+ "kangentic-agent-cursor",
  "kangentic-agent-launch",
  "kangentic-i18n",
  "kangentic-port-fixtures",
@@ -4464,6 +4490,26 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "kangentic-agent-kimi"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "jiff",
+ "kangentic-agent-adapters-shared",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

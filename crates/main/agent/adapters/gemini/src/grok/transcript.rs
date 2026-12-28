@@ -10,7 +10,7 @@ use std::sync::LazyLock;
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_agent_copilot::cursor::{
+use kangentic_agent_cursor::{
     cursor_assistant_blocks, cursor_displayed_user_text, cursor_minute_mark, cursor_timestamp_before,
     cursor_user_timestamp_ms,
 };

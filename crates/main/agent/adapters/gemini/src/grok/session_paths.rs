@@ -6,7 +6,7 @@ use kangentic_agent_common::agent::cli_target::{
     CliPlace, cli_path_for_target, host_path_for_target, place_from_stored,
 };
 use kangentic_agent_common::shared::child_env::variable;
-use kangentic_agent_copilot::cursor::cursor_project_slug;
+use kangentic_agent_cursor::cursor_project_slug;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::StoredCliTarget;
 

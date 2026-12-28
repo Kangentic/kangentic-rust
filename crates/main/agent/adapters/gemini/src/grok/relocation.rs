@@ -4,7 +4,7 @@ use std::io;
 use std::sync::LazyLock;
 
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_agent_copilot::cursor::cursor_project_slug;
+use kangentic_agent_cursor::cursor_project_slug;
 use kangentic_agent_launch::folders::{
     RelocationPathPair, RewriteOptions, atomic_write_file_with_backup, collect_relocation_pairs,
     rename_or_merge_directory,

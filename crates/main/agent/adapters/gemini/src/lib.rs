@@ -18,7 +18,7 @@ mod json;
 mod text;
 
 pub use adapter::SpawnCommandOptions;
-pub use kangentic_agent_copilot::{
+pub use kangentic_agent_adapters_shared::copilot_kimi_cursor::{
     ActivityDetection, AgentServices, AnswerError, AnswerOptions, FileTimes, Limits, Machine, McpConnection,
     OnAnswerEvent, ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow, Retrieval, RunRelay,
     SessionIdSearch, SessionReading, SettingsChangeSpec, StartRunRelay, SubagentSpawnLink,

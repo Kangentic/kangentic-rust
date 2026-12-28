@@ -3,7 +3,7 @@
 
 use std::io::ErrorKind;
 
-use kangentic_agent_copilot::cursor::cursor_project_slug;
+use kangentic_agent_cursor::cursor_project_slug;
 use kangentic_agent_gemini::SpawnCommandOptions;
 use kangentic_agent_gemini::gemini::{GeminiAdapter, GeminiTrust};
 use kangentic_agent_gemini::grok::{GrokAdapter, GrokTrust};

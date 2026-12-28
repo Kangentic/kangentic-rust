@@ -27,6 +27,8 @@ kangentic-agent-qwen-code = { path = "../adapters/qwen-code" }
 kangentic-agent-codex = { path = "../adapters/codex" }
 kangentic-agent-aider = { path = "../adapters/aider" }
 kangentic-agent-copilot = { path = "../adapters/copilot" }
+kangentic-agent-cursor = { path = "../adapters/cursor" }
+kangentic-agent-kimi = { path = "../adapters/kimi" }
 kangentic-agent-gemini = { path = "../adapters/gemini" }
 kangentic-agent-opencode = { path = "../adapters/opencode" }
 kangentic-analytics = { path = "../../analytics" }

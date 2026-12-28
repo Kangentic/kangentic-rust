@@ -1,6 +1,6 @@
 [package]
 name = "kangentic-agent-copilot"
-description = "The adapters for Copilot, Kimi Code and Cursor"
+description = "The Copilot adapter"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -23,32 +23,6 @@ sources = [
     "src/main/agent/adapters/copilot/status-parser.ts",
     "src/main/agent/adapters/copilot/stream-parser.ts",
     "src/main/agent/adapters/copilot/transcript-parser.ts",
-    "src/main/agent/adapters/cursor/answer-stream.ts",
-    "src/main/agent/adapters/cursor/answer-workspace.ts",
-    "src/main/agent/adapters/cursor/capability-discovery.ts",
-    "src/main/agent/adapters/cursor/cursor-adapter.ts",
-    "src/main/agent/adapters/cursor/hook-config.ts",
-    "src/main/agent/adapters/cursor/index.ts",
-    "src/main/agent/adapters/cursor/project-mcp-config.ts",
-    "src/main/agent/adapters/cursor/session-paths.ts",
-    "src/main/agent/adapters/cursor/startup-failure.ts",
-    "src/main/agent/adapters/cursor/stream-parser.ts",
-    "src/main/agent/adapters/cursor/transcript-parser.ts",
-    "src/main/agent/adapters/kimi/cached-file.ts",
-    "src/main/agent/adapters/kimi/capability-discovery.ts",
-    "src/main/agent/adapters/kimi/command-builder.ts",
-    "src/main/agent/adapters/kimi/config-toml.ts",
-    "src/main/agent/adapters/kimi/index.ts",
-    "src/main/agent/adapters/kimi/kimi-adapter.ts",
-    "src/main/agent/adapters/kimi/kimi-home.ts",
-    "src/main/agent/adapters/kimi/mcp-config.ts",
-    "src/main/agent/adapters/kimi/session-history-parser.ts",
-    "src/main/agent/adapters/kimi/session-index.ts",
-    "src/main/agent/adapters/kimi/subagent-transcripts.ts",
-    "src/main/agent/adapters/kimi/transcript-cleanup.ts",
-    "src/main/agent/adapters/kimi/transcript-parser.ts",
-    "src/main/agent/adapters/kimi/transcript-usage.ts",
-    "src/main/agent/adapters/kimi/wire-parser.ts",
 ]
 open = []
 
@@ -56,9 +30,9 @@ open = []
 workspace = true
 
 [dependencies]
+kangentic-agent-adapters-shared = { path = "../shared" }
 kangentic-agent-common = { path = "../../common" }
 kangentic-agent-launch = { path = "../../launch" }
-kangentic-i18n = { path = "../../../../shared/i18n" }
 kangentic-shared-content = { path = "../../../../shared/content" }
 kangentic-shared-domain = { path = "../../../../shared/domain" }
 kangentic-shared-types = { path = "../../../../shared/types" }
@@ -67,11 +41,10 @@ indexmap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-tokio.workspace = true
 tracing.workspace = true
-jiff.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+jiff.workspace = true
 kangentic-port-fixtures.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

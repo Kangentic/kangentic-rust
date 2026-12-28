@@ -3,8 +3,8 @@
 use std::sync::Arc;
 
 use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_agent_copilot::cursor::CursorAdapter;
-use kangentic_agent_copilot::{self as shared, AgentServices};
+use kangentic_agent_cursor::CursorAdapter;
+use kangentic_agent_cursor::{self as shared, AgentServices};
 use kangentic_agent_launch::accounts::AgentAccountSupport;
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_agent_launch::launch::{CreateSessionRequest, FreshLaunch, FreshSessionAgent};

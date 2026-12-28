@@ -95,7 +95,7 @@ impl CopilotAgent {
     }
 }
 
-/// The options as the crate of Copilot, Kimi and Cursor has them.
+/// The options as the adapters of Copilot, Kimi and Cursor have them.
 pub(super) fn spawn_options(options: &SpawnCommandOptions) -> shared::SpawnCommandOptions {
     let permission_mode = options.known_permission_mode();
     let options = options.clone();

@@ -4,7 +4,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_activity_tracking::ActivitySource;
-use kangentic_agent_copilot::kimi::KimiAdapter;
+use kangentic_agent_kimi::KimiAdapter;
 use kangentic_pty_host::core::agent::TerminalAgent;
 use kangentic_pty_sessions::agent::StoreQuery;
 use kangentic_shared_types::SessionIdStoreEvidence;
