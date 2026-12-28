@@ -104,8 +104,7 @@ kangentic-workflows.workspace = true
 async-trait.workspace = true
 futures-util.workspace = true
 http-body-util.workspace = true
-# The relay posts to the app's own server on this computer. It needs no TLS, proxy or pool, and the hook program
-# stays small without them.
+# The relay posts to the app's own server on this computer.
 hyper.workspace = true
 hyper-util.workspace = true
 indexmap.workspace = true

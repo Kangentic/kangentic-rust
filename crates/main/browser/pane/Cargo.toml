@@ -17,7 +17,6 @@ workspace = true
 [dependencies]
 kangentic-library-features.workspace = true
 serde.workspace = true
-# To read a page's value that is nested deeper than 128 levels.
 serde_json.workspace = true
 thiserror.workspace = true
 tokio.workspace = true

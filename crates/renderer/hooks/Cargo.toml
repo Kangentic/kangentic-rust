@@ -70,7 +70,6 @@ base64.workspace = true
 dioxus.workspace = true
 futures-util.workspace = true
 indexmap.workspace = true
-# js: in the page, the clock and the time zone come from the browser. It changes nothing elsewhere.
 jiff.workspace = true
 js-sys.workspace = true
 kangentic-i18n.workspace = true

@@ -1,5 +1,6 @@
 # It has no code. The lowest of our crates depend on it, so whatever is built, Cargo comes to these features and finds
 # each library compiled already. Without it `cargo test -p` of another crate compiled `tokio` and all above it again.
+# Build scripts run on the computer that builds, for a page too, so the list of Windows is the only one with some.
 [package]
 name = "kangentic-library-features"
 version.workspace = true
@@ -46,10 +47,10 @@ futures-executor = { version = "0.3", default-features = false, features = ["def
 futures-sink = { version = "0.3", default-features = false, features = ["default"] }
 futures-task = { version = "0.3", default-features = false, features = ["std"] }
 futures-util = { workspace = true, features = ["channel", "default", "io"] }
+getrandom-0-3 = { package = "getrandom", version = "0.3", default-features = false, features = ["std"] }
 getrandom-0-4 = { package = "getrandom", version = "0.4", default-features = false, features = [
     "std", "sys_rng", "wasm_js",
 ] }
-getrandom-0-3 = { package = "getrandom", version = "0.3", default-features = false, features = ["std"] }
 hybrid-array = { version = "0.4", default-features = false, features = ["alloc", "subtle", "zeroize"] }
 hyper.workspace = true
 hyper-util.workspace = true
@@ -215,13 +216,4 @@ web-sys = { workspace = true, features = [
     "StreamPipeOptions", "TransformStream", "TransformStreamDefaultController", "Transformer",
     "UnderlyingSink", "UnderlyingSource", "WebSocket", "WritableStream", "WritableStreamDefaultController",
     "WritableStreamDefaultWriter",
-] }
-
-[target.'cfg(target_family = "wasm")'.build-dependencies]
-proc-macro2 = { version = "1", default-features = false, features = ["default", "span-locations"] }
-semver = { version = "1", default-features = false, features = ["default", "serde"] }
-serde = { workspace = true, features = ["alloc"] }
-serde_core = { version = "1", default-features = false, features = ["alloc", "default"] }
-syn-3 = { package = "syn", version = "3", default-features = false, features = [
-    "default", "extra-traits", "fold", "full", "visit", "visit-mut",
 ] }

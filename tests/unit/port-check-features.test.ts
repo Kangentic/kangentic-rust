@@ -1,6 +1,6 @@
 import { describe as group, expect, it } from 'vitest';
 import {
-  cratesOf, describe as lines, differing, featuresFor, fits, holds, NATIVE, PAGE, readGraph, wantedFeatures, without,
+  buildsOf, carrierText, cratesOf, describe as lines, differing, featuresFor, fits, holds, NATIVE, PAGE, readGraph, wantedFeatures, without,
 } from '../../scripts/port-check-features.mjs';
 
 const WINDOWS = { triple: NATIVE, conditions: new Set(['windows', 'target_os="windows"', 'target_family="windows"']) };
@@ -103,6 +103,24 @@ group('what a crate asks for', () => {
     expect(featuresFor(graph, ['low'], { tests: true }).get('library target')).toBe('test');
     expect(featuresFor(graph, ['low'], { tests: true }).get('library host')).toBe('parse');
   });
+
+  it('reads the condition of a build script for the computer that builds, for a page too', () => {
+    const graph = readGraph(workspace({
+      ours: {
+        folder: 'main/ours',
+        uses: [
+          { to: 'library', kind: 'build', features: ['windows'], target: 'cfg(windows)' },
+          { to: 'library', kind: 'build', features: ['page'], target: 'cfg(target_family = "wasm")' },
+          { to: 'library', features: ['page'], target: 'cfg(target_family = "wasm")' },
+          { to: 'library', features: ['windows'], target: 'cfg(windows)' },
+        ],
+      },
+      library: { features: { windows: [], page: [] } },
+    }, WASM));
+    const all = featuresFor(graph, ['ours']);
+    expect(all.get('library host')).toBe('windows');
+    expect(all.get('library target')).toBe('page');
+  });
 });
 
 group('one set of features for each library', () => {
@@ -117,7 +135,7 @@ group('one set of features for each library', () => {
   });
   const differ = (metadata: ReturnType<typeof workspace>) => {
     const graph = readGraph(metadata);
-    return lines(graph, differing(graph, cratesOf(graph, NATIVE)));
+    return lines(graph, differing(graph, buildsOf(graph, cratesOf(graph, NATIVE), NATIVE)));
   };
 
   it('is content when all of our crates come to the same', () => {
@@ -150,6 +168,35 @@ group('one set of features for each library', () => {
     without.resolve.nodes[1].deps[2].dep_kinds.push({ kind: 'dev', target: null });
     expect(differ(without)).toHaveLength(1);
     expect(wantedFeatures(without, NATIVE).size).toBe(0);
+    expect(differ(without)[0]).toContain('only some tests have test-util. Ask for it under [dev-dependencies]');
+  });
+
+  it('looks at the app with its tools for developers, and at the tests of crates/libraries beside the app', () => {
+    const withApp = (devtools: string[], drag: Wanted[]) => workspace({
+      [CARRIER]: { folder: 'port-tools/library-features', features: { tests: ['tokio/test-util'] }, uses: [{ to: 'tokio' }] },
+      'kangentic-app': { folder: 'app', features: { devtools }, uses: [carried, forTests, { to: 'tokio' }] },
+      first: { folder: 'main/first', uses: [carried, forTests, { to: 'tokio' }] },
+      drag: { folder: 'libraries/drag', uses: drag },
+      tokio: { features: { 'test-util': [], tracing: [] } },
+    });
+    const tests = `${CARRIER}/tests`;
+    expect(differ(withApp([tests], []))).toEqual([]);
+    // A preview without what the tests have, and one with more.
+    expect(differ(withApp([tests, 'tokio/tracing'], []))).toHaveLength(1);
+    expect(differ(withApp(['tokio/tracing'], []))).toHaveLength(1);
+    expect(differ(withApp([tests], [{ to: 'tokio', kind: 'dev', features: ['tracing'] }]))).toHaveLength(1);
+  });
+
+  it('works the lists out from nothing, and says what only tests asked for', () => {
+    // The list of an earlier --write makes all crates the same. It is still needed, so a second --write keeps it.
+    const written = two(['extra'], { uses: [{ to: 'library', bare: true, features: ['default', 'extra'], target: 'cfg(windows)' }] });
+    expect(differ(written)).toEqual([]);
+    expect(wantedFeatures(written, NATIVE).get('library target')?.features).toEqual(['default', 'extra', 'std']);
+    const inTests = two([]);
+    inTests.packages[1].dependencies.push({ ...inTests.packages[1].dependencies[1], kind: 'dev', features: ['extra'] });
+    inTests.resolve.nodes[1].deps[1].dep_kinds.push({ kind: 'dev', target: null });
+    expect(wantedFeatures(inTests, NATIVE).get('library target')?.onlyInTests).toEqual(['extra']);
+    expect(wantedFeatures(two(['extra']), NATIVE).get('library target')?.onlyInTests).toEqual([]);
   });
 
   it('wants every crate to come to library-features, but for those in crates/libraries', () => {
@@ -161,5 +208,69 @@ group('one set of features for each library', () => {
       drag: { folder: 'libraries/drag' },
     });
     expect(without(readGraph(metadata))).toEqual({ all: ['forgotten'], tests: ['above'] });
+  });
+
+  it('wants a crate of the page to come to it in the page as well', () => {
+    const metadata = workspace({
+      [CARRIER]: { folder: 'port-tools/library-features', features: { tests: [] } },
+      screen: { folder: 'renderer/screen', uses: [{ to: 'dioxus' }, { ...carried, target: 'cfg(windows)' }, forTests] },
+      core: { folder: 'main/core', uses: [{ ...carried, target: 'cfg(windows)' }, forTests] },
+      dioxus: {},
+    }, WASM);
+    expect(without(readGraph(metadata), PAGE).all).toEqual(['screen']);
+  });
+});
+
+group('the file of library-features', () => {
+  const MARK = '# Everything below is written by `node scripts/port-check-features.mjs --write`.';
+  const one = (name: string, version: string, features: string[], known: string[] = features) => ({
+    library: { name, version, features: Object.fromEntries(known.map((feature) => [feature, []])) },
+    features,
+    onlyInTests: [],
+  });
+  const wanted = [
+    {
+      target: 'cfg(windows)',
+      libraries: new Map([
+        ['sys 0.101 target', one('sys', '0.101.0', ['io'])],
+        ['sys 0.61 target', one('sys', '0.61.2', ['io'])],
+        ['serde target', one('serde', '1.0.5', ['derive', 'rc'])],
+        ['syn host', one('syn', '2.0.1', ['full'])],
+      ]),
+    },
+    {
+      target: 'cfg(target_family = "wasm")',
+      libraries: new Map([
+        ['serde target', one('serde', '1.0.5', ['derive'])],
+        ['syn host', one('syn', '2.0.1', ['visit'], ['full', 'visit'])],
+      ]),
+    },
+  ];
+  const inRoot = new Map([['serde', { version: '1', features: ['derive'] }]]);
+
+  it('has the lower version first, what the root says already left out, and one list for build scripts', () => {
+    expect(carrierText(`by hand\n${MARK}\nold\n`, wanted, inRoot)).toBe(`by hand
+${MARK}
+
+[target.'cfg(windows)'.dependencies]
+serde = { workspace = true, features = ["rc"] }
+sys-0-61 = { package = "sys", version = "0.61", default-features = false, features = ["io"] }
+sys-0-101 = { package = "sys", version = "0.101", default-features = false, features = ["io"] }
+
+[target.'cfg(windows)'.build-dependencies]
+syn = { version = "2", default-features = false, features = ["full", "visit"] }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+serde.workspace = true
+`);
+  });
+
+  it('gives the same text when it is written again', () => {
+    const text = carrierText(`by hand\n${MARK}\n`, wanted, inRoot);
+    expect(carrierText(text, wanted, inRoot)).toBe(text);
+  });
+
+  it('stops when it cannot tell what is written by hand', () => {
+    expect(() => carrierText('by hand\n', wanted, inRoot)).toThrow('has to have this line once');
   });
 });

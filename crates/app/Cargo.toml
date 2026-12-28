@@ -200,7 +200,6 @@ rusqlite.workspace = true
 sha1.workspace = true
 sha2.workspace = true
 sysinfo.workspace = true
-# custom-protocol: the window shows the screens inside the program, also in a debug build.
 tauri.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
@@ -236,7 +235,6 @@ features = [
 
 [target.'cfg(all(unix, not(target_family = "wasm")))'.dependencies]
 notify-rust = "4.19"
-tokio.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # The versions of Tauri. They tell that a page has crashed, draw a picture of it, and give the files of a drop.

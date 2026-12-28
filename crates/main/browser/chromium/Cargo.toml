@@ -50,7 +50,6 @@ required-features = ["engine"]
 [dependencies]
 kangentic-browser-pane.workspace = true
 serde.workspace = true
-# raw_value: a DevTools answer is passed on as the text it came as.
 serde_json.workspace = true
 
 cef = { version = "=156.7.0", default-features = false, optional = true }
