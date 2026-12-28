@@ -8,6 +8,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { FROM_A_COPY } from '../port-run-copy.mjs';
 import { isTestBox } from './box.mjs';
 import { VM_MARK } from './end-to-end.mjs';
 import { helpersOf } from './files.mjs';
@@ -49,7 +50,7 @@ export function buildPortProgram(root, targetFolder, { withTools = false } = {})
   const program = () => path.join(targetFolder(), 'debug', NAME);
   if (isTestBox()) return program();
   const features = withTools ? ['--features', 'devtools'] : [];
-  run('cargo', ['run', '-p', 'kangentic-app', ...features, '--', 'screens'], root);
+  run('cargo', ['run', ...FROM_A_COPY, '-p', 'kangentic-app', ...features, '--', 'screens'], root);
   run('cargo', ['build', '-p', 'kangentic-app', ...features], root);
   return program();
 }
