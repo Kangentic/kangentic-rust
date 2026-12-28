@@ -94,9 +94,9 @@ impl Seat {
         self.at().take(window, key)
     }
 
-    /// The page that has it goes, or gives it away. None when no page has it.
-    pub fn let_go(&self) -> Option<u64> {
-        self.at().let_go()
+    /// The page of this window goes, or gives it away. None when it does not have it, because another took it or none has it.
+    pub fn let_go(&self, window: Option<u32>) -> Option<u64> {
+        self.at().let_go(window)
     }
 
     /// Nobody came for it since it was let go for the time of this number.
@@ -143,8 +143,8 @@ impl At {
         true
     }
 
-    fn let_go(&mut self) -> Option<u64> {
-        self.key()?;
+    fn let_go(&mut self, window: Option<u32>) -> Option<u64> {
+        self.key().filter(|_| self.window == window)?;
         self.times_let_go += 1;
         self.held = Held::LetGo(self.times_let_go);
         Some(self.times_let_go)
@@ -175,20 +175,21 @@ mod tests {
     #[test]
     fn a_pane_that_was_let_go_is_taken_or_given_up_and_never_both() {
         let mut at = At::new(None);
-        assert_eq!(at.let_go(), None, "nobody has it");
+        assert_eq!(at.let_go(None), None, "nobody has it");
         assert!(at.take(None, 7));
         assert_eq!(at.key(), Some(7));
-        let first = at.let_go().unwrap();
-        assert_eq!((at.key(), at.let_go()), (None, None));
+        let first = at.let_go(None).unwrap();
+        assert_eq!((at.key(), at.let_go(None)), (None, None));
         assert!(at.take(Some(3), 8));
         assert_eq!((at.window, at.key()), (Some(3), Some(8)));
         assert!(!at.give_up(first), "somebody came");
-        let second = at.let_go().unwrap();
+        assert_eq!(at.let_go(None), None, "another window has it");
+        let second = at.let_go(Some(3)).unwrap();
         assert!(!at.give_up(first), "that was the time before");
         assert!(at.give_up(second));
         assert!(!at.give_up(second));
         assert!(!at.take(None, 9), "it closes");
-        assert_eq!(at.let_go(), None);
+        assert_eq!(at.let_go(Some(3)), None);
     }
 
     #[test]
@@ -197,9 +198,9 @@ mod tests {
         assert!(!at.keep(), "no page had it");
         assert!(at.take(Some(3), 7));
         assert!(at.keep());
-        assert_eq!((at.window, at.key(), at.let_go()), (None, None, None));
+        assert_eq!((at.window, at.key(), at.let_go(None)), (None, None, None));
         assert!(at.take(None, 8));
-        let time = at.let_go().unwrap();
+        let time = at.let_go(None).unwrap();
         assert!(at.give_up(time));
         assert!(at.keep(), "nobody came, and an agent works in it");
         assert!(!at.give_up(time));
