@@ -85,7 +85,8 @@ const OTHER_SETTINGS = { Environments: 'of a GitHub repository', 'Member privile
 /** Tools that were thought of and never made. */
 const NEVER_MADE = { kangentic_sign_in: 'a page says why there is none', kangentic_search_everything: 'a page says why there is none' };
 
-const ELECTRON_FOLDER = /^(src|tests|packages|demo|config)\//;
+// `tests/app/` drives the Rust app.
+const ELECTRON_FOLDER = /^(src|tests(?!\/app\/)|packages|demo|config)\//;
 const SPEAKS_OF_THE_ORIGINAL = /0\.74\.0/;
 
 /** A page with empty lines in place of the sections of LEFT_SECTIONS, so the numbers of the other lines stay. */

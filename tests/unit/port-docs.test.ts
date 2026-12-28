@@ -13,7 +13,7 @@ import {
 
 const files = [
   'crates/main/git/src/lib.rs', 'crates/main/git/src/diff.rs', 'src/main/git/diff.ts', 'src/locales/en/board.po', 'scripts/port-check.mjs',
-  'tests/unit/diff.test.ts', 'tests/unit/port-check.test.ts', 'docs/settings/app-config.md',
+  'tests/unit/diff.test.ts', 'tests/unit/port-check.test.ts', 'tests/app/screens/board.spec.ts', 'docs/settings/app-config.md',
 ];
 const foldersOf = (file: string) => file.split('/').slice(0, -1).map((_, index, parts) => parts.slice(0, index + 1).join('/'));
 const repo = {
@@ -50,6 +50,7 @@ describe('paths', () => {
     ['a file by its name', 'See `diff.rs`.'],
     ['the texts the Rust app is built from', 'See `src/locales/en/board.po`.'],
     ['a test that runs here', 'See `tests/unit/port-check.test.ts`.'],
+    ['a test that drives the Rust app', 'See `tests/app/screens/board.spec.ts` in `tests/app/screens/`.'],
     ['a file of the reader', 'Write `src/app.ts` in your project.'],
     ['a file of another program', 'Goose has it in `crates/goose/src/cli.rs`.'],
     ['a sentence about 0.74.0', 'In 0.74.0 this was\n`src/main/git/diff.ts`.'],
