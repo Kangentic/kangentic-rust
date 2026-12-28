@@ -1,0 +1,26 @@
+[package]
+name = "kangentic-agent-adapters-shared"
+description = "What the adapters of more than one agent use"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = []
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+kangentic-agent-common = { path = "../../common" }
+kangentic-agent-launch = { path = "../../launch" }
+kangentic-shared-content = { path = "../../../../shared/content" }
+kangentic-shared-domain = { path = "../../../../shared/domain" }
+kangentic-shared-types = { path = "../../../../shared/types" }
+
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

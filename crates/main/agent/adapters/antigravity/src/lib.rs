@@ -1,16 +1,12 @@
-//! The Antigravity and Qwen Code adapters.
+//! The Antigravity adapter.
 //!
 //! - [`antigravity::AntigravityAdapter`] is Google's Antigravity CLI, `agy`.
-//! - [`qwen_code::QwenAdapter`] is Qwen Code, `qwen`.
-//! - [`spawn`] is what the app hands both adapters. [`handoff::HandoffText`] is what they take from a later crate.
+//! - [`spawn`] is what the app hands the adapter. [`handoff::HandoffText`] is what it takes from a later crate.
 //!
-//! An adapter's functions that are not `async` read and write files, so they block: call them in
+//! The adapter's functions that are not `async` read and write files, so they block: call them in
 //! `spawn_blocking`.
 
 pub mod antigravity;
-mod cli;
-pub mod handoff;
-mod js;
-pub mod qwen_code;
-pub mod spawn;
-mod terminal_text;
+
+use kangentic_agent_adapters_shared::antigravity_qwen::{cli, js, terminal_text};
+pub use kangentic_agent_adapters_shared::antigravity_qwen::{handoff, spawn};

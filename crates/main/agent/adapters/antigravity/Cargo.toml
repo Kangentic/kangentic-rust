@@ -1,6 +1,6 @@
 [package]
 name = "kangentic-agent-antigravity"
-description = "The Antigravity and Qwen Code adapters"
+description = "The Antigravity adapter"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -25,25 +25,6 @@ sources = [
     "src/main/agent/adapters/antigravity/transcript-cleanup.ts",
     "src/main/agent/adapters/antigravity/transcript-parser.ts",
     "src/main/agent/adapters/antigravity/trust-manager.ts",
-    "src/main/agent/adapters/qwen-code/accounts.ts",
-    "src/main/agent/adapters/qwen-code/capability-discovery.ts",
-    "src/main/agent/adapters/qwen-code/command-builder.ts",
-    "src/main/agent/adapters/qwen-code/command-injection-verifier.ts",
-    "src/main/agent/adapters/qwen-code/conversation-gone.ts",
-    "src/main/agent/adapters/qwen-code/detector.ts",
-    "src/main/agent/adapters/qwen-code/hook-manager.ts",
-    "src/main/agent/adapters/qwen-code/index.ts",
-    "src/main/agent/adapters/qwen-code/project-relocation.ts",
-    "src/main/agent/adapters/qwen-code/qwen-adapter.ts",
-    "src/main/agent/adapters/qwen-code/qwen-home.ts",
-    "src/main/agent/adapters/qwen-code/session-history-parser.ts",
-    "src/main/agent/adapters/qwen-code/startup-failure.ts",
-    "src/main/agent/adapters/qwen-code/status-parser.ts",
-    "src/main/agent/adapters/qwen-code/subagent-usage.ts",
-    "src/main/agent/adapters/qwen-code/transcript-cleanup.ts",
-    "src/main/agent/adapters/qwen-code/transcript-metrics.ts",
-    "src/main/agent/adapters/qwen-code/transcript-parser.ts",
-    "src/main/agent/adapters/qwen-code/trust-manager.ts",
 ]
 open = []
 
@@ -51,6 +32,7 @@ open = []
 workspace = true
 
 [dependencies]
+kangentic-agent-adapters-shared = { path = "../shared" }
 kangentic-activity-tracking = { path = "../../../activity-engine/tracking" }
 kangentic-agent-common = { path = "../../common" }
 kangentic-agent-launch = { path = "../../launch" }
@@ -61,10 +43,8 @@ kangentic-shared-types = { path = "../../../../shared/types" }
 
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
-jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sha2.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true

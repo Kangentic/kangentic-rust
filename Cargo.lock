@@ -4108,13 +4108,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-agent-adapters-shared"
+version = "0.74.0"
+dependencies = [
+ "jiff",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "kangentic-agent-antigravity"
 version = "0.74.0"
 dependencies = [
  "futures-util",
  "indexmap",
- "jiff",
  "kangentic-activity-tracking",
+ "kangentic-agent-adapters-shared",
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-i18n",
@@ -4124,7 +4139,6 @@ dependencies = [
  "kangentic-shared-types",
  "serde",
  "serde_json",
- "sha2",
  "thiserror 2.0.24",
  "tokio",
  "tracing",
@@ -4148,6 +4162,7 @@ dependencies = [
  "kangentic-agent-gemini",
  "kangentic-agent-launch",
  "kangentic-agent-opencode",
+ "kangentic-agent-qwen-code",
  "kangentic-analytics",
  "kangentic-ipc-handlers",
  "kangentic-ipc-helpers",
@@ -4361,6 +4376,7 @@ dependencies = [
  "kangentic-agent-launch",
  "kangentic-agent-mcp-http",
  "kangentic-agent-opencode",
+ "kangentic-agent-qwen-code",
  "kangentic-analytics",
  "kangentic-artifacts",
  "kangentic-automations",
@@ -4524,6 +4540,27 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+]
+
+[[package]]
+name = "kangentic-agent-qwen-code"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "jiff",
+ "kangentic-agent-adapters-shared",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

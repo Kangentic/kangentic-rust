@@ -10,7 +10,7 @@ import { qwenFunctionResponseText, qwenTurnUsage } from '../../../../../../../sr
 import session from '../../../../../../../tests/fixtures/qwen-0.25.2-session/chats/00000000-0000-4000-8000-000000000001.jsonl';
 import realSession from '../../../../../../../tests/fixtures/qwen-real-session.jsonl';
 import realTools from '../../../../../../../tests/fixtures/qwen-real-session-tools.jsonl';
-import { each, inApp } from './app';
+import { each, inApp } from '../../../antigravity/fixtures/record/app';
 
 const json = JSON.stringify;
 const ID = '6f0c1a52-4c1e-4b6e-9d7f-0a1b2c3d4e5f';

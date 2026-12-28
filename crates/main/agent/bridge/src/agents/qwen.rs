@@ -4,12 +4,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_activity_tracking::ActivitySource;
-use kangentic_agent_antigravity::qwen_code::QwenAdapter;
-use kangentic_agent_antigravity::qwen_code::session_text::{
+use kangentic_agent_common::agent::hook_utils::parse_bridge_event_line;
+use kangentic_agent_qwen_code::QwenAdapter;
+use kangentic_agent_qwen_code::session_text::{
     parse_session_start, parse_status, session_id_from_hook, session_id_from_output, shows_idle_prompt,
 };
-use kangentic_agent_antigravity::qwen_code::transcript::parse_session_history;
-use kangentic_agent_common::agent::hook_utils::parse_bridge_event_line;
+use kangentic_agent_qwen_code::transcript::parse_session_history;
 use kangentic_pty_host::core::agent::TerminalAgent;
 use kangentic_pty_lifecycle::readers::session_history_reader::HistoryReading;
 use kangentic_shared_types::{SessionUsage, SessionUsagePatch, SessionUsagePatchContextWindow};

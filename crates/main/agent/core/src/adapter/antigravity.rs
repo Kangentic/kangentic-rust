@@ -107,7 +107,7 @@ impl AntigravityAgent {
     }
 }
 
-/// The options as the crate of Antigravity and Qwen has them.
+/// The options as the adapters of Antigravity and Qwen have them.
 pub(super) fn spawn_options(options: &SpawnCommandOptions) -> AgentSpawnOptions<'_> {
     AgentSpawnOptions {
         agent_path: &options.agent_path,

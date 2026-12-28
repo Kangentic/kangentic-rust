@@ -2,16 +2,16 @@
 
 use std::sync::Arc;
 
-use kangentic_agent_antigravity::qwen_code::QwenAdapter;
-use kangentic_agent_antigravity::qwen_code::accounts::account_support;
-use kangentic_agent_antigravity::qwen_code::cleanup::clean_qwen_transcript;
-use kangentic_agent_antigravity::qwen_code::command::*;
-use kangentic_agent_antigravity::qwen_code::home::project_slug;
-use kangentic_agent_antigravity::qwen_code::session_text::*;
-use kangentic_agent_antigravity::qwen_code::submission::extract_user_turn;
-use kangentic_agent_antigravity::qwen_code::transcript::*;
-use kangentic_agent_antigravity::spawn::IdentifyRejectedHomeSettings;
 use kangentic_agent_common::Platform;
+use kangentic_agent_qwen_code::QwenAdapter;
+use kangentic_agent_qwen_code::accounts::account_support;
+use kangentic_agent_qwen_code::cleanup::clean_qwen_transcript;
+use kangentic_agent_qwen_code::command::*;
+use kangentic_agent_qwen_code::home::project_slug;
+use kangentic_agent_qwen_code::session_text::*;
+use kangentic_agent_qwen_code::spawn::IdentifyRejectedHomeSettings;
+use kangentic_agent_qwen_code::submission::extract_user_turn;
+use kangentic_agent_qwen_code::transcript::*;
 use serde_json::{Value, json};
 
 use crate::load;

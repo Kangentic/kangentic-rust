@@ -13,14 +13,14 @@ const MAX_OUTPUT_BYTES: usize = 1024 * 1024;
 
 /// Runs a CLI where it is installed.
 #[derive(Clone)]
-pub(crate) struct CliQuestions {
+pub struct CliQuestions {
     pub off_main: Arc<OffMain>,
     pub targets: Arc<CliTargets>,
     pub platform: Platform,
 }
 
 impl CliQuestions {
-    pub(crate) async fn ask(
+    pub async fn ask(
         &self,
         cli_path: &str,
         args: &[&str],

@@ -39,6 +39,7 @@ kangentic-agent-claude-sessions = { path = "../adapters/claude/sessions" }
 kangentic-agent-common = { path = "../common" }
 kangentic-agent-launch = { path = "../launch" }
 kangentic-agent-antigravity = { path = "../adapters/antigravity" }
+kangentic-agent-qwen-code = { path = "../adapters/qwen-code" }
 kangentic-agent-codex = { path = "../adapters/codex" }
 kangentic-agent-copilot = { path = "../adapters/copilot" }
 kangentic-agent-gemini = { path = "../adapters/gemini" }

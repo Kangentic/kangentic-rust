@@ -4,11 +4,12 @@ use std::io;
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
-use kangentic_agent_common::agent::cli_target::{CliRunError, RunVariables};
+pub use kangentic_agent_common::agent::cli_print::PrintError;
+use kangentic_agent_common::agent::cli_target::RunVariables;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::shared::child_env::child_process_env_over;
 use kangentic_agent_common::utility_process::off_main_pty::{
-    OffMainPty, OffMainPtyOptions, PtyArguments, PtyError, PtyEvent,
+    OffMainPty, OffMainPtyOptions, PtyArguments, PtyEvent,
 };
 use kangentic_shared_domain::terminal::strip_ansi_control_codes;
 use kangentic_shared_types::AgentCallUsage;
@@ -27,21 +28,6 @@ const PRINT_TIMEOUT: Duration = Duration::from_secs(25);
 const AFTER_EXIT: Duration = Duration::from_millis(100);
 /// In UTF-16 units, where the original's name says bytes.
 const OUTPUT_CAP: usize = 64 * 1024;
-
-/// Why agy printed no answer.
-#[derive(Debug, thiserror::Error)]
-pub enum PrintError {
-    #[error(transparent)]
-    Scratch(#[from] io::Error),
-    #[error(transparent)]
-    Target(#[from] CliRunError),
-    #[error(transparent)]
-    Terminal(#[from] PtyError),
-    #[error("antigravity print run timed out")]
-    TimedOut,
-    #[error("antigravity print run produced no parseable response")]
-    NoResponse,
-}
 
 /// `AntigravityPrintResult`
 #[derive(Debug, Clone, PartialEq)]

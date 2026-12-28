@@ -6,7 +6,7 @@ use std::time::UNIX_EPOCH;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
 use kangentic_agent_common::agent::answer_session::OnAnswerEvent;
-use kangentic_agent_common::agent::cli_print::{CliPrintError, CliRuns};
+use kangentic_agent_common::agent::cli_print::{CliPrintError, CliRuns, PrintError};
 use kangentic_agent_common::agent::cli_target::{CliTarget, CliTargets, ReadEnvironment};
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::agent::wsl_distro::WslFactsError;
@@ -17,8 +17,6 @@ use kangentic_shared_types::{
     AgentCallUsage, Number, OrUnknown, PermissionMode, TranscriptEntry, TranscriptTurnUsage,
 };
 use serde::{Deserialize, Serialize};
-
-use crate::antigravity::print::PrintError;
 
 /// The parts of `SpawnCommandOptions` these two adapters read.
 #[derive(Clone)]
@@ -77,7 +75,7 @@ impl<'a> SpawnOptions<'a> {
     }
 
     /// The address and the token of the app's MCP server, for a launch that gets it.
-    pub(crate) fn mcp_server(&self) -> Option<(&'a str, &'a str)> {
+    pub fn mcp_server(&self) -> Option<(&'a str, &'a str)> {
         if self.mcp_server_enabled == Some(false) {
             return None;
         }
@@ -86,7 +84,7 @@ impl<'a> SpawnOptions<'a> {
 }
 
 /// JavaScript takes an empty text for a missing one.
-pub(crate) fn full(text: Option<&str>) -> Option<&str> {
+pub fn full(text: Option<&str>) -> Option<&str> {
     text.filter(|text| !text.is_empty())
 }
 

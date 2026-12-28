@@ -2,8 +2,8 @@
 
 use std::collections::BTreeMap;
 
-use kangentic_agent_antigravity::handoff::HandoffText;
-use kangentic_agent_antigravity::spawn::SpawnOptions;
+use kangentic_agent_adapters_shared::antigravity_qwen::handoff::HandoffText;
+use kangentic_agent_adapters_shared::antigravity_qwen::spawn::SpawnOptions;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, SshCliPlace, SshRoot, WslCliPlace};
 use kangentic_agent_common::agent::wsl_distro::{NetworkingMode, WslDistroFacts};

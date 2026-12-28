@@ -7,8 +7,8 @@ use std::convert::Infallible;
 use std::fmt::Display;
 use std::io;
 
+use kangentic_agent_antigravity::antigravity;
 use kangentic_agent_antigravity::antigravity::print::PrintError;
-use kangentic_agent_antigravity::{antigravity, qwen_code};
 use kangentic_agent_claude::adapter::HeadlessRunError;
 use kangentic_agent_claude::claude::claude_json_lock::ClaudeJsonLockError;
 use kangentic_agent_claude_sessions::claude::adapter::EnsureTrustError;
@@ -29,6 +29,7 @@ use kangentic_agent_copilot::kimi::KimiMcpError;
 use kangentic_agent_gemini::gemini::{GeminiCommandError, GeminiHooksError};
 use kangentic_agent_gemini::grok::GrokCommandError;
 use kangentic_agent_opencode::opencode::OpenCodeCommandError;
+use kangentic_agent_qwen_code as qwen_code;
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_git_core::git_worktree_report;
 use kangentic_remote_link::node_error::code_of;

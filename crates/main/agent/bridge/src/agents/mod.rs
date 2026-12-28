@@ -21,7 +21,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_agent_antigravity::antigravity::AntigravityAdapter;
-use kangentic_agent_antigravity::qwen_code::QwenAdapter;
 use kangentic_agent_claude::droid::DroidAdapter;
 use kangentic_agent_claude::droid::droid_adapter::DROID;
 use kangentic_agent_claude::warp::warp_adapter::WARP;
@@ -39,6 +38,7 @@ use kangentic_agent_gemini::gemini::GeminiAdapter;
 use kangentic_agent_gemini::grok::GrokAdapter;
 use kangentic_agent_opencode::goose::GooseAdapter;
 use kangentic_agent_opencode::opencode::OpenCodeAdapter;
+use kangentic_agent_qwen_code::QwenAdapter;
 use kangentic_pty_host::core::agent::TerminalAgent;
 use kangentic_pty_host::entry::system::AgentNamed;
 use kangentic_pty_lifecycle::readers::session_history_reader::HistoryReading;

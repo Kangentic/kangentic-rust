@@ -5,7 +5,7 @@ use std::sync::LazyLock;
 use kangentic_agent_common::js_regex::JsRegex;
 
 /// A terminal's text without its control sequences and its titles.
-pub(crate) fn without_control_codes(data: &str) -> String {
+pub fn without_control_codes(data: &str) -> String {
     static CONTROL: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\x1b\[[0-9;?]*[a-zA-Z]", "g"));
     static SYSTEM_COMMAND: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(r"\x1b\][^\x07\x1b]*[\x07\x1b]", "g"));
@@ -13,7 +13,7 @@ pub(crate) fn without_control_codes(data: &str) -> String {
 }
 
 /// What follows `--model` in a command, before the flag of its prompt.
-pub(crate) fn model_flag_value(command: &str) -> Option<&str> {
+pub fn model_flag_value(command: &str) -> Option<&str> {
     static PROMPT_FLAG: LazyLock<JsRegex> = LazyLock::new(|| JsRegex::new(r"\s-[ip]\s", ""));
     static MODEL_FLAG: LazyLock<JsRegex> =
         LazyLock::new(|| JsRegex::new(r#"--model\s+(?:"([^"]+)"|'([^']+)'|(\S+))"#, ""));

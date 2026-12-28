@@ -4,7 +4,7 @@ use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kangentic_agent_antigravity::spawn::AdapterServices;
+use kangentic_agent_adapters_shared::antigravity_qwen::spawn::AdapterServices;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
 use kangentic_agent_common::agent::cli_print::CliRuns;

@@ -23,6 +23,7 @@ kangentic-agent-common = { path = "../common" }
 kangentic-agent-core = { path = "../core" }
 kangentic-agent-launch = { path = "../launch" }
 kangentic-agent-antigravity = { path = "../adapters/antigravity" }
+kangentic-agent-qwen-code = { path = "../adapters/qwen-code" }
 kangentic-agent-codex = { path = "../adapters/codex" }
 kangentic-agent-copilot = { path = "../adapters/copilot" }
 kangentic-agent-gemini = { path = "../adapters/gemini" }

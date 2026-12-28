@@ -5,6 +5,7 @@
 //! [`in_current_chat`].
 
 use std::error::Error;
+use std::io;
 use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
 
@@ -25,6 +26,7 @@ use crate::shared::child_env::child_process_env_over;
 use crate::shared::child_tree_stop::child_has_exited;
 use crate::text_decoder::Utf8Decoder;
 use crate::utility_process::off_main_cli::{ChildStopper, OffMain, OffMainChild};
+use crate::utility_process::off_main_pty::PtyError;
 use crate::{Platform, blocking, lock};
 
 const PROMPT_FILE_NAME: &str = "kangentic-prompt.md";
@@ -88,6 +90,21 @@ pub struct CliPrintDefaults {
     pub timeout: Duration,
     pub output_budget: usize,
     pub shape: fn(&str) -> String,
+}
+
+/// Why agy printed no answer.
+#[derive(Debug, thiserror::Error)]
+pub enum PrintError {
+    #[error(transparent)]
+    Scratch(#[from] io::Error),
+    #[error(transparent)]
+    Target(#[from] CliRunError),
+    #[error(transparent)]
+    Terminal(#[from] PtyError),
+    #[error("antigravity print run timed out")]
+    TimedOut,
+    #[error("antigravity print run produced no parseable response")]
+    NoResponse,
 }
 
 /// Why a run gave no answer.
