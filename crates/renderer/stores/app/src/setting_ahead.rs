@@ -43,6 +43,10 @@ pub(crate) fn once_saved(
     in_project: &AppConfig,
     patch: &ConfigPatch,
 ) -> Option<(AppConfig, AppConfig)> {
+    if own == in_project {
+        let saved = over(members(own)?, &patch.0)?;
+        return Some((saved.clone(), saved));
+    }
     let (own, in_project) = (members(own)?, members(in_project)?);
     let seen = seen_part(&patch.0, &own, &in_project);
     Some((over(own, &patch.0)?, over(in_project, &seen)?))

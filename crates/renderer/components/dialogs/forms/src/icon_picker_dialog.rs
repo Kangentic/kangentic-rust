@@ -8,6 +8,7 @@ use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::dialogs::base_dialog::BaseDialog;
 use kangentic_ui_common::outside::use_outside;
 use kangentic_ui_common::page;
+use kangentic_ui_common::pieces::use_in_pieces;
 use kangentic_ui_common::swimlane_icons::use_icon_registry;
 use kangentic_ui_kit::icon::{SEARCH, SMILE};
 use kangentic_ui_kit::{Icon, IconData};
@@ -18,6 +19,9 @@ use kangentic_ui_utils_text::tooltip::tip_label;
 use crate::rich_text::without_tags;
 
 const DEFAULT_ACCENT: &str = "#3b82f6";
+
+/// More than the list shows at once in a window of 2,000 pixels.
+const PIECE: usize = 264;
 
 /// The icons the picker can show.
 #[derive(Clone, PartialEq)]
@@ -93,6 +97,7 @@ pub fn IconPickerDialog(
         AllIcons::Loading | AllIcons::Failed => &[],
     };
     let filtered = matching(icons, &query.read());
+    let drawn = use_in_pieces(filtered.len(), PIECE);
     let has_no_match = filtered.is_empty() && !query.read().is_empty();
     let selected_name = selected_icon.as_deref().map(canonical_icon_name);
     let none_class = if selected_icon.is_none() {
@@ -156,7 +161,7 @@ pub fn IconPickerDialog(
                             },
                         }
                     }
-                    for icon in filtered {
+                    for icon in filtered.into_iter().take(drawn) {
                         IconChoice {
                             key: "{icon.name}",
                             is_used: used_icons.contains(&icon.name),

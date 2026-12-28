@@ -331,6 +331,53 @@ fn a_setting_shows_at_once_and_goes_back_when_it_was_not_saved() {
     shows(false, true);
 }
 
+/// The same for a setting of a project. Two changes of one setting show the last, whichever was saved.
+#[test]
+fn a_project_setting_shows_at_once_and_goes_back_when_it_was_not_saved() {
+    let window = Rc::new(FakeWindow::new(Value::Null));
+    let config = Stage::new(&window, &json!({})).config;
+    let write = "config.setProjectOverridesByPath";
+    config.open_project_settings("/work/one", "One", None);
+    let saved = json!({ "agent": { "maxConcurrentSessions": 3 } });
+    window.settle_call("config.getProjectOverridesByPath", 0, Ok(saved.clone()));
+    window.run();
+    let shows = |theme: Option<&str>| {
+        let state = config.get();
+        let overrides = json!(state.project_overrides);
+        assert_eq!(overrides.get("theme"), theme.map(Value::from).as_ref());
+        assert_eq!(overrides["agent"], saved["agent"]);
+        let defaults = json!(AppConfig::default());
+        let shown = theme.map_or(defaults["theme"].clone(), Value::from);
+        assert_eq!(json!(state.config)["theme"], shown);
+    };
+    let ask = |theme: &str| {
+        drop(config.update_project_setting(read(json!({ "theme": theme })), None));
+    };
+
+    ask("mint");
+    shows(Some("mint"));
+    ask("rust");
+    shows(Some("rust"));
+    window.run();
+    window.settle_call(write, 0, Ok(json!({ "persisted": true })));
+    window.run();
+    shows(Some("rust"));
+    window.settle_call(write, 0, Err("the disk is full".to_owned()));
+    window.run();
+    shows(Some("mint"));
+
+    // The panel closes before the change is written.
+    ask("sky");
+    config.set_settings_open(false);
+    window.run();
+    window.settle_call(write, 0, Ok(json!({ "persisted": true })));
+    window.run();
+    let log = window.log.borrow();
+    let written = log.iter().rfind(|entry| entry.to_string().contains(write));
+    assert!(written.unwrap().to_string().contains(r#""theme":"sky""#));
+    assert_eq!(config.get().project_overrides, None);
+}
+
 impl FakeWindow {
     fn note(&self, entry: Value) {
         self.log.borrow_mut().push(entry);

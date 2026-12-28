@@ -4,7 +4,7 @@ use std::rc::Rc;
 use dioxus::core::schedule_update;
 use dioxus::prelude::*;
 
-use crate::overlay_phase::{OverlayVariant, use_overlay_phase};
+use crate::overlay_phase::{OverlayPhaseName, OverlayVariant, content_class, use_overlay_phase};
 use crate::page::{ElementRef, use_element_ref};
 use crate::portal::Portal;
 
@@ -94,7 +94,12 @@ fn OverlayPopoverContent(
             phase.request_close();
         }
     }));
-    let content_class = phase.content_class();
+    // The phase follows in an effect, which is a drawing later. The press shows now.
+    let content_class = if closing {
+        content_class(OverlayVariant::Popover, OverlayPhaseName::Exiting)
+    } else {
+        phase.content_class()
+    };
     let pointer_class = if closing { "pointer-events-none" } else { "" };
     let draw = move |portal: Vec<Attribute>| {
         let (own, popover, ended) = (own.clone(), popover.clone(), own.clone());

@@ -21,7 +21,6 @@ use kangentic_ui_kit::icon::{
     SLIDERS_HORIZONTAL, SMARTPHONE, SQUARE_KANBAN, STICKY_NOTE, TERMINAL, USERS, WALLPAPER,
     WORKFLOW,
 };
-use kangentic_ui_stores::config::OverrideEdit;
 use kangentic_ui_stores::toasts::{NewToast, ToastStay};
 use kangentic_ui_stores::window::ToastVariant;
 use kangentic_ui_stores::{Running, Shared, start};
@@ -207,10 +206,9 @@ impl SettingWrites {
         let key = setting_cooldown_key(&update.patch);
         let configs = &self.app.configs;
         let write = match update.scope {
-            SettingScope::Project => configs.update_project_override(
-                OverrideEdit::Patch(update.patch),
-                update.project_path.as_deref(),
-            ),
+            SettingScope::Project => {
+                configs.update_project_setting(update.patch, update.project_path.as_deref())
+            }
             SettingScope::Global => configs.update_setting(update.patch),
         };
         self.watch(write, key);

@@ -14,6 +14,7 @@ use kangentic_shared_types::{AppConfig, KeybindingsProbeGlobalResultValue};
 use kangentic_ui_backlog::asking::{Show as _, ask, go_on};
 use kangentic_ui_common::count_badge::{CountBadge, CountBadgeSize, CountBadgeVariant};
 use kangentic_ui_common::dialogs::confirm_dialog::{ConfirmDialog, ConfirmVariant};
+use kangentic_ui_common::pieces::use_in_pieces;
 use kangentic_ui_common::pill::{Pill, PillSize, Trans};
 use kangentic_ui_common::tooltip::Tooltip;
 use kangentic_ui_kit::icon::{
@@ -172,7 +173,8 @@ pub fn HotkeysTab(global_config: Shared<AppConfig>) -> Element {
             }
         }
     };
-    let groups = KeyGroup::ALL.iter().filter_map(|group| {
+    let drawn = use_in_pieces(KeyGroup::ALL.len(), 2);
+    let groups = KeyGroup::ALL.iter().take(drawn).filter_map(|group| {
         let rows: Vec<Element> = visible
             .clone()
             .filter(|definition| definition.group == *group)

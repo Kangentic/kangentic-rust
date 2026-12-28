@@ -210,7 +210,28 @@ struct Memory {
     ahead: RefCell<Vec<(u64, ConfigPatch)>>,
     last_ahead: Latest,
     last_override_write: RefCell<Option<Write>>,
+    overrides_ahead: RefCell<Option<OverridesAhead>>,
     rescan: std::cell::Cell<Rescan>,
+}
+
+/// Changes of a project's settings that show already and are not saved yet.
+struct OverridesAhead {
+    path: String,
+    /// The settings without them, as far as is known here.
+    saved: Option<Shared<ConfigPatch>>,
+    changes: Vec<(u64, ConfigPatch)>,
+}
+
+impl OverridesAhead {
+    fn shown(&self) -> Option<Shared<ConfigPatch>> {
+        let mut shown = self.saved.clone();
+        for (_, change) in &self.changes {
+            let before = shown.map(|shown| ConfigPatch::clone(&shown).0);
+            let after = deep_merge_config(before.unwrap_or_default(), &change.0);
+            shown = Some(ConfigPatch(after).into());
+        }
+        shown
+    }
 }
 
 /// The last time the models were read again because somebody opened a list of them.
@@ -660,7 +681,8 @@ impl Configs {
             let read = this.0.memory.override_reads.next();
             let overrides = this.window().project_overrides(&path).await?;
             if this.shows(&path) && this.0.memory.override_reads.is(read) {
-                this.set(|state| state.project_overrides = overrides.map(Shared::new));
+                let shown = this.once_ahead(overrides.map(Shared::new));
+                this.set(|state| state.project_overrides = shown);
             }
             Ok(())
         })
@@ -677,12 +699,112 @@ impl Configs {
         edit: OverrideEdit,
         target: Option<&str>,
     ) -> Running<Result<ConfigSetResult, CaughtError>> {
-        let asked = AskedOverride {
+        let asked = self.asked_override(edit, target);
+        self.save_project_override(asked, None)
+    }
+
+    /// [`Self::update_project_override`] for a setting that somebody changed. As with [`Self::update_setting`], it shows at
+    /// once, and no longer when it was not saved.
+    pub fn update_project_setting(
+        &self,
+        patch: ConfigPatch,
+        target: Option<&str>,
+    ) -> Running<Result<ConfigSetResult, CaughtError>> {
+        let asked = self.asked_override(OverrideEdit::Patch(patch.clone()), target);
+        let path = asked.target.clone().or_else(|| asked.path.clone());
+        let shown_path = path.filter(|path| !path.is_empty() && self.shows(path));
+        let number = shown_path.map(|path| {
+            let number = self.0.memory.last_ahead.next();
+            let mut ahead = self.0.memory.overrides_ahead.borrow_mut();
+            if ahead.as_ref().is_none_or(|ahead| ahead.path != path) {
+                *ahead = Some(OverridesAhead {
+                    path,
+                    saved: self.get().project_overrides.clone(),
+                    changes: Vec::new(),
+                });
+            }
+            if let Some(ahead) = ahead.as_mut() {
+                ahead.changes.push((number, patch));
+            }
+            number
+        });
+        if number.is_some() {
+            self.show_overrides_again();
+        }
+        self.save_project_override(asked, number)
+    }
+
+    fn asked_override(&self, edit: OverrideEdit, target: Option<&str>) -> AskedOverride {
+        let state = self.get();
+        AskedOverride {
             edit,
             target: target.map(str::to_owned),
-            path: self.get().project_settings_path.clone(),
-            overrides: self.get().project_overrides.clone(),
+            path: state.project_settings_path.clone(),
+            overrides: state.project_overrides.clone(),
+        }
+    }
+
+    /// What the panel shows of these settings of its project.
+    fn once_ahead(&self, saved: Option<Shared<ConfigPatch>>) -> Option<Shared<ConfigPatch>> {
+        let mut ahead = self.0.memory.overrides_ahead.borrow_mut();
+        let path = self.get().project_settings_path.clone();
+        match ahead.as_mut() {
+            Some(ahead) if Some(&ahead.path) == path.as_ref() => {
+                ahead.saved = saved;
+                ahead.shown()
+            }
+            _ => saved,
+        }
+    }
+
+    /// The settings of the project the panel shows, without what is not saved yet.
+    fn saved_overrides(&self) -> Option<Shared<ConfigPatch>> {
+        let state = self.get();
+        let shown = state.project_overrides.clone()?;
+        let ahead = self.0.memory.overrides_ahead.borrow();
+        match ahead.as_ref() {
+            Some(ahead) if Some(&ahead.path) == state.project_settings_path.as_ref() => {
+                ahead.saved.clone()
+            }
+            _ => Some(shown),
+        }
+    }
+
+    /// Shows the settings of the project with the changes that are on their way.
+    fn show_overrides_again(&self) {
+        let shown = match self.0.memory.overrides_ahead.borrow().as_ref() {
+            Some(ahead) if self.shows(&ahead.path) => ahead.shown(),
+            _ => return,
         };
+        self.set(|state| {
+            let over = shown.clone().unwrap_or_default();
+            if let Some(config) = with_overrides(&state.global_config, &over) {
+                state.config = config.into();
+            }
+            state.project_overrides = shown;
+        });
+    }
+
+    /// The change with this number is saved, or never will be.
+    fn end_override_ahead(&self, number: u64) {
+        if let Some(ahead) = self.0.memory.overrides_ahead.borrow_mut().as_mut() {
+            ahead.changes.retain(|(change, _)| *change != number);
+        }
+    }
+
+    /// Nothing is on its way any more, so what shows is what is saved.
+    fn forget_overrides_ahead(&self) {
+        let mut ahead = self.0.memory.overrides_ahead.borrow_mut();
+        if ahead.as_ref().is_some_and(|ahead| ahead.changes.is_empty()) {
+            *ahead = None;
+        }
+    }
+
+    fn save_project_override(
+        &self,
+        asked: AskedOverride,
+        ahead: Option<u64>,
+    ) -> Running<Result<ConfigSetResult, CaughtError>> {
         let this = self.clone();
         let earlier = self.0.memory.last_override_write.take();
         let write: Write = async move {
@@ -690,7 +812,15 @@ impl Configs {
                 drop(earlier.await);
             }
             after_this_moment().await;
-            this.write_project_override(asked).await
+            let written = this.write_project_override(asked, ahead).await;
+            if let Some(ahead) = ahead {
+                if written.is_err() {
+                    this.end_override_ahead(ahead);
+                    this.show_overrides_again();
+                }
+                this.forget_overrides_ahead();
+            }
+            written
         }
         .boxed_local()
         .shared();
@@ -704,6 +834,7 @@ impl Configs {
     async fn write_project_override(
         &self,
         asked: AskedOverride,
+        ahead: Option<u64>,
     ) -> Result<ConfigSetResult, CaughtError> {
         let from_saved = matches!(asked.edit, OverrideEdit::FromSaved(_));
         let path = match &asked.target {
@@ -714,7 +845,7 @@ impl Configs {
         let Some(path) = path.filter(|path| !path.is_empty()) else {
             return Ok(ConfigSetResult { persisted: true });
         };
-        let shown = self.get().project_overrides.clone();
+        let shown = self.saved_overrides();
         let current = if from_saved {
             self.window()
                 .project_overrides(&path)
@@ -743,14 +874,18 @@ impl Configs {
         if cli_paths.is_some_and(|paths| !paths.is_null()) {
             drop(self.load_agent_list(None));
         }
+        if let Some(ahead) = ahead {
+            self.end_override_ahead(ahead);
+        }
         if self.shows(&path) && (!from_saved || result.persisted) {
             // An answer to an earlier read holds what the file had before this write.
             self.0.memory.override_reads.next();
+            let shown = self.once_ahead(Some(merged.into())).unwrap_or_default();
             self.set(|state| {
-                if !from_saved && let Some(config) = with_overrides(&state.global_config, &merged) {
+                if !from_saved && let Some(config) = with_overrides(&state.global_config, &shown) {
                     state.config = config.into();
                 }
-                state.project_overrides = Some(merged.into());
+                state.project_overrides = Some(shown);
             });
         }
         Ok(result)

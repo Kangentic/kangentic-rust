@@ -66,6 +66,7 @@ pub mod overlay_phase;
 pub mod overlay_popover;
 pub mod page;
 pub mod panel_error_boundary;
+pub mod pieces;
 pub mod pill;
 pub mod popover_position;
 pub mod portal;
