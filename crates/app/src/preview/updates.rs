@@ -73,12 +73,17 @@ pub struct Updates {
     window_first: Option<Instant>,
     /// Since when no window runs the page.
     opens: Option<String>,
+    /// Since when one does.
+    open_since: Option<Instant>,
     said_before: u64,
     building_since: Option<SystemTime>,
     /// Since when the last build ran that Cargo has finished, until somebody has kept its program.
     pub built: Option<SystemTime>,
     written: Option<Report>,
 }
+
+/// A window that opens gets what was saved since its page was built, as soon as it has said that it is there.
+const GETS_CHANGES_WITHIN: Duration = Duration::from_millis(300);
 
 impl Updates {
     pub fn new(
@@ -113,6 +118,7 @@ impl Updates {
             restart: None,
             window_first: None,
             opens: None,
+            open_since: None,
             said_before: 0,
             building_since: None,
             built: None,
@@ -140,7 +146,14 @@ impl Updates {
         }
         self.pages.look(&mut self.screen, ways.say);
         // Before the program, or all would look done between the two.
-        self.screen.look(Instant::now());
+        let now = Instant::now();
+        if self.pages.is_on_screen() {
+            self.open_since.get_or_insert(now);
+            self.screen.look(now);
+        } else {
+            self.open_since = None;
+            self.screen.waits_for_window(now);
+        }
         let next = self.look_at_program(ways);
         self.hear_question();
         self.write(ways.say);
@@ -164,7 +177,11 @@ impl Updates {
             }
             match in_page {
                 Some(true) if self.pages.takes_updates() => {
-                    self.screen.page_saved(name, Instant::now())
+                    let saved = std::fs::metadata(self.checkout.join(name))
+                        .and_then(|about| about.modified());
+                    if !saved.is_ok_and(|saved| self.screen.has_already(name, saved)) {
+                        self.screen.page_saved(name, Instant::now());
+                    }
                 }
                 Some(true) => self.screen.page_saved_early(name),
                 Some(false) => {}
@@ -316,7 +333,10 @@ impl Updates {
 
     /// For whoever asks before a window is there, or after its end.
     pub fn write(&mut self, say: &dyn Fn(&str)) {
-        let is_open = self.pages.is_on_screen();
+        let is_open = self.pages.is_on_screen()
+            && self
+                .open_since
+                .is_some_and(|since| since.elapsed() > GETS_CHANGES_WITHIN);
         let since = match is_open && self.restart.is_none() {
             true => None,
             false => Some(self.opens.take().unwrap_or_else(now_iso)),

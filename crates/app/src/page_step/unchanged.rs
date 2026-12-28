@@ -21,6 +21,10 @@ pub const KEPT: &str = "KANGENTIC_LIVE_KEPT";
 /// Beside the code, and names it.
 const ID: &str = "page.id";
 
+/// The first line that `dx` adds to the end of the page's script after this step. With the additions twice in it, no browser
+/// takes the script.
+const ADDED: &str = "\nexport { __wbg_get_imports };\n";
+
 /// Where a kept page is, and what tells whether it is the one that `dx` builds.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KeptFor {
@@ -43,14 +47,24 @@ impl KeptFor {
 }
 
 /// Puts the kept code into the folder that `dx` waits for. False when the page has to go through this step.
-pub fn hand_back(folder: &Path) -> bool {
+pub fn hand_back(folder: &Path, name: &str) -> bool {
     let Some(kept) = KeptFor::here() else {
         return false;
     };
     let done =
         KeptPages::page(kept.kept).hand_back(&kept.checkout, &kept.tools, kept.since, folder);
     // The step writes every file again, so half of a page does no harm.
-    done.unwrap_or(false)
+    done.unwrap_or(false) && take_off_additions(&folder.join(format!("{name}.js"))).unwrap_or(false)
+}
+
+/// Makes the script of a finished page again what this step wrote. False for one without the additions that are known here.
+fn take_off_additions(script: &Path) -> io::Result<bool> {
+    let text = fs::read_to_string(script)?;
+    let Some((own, _)) = text.split_once(ADDED) else {
+        return Ok(false);
+    };
+    fs::write(script, own)?;
+    Ok(true)
 }
 
 /// Gives the code in the folder a name that no other has.
@@ -82,6 +96,22 @@ mod tests {
             since: SystemTime::now(),
         };
         assert_eq!(serde_json::from_str::<KeptFor>(&kept.text()).unwrap(), kept);
+    }
+
+    #[test]
+    fn a_script_loses_what_dx_added_and_nothing_else() {
+        let folder = tempfile::tempdir().unwrap();
+        let script = folder.path().join("app.js");
+        let own = "export { initSync, __wbg_init as default };\nexport { wasm as __wasm }\n";
+        // `run_wasm_bindgen` and `write_js_glue_shim` of `dx` 0.7.10.
+        let added = "\nexport { __wbg_get_imports };\n\nglobalThis.__wasm_split_main_initSync = initSync;\n";
+        fs::write(&script, [own, added].concat()).unwrap();
+        assert!(take_off_additions(&script).unwrap());
+        assert_eq!(fs::read_to_string(&script).unwrap(), own);
+        assert!(
+            !take_off_additions(&script).unwrap(),
+            "another dx adds something else"
+        );
     }
 
     #[test]

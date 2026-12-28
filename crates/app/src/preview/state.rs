@@ -6,7 +6,7 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
@@ -17,6 +17,8 @@ use super::parts::RunBy;
 /// How long `dx` may take to look at a file that was saved. When it has said nothing by then, the page has nothing new from it:
 /// a comment, or a file as it was.
 const LOOKS_AT_IT: Duration = Duration::from_secs(5);
+/// The same for what was saved while it built the whole page. It has been seen to take 2 s before it comes to that.
+const LOOKS_AFTER_A_PAGE: Duration = Duration::from_secs(15);
 /// How long the page may take to say that it runs a patch.
 const TAKES_IT: Duration = Duration::from_secs(20);
 
@@ -77,6 +79,8 @@ impl Report {
 struct Work {
     what: String,
     since: String,
+    /// Code was saved, so new styles alone are not all of it.
+    is_code: bool,
 }
 
 impl Work {
@@ -84,20 +88,42 @@ impl Work {
         Self {
             what: what.into(),
             since: now_iso(),
+            is_code: false,
         }
     }
+
+    /// `before` was saved and is not on the screen yet.
+    fn of_save(what: String, file: &str, before: Option<&Self>) -> Self {
+        let is_code = file.ends_with(".rs") || before.is_some_and(|before| before.is_code);
+        Self {
+            is_code,
+            ..Self::now(what)
+        }
+    }
+}
+
+/// What a compiler could not build, and its words.
+type Failure = (String, String);
+
+/// This was saved, and the builder has not said yet what it makes of it.
+#[derive(Debug)]
+struct Saved {
+    work: Work,
+    /// When it has said nothing by then, it has nothing to say.
+    until: Instant,
+    /// What did not compile before. It still does not when the builder says nothing.
+    failure: Option<Failure>,
 }
 
 /// Where the page is with what was saved.
 #[derive(Debug)]
 enum Page {
     Shown,
-    /// This was saved, and the builder has not said yet what it makes of it.
-    Saved(Work, Instant),
+    Saved(Saved),
     Building(Work),
     /// The patch is on its way.
     Sent(Work, Instant),
-    Failed(String, String),
+    Failed(Failure),
 }
 
 /// Where the program is.
@@ -107,7 +133,7 @@ enum Program {
     Building(Work),
     /// For files that show in the page.
     BuildingBehind(Work),
-    Failed(String, String),
+    Failed(Failure),
 }
 
 /// All of it together.
@@ -117,6 +143,9 @@ pub struct Screen {
     /// Was saved while the builder was at something else. It takes that up afterwards.
     next: Option<Work>,
     program: Program,
+    /// When the last markup went out to the page, and the last styles.
+    markup: Option<SystemTime>,
+    styles: Option<SystemTime>,
     /// Who has to start again, and for which file.
     old: Option<(RunBy, String)>,
 }
@@ -132,26 +161,61 @@ impl Screen {
             },
             next: None,
             program: Program::Shown,
+            markup: None,
+            styles: None,
             old: None,
         }
     }
 
-    /// A file of the page was saved.
-    pub fn page_saved(&mut self, file: &str, now: Instant) {
-        let work = Work::now(format!("the page, because {file} was saved"));
-        match self.page {
-            Page::Building(_) | Page::Sent(..) => self.next = Some(work),
-            _ => self.page = Page::Saved(work, now),
+    /// Markup or styles went out to an open page.
+    pub fn went_out(&mut self, heard: &Heard, at: SystemTime) {
+        if *heard == Heard::Markup {
+            self.markup = Some(at);
         }
+        self.styles = Some(at);
     }
 
-    /// A file of the page was saved before its builder is there. It has it in its first page, or in a patch right after that.
+    /// Whether the page got this file before anybody here knew that it was saved. The builder takes 20 ms for markup, and a
+    /// save counts only once the files are quiet.
+    pub fn has_already(&self, file: &str, saved: SystemTime) -> bool {
+        let sent = if file.ends_with(".rs") {
+            self.markup
+        } else {
+            self.styles
+        };
+        matches!(self.page, Page::Shown) && sent.is_some_and(|sent| sent >= saved)
+    }
+
+    /// A file of the page was saved.
+    pub fn page_saved(&mut self, file: &str, now: Instant) {
+        let what = format!("the page, because {file} was saved");
+        let (before, failure) = match std::mem::replace(&mut self.page, Page::Shown) {
+            page @ (Page::Building(_) | Page::Sent(..)) => {
+                self.page = page;
+                self.next = Some(Work::of_save(what, file, self.next.as_ref()));
+                return;
+            }
+            Page::Saved(saved) => (Some(saved.work), saved.failure),
+            Page::Failed(failure) => (None, Some(failure)),
+            Page::Shown => (None, None),
+        };
+        self.page = Page::Saved(Saved {
+            work: Work::of_save(what, file, before.as_ref()),
+            until: now + LOOKS_AT_IT,
+            failure,
+        });
+    }
+
+    /// A file of the page was saved before its builder is there. It has it in its first page, or says right after that what it
+    /// makes of it.
     pub fn page_saved_early(&mut self, file: &str) {
+        let what =
+            format!("the page, because {file} was saved while the server of the page starts");
+        let work = Work::of_save(what, file, self.next.as_ref());
         if !matches!(self.page, Page::Building(_)) {
-            self.page = Page::Building(Work::now(format!(
-                "the page, because {file} was saved while the server of the page starts"
-            )));
+            self.page = Page::Building(work.clone());
         }
+        self.next = Some(work);
     }
 
     /// The page is built from the start, because this changed what it is made with.
@@ -163,7 +227,7 @@ impl Screen {
     /// The page's builder could not be started.
     pub fn page_failed(&mut self, words: String) {
         self.next = None;
-        self.page = Page::Failed("the page".to_owned(), words);
+        self.page = Page::Failed(("the page".to_owned(), words));
     }
 
     /// `words` finds what the compiler said.
@@ -171,54 +235,76 @@ impl Screen {
         match heard {
             Heard::Building => {
                 let work = match std::mem::replace(&mut self.page, Page::Shown) {
-                    Page::Saved(work, _) | Page::Building(work) => work,
+                    Page::Saved(Saved { work, .. }) | Page::Building(work) => work,
                     _ => self.next.take().unwrap_or_else(|| Work::now("the page")),
                 };
                 self.page = Page::Building(work);
             }
             Heard::Failed => {
                 let what = match &self.page {
-                    Page::Building(work) | Page::Saved(work, _) | Page::Sent(work, _) => {
-                        work.what.clone()
-                    }
+                    Page::Building(work)
+                    | Page::Saved(Saved { work, .. })
+                    | Page::Sent(work, _) => work.what.clone(),
                     _ => "the page".to_owned(),
                 };
-                self.page = Page::Failed(what, words());
-                self.go_on(now);
+                self.page = Page::Failed((what, words()));
+                self.go_on(now + LOOKS_AT_IT);
             }
             Heard::Patch => {
                 let work = match &self.page {
-                    Page::Building(work) | Page::Saved(work, _) => work.clone(),
-                    // A window that has just opened gets the last patch once more.
+                    Page::Building(work) | Page::Saved(Saved { work, .. }) => work.clone(),
                     _ => Work::now("the page"),
                 };
                 self.page = Page::Sent(work, now);
             }
+            // It says nothing about what is built or has failed meanwhile.
+            Heard::PatchAgain => {
+                if matches!(self.page, Page::Shown) {
+                    self.page = Page::Sent(Work::now("the page"), now);
+                }
+            }
             Heard::Shown => {
                 if matches!(self.page, Page::Sent(..)) {
                     self.page = Page::Shown;
-                    self.go_on(now);
+                    self.go_on(now + LOOKS_AT_IT);
                 }
             }
             // While a patch is built, the page gets no markup. Right after it comes that of all that was saved meanwhile, or the
             // next patch begins.
-            Heard::Markup => match self.page {
-                Page::Saved(..) | Page::Failed(..) => self.page = Page::Shown,
-                Page::Sent(..) => self.next = None,
-                Page::Shown | Page::Building(_) => {}
-            },
+            Heard::Markup | Heard::Styles => {
+                let is_all = |work: &Work| *heard == Heard::Markup || !work.is_code;
+                match &self.page {
+                    // Nothing goes out to a page that waits for its repair, but its styles.
+                    Page::Saved(Saved { work, failure, .. })
+                        if failure.is_none() && is_all(work) =>
+                    {
+                        self.page = Page::Shown;
+                    }
+                    Page::Sent(..) => drop(self.next.take_if(|work| is_all(work))),
+                    _ => {}
+                }
+            }
             Heard::Built => {
                 self.page = Page::Shown;
-                self.go_on(now);
+                self.go_on(now + LOOKS_AFTER_A_PAGE);
             }
         }
     }
 
     /// What was saved meanwhile is the builder's turn now.
-    fn go_on(&mut self, now: Instant) {
-        if let Some(work) = self.next.take() {
-            self.page = Page::Saved(work, now);
-        }
+    fn go_on(&mut self, until: Instant) {
+        let Some(work) = self.next.take() else {
+            return;
+        };
+        let failure = match std::mem::replace(&mut self.page, Page::Shown) {
+            Page::Failed(failure) => Some(failure),
+            _ => None,
+        };
+        self.page = Page::Saved(Saved {
+            work,
+            until,
+            failure,
+        });
     }
 
     pub fn is_page_behind(&self) -> bool {
@@ -228,19 +314,28 @@ impl Screen {
         )
     }
 
+    /// Called in place of `look` while no window runs the page. What the builder has for it comes once one does.
+    pub fn waits_for_window(&mut self, now: Instant) {
+        match &mut self.page {
+            Page::Saved(saved) => saved.until = saved.until.max(now + LOOKS_AT_IT),
+            Page::Sent(_, when) => *when = now,
+            _ => {}
+        }
+    }
+
     /// Called again and again, for what comes about because nothing happens.
     pub fn look(&mut self, now: Instant) {
-        match &self.page {
-            Page::Saved(_, when) if now.duration_since(*when) > LOOKS_AT_IT => {
-                self.page = Page::Shown
+        match &mut self.page {
+            Page::Saved(saved) if now > saved.until => {
+                self.page = saved.failure.take().map_or(Page::Shown, Page::Failed);
             }
             Page::Sent(work, when) if now.duration_since(*when) > TAKES_IT => {
                 let words = format!(
                     "The page has not said within {} s that it runs the new code. Look at its console, and load it again.",
                     TAKES_IT.as_secs()
                 );
-                self.page = Page::Failed(work.what.clone(), words);
-                self.go_on(now);
+                self.page = Page::Failed((work.what.clone(), words));
+                self.go_on(now + LOOKS_AT_IT);
             }
             _ => {}
         }
@@ -257,7 +352,7 @@ impl Screen {
     }
 
     pub fn program_failed(&mut self, words: String) {
-        self.program = Program::Failed("the program".to_owned(), words);
+        self.program = Program::Failed(("the program".to_owned(), words));
     }
 
     pub fn has_program_failed(&self) -> bool {
@@ -285,20 +380,18 @@ impl Screen {
     /// The part that takes longest to mend comes last: as long as something is built, what is wrong can still go away.
     pub fn state(&self) -> State {
         let working = match (&self.page, &self.program) {
-            (Page::Saved(work, _) | Page::Building(work) | Page::Sent(work, _), _)
+            (Page::Saved(Saved { work, .. }) | Page::Building(work) | Page::Sent(work, _), _)
             | (_, Program::Building(work)) => Some(work),
             _ => None,
         };
-        if let Some(Work { what, since }) = working {
+        if let Some(Work { what, since, .. }) = working {
             return State::Building {
                 what: what.clone(),
                 since: since.clone(),
             };
         }
         let failed = match (&self.page, &self.program) {
-            (Page::Failed(what, words), _) | (_, Program::Failed(what, words)) => {
-                Some((what, words))
-            }
+            (Page::Failed(failure), _) | (_, Program::Failed(failure)) => Some(failure),
             _ => None,
         };
         if let Some((what, words)) = failed {
@@ -308,7 +401,7 @@ impl Screen {
             };
         }
         match (&self.old, &self.program) {
-            (None, Program::BuildingBehind(Work { what, since })) => State::OnScreen {
+            (None, Program::BuildingBehind(Work { what, since, .. })) => State::OnScreen {
                 what: what.clone(),
                 since: since.clone(),
             },
@@ -406,6 +499,31 @@ mod tests {
         assert_eq!(screen.state(), State::UpToDate);
     }
 
+    #[test]
+    fn markup_can_be_there_before_its_save_is_known() {
+        let mut screen = Screen::new(true);
+        let saved = SystemTime::now();
+        let after = saved + Duration::from_millis(20);
+        assert!(!screen.has_already("card.rs", saved));
+        screen.went_out(&Heard::Styles, after);
+        assert!(screen.has_already("app.css", saved));
+        assert!(
+            !screen.has_already("card.rs", saved),
+            "those are of another file"
+        );
+        screen.went_out(&Heard::Markup, after);
+        assert!(screen.has_already("card.rs", saved));
+        assert!(
+            !screen.has_already("card.rs", after + Duration::from_millis(1)),
+            "it was saved again"
+        );
+        heard(&mut screen, &[Heard::Building]);
+        assert!(
+            !screen.has_already("card.rs", saved),
+            "the page gets nothing meanwhile"
+        );
+    }
+
     /// The second save has its own patch, and the first one does not count for it.
     #[test]
     fn a_save_during_a_build_is_waited_for_too() {
@@ -432,14 +550,59 @@ mod tests {
             panic!("{:?}", screen.state());
         };
         assert!(what.contains("card.rs"), "{what}");
+        // The first page can be from just before the save, and then the builder sends it now.
         heard(&mut screen, &[Heard::Built]);
+        let built = Instant::now();
+        screen.look(built + LOOKS_AT_IT * 2);
+        assert!(builds(&screen), "it has not said what it makes of the save");
+        heard(&mut screen, &[Heard::Styles]);
+        assert!(builds(&screen), "those are not all of it");
+        heard(&mut screen, &[Heard::Markup]);
+        assert_eq!(screen.state(), State::UpToDate);
+        // The first page had it already, so the builder says nothing.
+        screen.page_starts_again("Cargo.toml was saved");
+        screen.page_saved_early("card.rs");
+        heard(&mut screen, &[Heard::Built]);
+        screen.look(built + LOOKS_AFTER_A_PAGE * 2);
+        assert_eq!(screen.state(), State::UpToDate);
+    }
+
+    #[test]
+    fn what_no_window_has_got_is_not_on_the_screen() {
+        let mut screen = Screen::new(true);
+        let now = Instant::now();
+        screen.page_saved("card.rs", now);
+        screen.waits_for_window(now + LOOKS_AT_IT * 9);
+        screen.look(now + LOOKS_AT_IT * 9);
+        assert!(builds(&screen), "the time begins with the window");
+        heard(&mut screen, &[Heard::Building, Heard::Patch]);
+        screen.waits_for_window(now + TAKES_IT * 9);
+        screen.look(now + TAKES_IT * 9);
+        assert!(builds(&screen));
+        // A window gets an earlier patch again, which says nothing about the one that is built.
+        screen.page_saved("lane.rs", now);
+        heard(
+            &mut screen,
+            &[
+                Heard::Shown,
+                Heard::Building,
+                Heard::PatchAgain,
+                Heard::Shown,
+            ],
+        );
+        assert!(builds(&screen));
+        heard(&mut screen, &[Heard::Patch, Heard::Shown]);
+        assert_eq!(screen.state(), State::UpToDate);
+        heard(&mut screen, &[Heard::PatchAgain]);
+        assert!(builds(&screen), "the new window has yet to take it");
+        heard(&mut screen, &[Heard::Shown]);
         assert_eq!(screen.state(), State::UpToDate);
     }
 
     /// Tailwind writes the styles right after a save, and those are no patch.
     #[test]
     fn markup_and_styles_of_a_build_are_there_with_its_patch() {
-        for after in [[Heard::Markup, Heard::Shown], [Heard::Shown, Heard::Markup]] {
+        for after in [[Heard::Styles, Heard::Shown], [Heard::Shown, Heard::Styles]] {
             let mut screen = Screen::new(true);
             screen.page_saved("card.rs", Instant::now());
             heard(&mut screen, &[Heard::Building]);
@@ -463,6 +626,22 @@ mod tests {
         assert_eq!(screen.state(), failed);
         screen.look(Instant::now() + TAKES_IT * 2);
         assert_eq!(screen.state(), failed, "it does not go away by itself");
+        heard(
+            &mut screen,
+            &[Heard::Styles, Heard::PatchAgain, Heard::Shown],
+        );
+        assert_eq!(
+            screen.state(),
+            failed,
+            "nor with styles or an earlier patch"
+        );
+        for save in ["card.rs", "built.css"] {
+            screen.page_saved(save, Instant::now());
+            assert!(builds(&screen));
+            heard(&mut screen, &[Heard::Styles]);
+            screen.look(Instant::now() + LOOKS_AT_IT * 2);
+            assert_eq!(screen.state(), failed, "nor with a save that mends nothing");
+        }
         screen.page_saved("card.rs", Instant::now());
         heard(&mut screen, &[Heard::Building, Heard::Patch, Heard::Shown]);
         assert_eq!(screen.state(), State::UpToDate);

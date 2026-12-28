@@ -102,7 +102,7 @@ struct Running {
 pub struct PageBuilder {
     how: Arc<How>,
     front: Front,
-    heard: Receiver<Heard>,
+    heard: Receiver<(Heard, SystemTime)>,
     shelf: Shelf,
     starting: Option<JoinHandle<Result<Running, AppError>>>,
     running: Option<Running>,
@@ -207,12 +207,9 @@ impl PageBuilder {
         // A module that is new. When the page has nothing from it, the builder says nothing either.
         let is_new = || {
             let lib = name
-                .split('/')
-                .take(2)
-                .chain(["src", "lib.rs"])
-                .collect::<Vec<_>>()
-                .join("/");
-            name.ends_with(".rs") && made_from.has(&lib)
+                .split_once("/src/")
+                .map(|(folder, _)| format!("{folder}/src/lib.rs"));
+            name.ends_with(".rs") && lib.is_some_and(|lib| made_from.has(&lib))
         };
         Some(is_known || (!in_program && is_new()))
     }
@@ -244,10 +241,13 @@ impl PageBuilder {
             say("Starting the page's server again.");
             self.start();
         }
-        while let Ok(heard) = self.heard.try_recv() {
+        while let Ok((heard, at)) = self.heard.try_recv() {
             match heard {
                 Heard::Building => self.said_before = self.log_length(),
                 Heard::Built => self.take_built(say),
+                // Nobody has got it. A window that opens gets it then, and it is heard once more.
+                Heard::Markup | Heard::Styles if !self.is_on_screen() => continue,
+                Heard::Markup | Heard::Styles => screen.went_out(&heard, at),
                 _ => {}
             }
             let (log, from) = (&self.how.log, self.said_before);

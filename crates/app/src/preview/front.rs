@@ -15,7 +15,7 @@ use std::net::{SocketAddr, TcpListener};
 use std::path::{Component, Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use futures_util::{SinkExt, StreamExt};
 use http_body_util::combinators::BoxBody;
@@ -70,8 +70,12 @@ pub enum Heard {
     /// The whole page is there. It can be another one than the last. A patch does not say this.
     Built,
     Failed,
-    /// Markup or styles are on their way to the page, which shows them at once.
+    /// Markup is on its way to the page, which shows it at once.
     Markup,
+    /// The same with styles and pictures alone. Tailwind writes those after most saves of code too.
+    Styles,
+    /// The last patch, once more for a window that has just opened.
+    PatchAgain,
     /// New code is on its way to the page, which says when it has it.
     Patch,
     /// The page runs the new code.
@@ -88,7 +92,7 @@ struct Builder {
 struct Shared {
     page: watch::Sender<Option<Page>>,
     builder: watch::Sender<Option<Builder>>,
-    tell: Sender<Heard>,
+    tell: Sender<(Heard, SystemTime)>,
     /// How many windows run each page.
     windows: Mutex<HashMap<String, usize>>,
 }
@@ -101,7 +105,7 @@ impl Shared {
 
     /// Fails once the supervisor is on its way out, and then nobody has to know.
     fn tell(&self, heard: Heard) {
-        drop(self.tell.send(heard));
+        drop(self.tell.send((heard, SystemTime::now())));
     }
 }
 
@@ -113,7 +117,7 @@ pub struct Front {
 
 impl Front {
     /// Serves on a port that is held already, so no other preview gets it in between.
-    pub fn start(listener: TcpListener, tell: Sender<Heard>) -> io::Result<Self> {
+    pub fn start(listener: TcpListener, tell: Sender<(Heard, SystemTime)>) -> io::Result<Self> {
         listener.set_nonblocking(true)?;
         let shared = Arc::new(Shared {
             page: watch::Sender::new(None),
@@ -486,14 +490,25 @@ enum Update {
 
 #[derive(Deserialize)]
 struct Changes {
+    #[serde(default)]
+    templates: Vec<IgnoredAny>,
+    /// How long it took. `dx` leaves it out of what it only repeats.
+    #[serde(default)]
+    ms_elapsed: u64,
     /// Hundreds of thousands of numbers that only the page needs.
     jump_table: Option<IgnoredAny>,
 }
 
 fn of_update(said: &str) -> Option<Heard> {
     match serde_json::from_str(said).ok()? {
-        Update::HotReload(changes) if changes.jump_table.is_some() => Some(Heard::Patch),
-        Update::HotReload(_) => Some(Heard::Markup),
+        Update::HotReload(changes) => {
+            Some(match (changes.jump_table, changes.templates.is_empty()) {
+                (Some(_), _) if changes.ms_elapsed == 0 => Heard::PatchAgain,
+                (Some(_), _) => Heard::Patch,
+                (None, false) => Heard::Markup,
+                (None, true) => Heard::Styles,
+            })
+        }
         Update::HotPatchStart | Update::FullReloadStart => Some(Heard::Building),
         Update::FullReloadFailed => Some(Heard::Failed),
         Update::FullReloadCommand => Some(Heard::Built),
@@ -598,7 +613,7 @@ mod tests {
         (address, say)
     }
 
-    fn started() -> (Front, SocketAddr, Receiver<Heard>) {
+    fn started() -> (Front, SocketAddr, Receiver<(Heard, SystemTime)>) {
         let listener = here();
         let address = listener.local_addr().unwrap();
         let (tell, heard) = channel();
@@ -705,16 +720,12 @@ mod tests {
             let (mut front, address, heard) = started();
             let (builder, say) = dx("\"HotPatchStart\"");
             front.follow(builder);
-            let next = || heard.recv_timeout(PATIENCE).unwrap();
+            let next = || heard.recv_timeout(PATIENCE).unwrap().0;
             assert_eq!(next(), Heard::Building);
             say.send_replace(
-                r#"{"HotReload":{"templates":[],"assets":[],"jump_table":null}}"#.to_owned(),
+                r#"{"HotReload":{"templates":[{}],"assets":[],"jump_table":null}}"#.to_owned(),
             );
             assert_eq!(next(), Heard::Markup);
-            say.send_replace(
-                r#"{"HotReload":{"templates":[],"assets":[],"jump_table":{"map":{}}}}"#.to_owned(),
-            );
-            assert_eq!(next(), Heard::Patch);
             let mut stream = TcpStream::connect(address).await.unwrap();
             let asked = format!("POST {SHOWN} HTTP/1.1\r\nHost: here\r\nContent-Length: 0\r\n\r\n");
             stream.write_all(asked.as_bytes()).await.unwrap();
@@ -729,6 +740,22 @@ mod tests {
             ("\"FullReloadStart\"", Some(Heard::Building)),
             ("\"FullReloadFailed\"", Some(Heard::Failed)),
             (LOAD_AGAIN, Some(Heard::Built)),
+            (
+                r#"{"HotReload":{"templates":[{}],"assets":["a"],"ms_elapsed":0,"jump_table":null}}"#,
+                Some(Heard::Markup),
+            ),
+            (
+                r#"{"HotReload":{"templates":[],"assets":["a"],"ms_elapsed":0,"jump_table":null}}"#,
+                Some(Heard::Styles),
+            ),
+            (
+                r#"{"HotReload":{"templates":[],"assets":[],"ms_elapsed":7000,"jump_table":{"map":{}}}}"#,
+                Some(Heard::Patch),
+            ),
+            (
+                r#"{"HotReload":{"templates":[{}],"assets":[],"ms_elapsed":0,"jump_table":{"map":{}}}}"#,
+                Some(Heard::PatchAgain),
+            ),
             (SHUTDOWN, None),
             ("something else", None),
         ] {

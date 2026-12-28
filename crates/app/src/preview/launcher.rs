@@ -58,6 +58,8 @@ pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
     })?;
     println!("[preview] Root project: {}", project.display());
     println!("[preview] Worktree:     {}", worktree.display());
+    // Before anything is built: one that runs can hold Cargo for minutes, and this would only refuse after that.
+    wait_for_the_last_one(worktree)?;
     // Said here and not only in the log.
     Tools::find(place)?;
     let app = original_program().map_err(AppError::io("cannot tell where this program is"))?;

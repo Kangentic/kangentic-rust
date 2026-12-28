@@ -20,10 +20,10 @@ const CRATES: &str = "crates";
 /// At the top of the checkout.
 const OF_ALL: [&str; 2] = ["Cargo.toml", "Cargo.lock"];
 
-/// Folders of a crate that no program and no page is built from. `screens` holds a whole page.
-const NOT_WATCHED: [&str; 6] = [
-    "fixtures", "tests", "examples", "benches", "screens", "target",
-];
+/// Folders of a crate that no program and no page is built from.
+const NOT_WATCHED: [&str; 5] = ["fixtures", "tests", "examples", "benches", "target"];
+/// Holds a whole page.
+const BUILT_PAGE: &str = "crates/app/screens";
 
 pub struct Saves {
     checkout: PathBuf,
@@ -128,37 +128,31 @@ fn is_watched(name: &str) -> bool {
     if OF_ALL.contains(&name) {
         return true;
     }
-    let mut parts = name.split('/');
-    let is_in_a_crate = parts.next() == Some(CRATES) && parts.next().is_some();
-    is_in_a_crate
-        && name != MADE_BY_A_TOOL
-        && !parts
-            .next()
-            .is_none_or(|folder| NOT_WATCHED.contains(&folder))
+    name.starts_with("crates/") && name.split('/').count() > 2 && !is_left_out(name)
+}
+
+/// A file or a folder that changes nothing on the screen by itself.
+fn is_left_out(name: &str) -> bool {
+    let mut of_the_crate = name.split('/').take_while(|part| *part != "src");
+    name == MADE_BY_A_TOOL
+        || Path::new(name).starts_with(BUILT_PAGE)
+        || of_the_crate.any(|part| NOT_WATCHED.contains(&part))
 }
 
 fn all_in(checkout: &Path) -> BTreeSet<String> {
     let mut names: BTreeSet<String> = OF_ALL.map(str::to_owned).into();
-    for entry in std::fs::read_dir(checkout.join(CRATES))
-        .into_iter()
-        .flatten()
-        .flatten()
-    {
-        for inside in std::fs::read_dir(entry.path())
-            .into_iter()
-            .flatten()
-            .flatten()
-        {
-            let name = name_in(checkout, &inside.path()).filter(|name| is_watched(name));
+    let mut folders = vec![checkout.join(CRATES)];
+    while let Some(folder) = folders.pop() {
+        for inside in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+            let name = name_in(checkout, &inside.path()).filter(|name| !is_left_out(name));
             let Some(name) = name else { continue };
-            if inside.path().is_dir() {
-                add_all_in(checkout, &inside.path(), &mut names);
-            } else {
+            if inside.file_type().is_ok_and(|kind| kind.is_dir()) {
+                folders.push(inside.path());
+            } else if is_watched(&name) {
                 names.insert(name);
             }
         }
     }
-    names.remove(MADE_BY_A_TOOL);
     names
 }
 
@@ -231,6 +225,29 @@ mod tests {
         }
         fs::remove_file(folder.path().join("crates/screen/src/lane.rs")).unwrap();
         assert_eq!(next(&mut saves), ["crates/screen/src/lane.rs"]);
+    }
+
+    #[test]
+    fn watches_what_the_app_is_built_from_wherever_a_crate_lies() {
+        for name in [
+            "Cargo.lock",
+            "crates/screen/Cargo.toml",
+            "crates/screen/src/tests/card.rs",
+            "crates/deep/screens/src/card.rs",
+            "crates/deep/screens/styles/app.css",
+        ] {
+            assert!(is_watched(name), "{name}");
+        }
+        for name in [
+            "notes.txt",
+            "crates/screen",
+            "crates/screen/tests/one.rs",
+            "crates/deep/screen/fixtures/src/one.json",
+            "crates/app/screens/index.html",
+            MADE_BY_A_TOOL,
+        ] {
+            assert!(!is_watched(name), "{name}");
+        }
     }
 
     /// Windows loses events when many files are written at once, as in a rebase.

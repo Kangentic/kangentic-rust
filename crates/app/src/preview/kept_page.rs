@@ -119,13 +119,10 @@ pub fn name_in(checkout: &Path, file: &Path) -> Option<String> {
     Some(parts.join("/"))
 }
 
-/// `crates/<name>` of every file in one.
+/// The folder of every crate that one of them is a source of.
 fn crates_of(names: &BTreeSet<String>) -> BTreeSet<String> {
-    let folders = names.iter().filter_map(|name| {
-        let (folder, _) = name.strip_prefix("crates/")?.split_once('/')?;
-        Some(format!("crates/{folder}"))
-    });
-    folders.collect()
+    let sources = names.iter().filter_map(|name| name.split_once("/src/"));
+    sources.map(|(folder, _)| folder.to_owned()).collect()
 }
 
 pub fn add_all_in(checkout: &Path, folder: &Path, names: &mut BTreeSet<String>) {
