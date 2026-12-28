@@ -746,6 +746,43 @@ mod tests {
     }
 
     #[tokio::test(flavor = "multi_thread")]
+    async fn a_page_draws_all_it_has_before_it_hears_of_a_gap_or_the_end() {
+        for ends in [false, true] {
+            let folder = tempfile::tempdir().unwrap();
+            let guard = RunGuard::new(folder.path()).unwrap();
+            let (terminal, output, _stop) = core(&guard);
+            let bridge = bridge(&guard);
+            let (sender, heard) = channel();
+            let heard = Arc::new(Mutex::new(heard));
+            output.append(b"first");
+            let hear = Box::new(move |event| drop(sender.send(event)));
+            let number = bridge.join(terminal, JoinFrom::Oldest, hear);
+            assert_eq!(next(&heard).await, Heard::Output(b"first".to_vec()));
+            let word = if ends {
+                output.append(b"last");
+                output.end();
+                Heard::Ended
+            } else {
+                // More than is kept for a window that is behind.
+                output.append(&vec![b'x'; 2 * OutputLimits::default().retain]);
+                Heard::Gap
+            };
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            assert!(heard.lock().unwrap().try_recv().is_err(), "it still draws");
+            if ends {
+                assert_eq!(bridge.drawn(number), b"last");
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                assert!(
+                    heard.lock().unwrap().try_recv().is_err(),
+                    "and the last too"
+                );
+            }
+            assert_eq!(bridge.drawn(number), b"");
+            assert_eq!(next(&heard).await, word);
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
     async fn only_so_much_output_is_read_ahead_of_the_page() {
         let folder = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(folder.path()).unwrap();

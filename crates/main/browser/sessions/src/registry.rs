@@ -155,6 +155,8 @@ pub struct RetiredSurface {
     pub handle: String,
     pub task_id: String,
     pub project_id: Option<String>,
+    /// A page can go on under another handle.
+    pub guest: GuestId,
     pub kind: BrowserSurfaceKind,
     pub reason: PaneUnregisterReason,
     pub retired_at: i64,
@@ -203,6 +205,7 @@ impl State {
             handle: entry.session_id.clone(),
             task_id: entry.task_id.clone(),
             project_id: entry.project_id.clone(),
+            guest: entry.guest,
             kind: entry.kind,
             reason,
             retired_at,
@@ -325,10 +328,18 @@ impl PaneRegistry {
     }
 
     pub fn register(&self, input: RegisterSurface) -> BrowserPaneEntry {
+        self.enter(input, false)
+    }
+
+    /// One that `is_on_its_way` to a window counts as there only when that window's page registers it.
+    fn enter(&self, input: RegisterSurface, is_on_its_way: bool) -> BrowserPaneEntry {
         let now = self.guests.now();
         let kind = input.kind.unwrap_or(BrowserSurfaceKind::Pane);
         let mut state = lock(&self.state);
         let has_moved = state.moving.remove(&input.guest);
+        if is_on_its_way {
+            state.moving.insert(input.guest);
+        }
         // Its handle says that nobody sees it, so the pane gets one of its own.
         let was_lane = (kind == BrowserSurfaceKind::Pane)
             .then(|| state.take_lane_of(input.guest, now))
@@ -463,6 +474,14 @@ impl PaneRegistry {
         }
     }
 
+    /// Whether somebody asked for the page to close, and it is still there.
+    #[must_use]
+    pub fn is_closing(&self, guest: GuestId) -> bool {
+        let state = lock(&self.state);
+        let mut its = state.panes.iter().filter(|entry| entry.guest == guest);
+        its.any(|entry| state.deliberate_closes.contains(&entry.session_id))
+    }
+
     /// The page goes on in another window, whose page registers it next. As with the new page of the original, nothing
     /// stays there that an agent had set for the old window: no size, no zoom that fitted it, no throttle.
     ///
@@ -472,7 +491,7 @@ impl PaneRegistry {
             .by_guest(guest.id)
             .filter(|entry| entry.kind == BrowserSurfaceKind::Lane)
         {
-            self.register(RegisterSurface {
+            let pane = RegisterSurface {
                 owner_session_id: lane.owner_session_id,
                 task_id: lane.task_id,
                 project_id: lane.project_id,
@@ -481,7 +500,8 @@ impl PaneRegistry {
                 handle: None,
                 kind: None,
                 visibility: Some(BrowserPaneVisibility::Hidden),
-            });
+            };
+            self.enter(pane, true);
         }
         let sized = self.viewports.get(guest.id);
         if tokio::time::timeout(LAY_BARE_TIMEOUT, lay_bare(guest))
@@ -754,6 +774,7 @@ impl PaneRegistry {
                         .iter()
                         .any(|(guest, moves)| *guest == entry.guest && *moves >= entry.moves)
                     && self.guests.live(entry.guest).is_some()
+                    && !lock(&self.state).moving.contains(&entry.guest)
             })
         };
         self.wait_until(timeout, || find().is_some()).await;

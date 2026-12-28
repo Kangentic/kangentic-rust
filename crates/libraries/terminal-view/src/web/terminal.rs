@@ -253,6 +253,8 @@ pub(super) struct Inner {
     pub draws_cursor: Cell<bool>,
     pub glides: Cell<bool>,
     pub moves_text_box: Cell<bool>,
+    /// A right click has put it under the mouse, above all else, for the browser's own menu.
+    pub is_text_box_at_mouse: Cell<bool>,
     /// Where the cursor was when [`Clock::Rest`] started, while that runs.
     pub rests_at: Cell<Option<(i32, i32)>>,
     pub on_frame: OnceCell<Closure<dyn FnMut()>>,
@@ -360,6 +362,7 @@ impl Terminal {
             draws_cursor: Cell::new(false),
             glides: Cell::new(false),
             moves_text_box: Cell::new(true),
+            is_text_box_at_mouse: Cell::new(false),
             rests_at: Cell::new(None),
             on_frame: OnceCell::new(),
             listeners: RefCell::default(),
@@ -790,6 +793,7 @@ impl Inner {
                     ],
                 );
                 self.moves_text_box.set(false);
+                self.is_text_box_at_mouse.set(true);
             }
             Effect::Start {
                 timer,

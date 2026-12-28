@@ -976,3 +976,22 @@ fn draws_without_graphics_card(settings: Option<&str>) -> bool {
     let settings = settings.and_then(|settings| serde_json::from_str(settings).ok());
     resolve_graphics_mode(is_test(), &settings.unwrap_or_default(), || None, None).software
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The page says `inBytes` (`crates/app/src/screen`), and whoever does not gets text.
+    #[test]
+    fn an_answer_goes_as_bytes_only_to_who_asks_for_them() {
+        let asked = |more: &str| {
+            let asked = format!(r#"{{ "name": "tasks:list", "params": "{{}}"{more} }}"#);
+            let asked: Asked = serde_json::from_str(&asked).unwrap();
+            answered(r#"["\u00e9"]"#.to_owned(), asked.in_bytes)
+        };
+        let bytes = asked(r#", "inBytes": true"#);
+        assert!(matches!(bytes, InvokeResponseBody::Raw(bytes) if bytes == br#"["\u00e9"]"#));
+        let text = asked("");
+        assert!(matches!(text, InvokeResponseBody::Json(text) if text == r#""[\"\\u00e9\"]""#));
+    }
+}

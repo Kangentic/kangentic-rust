@@ -277,7 +277,8 @@ impl LaneManager {
         (!lane.guest.is_destroyed()).then(|| Arc::clone(&lane.guest))
     }
 
-    /// Makes the page of a pane that goes the owner's lane, inside this call. None when the page cannot be kept.
+    /// Makes the page of a pane that goes the owner's lane, inside this call. None when the page cannot be kept, and a
+    /// lane that is closed again when somebody ended it meanwhile, because then no other may take its place.
     pub(crate) fn keep_page(self: &Arc<Self>, input: &OpenLane, guest: GuestId) -> Option<String> {
         let keeper = lock(&self.keeper).clone()?;
         let KeptPage { guest, window } = keeper(guest)?;
@@ -313,7 +314,7 @@ impl LaneManager {
             self.parts
                 .registry
                 .unregister(&lane_id, PaneUnregisterReason::LaneDestroyed);
-            return None;
+            return Some(lane_id);
         }
         let (lanes, id) = (Arc::downgrade(self), guest.id);
         let (its_lane, owner) = (lane_id.clone(), input.task_id.clone());

@@ -37,7 +37,11 @@ pub struct Agent {
 impl Agent {
     /// Reads the file that the core writes for agents.
     pub async fn of(desktop: &Desktop) -> Self {
-        let project = desktop.project_path().await;
+        Self::at(desktop.project_path().await).await
+    }
+
+    /// As [`Self::of`], for the project in this folder.
+    pub async fn at(project: String) -> Self {
         let file = Path::new(&project)
             .join(".kangentic")
             .join("mcp-config.json");

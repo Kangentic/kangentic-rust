@@ -43,6 +43,28 @@ const DETACHED_WHOLE_NOTE: &str = "The page moved into the new window as it was:
 const DOCKED_WHOLE_NOTE: &str = "The page moved back into the task window as it was: it did NOT reload, so its \
      document, sessionStorage and in-memory state are still there, and its surface handle stays the same.";
 
+/// Its window went before the other one was there, and an agent had the page alone in between.
+const DETACHED_RENAMED_NOTE: &str = "The page moved into the new window as it was: it did NOT reload, so its document, \
+     sessionStorage and in-memory state are still there. Any earlier surface handle is dead. Use the sessionId returned \
+     here from now on.";
+
+const DOCKED_RENAMED_NOTE: &str = "The page moved back into the task window as it was: it did NOT reload, so its \
+     document, sessionStorage and in-memory state are still there. The detached window's handle is dead. Use the \
+     sessionId returned here from now on.";
+
+/// What to say of a page that moved: as it was, as it was with a new handle, or loaded again.
+fn moved_note(
+    before: Option<&BrowserPaneEntry>,
+    now: &BrowserPaneStatus,
+    [whole, renamed, reloaded]: [&'static str; 3],
+) -> &'static str {
+    match before.filter(|before| before.guest == now.guest) {
+        Some(before) if before.session_id == now.session_id => whole,
+        Some(_) => renamed,
+        None => reloaded,
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct DetachPaneInput {
     pub caller: PaneCaller,
@@ -134,13 +156,13 @@ impl PaneDetacher {
         &self,
         caller: &PaneCaller,
         window: &PopOutOwner,
-        previous: (GuestId, u32),
+        previous: &BrowserPaneEntry,
         cause: DriveRefusal,
     ) -> DriveRefusal {
         let parts = &self.opener.parts;
         let (registry, owner) = (&parts.registry, window.owner_key.as_str());
-        let mut gone = vec![previous];
-        let is_previous = |entry: &BrowserPaneEntry| entry.guest == previous.0;
+        let mut gone = vec![as_it_is(previous)];
+        let is_previous = |entry: &BrowserPaneEntry| entry.guest == previous.guest;
         // The user may have closed it meanwhile, and then the pane there now is the task window's.
         if parts.pop_outs.window_for(window).is_some() {
             let panes = registry.by_task(owner, Some(&caller.project_id));
@@ -171,10 +193,18 @@ impl PaneDetacher {
         let returned = self.successor(caller, owner, gone, PANE_OPEN_TIMEOUT, timed_out);
         if let Ok(pane) = returned.await {
             if is_previous(&pane) {
+                let handle = if pane.session_id == previous.session_id {
+                    "and its surface handle stays the same.".to_owned()
+                } else {
+                    format!(
+                        "but any earlier surface handle is dead: use {} from now on.",
+                        pane.session_id
+                    )
+                };
                 return refusal(
                     cause.kind,
                     format!(
-                        "{closed}, so the pane is {}. The page did not reload, and its surface handle stays the same.",
+                        "{closed}, so the pane is {}. The page did not reload, {handle}",
                         describe_recovered(&pane)
                     ),
                 );
@@ -317,16 +347,14 @@ impl PaneDetacher {
         match sized {
             Ok(data) => Ok(DetachPaneData {
                 moved: true,
-                note: if data.pane.guest == previous.guest {
-                    DETACHED_WHOLE_NOTE
-                } else {
-                    DETACHED_NOTE
-                },
+                note: moved_note(
+                    Some(&previous),
+                    &data.pane,
+                    [DETACHED_WHOLE_NOTE, DETACHED_RENAMED_NOTE, DETACHED_NOTE],
+                ),
                 ..data
             }),
-            Err(cause) => Err(self
-                .abandon(caller, &window_owner, as_it_is(&previous), cause)
-                .await),
+            Err(cause) => Err(self.abandon(caller, &window_owner, &previous, cause).await),
         }
     }
 
@@ -408,18 +436,15 @@ impl PaneDetacher {
         let pane = self
             .successor(caller, owner, previous, DETACH_TIMEOUT, timed_out)
             .await?;
-        let is_whole = detached.is_some_and(|before| before.guest == pane.guest);
+        let notes = [DOCKED_WHOLE_NOTE, DOCKED_RENAMED_NOTE, DOCKED_NOTE];
+        let note = moved_note(detached.as_ref(), &pane, notes);
         Ok(DetachPaneData {
             moved: true,
             session_id: pane.session_id.clone(),
             pane,
             viewport: None,
             display: None,
-            note: if is_whole {
-                DOCKED_WHOLE_NOTE
-            } else {
-                DOCKED_NOTE
-            },
+            note,
         })
     }
 }

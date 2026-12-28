@@ -378,6 +378,18 @@ impl Surfaces<'_> {
         if !caller_may_reach_surface(caller, &retired.task_id) {
             return TargetRefusal::new("foreign-surface", foreign_surface_detail(caller));
         }
+        // The original loads a new page each time.
+        if let Some(now) = self.open.iter().find(|entry| entry.guest == retired.guest) {
+            return TargetRefusal::new(
+                "surface-gone",
+                format!(
+                    "Browser surface {handle} has another handle now, because its page moved. The page did not reload, \
+                     so its document, sessionStorage and in-memory state are still there. It is {}. Pass that handle \
+                     as sessionId from now on.",
+                    describe_surface(now)
+                ),
+            );
+        }
         let (owner, jar) = if is_command_terminal_browser_owner(&retired.task_id) {
             (
                 "a Command Terminal".to_owned(),

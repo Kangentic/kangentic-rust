@@ -474,7 +474,17 @@ impl Inner {
     /// Moves the hidden text box to the cursor once that stands still. The original moves it in each frame. Each move of
     /// a box with the keyboard has the browser build all layers of the page again, 2 ms in every frame of a busy
     /// terminal. Only an input method asks where the box is, and [`Self::place_text_box`] runs before one starts.
+    ///
+    /// One that a right click has put above the screen goes back at once, as in the original, or it would take the
+    /// clicks there for as long as the cursor moves.
     fn follow_with_text_box(&self) {
+        if self.moves_text_box.get() && self.is_text_box_at_mouse.get() {
+            self.place_text_box();
+            if !self.is_text_box_at_mouse.get() {
+                self.moves_text_box.set(false);
+                return;
+            }
+        }
         if self.moves_text_box.get() && self.rests_at.get().is_none() {
             self.rests_at.set(Some(self.cursor()));
             self.start(Clock::Rest, REST, false);
@@ -510,6 +520,7 @@ impl Inner {
                 ("z-index", "-5"),
             ],
         );
+        self.is_text_box_at_mouse.set(false);
     }
 
     /// Shows the text an input method has not finished at the cursor, and the text box with it.

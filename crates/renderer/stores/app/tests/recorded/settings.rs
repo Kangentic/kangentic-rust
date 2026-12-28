@@ -378,6 +378,74 @@ fn a_project_setting_shows_at_once_and_goes_back_when_it_was_not_saved() {
     assert_eq!(config.get().project_overrides, None);
 }
 
+/// Two changes that are made before the first is written. Each is written over what was saved when it was asked for. So
+/// the second takes along none that failed, and once the panel closed none that was saved. The original loses that too.
+#[test]
+fn a_project_setting_is_written_without_one_that_was_on_its_way() {
+    let write = "config.setProjectOverridesByPath";
+    for (first, closes) in [(Err("the disk is full".to_owned()), false), (Ok(()), true)] {
+        let window = Rc::new(FakeWindow::new(Value::Null));
+        let config = Stage::new(&window, &json!({})).config;
+        config.open_project_settings("/work/one", "One", None);
+        window.settle_call("config.getProjectOverridesByPath", 0, Ok(Value::Null));
+        window.run();
+        for change in [
+            json!({ "theme": "mint" }),
+            json!({ "statusBarVisible": false }),
+        ] {
+            drop(config.update_project_setting(read(change), None));
+        }
+        if closes {
+            config.set_settings_open(false);
+        }
+        window.run();
+        window.settle_call(write, 0, first.map(|()| json!({ "persisted": true })));
+        window.run();
+        let log = window.log.borrow();
+        let written = log.iter().rfind(|entry| entry.to_string().contains(write));
+        let written = written.unwrap().to_string();
+        assert!(
+            written.contains(r#"{"statusBarVisible":false}"#),
+            "{written}"
+        );
+    }
+}
+
+/// Settings that are read while a project's change is on its way do not take it off the screen. After one that was not
+/// saved they are read again, because the project's shared file sets some that the page cannot put together.
+#[test]
+fn settings_that_are_read_keep_a_project_setting_on_its_way() {
+    let window = Rc::new(FakeWindow::new(Value::Null));
+    let config = Stage::new(&window, &json!({})).config;
+    config.open_project_settings("/work/one", "One", None);
+    window.settle_call("config.getProjectOverridesByPath", 0, Ok(json!({})));
+    window.run();
+    let answer = || {
+        let global = json!(AppConfig::default());
+        let mut in_project = global.clone();
+        in_project["git"]["stopScript"] = "npm stop".into();
+        window.settle_call("config.get", 0, Ok(in_project));
+        window.settle_call("config.getGlobal", 0, Ok(global));
+        window.run();
+    };
+    let theme = || json!(config.get().config)["theme"].clone();
+    let before = theme();
+
+    drop(config.update_project_setting(read(json!({ "theme": "mint" })), None));
+    drop(config.load_config());
+    window.run();
+    answer();
+    assert_eq!(theme(), "mint");
+
+    let failed = Err("the disk is full".to_owned());
+    window.settle_call("config.setProjectOverridesByPath", 0, failed);
+    window.run();
+    assert_eq!(theme(), before);
+    answer();
+    assert_eq!(theme(), before);
+    assert_eq!(json!(config.get().config)["git"]["stopScript"], "npm stop");
+}
+
 impl FakeWindow {
     fn note(&self, entry: Value) {
         self.log.borrow_mut().push(entry);

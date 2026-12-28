@@ -85,15 +85,16 @@ mod replay {
     const KEY_GAP: Duration = Duration::from_millis(23);
 
     /// `drawLines()` of the mock agent.
-    fn lines(step: u64) -> String {
+    fn lines(step: u64, columns: usize, rows: u64) -> String {
         let mut text = String::new();
-        for row in 4..u64::from(ROWS) {
+        for row in 4..rows {
             let number = step + row;
-            let line = format!(
+            let mut line = format!(
                 "{number} reading src/renderer/file-{}.ts and checking {} lines of it",
                 number % 97,
                 number * 7
             );
+            line.truncate(columns.saturating_sub(1));
             write!(
                 text,
                 "\x1b[{row};1H\x1b[3{}m{line}\x1b[0m\x1b[K",
@@ -161,7 +162,7 @@ mod replay {
         fn release(&self) {}
     }
 
-    /// Plays what an agent prints. `file` says which: `busy`, `quiet` for one that waits for its flood, `endless` for one
+    /// Plays what an agent prints. `file` says which: `agent` for the one of `serve`, `busy`, `quiet` for one that waits for its flood, `endless` for one
     /// whose flood has no end, or `answers` for one that answers each key.
     struct Player;
 
@@ -175,9 +176,14 @@ mod replay {
             let (_, input_failed) = oneshot::channel();
             if start.file == "busy" {
                 let output = output.clone();
+                let (columns, rows) = (COLUMNS as usize, u64::from(ROWS));
                 tokio::spawn(async move {
                     let mut step = 0;
-                    while output.send(lines(step).into_bytes()).await.is_ok() {
+                    while output
+                        .send(lines(step, columns, rows).into_bytes())
+                        .await
+                        .is_ok()
+                    {
                         step += 1;
                         if step >= FILL || IS_PACED.load(Ordering::Relaxed) {
                             tokio::time::sleep(REDRAW).await;

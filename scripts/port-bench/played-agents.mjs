@@ -144,20 +144,25 @@ export function playAgents({ colors, projectId, taskIds, isHosted }) {
 
   const tellHost = (what) => window.__tellHost(JSON.stringify(what));
 
+  const decoder = new TextDecoder();
+  /** The way of the last key, when this output is the first answer to it. */
+  const wayAnsweredBy = (output) => {
+    const way = ways.at(-1);
+    return way && !way.cameAt && output instanceof ArrayBuffer && decoder.decode(output).includes('48;2;') ? way : null;
+  };
+
   /** Notes when the answer to a key reaches the page and when the page has taken it in. */
   const noteAnswers = (updates) => {
     const hear = updates.onmessage;
-    const decoder = new TextDecoder();
     updates.onmessage = (message) => {
-      const way = ways.at(-1);
       const cameAt = performance.now();
-      const isAnswer = way && !way.cameAt && message instanceof ArrayBuffer && decoder.decode(message).includes('48;2;');
+      const way = wayAnsweredBy(message);
       played.bytes += message.byteLength ?? 0;
       const piece = { cameAt, bytes: message.byteLength ?? 0 };
       played.pieces?.push(piece);
       hear(message);
       piece.takenAt = performance.now();
-      if (isAnswer) Object.assign(way, { cameAt, takenAt: performance.now() });
+      if (way) Object.assign(way, { cameAt, takenAt: performance.now() });
     };
   };
 
@@ -175,6 +180,11 @@ export function playAgents({ colors, projectId, taskIds, isHosted }) {
         note.answeredAt = performance.now();
         note.carried = answer?.byteLength ?? 0;
         played.bytes += note.carried;
+        const way = wayAnsweredBy(answer);
+        if (!way) return;
+        way.cameAt = note.answeredAt;
+        // The page hears the answer after this, and takes it in before the next task.
+        setTimeout(() => { way.takenAt = performance.now(); }, 0);
       });
     }
     return asked;

@@ -16,20 +16,25 @@ fn over(config: Map<String, Value>, patch: &Map<String, Value>) -> Option<AppCon
     serde_json::from_value(deep_merge_config(config, patch).into()).ok()
 }
 
-/// The part of a change that no setting of the open project hides.
+/// The part of a change that no setting of the open project hides. `overrides` are those the settings panel knows of,
+/// because one with the person's own value hides too.
 fn seen_part(
     patch: &Map<String, Value>,
     own: &Map<String, Value>,
     in_project: &Map<String, Value>,
+    overrides: Option<&Map<String, Value>>,
 ) -> Map<String, Value> {
     let mut seen = Map::new();
     for (key, value) in patch {
         let (own, in_project) = (own.get(key), in_project.get(key));
+        let hiding = overrides.and_then(|overrides| overrides.get(key));
         if let (Value::Object(value), Some(Value::Object(own)), Some(Value::Object(in_project))) =
             (value, own, in_project)
         {
-            seen.insert(key.clone(), seen_part(value, own, in_project).into());
-        } else if own == in_project {
+            let hiding = hiding.and_then(Value::as_object);
+            let part = seen_part(value, own, in_project, hiding);
+            seen.insert(key.clone(), part.into());
+        } else if own == in_project && hiding.is_none() {
             seen.insert(key.clone(), value.clone());
         }
     }
@@ -41,14 +46,16 @@ fn seen_part(
 pub(crate) fn once_saved(
     own: &AppConfig,
     in_project: &AppConfig,
+    overrides: Option<&ConfigPatch>,
     patch: &ConfigPatch,
 ) -> Option<(AppConfig, AppConfig)> {
-    if own == in_project {
+    let overrides = overrides.map(|overrides| &overrides.0);
+    if own == in_project && overrides.is_none_or(Map::is_empty) {
         let saved = over(members(own)?, &patch.0)?;
         return Some((saved.clone(), saved));
     }
     let (own, in_project) = (members(own)?, members(in_project)?);
-    let seen = seen_part(&patch.0, &own, &in_project);
+    let seen = seen_part(&patch.0, &own, &in_project, overrides);
     Some((over(own, &patch.0)?, over(in_project, &seen)?))
 }
 
@@ -71,7 +78,7 @@ mod tests {
         let is_on = config.animations_enabled;
         let change =
             patch(json!({ "animationsEnabled": !is_on, "agent": { "maxConcurrentSessions": 3 } }));
-        let (own, in_project) = once_saved(&config, &config, &change).unwrap();
+        let (own, in_project) = once_saved(&config, &config, None, &change).unwrap();
         for saved in [own, in_project] {
             assert_eq!(saved.animations_enabled, !is_on);
             assert_eq!(
@@ -87,10 +94,25 @@ mod tests {
         let in_project = with(json!({ "agent": { "maxConcurrentSessions": 7 } }));
         let change =
             patch(json!({ "agent": { "maxConcurrentSessions": 3, "idleTimeoutMinutes": 9 } }));
-        let (own, in_project) = once_saved(&own, &in_project, &change).unwrap();
+        let (own, in_project) = once_saved(&own, &in_project, None, &change).unwrap();
         let agent = |config: &AppConfig| members(config).unwrap()["agent"].clone();
         assert_eq!(agent(&own)["maxConcurrentSessions"], 3);
         assert_eq!(agent(&in_project)["maxConcurrentSessions"], 7);
+        assert_eq!(agent(&in_project)["idleTimeoutMinutes"], 9);
+    }
+
+    #[test]
+    fn a_setting_of_the_project_with_the_same_value_hides_too() {
+        let config = AppConfig::default();
+        let agent = |config: &AppConfig| members(config).unwrap()["agent"].clone();
+        let same = agent(&config)["maxConcurrentSessions"].clone();
+        let overrides = patch(json!({ "agent": { "maxConcurrentSessions": same } }));
+        let change =
+            patch(json!({ "agent": { "maxConcurrentSessions": 3, "idleTimeoutMinutes": 9 } }));
+        let (own, in_project) = once_saved(&config, &config, Some(&overrides), &change).unwrap();
+        assert_ne!(same, 3);
+        assert_eq!(agent(&own)["maxConcurrentSessions"], 3);
+        assert_eq!(agent(&in_project)["maxConcurrentSessions"], same);
         assert_eq!(agent(&in_project)["idleTimeoutMinutes"], 9);
     }
 
@@ -101,6 +123,7 @@ mod tests {
             once_saved(
                 &config,
                 &config,
+                None,
                 &patch(json!({ "animationsEnabled": "yes" }))
             )
             .is_none()

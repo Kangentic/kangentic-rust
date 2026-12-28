@@ -7,7 +7,7 @@
 //   --host <exe>       cargo build --release -p kangentic-pty-host --example host_replay
 //   --template <dir>   the seeded home, as in played.mjs
 //   --rounds <n>       starts of each program, in turns (default 3)
-//   --agents <n>       busy agents beside the ones that are looked at (default 8)
+//   --agents <n>       busy agents in all, with the ones that are looked at, so 2 at least (default 8)
 //   --only <list>      output, open, change, key
 //   --profile          also says in which functions the page spends its time during a flood
 //   --trace            the same for the browser's own work
@@ -28,7 +28,7 @@ import { tracePage } from './trace.mjs';
 /** What one `F` prints (`FLOOD` in `crates/main/pty/host/examples/replay/agent.rs`). */
 const FLOOD_MB = 20;
 const FLOODS = 5;
-/** Enough for all the keys of one run. The page takes the rest before the next number. */
+/** Enough for all the keys of one run. */
 const FLOODS_UNDER_KEYS = 40;
 const TIMES = 6;
 const LETTER = { key: 'x', code: 'KeyX', keyCode: 88, text: 'x' };
@@ -207,6 +207,7 @@ function tableOf(labels, runs) {
 
 async function main() {
   if (!options.host) throw new Error('--host names the played terminal host');
+  if (!(Number(options.agents) >= 2)) throw new Error('--agents takes 2 or more, because two terminals are looked at');
   const { programs, labels, seeded, out, logFile, freshHome, clear } = await preparePlayed(options);
   const runs = programs.map(() => []);
   await inTurns(programs, Number(options.rounds), async (at, round) => {

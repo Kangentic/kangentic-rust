@@ -16,6 +16,8 @@ export async function startPlayedHost(executable, home, logFile) {
   const log = fs.openSync(logFile, 'a');
   const child = spawn(executable, ['serve', data], { stdio: ['pipe', 'pipe', log], windowsHide: true });
   fs.closeSync(log);
+  // What is told to a host that has just ended. `ended` says that it has, and nobody else hears of this.
+  child.stdin.on('error', () => {});
   const ended = new Promise((resolve) => { child.once('close', resolve); });
   /** When each key reached its terminal, in Unix milliseconds. */
   let keys = [];

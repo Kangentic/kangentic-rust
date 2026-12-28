@@ -287,7 +287,6 @@ fn rect(place: PixelRect) -> Rect {
 #[cfg(all(windows, feature = "devtools"))]
 fn own_pages(app: &AppHandle) -> kangentic_browser_pane_link::OwnPages {
     use kangentic_browser_pane::{PaneError, Reply, WithPage, own_page};
-    use kangentic_browser_pane_link::MAIN_WINDOW;
     use tauri::Manager as _;
 
     let app = app.clone();

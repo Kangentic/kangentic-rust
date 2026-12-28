@@ -2,7 +2,6 @@
 //! times a second while it is busy, and swaps the color of its block for each key.
 
 use std::cell::{Cell, RefCell};
-use std::fmt::Write as _;
 use std::io;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -53,23 +52,7 @@ impl Screen {
     }
 
     fn lines(&self) -> String {
-        let mut text = String::new();
-        for row in 4..self.rows {
-            let number = self.step + row;
-            let file = number % 97;
-            let mut line = format!(
-                "{number} reading src/renderer/file-{file}.ts and checking {} lines of it",
-                number * 7
-            );
-            line.truncate(self.columns.saturating_sub(1));
-            write!(
-                text,
-                "\x1b[{row};1H\x1b[3{}m{line}\x1b[0m\x1b[K",
-                1 + number % 6
-            )
-            .unwrap();
-        }
-        text
+        super::lines(self.step, self.columns, self.rows)
     }
 
     fn whole(&self) -> String {

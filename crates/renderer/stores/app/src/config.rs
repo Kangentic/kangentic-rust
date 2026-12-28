@@ -121,10 +121,21 @@ impl ConfigState {
 
     /// Shows a change that is not saved yet.
     fn show_ahead(&mut self, patch: &ConfigPatch) {
-        if let Some((own, in_project)) = once_saved(&self.global_config, &self.config, patch) {
+        let overrides = self.project_overrides.as_deref();
+        let saved = once_saved(&self.global_config, &self.config, overrides, patch);
+        if let Some((own, in_project)) = saved {
             self.global_config = own.into();
             self.config = in_project.into();
         }
+    }
+
+    /// Shows these as the overrides of the panel's project.
+    fn show_overrides(&mut self, overrides: Option<Shared<ConfigPatch>>) {
+        let over = overrides.clone().unwrap_or_default();
+        if let Some(config) = with_overrides(&self.global_config, &over) {
+            self.config = config.into();
+        }
+        self.project_overrides = overrides;
     }
 
     /// Changes both copies of the settings before the main process has saved it.
@@ -283,10 +294,14 @@ impl Configs {
             ahead.clone()
         };
         let fetched = fetched?;
+        let of_project = self.overrides_on_their_way();
         self.set(|state| {
             state.receive(fetched);
             for (_, patch) in &ahead {
                 state.show_ahead(patch);
+            }
+            if of_project.is_some() {
+                state.show_overrides(of_project);
             }
             change(state);
         });
@@ -740,7 +755,8 @@ impl Configs {
             edit,
             target: target.map(str::to_owned),
             path: state.project_settings_path.clone(),
-            overrides: state.project_overrides.clone(),
+            // Without the changes on their way, as in the original. One of them may never be saved.
+            overrides: self.saved_overrides(),
         }
     }
 
@@ -776,13 +792,15 @@ impl Configs {
             Some(ahead) if self.shows(&ahead.path) => ahead.shown(),
             _ => return,
         };
-        self.set(|state| {
-            let over = shown.clone().unwrap_or_default();
-            if let Some(config) = with_overrides(&state.global_config, &over) {
-                state.config = config.into();
-            }
-            state.project_overrides = shown;
-        });
+        self.set(|state| state.show_overrides(shown));
+    }
+
+    /// The settings of the panel's project, while a change of them is on its way.
+    fn overrides_on_their_way(&self) -> Option<Shared<ConfigPatch>> {
+        let ahead = self.0.memory.overrides_ahead.borrow();
+        let ahead = ahead.as_ref()?;
+        let is_shown = self.shows(&ahead.path) && !ahead.changes.is_empty();
+        is_shown.then(|| ahead.shown()).flatten()
     }
 
     /// The change with this number is saved, or never will be.
@@ -817,6 +835,9 @@ impl Configs {
                 if written.is_err() {
                     this.end_override_ahead(ahead);
                     this.show_overrides_again();
+                    // What the project's shared file sets is in none of the parts put together there.
+                    let again = this.clone();
+                    drop(this.start(async move { again.refresh(|_| {}).await }));
                 }
                 this.forget_overrides_ahead();
             }
