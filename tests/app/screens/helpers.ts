@@ -952,8 +952,10 @@ export async function recordLayoutChange(
 
   const cdp = await page.context().newCDPSession(page);
   const captured: Array<{ at: number; data: string }> = [];
+  // The browser stamps a frame with the computer's date, and the test can live on another one.
+  const movedBy = (Date.now() - (performance.timeOrigin + performance.now())) / 1000;
   cdp.on('Page.screencastFrame', (frame: { data: string; sessionId: number; metadata: { timestamp?: number } }) => {
-    captured.push({ at: frame.metadata.timestamp ?? 0, data: frame.data });
+    captured.push({ at: (frame.metadata.timestamp ?? 0) + movedBy, data: frame.data });
     cdp.send('Page.screencastFrameAck', { sessionId: frame.sessionId }).catch(() => {});
   });
   // Small JPEG frames: the comparison shrinks the scope to PICTURE_WIDTH anyway,
