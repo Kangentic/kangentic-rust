@@ -192,28 +192,18 @@ impl CoreLink for WindowLink {
             ..Ends::default()
         });
         let hearing = ends.clone();
-        let mut decoder = Utf8::default();
         let heard = Closure::<dyn FnMut(JsValue)>::new(move |update: JsValue| {
-            let Some(mut hear) = hearing.hear.take() else {
-                return;
-            };
-            let update = match update.dyn_ref::<ArrayBuffer>() {
-                Some(bytes) => {
-                    TerminalUpdate::Output(decoder.decode(&Uint8Array::new(bytes).to_vec()))
-                }
-                None => match update.as_string().as_deref() {
-                    Some("gap") => {
-                        decoder.forget();
-                        TerminalUpdate::Gap
-                    }
-                    Some("ended") => TerminalUpdate::Ended,
-                    _ => TerminalUpdate::Lost,
-                },
-            };
-            hear(update);
-            if !hearing.has_left.get() {
-                hearing.hear.set(Some(hear));
+            if let Some(bytes) = update.dyn_ref::<ArrayBuffer>() {
+                return hearing.take_output(&Uint8Array::new(bytes));
             }
+            hearing.take(match update.as_string().as_deref() {
+                Some("gap") => {
+                    hearing.decoder.borrow_mut().forget();
+                    TerminalUpdate::Gap
+                }
+                Some("ended") => TerminalUpdate::Ended,
+                _ => TerminalUpdate::Lost,
+            });
         });
         channel.set_on_message(&heard);
         // The closure can be running when the page leaves, so it stays. What the page gave it is let go.
@@ -266,9 +256,25 @@ struct Ends {
     is_noting: Cell<bool>,
     /// Empty while it is called, and once the page left.
     hear: Cell<Option<Hear>>,
+    decoder: RefCell<Utf8>,
 }
 
 impl Ends {
+    fn take(&self, update: TerminalUpdate) {
+        let Some(mut hear) = self.hear.take() else {
+            return;
+        };
+        hear(update);
+        if !self.has_left.get() {
+            self.hear.set(Some(hear));
+        }
+    }
+
+    fn take_output(&self, bytes: &Uint8Array) {
+        let text = self.decoder.borrow_mut().decode(&bytes.to_vec());
+        self.take(TerminalUpdate::Output(text));
+    }
+
     fn send(self: &Rc<Self>) {
         self.send_on(|ends| &ends.is_typing, Self::next_typed);
         self.send_on(|ends| &ends.is_noting, Self::next_drawn);
@@ -293,8 +299,17 @@ impl Ends {
             while let Some((command, text)) = asked {
                 let mut members = vec![("number", number.clone())];
                 members.extend(text.map(|text| ("text", text.into())));
-                if let Err(error) = call(command, &members).await {
-                    tracing::error!(command, %error, "the window refused a call about a terminal");
+                match call(command, &members).await {
+                    // The output that came while the last was drawn. Other calls have an empty answer.
+                    Ok(answer) => {
+                        let bytes = Uint8Array::new(&answer);
+                        if bytes.length() > 0 {
+                            ends.take_output(&bytes);
+                        }
+                    }
+                    Err(error) => {
+                        tracing::error!(command, %error, "the window refused a call about a terminal");
+                    }
                 }
                 asked = next(&ends);
             }

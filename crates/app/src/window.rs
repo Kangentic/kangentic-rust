@@ -233,11 +233,11 @@ fn terminal_join(
     behind.map_or(0, |behind| behind.terminals().join(terminal, from, hear))
 }
 
+/// Answers the output that came while the page drew. It is empty when there was none.
 #[tauri::command]
-fn terminal_drawn(number: u32, page: WebviewWindow, pages: Asks<'_>) {
-    if let Some(behind) = pages.behind(page.label()) {
-        behind.terminals().drawn(number);
-    }
+fn terminal_drawn(number: u32, page: WebviewWindow, pages: Asks<'_>) -> Response {
+    let behind = pages.behind(page.label());
+    Response::new(behind.map_or_else(Vec::new, |behind| behind.terminals().drawn(number)))
 }
 
 #[tauri::command]

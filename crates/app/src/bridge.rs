@@ -31,7 +31,7 @@ pub const TRIES: u32 = 3;
 pub type Hear = Box<dyn Fn(String) + Send + Sync>;
 
 /// What a page hears of a terminal. The next output comes once it says that the last is drawn.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Heard {
     Output(Vec<u8>),
     /// Some output is no longer held.
@@ -61,7 +61,67 @@ struct Asked {
 struct Joined {
     task: AbortHandle,
     typed: mpsc::UnboundedSender<String>,
-    drawn: Arc<Notify>,
+    ahead: Arc<OutputAhead>,
+}
+
+/// So much output is read before the page asks for it. More is slower: a key's echo waits behind it.
+const MOST_AHEAD: usize = 256 * 1024;
+
+/// What a terminal printed while the page still draws. The page gets it in the answer to its next note, which saves a
+/// busy terminal two of three trips.
+#[derive(Default)]
+struct OutputAhead {
+    waiting: Mutex<Waiting>,
+    /// The page said something, so there is room or it waits.
+    told: Notify,
+}
+
+#[derive(Default)]
+struct Waiting {
+    output: Vec<u8>,
+    /// The page has output that it has not drawn. While it has none, nothing waits here.
+    is_drawing: bool,
+}
+
+impl OutputAhead {
+    /// Nothing under this lock can leave it half written, so a poisoned one is still good.
+    fn waiting(&self) -> MutexGuard<'_, Waiting> {
+        self.waiting.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn has_room(&self) -> bool {
+        self.waiting().output.len() < MOST_AHEAD
+    }
+
+    /// The page has all there was, and has drawn it.
+    fn is_drawn(&self) -> bool {
+        !self.waiting().is_drawing
+    }
+
+    /// Gives the output back when the page is to have it at once.
+    fn add(&self, bytes: Vec<u8>) -> Option<Vec<u8>> {
+        let mut waiting = self.waiting();
+        if !waiting.is_drawing {
+            waiting.is_drawing = true;
+            return Some(bytes);
+        }
+        if waiting.output.is_empty() {
+            waiting.output = bytes;
+        } else {
+            waiting.output.extend(bytes);
+        }
+        None
+    }
+
+    /// The page has drawn what it had. It gets what came meanwhile, and that is then to be drawn.
+    fn drawn(&self) -> Vec<u8> {
+        let mut waiting = self.waiting();
+        let output = std::mem::take(&mut waiting.output);
+        waiting.is_drawing = !output.is_empty();
+        drop(waiting);
+        self.told.notify_one();
+        output
+    }
 }
 
 /// What the page has open. It all goes when the page loads again.
@@ -223,26 +283,29 @@ impl Bridge {
     /// The number the other calls about a terminal take.
     pub fn join(&self, terminal: TerminalId, from: JoinFrom, hear: HearTerminal) -> u32 {
         let (typed, keys) = mpsc::unbounded_channel();
-        let drawn = Arc::new(Notify::new());
+        let ahead = Arc::new(OutputAhead::default());
         let reading = join(
             self.link.clone(),
             (terminal, from),
             hear,
             keys,
-            Arc::clone(&drawn),
+            Arc::clone(&ahead),
         );
         let task = self.runtime.spawn(reading).abort_handle();
         let mut open = self.open();
         open.last += 1;
         let number = open.last;
-        open.terminals.insert(number, Joined { task, typed, drawn });
+        open.terminals.insert(number, Joined { task, typed, ahead });
         number
     }
 
-    pub fn drawn(&self, number: u32) {
-        if let Some(joined) = self.open().terminals.get(&number) {
-            joined.drawn.notify_one();
-        }
+    /// Answers the output that came meanwhile, which is then to be drawn. When there is none, the next is heard.
+    pub fn drawn(&self, number: u32) -> Vec<u8> {
+        let open = self.open();
+        let joined = open.terminals.get(&number);
+        joined
+            .map(|joined| joined.ahead.drawn())
+            .unwrap_or_default()
     }
 
     pub fn type_text(&self, number: u32, text: String) {
@@ -426,17 +489,18 @@ async fn join(
     (terminal, mut from): (TerminalId, JoinFrom),
     hear: HearTerminal,
     mut typed: mpsc::UnboundedReceiver<String>,
-    drawn: Arc<Notify>,
+    ahead: Arc<OutputAhead>,
 ) {
     let mut old: Option<Arc<Window>> = None;
-    let mut is_drawn = true;
+    // What to say once the page has drawn all that came before it.
+    let mut word = None;
     loop {
         let Ok(window) = other_than(&mut link, old.as_ref()).await else {
-            return hear(Heard::Lost);
+            return say_last(Heard::Lost, &hear, &mut typed, &ahead).await;
         };
         // The number means another terminal in another run.
         if old.as_ref().is_some_and(|old| old.run() != window.run()) {
-            return hear(Heard::Lost);
+            return say_last(Heard::Lost, &hear, &mut typed, &ahead).await;
         }
         let (mut view, input) = match window.join_terminal(terminal, from).await {
             Ok(joined) => joined,
@@ -444,9 +508,13 @@ async fn join(
                 old = Some(window);
                 continue;
             }
-            Err(_) => return hear(Heard::Lost),
+            Err(_) => return say_last(Heard::Lost, &hear, &mut typed, &ahead).await,
         };
         loop {
+            if word.is_some() && ahead.is_drawn() {
+                word = None;
+                hear(Heard::Gap);
+            }
             // A branch that loses is dropped. None of the three loses anything by that: `TerminalView::next`
             // keeps what it has read in its reader.
             tokio::select! {
@@ -457,25 +525,42 @@ async fn join(
                     // A lost connection shows in the next read.
                     let _ = input.send(text.as_bytes()).await;
                 }
-                () = drawn.notified(), if !is_drawn => is_drawn = true,
-                event = view.next(), if is_drawn => match event {
+                () = ahead.told.notified() => {}
+                event = view.next(), if word.is_none() && ahead.has_room() => match event {
                     Ok(TerminalEvent::Output { bytes, .. }) => {
                         from = JoinFrom::Offset(view.position());
-                        is_drawn = false;
-                        hear(Heard::Output(bytes));
+                        if let Some(bytes) = ahead.add(bytes) {
+                            hear(Heard::Output(bytes));
+                        }
                     }
                     Ok(TerminalEvent::Gap { to, .. }) => {
                         from = JoinFrom::Offset(to);
-                        hear(Heard::Gap);
+                        word = Some(Heard::Gap);
                     }
-                    Ok(TerminalEvent::Ended) => return hear(Heard::Ended),
+                    Ok(TerminalEvent::Ended) => return say_last(Heard::Ended, &hear, &mut typed, &ahead).await,
                     Err(LinkError::ConnectionLost) => break,
-                    Err(_) => return hear(Heard::Lost),
+                    Err(_) => return say_last(Heard::Lost, &hear, &mut typed, &ahead).await,
                 },
             }
         }
         old = Some(window);
     }
+}
+
+/// Says how a terminal ended, once the page has drawn its last output. A page that leaves is told nothing.
+async fn say_last(
+    word: Heard,
+    hear: &HearTerminal,
+    typed: &mut mpsc::UnboundedReceiver<String>,
+    ahead: &OutputAhead,
+) {
+    while !ahead.is_drawn() {
+        tokio::select! {
+            () = ahead.told.notified() => {}
+            text = typed.recv() => if text.is_none() { return },
+        }
+    }
+    hear(word);
 }
 
 #[cfg(test)]
@@ -616,15 +701,37 @@ mod tests {
         let number = bridge.join(terminal, JoinFrom::Offset(1), hear);
         assert_eq!(next(&heard).await, Heard::Output(b"one".to_vec()));
         output.append(b"two");
+        output.append(b"three");
         tokio::time::sleep(Duration::from_millis(100)).await;
         assert!(
             heard.lock().unwrap().try_recv().is_err(),
             "the page still draws"
         );
-        bridge.drawn(number);
-        assert_eq!(next(&heard).await, Heard::Output(b"two".to_vec()));
+        assert_eq!(
+            bridge.drawn(number),
+            b"twothree",
+            "what came meanwhile is the answer"
+        );
+        output.append(b"four");
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(
+            heard.lock().unwrap().try_recv().is_err(),
+            "the answer is to be drawn too"
+        );
+        assert_eq!(bridge.drawn(number), b"four");
+        assert_eq!(bridge.drawn(number), b"", "nothing waits");
+        output.append(b"five");
+        assert_eq!(next(&heard).await, Heard::Output(b"five".to_vec()));
+        output.append(b"six");
+        tokio::time::sleep(Duration::from_millis(100)).await;
         drop(stop);
-        bridge.drawn(number);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert!(
+            heard.lock().unwrap().try_recv().is_err(),
+            "the last output comes before the end"
+        );
+        assert_eq!(bridge.drawn(number), b"six");
+        assert_eq!(bridge.drawn(number), b"");
         let _second = loop {
             tokio::time::sleep(Duration::from_millis(20)).await;
             if claim(&guard, Role::Core).is_ok() {
@@ -636,6 +743,34 @@ mod tests {
             Heard::Lost,
             "another run has other terminals"
         );
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn only_so_much_output_is_read_ahead_of_the_page() {
+        let folder = tempfile::tempdir().unwrap();
+        let guard = RunGuard::new(folder.path()).unwrap();
+        let (terminal, output, _stop) = core(&guard);
+        let bridge = bridge(&guard);
+        let (sender, heard) = channel();
+        let heard = Arc::new(Mutex::new(heard));
+        output.append(b"first");
+        let hear = Box::new(move |event| drop(sender.send(event)));
+        let number = bridge.join(terminal, JoinFrom::Oldest, hear);
+        assert_eq!(next(&heard).await, Heard::Output(b"first".to_vec()));
+        let printed: Vec<u8> = (0..800_000_u32).map(|at| (at % 251) as u8).collect();
+        output.append(&printed);
+        let mut drawn = Vec::new();
+        while drawn.len() < printed.len() {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            let more = bridge.drawn(number);
+            assert!(
+                !more.is_empty() && more.len() < MOST_AHEAD + 64 * 1024,
+                "{}",
+                more.len()
+            );
+            drawn.extend(more);
+        }
+        assert!(drawn == printed, "in its order, with nothing lost");
     }
 
     #[tokio::test(flavor = "multi_thread")]
