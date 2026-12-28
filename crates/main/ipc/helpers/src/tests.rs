@@ -1,11 +1,11 @@
 //! The port against the recordings of the original.
 
-#[path = "../../../../automations/src/tests/bench.rs"]
+#[path = "../../../automations/src/tests/bench.rs"]
 mod bench;
 mod columns;
 mod delivery;
 #[expect(dead_code, reason = "other crates use more of it")]
-#[path = "../../../../agent/launch/tests/recordings/fake_disk.rs"]
+#[path = "../../../agent/launch/tests/recordings/fake_disk.rs"]
 mod fake_disk;
 mod files;
 mod hosts;

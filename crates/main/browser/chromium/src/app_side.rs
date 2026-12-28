@@ -1,0 +1,202 @@
+//! The app's side of the panes. Nothing in here links Chromium.
+
+mod desk;
+mod devtools;
+mod pane;
+#[cfg(not(all(target_os = "macos", feature = "engine")))]
+mod process;
+mod processes;
+mod window;
+
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use kangentic_browser_pane::{
+    Pane, PaneError, PaneProcess, PaneSetup, PaneSystem, ProfileName, Reply, SavedProfile,
+    WindowThread, reply,
+};
+
+use desk::Line;
+#[cfg(all(target_os = "macos", feature = "engine"))]
+pub(crate) use desk::{Helper, Launcher, Said};
+#[cfg(all(target_os = "macos", feature = "engine"))]
+pub(crate) use window::{Host, HostWindows, parts_around};
+
+use crate::{CHROMIUM, plain_path};
+
+/// How long a browser that ended may still hold its files.
+const FILES_LIMIT: Duration = Duration::from_secs(10);
+
+/// What WebView2 puts before the name of a profile's folder. Kept, so `ProfileName::from_folder` reads these
+/// folders too.
+const FOLDER_PREFIX: &str = "WV2Profile_";
+
+fn folder_of(profile: &ProfileName) -> String {
+    format!("{FOLDER_PREFIX}{}", profile.as_str())
+}
+
+/// Browser panes drawn by the app's own Chromium.
+pub(crate) struct ChromiumPanes {
+    line: Arc<Line>,
+    data_dir: PathBuf,
+}
+
+impl ChromiumPanes {
+    /// `helper` is the program that holds Chromium. Nothing starts until the first pane.
+    #[cfg(not(all(target_os = "macos", feature = "engine")))]
+    pub(crate) fn new(
+        thread: Arc<dyn WindowThread>,
+        data_dir: PathBuf,
+        helper: PathBuf,
+        without_graphics_card: bool,
+    ) -> Self {
+        let data_dir = plain_path(&data_dir);
+        let launcher = Box::new(process::Program {
+            path: helper,
+            without_graphics_card,
+        });
+        let line = desk::start(thread, window::system(), launcher, data_dir.clone());
+        Self { line, data_dir }
+    }
+
+    /// Chromium runs in the app itself, so there is no helper. Nothing of it loads until the first pane.
+    #[cfg(all(target_os = "macos", feature = "engine"))]
+    pub(crate) fn new(
+        thread: Arc<dyn WindowThread>,
+        data_dir: PathBuf,
+        _helper: PathBuf,
+        without_graphics_card: bool,
+    ) -> Self {
+        let data_dir = plain_path(&data_dir);
+        let (thread, launcher) =
+            crate::in_app::mac::engine::open(thread, data_dir.clone(), without_graphics_card);
+        let line = desk::start(
+            thread,
+            window::system(),
+            Box::new(launcher),
+            data_dir.clone(),
+        );
+        Self { line, data_dir }
+    }
+}
+
+/// Remove a folder, waiting for a browser that has just ended to let go of it. One that is not there is
+/// not an error.
+fn remove_folder(folder: &Path) -> Result<(), PaneError> {
+    let end = Instant::now() + FILES_LIMIT;
+    loop {
+        match std::fs::remove_dir_all(folder) {
+            Ok(()) => return Ok(()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(error) if Instant::now() > end => {
+                return Err(PaneError::System {
+                    code: error.raw_os_error().unwrap_or_default(),
+                    message: error.to_string(),
+                });
+            }
+            Err(_) => std::thread::sleep(Duration::from_millis(100)),
+        }
+    }
+}
+
+impl PaneSystem for ChromiumPanes {
+    fn is_available(&self) -> bool {
+        true
+    }
+
+    fn browser_version(&self) -> Option<String> {
+        Some(CHROMIUM.map(|part| part.to_string()).join("."))
+    }
+
+    fn create(&self, profile: &ProfileName, setup: PaneSetup) -> Reply<Arc<dyn Pane>> {
+        let (to, answer) = reply();
+        let profile = profile.clone();
+        self.line
+            .post(move |desk| desk.create(profile, setup, None, to));
+        answer
+    }
+
+    fn saved_profiles(&self) -> Result<Vec<SavedProfile>, PaneError> {
+        let unreadable = |error: io::Error| PaneError::ProfilesUnreadable {
+            message: error.to_string(),
+        };
+        let folders = match self.data_dir.read_dir() {
+            Ok(folders) => folders,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(error) => return Err(unreadable(error)),
+        };
+        let mut profiles = Vec::new();
+        for folder in folders {
+            let folder = folder.map_err(unreadable)?;
+            let Some(name) = folder
+                .file_name()
+                .to_str()
+                .and_then(ProfileName::from_folder)
+            else {
+                continue;
+            };
+            let modified = folder.metadata().and_then(|folder| folder.modified()).ok();
+            profiles.push(SavedProfile { name, modified });
+        }
+        Ok(profiles)
+    }
+
+    fn clear_profile(&self, profile: &ProfileName) -> Reply<()> {
+        let (to, answer) = reply();
+        let profile = profile.clone();
+        self.line.post(move |desk| desk.clear_profile(profile, to));
+        answer
+    }
+
+    fn delete_profile(&self, profile: &ProfileName) -> Reply<()> {
+        let (to, answer) = reply();
+        let profile = profile.clone();
+        self.line.post(move |desk| desk.delete_profile(profile, to));
+        answer
+    }
+
+    fn processes(&self) -> Reply<Vec<PaneProcess>> {
+        let (to, answer) = reply();
+        self.line.post(move |desk| {
+            let Some(helper) = desk.process() else {
+                return to.send(Ok(Vec::new()));
+            };
+            // Off the desk's thread, because reading every process takes a few milliseconds.
+            std::thread::spawn(move || to.send(Ok(processes::of_browser(helper))));
+        });
+        answer
+    }
+
+    fn shut_down(&self) -> Reply<()> {
+        let (to, answer) = reply();
+        self.line.post(move |desk| desk.shut_down(to));
+        answer
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_profiles_folder_reads_back() {
+        let profile = ProfileName::from_jar("kng-one").unwrap();
+        assert_eq!(
+            ProfileName::from_folder(&folder_of(&profile)),
+            Some(profile)
+        );
+    }
+
+    #[test]
+    fn removing_a_profile_folder_leaves_the_others() {
+        let profiles = tempfile::tempdir().unwrap();
+        let (gone, kept) = (profiles.path().join("gone"), profiles.path().join("kept"));
+        std::fs::create_dir_all(gone.join("Network")).unwrap();
+        std::fs::create_dir(&kept).unwrap();
+        assert_eq!(remove_folder(&gone), Ok(()));
+        assert_eq!(remove_folder(&gone), Ok(()));
+        assert!(!gone.exists() && kept.exists());
+    }
+}

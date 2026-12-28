@@ -18,7 +18,7 @@ use wasm_bindgen::{JsCast, JsValue};
 use self::color::{Hsva, hex_to_hsva, hsva_to_hex, hsva_to_hsl_text, is_same_hex};
 
 /// The library's own, without those of the pickers the app does not use.
-const STYLES: &str = include_str!("styles.css");
+const STYLES: &str = include_str!("hex_color_picker/styles.css");
 /// Marks the `<style>` element, so the page gets one.
 const STYLE_MARK: &str = "data-react-colorful";
 /// How far a key goes, as a part of the whole.
