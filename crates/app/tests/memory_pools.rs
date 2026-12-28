@@ -35,7 +35,10 @@ fn pools() -> usize {
 #[test]
 fn forty_threads_share_a_few_pools() {
     const THREADS: usize = 40;
-    memory_pools::share_memory_pools();
+    assert!(
+        memory_pools::share_memory_pools(),
+        "the allocator took no limit"
+    );
     let all_have_memory = Arc::new(Barrier::new(THREADS + 1));
     let counted = Arc::new(Barrier::new(THREADS + 1));
     let threads: Vec<_> = (0..THREADS)
