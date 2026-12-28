@@ -140,6 +140,8 @@ use crate::messages::{AskBuild, AskFirstBoard, BoardCanBeUsed, StopCore};
 
 /// Runs until somebody asks it to stop. `build` is what it says when a window asks which build it is.
 pub fn run(guard: &RunGuard, build: String) -> std::result::Result<ExitCode, AppError> {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    crate::memory_pools::share_memory_pools();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .worker_threads(2)

@@ -4937,6 +4937,7 @@ dependencies = [
  "kangentic-ui-workflows",
  "kangentic-usage-stats",
  "kangentic-workflows",
+ "libc",
  "notify",
  "notify-rust",
  "objc2",

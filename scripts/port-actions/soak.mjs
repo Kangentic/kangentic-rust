@@ -89,6 +89,19 @@ function takeSample(running, home) {
   };
 }
 
+/** What the browser counts in the page: its parts, who listens, its heap, and the memory beside it, which WebAssembly has. */
+async function lookIntoPage(page) {
+  const { metrics } = await page.send('Performance.getMetrics');
+  const heap = await page.send('Runtime.getHeapUsage');
+  const count = (name) => metrics.find((metric) => metric.name === name)?.value ?? 0;
+  return {
+    'in the page: elements': count('Nodes'),
+    'in the page: listeners': count('JSEventListeners'),
+    'in the page: heap: MB': heap.usedSize / 1024 / 1024,
+    'in the page: beside the heap: MB': (heap.backingStorageSize ?? 0) / 1024 / 1024,
+  };
+}
+
 /** Runs in the page: the ids a run needs, once the second project is there. */
 async function lookAround({ project, other }) {
   const bridge = window.electronAPI;
@@ -124,6 +137,7 @@ async function run(program, home, seeded, { logFile, say, note }) {
     const { screen } = program;
     await page.evaluateWhenReady(waitForBoard, { card: screen.card, count: seeded.count, timeoutMs: 60_000 }, 90_000);
     await page.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await page.send('Performance.enable');
     if (program.kind === 'port') {
       const table = readTable(repositoryRoot);
       await page.send('Runtime.evaluate', { expression: bridgeScript({ ...table, platform: process.platform }, readShapes(repositoryRoot, table)) });
@@ -213,17 +227,17 @@ async function run(program, home, seeded, { logFile, say, note }) {
     const startedAt = Date.now();
     const endsAt = startedAt + minutes * 60_000;
     let nextSample = startedAt;
-    const sample = (phase) => {
-      const taken = { minute: (Date.now() - startedAt) / 60_000, phase, turn, values: takeSample(running, home) };
+    const sample = async (phase) => {
+      const values = { ...takeSample(running, home), ...await lookIntoPage(page) };
+      const taken = { minute: (Date.now() - startedAt) / 60_000, phase, turn, values };
       samples.push(taken);
       note(taken);
-      const { values } = taken;
       say(`  ${taken.minute.toFixed(0)} min, turn ${turn}: ${Object.entries(values).filter(([name]) => name.endsWith('MB')).map(([name, value]) => `${name.replace(': MB', '')} ${value.toFixed(0)}`).join(', ')} MB, ${values['processes of agents']} processes of agents`);
     };
     while (Date.now() < endsAt) {
       for (const [name, work] of Object.entries(actions)) {
         if (Date.now() >= nextSample) {
-          sample('work');
+          await sample('work');
           nextSample += SAMPLE_MS;
         }
         try {
@@ -245,13 +259,13 @@ async function run(program, home, seeded, { logFile, say, note }) {
       }
       turn += 1;
     }
-    sample('work');
+    await sample('work');
     fs.writeFileSync(modeFile, 'quiet');
     for (const session of await call('sessions.list')) {
       if (session.status === 'running') await call('sessions.suspend', session.taskId, projectId).catch(() => {});
     }
     await sleep(QUIET_MS);
-    sample('quiet');
+    await sample('quiet');
   } finally {
     fs.writeFileSync(modeFile, 'quiet');
     try {

@@ -91,6 +91,8 @@ mod live;
 mod mac_app;
 #[cfg(not(target_family = "wasm"))]
 mod marks;
+#[cfg(all(target_os = "linux", target_env = "gnu"))]
+mod memory_pools;
 #[cfg(not(target_family = "wasm"))]
 mod only_window;
 #[cfg(not(target_family = "wasm"))]
