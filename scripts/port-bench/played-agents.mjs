@@ -8,12 +8,15 @@
  * back before the letter comes. Each piece of output takes the second way too. The core stands in for the terminal host,
  * which is as far from the window, and a real key needs one call less. What is not in it: the terminal host's own work,
  * an agent, and the window's work for the pushes.
+ *
+ * With `isHosted` only the news are played here. The terminals are in the real terminal host, which `played-host.mjs`
+ * starts with agents that are no programs, so keys and output go the way they go in the app.
  */
 
 /* global window, performance, TextEncoder */
 
 /** Runs in the page before its program does. */
-export function playAgents({ colors, projectId, taskIds }) {
+export function playAgents({ colors, projectId, taskIds, isHosted }) {
   const { core } = window.__TAURI__;
   const ask = core.invoke.bind(core);
   const FIRST_NUMBER = 1_000_000;
@@ -26,7 +29,7 @@ export function playAgents({ colors, projectId, taskIds }) {
   let joins = FIRST_NUMBER;
   /** When each key was sent, came back and was taken in, for whoever follows them. */
   const ways = [];
-  const played = { agents, ways, told: 0, isBusy: true };
+  const played = { agents, ways, told: 0, bytes: 0, isBusy: true, pieces: null };
   window.__played = played;
 
   const push = (channel, method, params) => {
@@ -126,16 +129,55 @@ export function playAgents({ colors, projectId, taskIds }) {
       };
       agents.push(agent);
       byTerminal.set(agent.terminal, agent);
+      if (isHosted) tellHost({ start: { id: agent.sessionId, columns: agent.columns, rows: agent.rows } });
       push('session:status', 'sessions.onStatus', { sessionId: agent.sessionId, projectId, session: rowOf(agent) });
       push('session:firstOutput', 'sessions.onFirstOutput', { sessionId: agent.sessionId, projectId });
       tellActivity(agent, { kind: 'turn-active' });
       setInterval(() => {
         if (!played.isBusy) return;
         agent.step += 1;
-        void send(agent, lines(agent));
+        if (!isHosted) void send(agent, lines(agent));
       }, 100);
       setTimeout(() => { callTool(agent); setInterval(() => callTool(agent), 5000); }, Math.random() * 5000);
     }
+  };
+
+  const tellHost = (what) => window.__tellHost(JSON.stringify(what));
+
+  /** Notes when the answer to a key reaches the page and when the page has taken it in. */
+  const noteAnswers = (updates) => {
+    const hear = updates.onmessage;
+    const decoder = new TextDecoder();
+    updates.onmessage = (message) => {
+      const way = ways.at(-1);
+      const cameAt = performance.now();
+      const isAnswer = way && !way.cameAt && message instanceof ArrayBuffer && decoder.decode(message).includes('48;2;');
+      played.bytes += message.byteLength ?? 0;
+      const piece = { cameAt, bytes: message.byteLength ?? 0 };
+      played.pieces?.push(piece);
+      hear(message);
+      piece.takenAt = performance.now();
+      if (isAnswer) Object.assign(way, { cameAt, takenAt: performance.now() });
+    };
+  };
+
+  /** The same as below for terminals that the terminal host has. */
+  const invokeHosted = (command, members) => {
+    if (command === 'terminal_join') noteAnswers(members.updates);
+    if (command === 'terminal_type' && /^[a-z\x7f\b]+$/.test(members.text)) ways.push({ sentAt: performance.now() });
+    if (command === 'core_request' && members.name === 'session:setFocused') tellHost({ show: JSON.parse(members.params).sessionIds });
+    const asked = ask(command, members);
+    if (command === 'terminal_drawn') {
+      const note = { drawnAt: performance.now() };
+      played.pieces?.push(note);
+      // The answer carries what the terminal printed meanwhile.
+      void asked.then((answer) => {
+        note.answeredAt = performance.now();
+        note.carried = answer?.byteLength ?? 0;
+        played.bytes += note.carried;
+      });
+    }
+    return asked;
   };
 
   const ofSession = (sessionId) => agents.find((agent) => agent.sessionId === sessionId);
@@ -143,11 +185,13 @@ export function playAgents({ colors, projectId, taskIds }) {
   const answer = (name, params) => {
     const agent = ofSession(params?.sessionId);
     if (!agent) return undefined;
+    if (isHosted && name !== 'session:resize') return undefined;
     if (name === 'pty-host:snapshot') return { data: picture(agent), place: { terminal: agent.terminal, offset: 0 } };
     if (name === 'session:resize') {
       const colsChanged = params.cols > 0 && params.cols !== agent.columns;
       if (params.cols > 0 && params.rows > 0) Object.assign(agent, { columns: params.cols, rows: params.rows });
-      void send(agent, picture(agent));
+      if (isHosted) tellHost({ resize: { id: agent.sessionId, columns: agent.columns, rows: agent.rows } });
+      else void send(agent, picture(agent));
       return { colsChanged };
     }
     return undefined;
@@ -172,6 +216,7 @@ export function playAgents({ colors, projectId, taskIds }) {
         hear(JSON.stringify(update));
       };
     }
+    if (isHosted) return invokeHosted(command, members);
     if (command === 'terminal_join' && byTerminal.has(members.terminal)) {
       const agent = byTerminal.get(members.terminal);
       // Each join has a number of its own, as in the window. The leave of the join before can still be on its way.

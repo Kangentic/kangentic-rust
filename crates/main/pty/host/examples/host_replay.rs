@@ -2,7 +2,9 @@
 //!
 //! ```text
 //! cargo run --release -p kangentic-pty-host --example host_replay -- busy 8 20 40 80
-//! cargo run --release -p kangentic-pty-host --example host_replay -- flood
+//! cargo run --release -p kangentic-pty-host --example host_replay -- flood [shown]
+//! cargo run --release -p kangentic-pty-host --example host_replay -- key [busy 80] [floods 1]
+//! cargo run --release -p kangentic-pty-host --example host_replay -- serve <data folder>
 //! ```
 //!
 //! It is the real host with the real screens, the real link and windows that read. Only what starts a terminal is
@@ -11,16 +13,26 @@
 //!
 //! `busy` measures after a minute of output for each terminal, played in a few seconds, because a terminal keeps what
 //! it printed and would otherwise look small. The windows are in this process too, and hold next to nothing.
+//!
+//! `flood shown` says that a window shows the terminal, as the app does. `key` types into a terminal that answers each
+//! key at once, and says how long the way there and back took, beside that many others at work.
+//!
+//! `serve` is the host of a running app whose core may start no agent. The app's window finds it in that data folder and
+//! shows its terminals. `scripts/port-bench/played.mjs --host` starts it, and tells it on its input what to do.
 #![expect(clippy::unwrap_used, reason = "a measuring program")]
 
 #[cfg(windows)]
 mod replay {
+    mod agent;
+
     use std::cell::{Cell, RefCell};
+    use std::collections::HashMap;
     use std::fmt::Write as _;
     use std::io;
+    use std::path::Path;
     use std::rc::Rc;
     use std::sync::Arc;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::time::{Duration, Instant};
 
     use futures_util::FutureExt as _;
@@ -29,7 +41,7 @@ mod replay {
     use kangentic_agent_common::files::SystemFiles;
     use kangentic_agent_common::process::SystemProcesses;
     use kangentic_agent_common::utility_process::stderr_tail::StderrTail;
-    use kangentic_core_link::{JoinFrom, Role, TerminalEvent, Window};
+    use kangentic_core_link::{JoinFrom, Role, TerminalEvent, TerminalInput, Window};
     use kangentic_diagnostics::clock::SystemMeasuringClock;
     use kangentic_diagnostics::event_loop_lag::LagMonitor;
     use kangentic_diagnostics::round_trip_probe::RoundTripProbe;
@@ -40,7 +52,7 @@ mod replay {
     use kangentic_pty_host::core::{CoreDeps, CoreParts, PromptDrafts};
     use kangentic_pty_host::entry::{CoreWiring, HostParts, RemoteParts, run_host};
     use kangentic_pty_host::host_link::{LauncherParts, LinkLauncher, Outbox, SnapshotOf};
-    use kangentic_pty_host::host_transport::{HostLauncher as _, HostNews};
+    use kangentic_pty_host::host_transport::{HostLauncher as _, HostNews, HostProcess};
     use kangentic_pty_host::protocol::{
         FromHost, HostCommand, HostInit, HostRequest, ToHost, WriteOrigin,
     };
@@ -51,7 +63,9 @@ mod replay {
     use kangentic_remote_link::error::RemoteError;
     use kangentic_remote_link::process::{ProgramStart, RunningProgram};
     use kangentic_run_guard::RunGuard;
+    use serde::Deserialize;
     use serde_json::json;
+    use tokio::io::{AsyncBufReadExt as _, BufReader};
     use tokio::sync::{mpsc, oneshot};
     use windows::Win32::Foundation::FILETIME;
     use windows::Win32::System::ProcessStatus::{
@@ -66,6 +80,9 @@ mod replay {
     const FILL: u64 = 600;
     const WINDOW: Duration = Duration::from_secs(5);
     const FLOOD: usize = 64 * 1024 * 1024;
+    const KEYS: usize = 200;
+    /// Not a whole number of flushes, so the keys do not all fall at the same point of one.
+    const KEY_GAP: Duration = Duration::from_millis(23);
 
     /// `drawLines()` of the mock agent.
     fn lines(step: u64) -> String {
@@ -90,7 +107,11 @@ mod replay {
     /// Set when the terminals have printed their minute and go on at the pace of an agent.
     static IS_PACED: AtomicBool = AtomicBool::new(false);
 
+    const LINE: &str = "the quick brown fox jumps over the lazy dog \x1b[32m0123456789\x1b[0m\r\n";
+
     struct Played {
+        /// How much it prints for an `F`. `None` answers each key instead.
+        flood: Option<usize>,
         output: RefCell<Option<mpsc::Sender<Vec<u8>>>>,
         exited: Cell<Option<oneshot::Sender<TerminalExit>>>,
     }
@@ -102,12 +123,14 @@ mod replay {
         }
         fn write(&self, data: &str) -> io::Result<()> {
             let output = self.output.borrow().clone();
-            if let (Some(output), "F") = (output, data) {
+            let Some(output) = output else { return Ok(()) };
+            if self.flood.is_none() {
+                let answer = format!("\x1b[1;1H> {data}").into_bytes();
+                tokio::spawn(async move { drop(output.send(answer).await) });
+            } else if let (Some(flood), "F") = (self.flood, data) {
                 tokio::spawn(async move {
-                    let line =
-                        "the quick brown fox jumps over the lazy dog \x1b[32m0123456789\x1b[0m\r\n";
-                    let piece = line.repeat(64 * 1024 / line.len()).into_bytes();
-                    let mut left = FLOOD;
+                    let piece = LINE.repeat(64 * 1024 / LINE.len()).into_bytes();
+                    let mut left = flood;
                     while left > 0 {
                         let size = piece.len().min(left);
                         if output.send(piece[..size].to_vec()).await.is_err() {
@@ -138,11 +161,15 @@ mod replay {
         fn release(&self) {}
     }
 
-    /// Plays what an agent prints. `file` says which: `busy`, or `quiet` for one that waits for its flood.
+    /// Plays what an agent prints. `file` says which: `busy`, `quiet` for one that waits for its flood, `endless` for one
+    /// whose flood has no end, or `answers` for one that answers each key.
     struct Player;
 
     impl TerminalStarter for Player {
         fn start(&self, start: TerminalStart<'_>) -> Result<StartedTerminal, StartFailure> {
+            if start.file == "agent" {
+                return Ok(agent::start(start.columns, start.rows));
+            }
             let (output, chunks) = mpsc::channel(8);
             let (exited, exit) = oneshot::channel();
             let (_, input_failed) = oneshot::channel();
@@ -160,6 +187,11 @@ mod replay {
             }
             Ok(StartedTerminal {
                 terminal: Rc::new(Played {
+                    flood: match start.file {
+                        "answers" => None,
+                        "endless" => Some(usize::MAX),
+                        _ => Some(FLOOD),
+                    },
                     output: RefCell::new(Some(output)),
                     exited: Cell::new(Some(exited)),
                 }),
@@ -288,20 +320,24 @@ mod replay {
         bytes as f64 / 1024.0 / 1024.0
     }
 
-    /// Reads a terminal as a window does, and counts what comes.
-    async fn read(guard: RunGuard, session: String, count: impl Fn(usize) + Send + 'static) {
+    /// Reads a terminal as a window does, and counts what comes. What it gives back types into the terminal.
+    async fn read(
+        guard: RunGuard,
+        session: String,
+        count: impl Fn(usize) + Send + 'static,
+    ) -> TerminalInput {
         let window = Window::connect(&guard, Role::Terminals).await.unwrap();
         let question = SnapshotOf {
             session_id: session,
             settle: false,
         };
         let place = window.request(&question).await.unwrap().place.unwrap();
-        let (mut view, _input) = window
+        let (mut view, input) = window
             .join_terminal(place.terminal, JoinFrom::Offset(place.offset))
             .await
             .unwrap();
         tokio::spawn(async move {
-            let _open = (&window, &_input);
+            let _open = &window;
             while let Ok(event) = view.next().await {
                 match event {
                     TerminalEvent::Output { bytes, .. } => count(bytes.len()),
@@ -310,11 +346,99 @@ mod replay {
                 }
             }
         });
+        input
+    }
+
+    /// The milliseconds from a key until its answer: the middle, the slowest tenth and the slowest.
+    async fn time_keys(
+        input: &TerminalInput,
+        answers: &mut mpsc::UnboundedReceiver<usize>,
+    ) -> [f64; 3] {
+        let mut times = Vec::new();
+        for _ in 0..KEYS {
+            let started = Instant::now();
+            input.send(b"x").await.unwrap();
+            answers.recv().await.unwrap();
+            times.push(started.elapsed().as_secs_f64() * 1000.0);
+            tokio::time::sleep(KEY_GAP).await;
+        }
+        times.sort_by(f64::total_cmp);
+        [times[KEYS / 2], times[KEYS * 9 / 10], times[KEYS - 1]]
+    }
+
+    fn session(number: u64, session_id: &str, file: &str, (columns, rows): (u32, u32)) -> ToHost {
+        let params = json!({
+            "ptyId": number, "sessionId": session_id, "projectId": "project-1",
+            "agentName": null, "transient": false, "file": file, "args": [], "cwd": "/mock/project", "env": {},
+            "cols": columns, "rows": rows, "carryoverFromSessionId": null, "agentSessionIdKnown": false,
+        });
+        ToHost::Request {
+            id: number,
+            request: HostRequest::read("spawn", params).unwrap(),
+        }
+    }
+
+    /// What `serve` is told, one in a line.
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    enum Told {
+        Start { id: String, columns: u32, rows: u32 },
+        Resize { id: String, columns: u32, rows: u32 },
+        Show(Vec<String>),
+        Busy(bool),
+    }
+
+    /// Goes on until its input ends, which it also does when the script is gone.
+    async fn serve(host: &dyn HostProcess) {
+        println!("ready");
+        let mut numbers = HashMap::new();
+        let mut lines = BufReader::new(tokio::io::stdin()).lines();
+        while let Some(line) = lines.next_line().await.unwrap() {
+            let commands = match serde_json::from_str(&line).unwrap() {
+                Told::Start { id, columns, rows } => {
+                    let number = numbers.len() as u64 + 1;
+                    host.post(session(number, &id, "agent", (columns, rows)))
+                        .unwrap();
+                    numbers.insert(id, number);
+                    continue;
+                }
+                Told::Busy(is_busy) => {
+                    agent::IS_BUSY.store(is_busy, Ordering::Relaxed);
+                    continue;
+                }
+                Told::Resize { id, columns, rows } => vec![
+                    HostCommand::ResizeBuffer {
+                        session_id: id.clone(),
+                        cols: columns,
+                        rows,
+                    },
+                    HostCommand::ResizePty {
+                        pty_id: numbers[&id],
+                        cols: columns,
+                        rows,
+                    },
+                    HostCommand::MarkResized { session_id: id },
+                ],
+                Told::Show(session_ids) => vec![HostCommand::SetRendererFocus {
+                    renderer_id: 1,
+                    session_ids,
+                }],
+            };
+            for command in commands {
+                host.post(ToHost::Command(command)).unwrap();
+            }
+        }
     }
 
     pub async fn run(words: Vec<String>) {
         let folder = tempfile::tempdir().unwrap();
-        let guard = RunGuard::new(folder.path()).unwrap();
+        let is_served = words.first().is_some_and(|word| word == "serve");
+        let data = if is_served {
+            Path::new(&words[1])
+        } else {
+            folder.path()
+        };
+        let guard = RunGuard::new(data).unwrap();
         let outbox = Arc::<Outbox>::default();
         let parts = HostParts {
             make_core: Box::new(core_parts),
@@ -340,7 +464,7 @@ mod replay {
             .start(&stderr, Box::new(move |news| drop(sender.send(news))))
             .unwrap();
         host.post(ToHost::Init(HostInit {
-            projects_dir: folder.path().join("projects").to_str().unwrap().to_owned(),
+            projects_dir: data.join("projects").to_str().unwrap().to_owned(),
             main_executable: None,
         }))
         .unwrap();
@@ -357,28 +481,79 @@ mod replay {
             }
         };
         wait_for(None).await;
+        if is_served {
+            return serve(&*host).await;
+        }
         let mut sessions = 0_u64;
         let mut spawn = async |file: &str| {
             sessions += 1;
-            let params = json!({
-                "ptyId": sessions, "sessionId": format!("session-{sessions}"), "projectId": "project-1",
-                "agentName": null, "transient": false, "file": file, "args": [], "cwd": "/mock/project", "env": {},
-                "cols": COLUMNS, "rows": ROWS, "carryoverFromSessionId": null, "agentSessionIdKnown": false,
-            });
-            let request = HostRequest::read("spawn", params).unwrap();
-            host.post(ToHost::Request {
-                id: sessions,
-                request,
-            })
-            .unwrap();
+            let session_id = format!("session-{sessions}");
+            host.post(session(sessions, &session_id, file, (COLUMNS, ROWS)))
+                .unwrap();
             wait_for(Some(sessions)).await;
-            format!("session-{sessions}")
+            session_id
         };
+
+        // As the app says it when a window shows a terminal.
+        let show = |session_ids: Vec<String>| {
+            let command = HostCommand::SetRendererFocus {
+                renderer_id: 1,
+                session_ids,
+            };
+            host.post(ToHost::Command(command)).unwrap();
+        };
+        let count_of = |name: &str| -> u64 {
+            let at = words.iter().position(|word| word == name);
+            at.map_or(0, |at| words[at + 1].parse().unwrap())
+        };
+        if words.first().is_some_and(|word| word == "key") {
+            let answering = spawn("answers").await;
+            let (counted, mut answers) = mpsc::unbounded_channel();
+            let typing = read(guard.clone(), answering.clone(), move |bytes| {
+                let _ = counted.send(bytes);
+            })
+            .await;
+            let mut shown = vec![answering];
+            let mut inputs = Vec::new();
+            IS_PACED.store(true, Ordering::Relaxed);
+            for index in 0..count_of("busy") {
+                let session = spawn("busy").await;
+                if index < 8 {
+                    inputs.push(read(guard.clone(), session.clone(), |_| {}).await);
+                    shown.push(session);
+                }
+            }
+            let flooded = Arc::new(AtomicUsize::new(0));
+            for _ in 0..count_of("floods") {
+                let session = spawn("endless").await;
+                let flooded = Arc::clone(&flooded);
+                let input = read(guard.clone(), session.clone(), move |bytes| {
+                    flooded.fetch_add(bytes, Ordering::Relaxed);
+                })
+                .await;
+                input.send(b"F").await.unwrap();
+                inputs.push(input);
+                shown.push(session);
+            }
+            show(shown);
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            let (before, started) = (flooded.load(Ordering::Relaxed), Instant::now());
+            let [middle, tenth, slowest] = time_keys(&typing, &mut answers).await;
+            let rate = megabytes(flooded.load(Ordering::Relaxed) - before)
+                / started.elapsed().as_secs_f64();
+            println!(
+                "key: middle {middle:.2} ms, slowest tenth {tenth:.2} ms, slowest {slowest:.2} ms, beside {rate:.1} MB a second"
+            );
+            return;
+        }
 
         if words.first().is_some_and(|word| word == "flood") {
             let session = spawn("quiet").await;
+            if words.iter().any(|word| word == "shown") {
+                show(vec![session.clone()]);
+            }
             let (counted, mut counts) = mpsc::unbounded_channel();
-            read(guard.clone(), session.clone(), move |bytes| {
+            let _typing = read(guard.clone(), session.clone(), move |bytes| {
                 let _ = counted.send(bytes);
             })
             .await;
@@ -409,6 +584,7 @@ mod replay {
             megabytes(empty.commit)
         );
         let mut last = (0, empty);
+        let mut inputs = Vec::new();
         for word in words.iter().skip(1) {
             let wanted: u64 = word.parse().unwrap();
             IS_PACED.store(false, Ordering::Relaxed);
@@ -416,7 +592,7 @@ mod replay {
                 let session = spawn("busy").await;
                 // Eight are on screen, as in the bench.
                 if index < 8 {
-                    read(guard.clone(), session, |_| {}).await;
+                    inputs.push(read(guard.clone(), session, |_| {}).await);
                 }
             }
             // The new ones print their minute.

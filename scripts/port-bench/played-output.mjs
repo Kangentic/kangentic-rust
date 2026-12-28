@@ -1,0 +1,215 @@
+// How fast the port's real window takes what agents print, how a key does meanwhile, and how long a running task takes
+// to open and to change to. On this computer, with no agent: the real terminal host plays them (`played-host.mjs`).
+//
+//   node scripts/port-bench/played-output.mjs --program port:<exe> --host <exe> --template <folder>
+//
+//   --program <p>      port:<exe>. Repeat it to compare
+//   --host <exe>       cargo build --release -p kangentic-pty-host --example host_replay
+//   --template <dir>   the seeded home, as in played.mjs
+//   --rounds <n>       starts of each program, in turns (default 3)
+//   --agents <n>       busy agents beside the ones that are looked at (default 8)
+//   --only <list>      output, open, change, key
+//   --profile          also says in which functions the page spends its time during a flood
+//   --trace            the same for the browser's own work
+//   --out <folder>     where table.md and results.json go (default a new temporary folder)
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseArgs } from 'node:util';
+import { installLaunchClock, MARKS, timeLaunch } from '../port-actions/launch-page.mjs';
+import { clickOn, installClock, waitUntilShown } from '../port-actions/press.mjs';
+import { sleep } from './cdp.mjs';
+import { gesturesOn } from './gestures.mjs';
+import { format, median, summarizeFrames } from './numbers.mjs';
+import { BLOCK_COLORS, framesBetween, pageNow, startFrameLog, stopFrameLog, watchForSwap } from './page-probes.mjs';
+import { inPlayedWindow, inTurns, preparePlayed } from './played-window.mjs';
+import { profilePage } from './profile.mjs';
+import { tracePage } from './trace.mjs';
+
+/** What one `F` prints (`FLOOD` in `crates/main/pty/host/examples/replay/agent.rs`). */
+const FLOOD_MB = 20;
+const FLOODS = 5;
+/** Enough for all the keys of one run. The page takes the rest before the next number. */
+const FLOODS_UNDER_KEYS = 40;
+const TIMES = 6;
+const LETTER = { key: 'x', code: 'KeyX', keyCode: 88, text: 'x' };
+const FLOOD = { key: 'F', code: 'KeyF', keyCode: 70, text: 'F', modifiers: 8 };
+const TASK_WINDOW = '[data-testid="task-detail-dialog"]';
+const CLOSE = `${TASK_WINDOW} [data-testid="task-detail-close"]`;
+
+const { values: options } = parseArgs({
+  options: {
+    program: { type: 'string', multiple: true, default: [] },
+    host: { type: 'string' },
+    template: { type: 'string' },
+    rounds: { type: 'string', default: '3' },
+    agents: { type: 'string', default: '8' },
+    only: { type: 'string', default: 'output,open,change,key' },
+    profile: { type: 'boolean', default: false },
+    trace: { type: 'boolean', default: false },
+    out: { type: 'string' },
+  },
+});
+
+/** Runs in the page: in which terminals the pixel watch looks. */
+function lookWithin(selector) {
+  window.__portBench.options.terminal = selector;
+}
+
+/** The middle of each step between two pieces of output. */
+function wayOfPieces(notes) {
+  const pieces = notes.filter(({ bytes }) => bytes > 10_000);
+  const drawn = notes.filter(({ drawnAt }) => drawnAt);
+  const next = (list, field, after) => list.find((note) => note[field] >= after)?.[field];
+  const steps = pieces.map(({ cameAt, takenAt }) => {
+    const told = drawn.find(({ drawnAt }) => drawnAt >= cameAt);
+    return [takenAt - cameAt, told?.drawnAt - takenAt, told?.answeredAt - told?.drawnAt, next(pieces, 'cameAt', told?.drawnAt) - told?.drawnAt];
+  }).filter((step) => step.every(Number.isFinite));
+  const names = ['taken in', 'until the note goes', 'its answer', 'from the note to the next piece'];
+  return `${pieces.length} pieces of ${format(median(pieces.map(({ bytes }) => bytes)) / 1024)} KB: ${names.map((name, at) => `${name} ${format(median(steps.map((step) => step[at])))}`).join(', ')} ms`;
+}
+
+function measure(opened, only) {
+  return inPlayedWindow(opened, async (played) => {
+    const { page, screen, refreshMs, openWindow, startAgents, taskIds, timeKeys, waitForSwap, place } = played;
+    const numbers = {};
+    const put = (name, values) => {
+      numbers[name] = [...numbers[name] ?? [], ...[values].flat()];
+      console.log(`  ${name}: ${[values].flat().map(format).join(', ')}`);
+    };
+    await page.evaluate(installClock, { holdMs: 0 });
+    await page.evaluate(installLaunchClock, { marks: { ...MARKS, first: [BLOCK_COLORS[0]], second: [BLOCK_COLORS[1]] }, refreshMs, holdMs: 0 });
+    const tab = async (index) => page.click(await page.waitFor(({ selector, at }) => {
+      const element = document.querySelectorAll(selector)[at];
+      element?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const box = element?.getBoundingClientRect();
+      return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null;
+    }, { selector: screen.terminalTab, at: index }, { what: `tab ${index}` }));
+    await startAgents(Number(options.agents));
+    await sleep(5000);
+
+    if (only.includes('output')) {
+      // It also gives the terminal the focus.
+      put('key, ms', (await timeKeys()).times);
+      for (let index = 0; index < FLOODS; index += 1) {
+        await page.evaluate(startFrameLog);
+        await page.evaluate(watchForSwap);
+        const start = await page.evaluate(pageNow);
+        const end = openWindow();
+        await page.evaluate(() => { window.__played.pieces = []; });
+        await page.press(FLOOD);
+        const { milliseconds } = await waitForSwap(60_000);
+        console.log(`    ${wayOfPieces(await page.evaluate(() => window.__played.pieces.splice(0)))}`);
+        put('output, MB/s', FLOOD_MB / (milliseconds / 1000));
+        const { programParts } = end();
+        console.log(`    cores: ${programParts.filter(({ cores }) => cores >= 0.02).map(({ kind, cores }) => `${kind} ${cores.toFixed(2)}`).join(', ')}`);
+        const frames = summarizeFrames(await page.evaluate(framesBetween, { start, end: await page.evaluate(pageNow) }), refreshMs);
+        await page.evaluate(stopFrameLog);
+        put('longest frame in a flood, ms', frames.longestGapMs);
+        await sleep(500);
+      }
+      if (options.trace) {
+        for (let index = 0; index < 10; index += 1) await page.press(FLOOD);
+        console.log((await tracePage(page, 2000)).join('\n'));
+        await page.waitFor((selector) => window.__portBench.lookFor.block(selector) !== null, screen.terminal, { timeoutMs: 60_000, what: 'the end of the flood', everyMs: 500 }).catch(() => null);
+      }
+      if (options.profile) {
+        for (let index = 0; index < 10; index += 1) await page.press(FLOOD);
+        console.log((await profilePage(page, 2000)).join('\n'));
+        await sleep(6000);
+      }
+    }
+
+    const openTask = async (taskId, name) => {
+      const at = await place(screen.cardOf(taskId), 'the card', true);
+      const { seen } = await timeLaunch(page, {
+        event: 'pointerdown',
+        signs: { window: { present: [TASK_WINDOW] }, picture: { mark: 'picture', within: TASK_WINDOW } },
+        press: () => page.click(at),
+      });
+      if (!name) return;
+      put(`${name}, window, ms`, seen.window);
+      put(`${name}, picture, ms`, seen.picture);
+    };
+    const closeTask = async () => {
+      await clickOn(page, CLOSE);
+      await waitUntilShown(page, { gone: [TASK_WINDOW] });
+      await sleep(700);
+    };
+    if (only.includes('open')) {
+      for (let index = 0; index < TIMES; index += 1) {
+        await openTask(taskIds[index % 2], index === 0 ? 'open a running task, the first' : 'open a running task');
+        await sleep(700);
+        await closeTask();
+      }
+    }
+    if (only.includes('change')) {
+      // The second terminal shows the other color, so its picture is told from the first one's.
+      await tab(1);
+      await sleep(700);
+      await page.click(await place(screen.terminal, 'the terminal'));
+      await page.press(LETTER);
+      await sleep(300);
+      for (let index = 0; index < TIMES; index += 1) {
+        const [to, mark] = index % 2 === 0 ? [0, 'first'] : [1, 'second'];
+        const { seen } = await timeLaunch(page, {
+          event: 'pointerdown', signs: { picture: { mark, within: screen.terminal } }, press: () => tab(to),
+        });
+        put('change to another running terminal, ms', seen.picture);
+        await sleep(700);
+      }
+    }
+    if (only.includes('key')) {
+      // One terminal floods in the panel, and somebody types in the window of another task.
+      await openTask(taskIds[0], null);
+      await page.evaluate(lookWithin, TASK_WINDOW);
+      const inWindow = gesturesOn({ page, screen: { ...screen, terminal: TASK_WINDOW }, refreshMs, openWindow });
+      put('key in a task window, ms', (await inWindow.timeKeys()).times);
+      await tab(1);
+      await sleep(700);
+      await page.click(await place(screen.terminal, 'the terminal of the panel'));
+      for (let index = 0; index < FLOODS_UNDER_KEYS; index += 1) await page.press(FLOOD);
+      const before = await page.evaluate(() => ({ bytes: window.__played.bytes, at: performance.now() }));
+      put('key beside a flood, ms', (await inWindow.timeKeys()).times);
+      const after = await page.evaluate(() => ({ bytes: window.__played.bytes, at: performance.now() }));
+      put('output beside the keys, MB/s', (after.bytes - before.bytes) / 1024 / 1024 / ((after.at - before.at) / 1000));
+    }
+    return numbers;
+  });
+}
+
+function tableOf(labels, runs) {
+  const names = [...new Set(runs.flat().flatMap(Object.keys))];
+  const cell = (rounds, name) => {
+    const values = rounds.flatMap((numbers) => numbers[name] ?? []);
+    if (values.length === 0) return '';
+    const sorted = [...values].sort((left, right) => left - right);
+    return `${format(median(values))} (${format(sorted[0])} to ${format(sorted.at(-1))}, 9 of 10 ${format(sorted[Math.floor(sorted.length * 0.9)])})`;
+  };
+  return [
+    `| | ${labels.join(' | ')} |`,
+    `| --- |${labels.map(() => ' ---: |').join('')}`,
+    ...names.map((name) => `| ${name} | ${runs.map((rounds) => cell(rounds, name)).join(' | ')} |`),
+  ].join('\n');
+}
+
+async function main() {
+  if (!options.host) throw new Error('--host names the played terminal host');
+  const { programs, labels, seeded, out, logFile, freshHome, clear } = await preparePlayed(options);
+  const runs = programs.map(() => []);
+  await inTurns(programs, Number(options.rounds), async (at, round) => {
+    console.log(`${labels[at]}, round ${round + 1}`);
+    runs[at].push(await measure({ program: programs[at], home: freshHome(), seeded, hostProgram: options.host, logFile }, options.only.split(',')));
+    fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify({ labels, runs }));
+  });
+  const table = tableOf(labels, runs);
+  fs.writeFileSync(path.join(out, 'table.md'), `${table}\n`);
+  console.log(`\n${table}\n\nWritten to ${out}`);
+  clear();
+}
+
+try {
+  await main();
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+}

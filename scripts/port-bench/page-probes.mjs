@@ -17,7 +17,7 @@ export const BLOCK_COLORS = [[255, 0, 200], [0, 255, 120]];
 export function installProbes(options) {
   if (window.__portBench) return;
   const nativeFrame = window.requestAnimationFrame.bind(window);
-  const bench = { frames: [], isLogging: false, keyAt: null, watch: null, textWatch: null };
+  const bench = { options, frames: [], isLogging: false, keyAt: null, watch: null, textWatch: null };
   window.__portBench = bench;
 
   // The log asks for every frame, which costs processor time, so it runs only while frames are counted.

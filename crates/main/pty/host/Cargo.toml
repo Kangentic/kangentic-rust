@@ -96,7 +96,10 @@ kangentic-speed-kit.workspace = true
 kangentic-terminal-view = { workspace = true, features = ["default"] }
 proptest.workspace = true
 tempfile.workspace = true
-tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "test-util"] }
+
+[dev-dependencies.tokio]
+workspace = true
+features = ["io-std", "io-util", "macros", "rt", "rt-multi-thread", "test-util"]
 
 # For `examples/host_replay.rs`, which asks Windows for its own memory.
 [target."cfg(windows)".dev-dependencies]
