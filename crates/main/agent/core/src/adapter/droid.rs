@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use kangentic_agent_claude::adapter::{self as shared, HeadlessModel};
-use kangentic_agent_claude::droid::DroidAdapter;
-use kangentic_agent_claude::droid::droid_adapter::{DROID, DROID_REMOTE_FILES};
-use kangentic_agent_claude::droid::hook_manager::droid_file_change_tools;
-use kangentic_agent_claude::droid::startup_failure::identify_droid_user_setup_failure;
 use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_droid::DroidAdapter;
+use kangentic_agent_droid::adapter::{self as shared, HeadlessModel};
+use kangentic_agent_droid::droid_adapter::{DROID, DROID_REMOTE_FILES};
+use kangentic_agent_droid::hook_manager::droid_file_change_tools;
+use kangentic_agent_droid::startup_failure::identify_droid_user_setup_failure;
 use kangentic_agent_launch::accounts::AgentAccountSupport;
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_analytics::analytics::caught::Caught;
@@ -92,7 +92,7 @@ impl DroidAgent {
     }
 }
 
-/// The options as the crate of Droid and Warp has them.
+/// The options as the adapters of Droid and Warp have them.
 pub(super) fn spawn_options(options: &SpawnCommandOptions) -> shared::SpawnCommandOptions {
     let permission_mode = options.known_permission_mode();
     let options = options.clone();

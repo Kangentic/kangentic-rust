@@ -9,7 +9,6 @@ use std::io;
 
 use kangentic_agent_antigravity::antigravity;
 use kangentic_agent_antigravity::antigravity::print::PrintError;
-use kangentic_agent_claude::adapter::HeadlessRunError;
 use kangentic_agent_claude::claude::claude_json_lock::ClaudeJsonLockError;
 use kangentic_agent_claude_sessions::claude::adapter::EnsureTrustError;
 use kangentic_agent_claude_sessions::claude::answers::{ClaudeRunError, OpenSessionError};
@@ -25,6 +24,7 @@ use kangentic_agent_common::agent::cli_target::{CliRunError, HostCommandError};
 use kangentic_agent_common::agent::wsl_hook_transport::WslHookCopyError;
 use kangentic_agent_common::process::NodeError;
 use kangentic_agent_copilot::copilot::CopilotCommandError;
+use kangentic_agent_droid::adapter::HeadlessRunError;
 use kangentic_agent_gemini::gemini::{GeminiCommandError, GeminiHooksError};
 use kangentic_agent_grok::GrokCommandError;
 use kangentic_agent_kimi::KimiMcpError;

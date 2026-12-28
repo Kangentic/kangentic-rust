@@ -5,7 +5,6 @@ use std::fmt::{Debug, Write};
 use std::sync::{Arc, Mutex, Once};
 use std::time::Duration;
 
-use kangentic_agent_claude::claude::cli_run::ClaudeCli;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
 use kangentic_agent_common::agent::cli_print::CliRuns;
@@ -25,7 +24,7 @@ use tracing::field::{Field, Visit};
 use tracing::span::{Attributes, Id, Record};
 use tracing::{Event, Metadata, Subscriber};
 
-use crate::Computer;
+use crate::computer::Computer;
 
 struct NoProcesses;
 
@@ -236,18 +235,6 @@ impl Outside {
     }
 }
 
-/// A Claude CLI whose runs `answer` answers.
-pub fn claude_cli(
-    platform: Platform,
-    environment: Environment,
-    answer: impl Fn(&HostExecRequest) -> Answer + Send + Sync + 'static,
-) -> (ClaudeCli, Runs) {
-    let outside = Outside::answering(platform, answer);
-    let environment = Arc::new(move || environment.clone());
-    let cli = ClaudeCli::new(outside.off_main, outside.targets, platform, environment);
-    (cli, outside.runs)
-}
-
 /// A distro with the home `/home/dev`.
 fn ubuntu() -> WslDistros {
     let run: WslExec = Arc::new(|args, _timeout| {
@@ -313,7 +300,10 @@ impl Visit for Message<'_> {
 
 impl Subscriber for Listener {
     fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-        metadata.target().starts_with("kangentic_agent_claude") && *metadata.level() <= tracing::Level::WARN
+        metadata
+            .target()
+            .starts_with(&env!("CARGO_PKG_NAME").replace('-', "_"))
+            && *metadata.level() <= tracing::Level::WARN
     }
 
     fn new_span(&self, _span: &Attributes<'_>) -> Id {

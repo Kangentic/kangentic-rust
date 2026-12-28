@@ -4123,6 +4123,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror 2.0.24",
  "tokio",
 ]
@@ -4185,6 +4186,7 @@ dependencies = [
  "kangentic-agent-copilot",
  "kangentic-agent-core",
  "kangentic-agent-cursor",
+ "kangentic-agent-droid",
  "kangentic-agent-gemini",
  "kangentic-agent-goose",
  "kangentic-agent-grok",
@@ -4192,6 +4194,7 @@ dependencies = [
  "kangentic-agent-launch",
  "kangentic-agent-opencode",
  "kangentic-agent-qwen-code",
+ "kangentic-agent-warp",
  "kangentic-analytics",
  "kangentic-ipc-handlers",
  "kangentic-ipc-helpers",
@@ -4214,18 +4217,16 @@ dependencies = [
  "base64 0.23.1",
  "indexmap",
  "jiff",
+ "kangentic-agent-adapters-shared",
  "kangentic-agent-common",
  "kangentic-agent-launch",
- "kangentic-i18n",
  "kangentic-port-fixtures",
- "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
  "kangentic-speed-kit",
  "regex",
  "serde",
  "serde_json",
- "tempfile",
  "thiserror 2.0.24",
  "tokio",
  "tracing",
@@ -4405,6 +4406,7 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-agent-copilot",
  "kangentic-agent-cursor",
+ "kangentic-agent-droid",
  "kangentic-agent-gemini",
  "kangentic-agent-goose",
  "kangentic-agent-grok",
@@ -4413,6 +4415,7 @@ dependencies = [
  "kangentic-agent-mcp-http",
  "kangentic-agent-opencode",
  "kangentic-agent-qwen-code",
+ "kangentic-agent-warp",
  "kangentic-analytics",
  "kangentic-artifacts",
  "kangentic-automations",
@@ -4459,6 +4462,28 @@ dependencies = [
 name = "kangentic-agent-cursor"
 version = "0.74.0"
 dependencies = [
+ "indexmap",
+ "jiff",
+ "kangentic-agent-adapters-shared",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "kangentic-agent-droid"
+version = "0.74.0"
+dependencies = [
+ "base64 0.23.1",
  "indexmap",
  "jiff",
  "kangentic-agent-adapters-shared",
@@ -4686,6 +4711,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-agent-warp"
+version = "0.74.0"
+dependencies = [
+ "jiff",
+ "kangentic-agent-adapters-shared",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-analytics"
 version = "0.74.0"
 dependencies = [
@@ -4741,10 +4785,12 @@ dependencies = [
  "kangentic-agent-common",
  "kangentic-agent-copilot",
  "kangentic-agent-core",
+ "kangentic-agent-droid",
  "kangentic-agent-gemini",
  "kangentic-agent-launch",
  "kangentic-agent-mcp-http",
  "kangentic-agent-opencode",
+ "kangentic-agent-warp",
  "kangentic-analytics",
  "kangentic-artifact-viewer",
  "kangentic-artifacts",
@@ -5877,7 +5923,7 @@ dependencies = [
 name = "kangentic-notifications"
 version = "0.74.0"
 dependencies = [
- "kangentic-agent-claude",
+ "kangentic-agent-adapters-shared",
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-config",

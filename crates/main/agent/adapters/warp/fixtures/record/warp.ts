@@ -1,9 +1,9 @@
-import type { SpawnCommandOptions } from '../../../../../../../../src/main/agent/agent-adapter';
-import { WarpAdapter } from '../../../../../../../../src/main/agent/adapters/warp';
-import { parseWarpCliShim, parseWarpVersion, warpVersionLaunch } from '../../../../../../../../src/main/agent/adapters/warp/version-detector';
-import type { CliTarget } from '../../../../../../../../src/main/agent/shared/cli-target';
-import { declaration, failures, sshTarget, wslTarget } from './droid';
-import { each, onDisk } from './disk';
+import type { SpawnCommandOptions } from '../../../../../../../src/main/agent/agent-adapter';
+import { WarpAdapter } from '../../../../../../../src/main/agent/adapters/warp';
+import { parseWarpCliShim, parseWarpVersion, warpVersionLaunch } from '../../../../../../../src/main/agent/adapters/warp/version-detector';
+import type { CliTarget } from '../../../../../../../src/main/agent/shared/cli-target';
+import { declaration, failures, sshTarget, wslTarget } from '../../../droid/fixtures/record/droid';
+import { each, onDisk } from '../../../claude/adapter/fixtures/record/disk';
 
 type Files = Record<string, string>;
 const texts = () => {

@@ -12,7 +12,7 @@ use kangentic_shared_types::EventType;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use crate::conversation::place_of;
+use crate::computer::place_of;
 use crate::fake_disk::FakeDisk;
 use crate::outside::Warnings;
 use crate::{Computer, Step, assert_constant, each_case};

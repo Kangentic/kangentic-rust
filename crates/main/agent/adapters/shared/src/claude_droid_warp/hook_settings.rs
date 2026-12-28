@@ -16,7 +16,7 @@ pub struct MatchedCommand {
 pub type EventCommand<'a> = dyn Fn(EventType, &[String]) -> Result<String, HookCommandError> + 'a;
 
 /// What makes the CLI refuse a tool, and tell the model why. It holds in every mode, and for a subagent.
-pub(crate) fn denial(reason: &str) -> Value {
+pub fn denial(reason: &str) -> Value {
     json!({ "hookSpecificOutput": {
         "hookEventName": "PreToolUse",
         "permissionDecision": "deny",
@@ -24,12 +24,12 @@ pub(crate) fn denial(reason: &str) -> Value {
     } })
 }
 
-pub(crate) fn texts(values: &[&str]) -> Vec<String> {
+pub fn texts(values: &[&str]) -> Vec<String> {
     values.iter().map(|&value| value.to_owned()).collect()
 }
 
 /// A directive that is written out in the code.
-pub(crate) fn fixed(directive: Directive) -> String {
+pub fn fixed(directive: Directive) -> String {
     #[expect(
         clippy::expect_used,
         reason = "only an empty list is refused, and each list here is written out"

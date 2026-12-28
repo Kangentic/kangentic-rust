@@ -24,8 +24,9 @@ use kangentic_port_fixtures::Case;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
+use crate::claude_cli::claude_cli;
 use crate::fake_disk::{FakeDisk, RECORDED_AT_MS};
-use crate::outside::{Answer, Runs, Warnings, claude_cli};
+use crate::outside::{Answer, Runs, Warnings};
 use crate::{Computer, Step, each_case};
 
 type Record = Map<String, Value>;

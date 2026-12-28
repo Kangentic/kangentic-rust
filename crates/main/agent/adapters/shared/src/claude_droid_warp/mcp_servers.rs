@@ -7,16 +7,16 @@ use kangentic_agent_common::agent::browser_policy_hook::{
 use kangentic_shared_domain::js::in_property_order;
 use serde_json::Value;
 
-use crate::Machine;
-use crate::json::{self, Record};
+use super::Machine;
+use super::json::{self, Record};
 
 /// The object in a file, when it holds one.
-pub(crate) fn read_record(machine: &Machine, path: &str) -> Option<Record> {
+pub fn read_record(machine: &Machine, path: &str) -> Option<Record> {
     json::parse_record(&machine.disk.read_text(path).ok()?)
 }
 
 /// The servers of one `mcpServers`.
-pub(crate) fn servers_in(block: Option<&Value>) -> Vec<McpServerDescription> {
+pub fn servers_in(block: Option<&Value>) -> Vec<McpServerDescription> {
     let servers = block.and_then(Value::as_object).map(in_property_order);
     let servers = servers.into_iter().flatten();
     // A list is an object with no such members.
@@ -32,7 +32,7 @@ pub(crate) fn servers_in(block: Option<&Value>) -> Vec<McpServerDescription> {
 }
 
 /// The names of those that drive a browser, each once.
-pub(crate) fn browser_server_names(servers: Vec<McpServerDescription>) -> IndexSet<String> {
+pub fn browser_server_names(servers: Vec<McpServerDescription>) -> IndexSet<String> {
     let servers = servers.into_iter().filter(is_browser_automation_server);
     servers.map(|server| server.name).collect()
 }

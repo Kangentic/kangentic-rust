@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, ErrorKind};
 use std::sync::{Mutex, MutexGuard};
 
-use kangentic_agent_claude::HomeDisk;
+use kangentic_agent_adapters_shared::claude_droid_warp::HomeDisk;
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files};
 use kangentic_agent_launch::disk::{Disk, OpenFile};
 use kangentic_port_fixtures::Case;

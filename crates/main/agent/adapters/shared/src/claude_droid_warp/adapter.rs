@@ -56,7 +56,7 @@ impl SpawnCommandOptions {
     }
 
     /// The address and the token of the app's MCP server, when the session gets it.
-    pub(crate) fn mcp_server(&self) -> Option<(&str, &str)> {
+    pub fn mcp_server(&self) -> Option<(&str, &str)> {
         let url = filled(self.mcp_server_url.as_ref())?;
         let token = filled(self.mcp_server_token.as_ref())?;
         (self.mcp_server_enabled != Some(false)).then_some((url, token))
@@ -64,12 +64,12 @@ impl SpawnCommandOptions {
 }
 
 /// The text, unless it is empty.
-pub(crate) fn filled(text: Option<&String>) -> Option<&str> {
+pub fn filled(text: Option<&String>) -> Option<&str> {
     text.map(String::as_str).filter(|text| !text.is_empty())
 }
 
 /// The prompt as the last argument of a command line. Outside the shells of Unix a double quote in it becomes a single one.
-pub(crate) fn quoted_prompt(options: &SpawnCommandOptions, platform: Platform) -> Option<String> {
+pub fn quoted_prompt(options: &SpawnCommandOptions, platform: Platform) -> Option<String> {
     let prompt = filled(options.prompt.as_ref())?;
     let shell = filled(options.shell.as_ref());
     let keeps_quotes = shell.map_or(!platform.is_windows(), is_unix_like_shell);
@@ -165,7 +165,7 @@ pub struct AgentDeclaration {
 }
 
 impl AgentDeclaration {
-    pub(crate) fn key_file_accounts(&self) -> KeyFileAccountSupport {
+    pub fn key_file_accounts(&self) -> KeyFileAccountSupport {
         KeyFileAccountSupport {
             key_env_vars: self.key_env_vars.iter().map(|&name| name.to_owned()).collect(),
             ..KeyFileAccountSupport::default()

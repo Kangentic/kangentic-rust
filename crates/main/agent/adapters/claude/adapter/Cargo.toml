@@ -1,6 +1,6 @@
 [package]
 name = "kangentic-agent-claude"
-description = "The first half of the Claude adapter, with the Droid and Warp adapters"
+description = "The first half of the Claude adapter"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -37,24 +37,6 @@ sources = [
     "src/main/agent/adapters/claude/transcript-carry.ts",
     "src/main/agent/adapters/claude/transcript-locator.ts",
     "src/main/agent/adapters/claude/transcript-parser.ts",
-    "src/main/agent/adapters/droid/browser-servers.ts",
-    "src/main/agent/adapters/droid/capability-discovery.ts",
-    "src/main/agent/adapters/droid/command-builder.ts",
-    "src/main/agent/adapters/droid/detector.ts",
-    "src/main/agent/adapters/droid/droid-adapter.ts",
-    "src/main/agent/adapters/droid/hook-manager.ts",
-    "src/main/agent/adapters/droid/idle-prompt.ts",
-    "src/main/agent/adapters/droid/index.ts",
-    "src/main/agent/adapters/droid/project-relocation.ts",
-    "src/main/agent/adapters/droid/session-id-capture.ts",
-    "src/main/agent/adapters/droid/startup-failure.ts",
-    "src/main/agent/adapters/droid/transcript-cleanup.ts",
-    "src/main/agent/adapters/droid/transcript-parser.ts",
-    "src/main/agent/adapters/warp/index.ts",
-    "src/main/agent/adapters/warp/mcp-config.ts",
-    "src/main/agent/adapters/warp/startup-failure.ts",
-    "src/main/agent/adapters/warp/version-detector.ts",
-    "src/main/agent/adapters/warp/warp-adapter.ts",
 ]
 open = []
 
@@ -62,10 +44,9 @@ open = []
 workspace = true
 
 [dependencies]
+kangentic-agent-adapters-shared = { path = "../../shared" }
 kangentic-agent-common = { path = "../../../common" }
 kangentic-agent-launch = { path = "../../../launch" }
-kangentic-i18n = { path = "../../../../../shared/i18n" }
-kangentic-shared-content = { path = "../../../../../shared/content" }
 kangentic-shared-domain = { path = "../../../../../shared/domain" }
 kangentic-shared-types = { path = "../../../../../shared/types" }
 
@@ -83,5 +64,4 @@ uuid.workspace = true
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true
 kangentic-speed-kit = { path = "../../../../../port-tools/speed-kit" }
-tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

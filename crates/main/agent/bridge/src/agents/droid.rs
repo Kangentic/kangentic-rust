@@ -4,13 +4,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_activity_tracking::ActivitySource;
-use kangentic_agent_claude::droid::DroidAdapter;
-use kangentic_agent_claude::droid::droid_adapter::shows_droid;
-use kangentic_agent_claude::droid::hook_manager::{
-    parse_droid_session_id_from_hook, parse_droid_session_start,
-};
-use kangentic_agent_claude::droid::idle_prompt::draws_droid_idle_prompt;
 use kangentic_agent_common::agent::hook_utils::parse_bridge_event_line;
+use kangentic_agent_droid::DroidAdapter;
+use kangentic_agent_droid::droid_adapter::shows_droid;
+use kangentic_agent_droid::hook_manager::{parse_droid_session_id_from_hook, parse_droid_session_start};
+use kangentic_agent_droid::idle_prompt::draws_droid_idle_prompt;
 use kangentic_pty_host::core::agent::TerminalAgent;
 
 use crate::folder_scan::scan_with;

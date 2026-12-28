@@ -5,20 +5,20 @@ use kangentic_shared_domain::json_view::{JsonView, without_lone_halves};
 use kangentic_shared_types::Number;
 use serde_json::{Map, Value};
 
-pub(crate) type Record = Map<String, Value>;
+pub type Record = Map<String, Value>;
 
 /// `JSON.parse(text)`, or `None` where it throws.
 ///
 /// A text cut in the middle of an emoji is written as `"\ud83d"`. JavaScript reads that back, and Rust's text cannot hold
 /// it, so such a half reads as U+FFFD.
-pub(crate) fn parse(text: &str) -> Option<Value> {
+pub fn parse(text: &str) -> Option<Value> {
     serde_json::from_str(text)
         .ok()
         .or_else(|| serde_json::from_str(&without_lone_halves(text)?).ok())
 }
 
 /// [`parse`], for a text that has to hold an object.
-pub(crate) fn parse_record(text: &str) -> Option<Record> {
+pub fn parse_record(text: &str) -> Option<Record> {
     match parse(text)? {
         Value::Object(record) => Some(record),
         _ => None,
@@ -26,32 +26,32 @@ pub(crate) fn parse_record(text: &str) -> Option<Record> {
 }
 
 /// `typeof record[key] === 'string' ? record[key] : undefined`
-pub(crate) fn text<'record>(record: &'record Record, key: &str) -> Option<&'record str> {
+pub fn text<'record>(record: &'record Record, key: &str) -> Option<&'record str> {
     record.get(key)?.as_str()
 }
 
 /// [`text`], when it is not empty.
-pub(crate) fn filled_text<'record>(record: &'record Record, key: &str) -> Option<&'record str> {
+pub fn filled_text<'record>(record: &'record Record, key: &str) -> Option<&'record str> {
     text(record, key).filter(|text| !text.is_empty())
 }
 
 /// `isRecord(record[key]) ? record[key] : undefined`
-pub(crate) fn object<'record>(record: &'record Record, key: &str) -> Option<&'record Record> {
+pub fn object<'record>(record: &'record Record, key: &str) -> Option<&'record Record> {
     record.get(key)?.as_object()
 }
 
 /// `Array.isArray(record[key]) ? record[key] : undefined`
-pub(crate) fn list<'record>(record: &'record Record, key: &str) -> Option<&'record Vec<Value>> {
+pub fn list<'record>(record: &'record Record, key: &str) -> Option<&'record Vec<Value>> {
     record.get(key)?.as_array()
 }
 
 /// `record[key] === true`
-pub(crate) fn is_true(record: &Record, key: &str) -> bool {
+pub fn is_true(record: &Record, key: &str) -> bool {
     record.get(key) == Some(&Value::Bool(true))
 }
 
 /// `typeof record[key] === 'number' && Number.isFinite(record[key]) ? record[key] : 0`
-pub(crate) fn number_or_zero(record: &Record, key: &str) -> Number {
+pub fn number_or_zero(record: &Record, key: &str) -> Number {
     record
         .get(key)
         .and_then(Value::as_f64)
@@ -59,7 +59,7 @@ pub(crate) fn number_or_zero(record: &Record, key: &str) -> Number {
 }
 
 /// The value as JavaScript holds it: the keys that look like an index first, and every number an `f64`.
-pub(crate) fn as_javascript_holds_it(value: &JsonView<'_>) -> Value {
+pub fn as_javascript_holds_it(value: &JsonView<'_>) -> Value {
     match value {
         JsonView::List(items) => items.iter().map(as_javascript_holds_it).collect(),
         JsonView::Object(record) => {

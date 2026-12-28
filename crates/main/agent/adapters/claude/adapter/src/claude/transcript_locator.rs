@@ -16,7 +16,6 @@ use std::sync::{Arc, Mutex};
 
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::{CliPlace, cli_path_for_target, host_path_for_target};
-use kangentic_agent_common::files::{is_not_a_directory, is_not_found};
 use kangentic_agent_launch::bounded::{BoundedLruOptions, touch_bounded};
 use kangentic_agent_launch::folders::list_project_folders;
 use kangentic_shared_domain::js;
@@ -220,27 +219,6 @@ impl ClaudeTranscriptLocator {
             None => claude_project_slug(folder),
         };
         folders.iter().map(slug).collect()
-    }
-}
-
-impl Machine {
-    /// Every parent of a folder, the nearest first.
-    fn parents_of(&self, folder: &str) -> Vec<String> {
-        let next = |folder: &str| Some(self.platform.dirname(folder)).filter(|parent| parent != folder);
-        std::iter::successors(next(folder), |folder| next(folder)).collect()
-    }
-
-    /// Whether something is there. A file that is locked or may not be read is, and reading it says so.
-    fn is_present(&self, path: &str) -> bool {
-        match self.disk.stat(path) {
-            Ok(_) => true,
-            Err(error) => !is_not_found(&error) && !is_not_a_directory(&error),
-        }
-    }
-
-    /// `<config>/projects` for `<config>/projects/<folder>/<file>`.
-    fn projects_root_of(&self, transcript_path: &str) -> String {
-        self.platform.dirname(&self.platform.dirname(transcript_path))
     }
 }
 

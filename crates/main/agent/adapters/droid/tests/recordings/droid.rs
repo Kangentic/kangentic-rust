@@ -9,30 +9,30 @@ use std::time::Duration;
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use indexmap::IndexMap;
-use kangentic_agent_claude::adapter::{HeadlessModel, SpawnCommandOptions};
-use kangentic_agent_claude::droid::browser_servers::droid_browser_server_names;
-use kangentic_agent_claude::droid::capability_discovery::*;
-use kangentic_agent_claude::droid::command_builder::{DROID_HOOK_SETTINGS_FILE, droid_permission_flags};
-use kangentic_agent_claude::droid::detector::parse_droid_version;
-use kangentic_agent_claude::droid::droid_adapter::*;
-use kangentic_agent_claude::droid::hook_manager::*;
-use kangentic_agent_claude::droid::idle_prompt::draws_droid_idle_prompt;
-use kangentic_agent_claude::droid::session_id_capture::cwd_to_session_slug;
-use kangentic_agent_claude::droid::startup_failure::identify_droid_user_setup_failure;
-use kangentic_agent_claude::droid::transcript_cleanup::{SharedCleanup, clean_droid_transcript};
-use kangentic_agent_claude::droid::transcript_parser::*;
-use kangentic_agent_claude::{Machine, MatchedCommand};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectOptions;
 use kangentic_agent_common::agent::cli_target::place_from_stored;
 use kangentic_agent_common::agent::hook_utils::AgentHook;
 use kangentic_agent_common::js_regex::JsRegex;
+use kangentic_agent_droid::adapter::{HeadlessModel, SpawnCommandOptions};
+use kangentic_agent_droid::browser_servers::droid_browser_server_names;
+use kangentic_agent_droid::capability_discovery::*;
+use kangentic_agent_droid::command_builder::{DROID_HOOK_SETTINGS_FILE, droid_permission_flags};
+use kangentic_agent_droid::detector::parse_droid_version;
+use kangentic_agent_droid::droid_adapter::*;
+use kangentic_agent_droid::hook_manager::*;
+use kangentic_agent_droid::idle_prompt::draws_droid_idle_prompt;
+use kangentic_agent_droid::session_id_capture::cwd_to_session_slug;
+use kangentic_agent_droid::startup_failure::identify_droid_user_setup_failure;
+use kangentic_agent_droid::transcript_cleanup::{SharedCleanup, clean_droid_transcript};
+use kangentic_agent_droid::transcript_parser::*;
+use kangentic_agent_droid::{Machine, MatchedCommand};
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_shared_types::{EventType, StoredCliTarget, TranscriptEntry, TranscriptPageDirection};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::conversation::{assert_pages, place_of, target_of};
+use crate::computer::{assert_pages, place_of, stored_host, target_of};
 use crate::fake_disk::{FakeDisk, RECORDED_AT_MS};
 use crate::outside::{Answer, Outside, Warnings};
 use crate::{Computer, assert_constant, each_case};
@@ -509,15 +509,6 @@ fn starts_without_what_it_cannot_write() {
         let before = case.files().get(config).cloned();
         assert_eq!(computer.disk.files().remove(config), before);
     });
-}
-
-/// A Droid on a host, whose home is copied to a folder here, as the row of its session has it.
-pub fn stored_host() -> StoredCliTarget {
-    let target = json!({
-        "kind": "ssh", "hostId": "host-1", "home": "/home/dev", "shellName": "bash",
-        "localHome": "/mirror", "roots": [],
-    });
-    serde_json::from_value(target).unwrap()
 }
 
 #[tokio::test(start_paused = true)]

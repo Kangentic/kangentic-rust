@@ -35,6 +35,8 @@ workspace = true
 [dependencies]
 kangentic-accounts = { path = "../../accounts" }
 kangentic-agent-claude = { path = "../adapters/claude/adapter" }
+kangentic-agent-droid = { path = "../adapters/droid" }
+kangentic-agent-warp = { path = "../adapters/warp" }
 kangentic-agent-claude-sessions = { path = "../adapters/claude/sessions" }
 kangentic-agent-common = { path = "../common" }
 kangentic-agent-launch = { path = "../launch" }

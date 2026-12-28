@@ -13,7 +13,8 @@ use kangentic_agent_common::utility_process::off_main_exec::{ExecFailure, ExecFa
 use serde_json::{Value, json};
 use tokio::time::Instant;
 
-use crate::outside::{Answer, Runs, Warnings, claude_cli, line_of};
+use crate::claude_cli::claude_cli;
+use crate::outside::{Answer, Runs, Warnings, line_of};
 
 const TIMEOUT: Duration = Duration::from_millis(7_500);
 const WINDOWS_CLI: &str = r"C:\Users\dev\Program Files\Claude Code\claude.cmd";

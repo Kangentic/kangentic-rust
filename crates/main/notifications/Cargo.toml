@@ -25,7 +25,7 @@ kangentic-shared-types = { path = "../../shared/types" }
 thiserror.workspace = true
 
 [dev-dependencies]
-kangentic-agent-claude = { path = "../agent/adapters/claude/adapter" }
+kangentic-agent-adapters-shared = { path = "../agent/adapters/shared" }
 kangentic-agent-launch = { path = "../agent/launch" }
 serde_json.workspace = true
 kangentic-port-fixtures.workspace = true

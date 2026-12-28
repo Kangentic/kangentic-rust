@@ -2,11 +2,11 @@
 
 use std::sync::Arc;
 
-use kangentic_agent_claude::warp::WarpAdapter;
-use kangentic_agent_claude::warp::startup_failure::identify_warp_user_setup_failure;
-use kangentic_agent_claude::warp::warp_adapter::{WARP, configured_model_from_command};
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_launch::accounts::AgentAccountSupport;
+use kangentic_agent_warp::WarpAdapter;
+use kangentic_agent_warp::startup_failure::identify_warp_user_setup_failure;
+use kangentic_agent_warp::warp_adapter::{WARP, configured_model_from_command};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserSetupMatch;
 use kangentic_shared_types::{AgentCapabilities, AgentLiveTelemetryUnsupported};

@@ -22,8 +22,7 @@ use kangentic_port_fixtures::Case;
 use kangentic_shared_types::StoredCliTarget;
 use serde::Deserialize;
 
-use crate::conversation::place_of;
-use crate::droid::stored_host;
+use crate::computer::{place_of, stored_host};
 use crate::fake_disk::FakeDisk;
 use crate::{Computer, Step, each_case};
 

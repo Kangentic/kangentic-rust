@@ -128,6 +128,8 @@ kangentic-activity-engine = { path = "../main/activity-engine/engine" }
 kangentic-activity-tracking = { path = "../main/activity-engine/tracking" }
 kangentic-agent-bridge = { path = "../main/agent/bridge" }
 kangentic-agent-claude = { path = "../main/agent/adapters/claude/adapter" }
+kangentic-agent-droid = { path = "../main/agent/adapters/droid" }
+kangentic-agent-warp = { path = "../main/agent/adapters/warp" }
 kangentic-agent-claude-sessions = { path = "../main/agent/adapters/claude/sessions" }
 kangentic-notifications = { path = "../main/notifications" }
 kangentic-agent-common = { path = "../main/agent/common" }

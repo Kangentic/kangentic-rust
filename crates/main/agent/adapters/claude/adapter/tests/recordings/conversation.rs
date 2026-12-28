@@ -4,45 +4,16 @@ use std::sync::Arc;
 use indexmap::IndexSet;
 use kangentic_agent_claude::claude::transcript_parser::*;
 use kangentic_agent_common::Platform;
-use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget, WslCliPlace, place_from_stored};
-use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
-use kangentic_port_fixtures::Case;
-use kangentic_shared_types::{TranscriptPageDirection, TranscriptUsage};
+use kangentic_agent_launch::conversation::CallWindow;
+use kangentic_shared_types::TranscriptUsage;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::json;
 
+use crate::computer::{assert_pages, place_of};
 use crate::fake_disk::FakeDisk;
 use crate::{Computer, Step, each_case};
 
 const FILE: &str = "/s/c-1.jsonl";
-
-/// The place in an argument. Every recording that has one uses a distro.
-pub fn place_of(case: &Case, index: usize) -> Option<CliPlace> {
-    #[derive(Deserialize)]
-    struct Recorded {
-        distro: String,
-        facts: Value,
-    }
-    case.argument::<Option<Recorded>>(index).map(|place| {
-        CliPlace::Wsl(WslCliPlace {
-            distro: place.distro,
-            facts: serde_json::from_value(place.facts).unwrap(),
-            linux_cli_path: None,
-        })
-    })
-}
-
-/// The CLI in an argument that has the place of one.
-pub fn target_of(case: &Case, index: usize) -> Option<CliTarget> {
-    let target: Value = case.argument(index);
-    let place = if target["kind"] == "ssh" {
-        place_from_stored(&serde_json::from_value(target.clone()).unwrap())
-    } else {
-        place_of(case, index)
-    }?;
-    let linux_cli_path = target["linuxCliPath"].as_str().unwrap().to_owned();
-    Some(CliTarget::new(place, linux_cli_path))
-}
 
 #[test]
 fn names_the_file_of_a_conversation() {
@@ -172,42 +143,6 @@ fn reads_a_part_of_a_conversation() {
         });
         case.assert_returns(&answers.collect::<Vec<_>>());
     });
-}
-
-/// Compares the pages of conversation `c-1` that the case asks for in its second argument.
-pub fn assert_pages(case: &Case, read: impl Fn(&TranscriptPageReadRequest) -> TranscriptPageRead) {
-    #[derive(Deserialize)]
-    #[serde(rename_all = "camelCase")]
-    struct Asked {
-        direction: TranscriptPageDirection,
-        cursor: Option<String>,
-        position: Option<u64>,
-        max_bytes: u64,
-    }
-    let answers = case.argument::<Vec<Asked>>(1).into_iter().map(|asked| {
-        let request = TranscriptPageReadRequest {
-            direction: asked.direction,
-            cursor: asked.cursor,
-            position: asked.position,
-            until_position: None,
-            max_bytes: asked.max_bytes,
-            source_token: None,
-            probe: false,
-        };
-        match read(&request) {
-            TranscriptPageRead::Reset => json!({ "status": "reset" }),
-            TranscriptPageRead::Unavailable(reason) => {
-                json!({ "status": "unavailable", "reason": reason })
-            }
-            TranscriptPageRead::Page(page) => {
-                let page = page.of_conversation("c-1".to_owned());
-                let mut page = serde_json::to_value(page).unwrap();
-                page.as_object_mut().unwrap().shift_remove("conversationId");
-                json!({ "status": "ok", "page": page })
-            }
-        }
-    });
-    case.assert_returns(&answers.collect::<Vec<_>>());
 }
 
 #[test]

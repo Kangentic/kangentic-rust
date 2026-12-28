@@ -2,17 +2,17 @@
 
 use std::io::ErrorKind;
 
-use kangentic_agent_claude::adapter::SpawnCommandOptions;
-use kangentic_agent_claude::warp::WarpAdapter;
-use kangentic_agent_claude::warp::startup_failure::identify_warp_user_setup_failure;
-use kangentic_agent_claude::warp::version_detector::*;
-use kangentic_agent_claude::warp::warp_adapter::{WARP, configured_model_from_command};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectOptions;
 use kangentic_agent_common::agent::exec_version::VersionLaunch;
+use kangentic_agent_warp::WarpAdapter;
+use kangentic_agent_warp::adapter::SpawnCommandOptions;
+use kangentic_agent_warp::startup_failure::identify_warp_user_setup_failure;
+use kangentic_agent_warp::version_detector::*;
+use kangentic_agent_warp::warp_adapter::{WARP, configured_model_from_command};
 use serde_json::{Value, json};
 
-use crate::conversation::target_of;
+use crate::computer::target_of;
 use crate::fake_disk::FakeDisk;
 use crate::outside::{Answer, Outside, Warnings};
 use crate::{Computer, assert_constant, each_case};

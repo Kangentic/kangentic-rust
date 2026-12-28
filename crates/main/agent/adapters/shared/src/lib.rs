@@ -3,6 +3,7 @@
 //! What an agent uses alone is in its own crate, and what the rest of the app uses too is in `kangentic-agent-common`.
 
 pub mod antigravity_qwen;
+pub mod claude_droid_warp;
 pub mod codex_aider;
 pub mod copilot_kimi_cursor;
 pub mod gemini_grok;

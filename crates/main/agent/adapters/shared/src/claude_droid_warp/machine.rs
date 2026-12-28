@@ -9,11 +9,11 @@ use jiff::tz::TimeZone;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::ReadEnvironment;
 use kangentic_agent_common::clock::{Clock, SystemClock};
-use kangentic_agent_common::files::SystemFiles;
+use kangentic_agent_common::files::{SystemFiles, is_not_a_directory, is_not_found};
 use kangentic_agent_common::shared::child_env::{process_environment, variable};
 use kangentic_agent_launch::disk::Disk;
 
-/// What this crate does with files beside what every adapter does.
+/// What Claude, Droid and Warp do with files beside what every adapter does.
 pub trait HomeDisk: Disk {
     /// Copies a file to a path that leads nowhere yet: `COPYFILE_EXCL`.
     ///
@@ -132,18 +132,18 @@ impl Machine {
     }
 
     /// `path.join(...parts)`
-    pub(crate) fn join(&self, parts: &[&str]) -> String {
+    pub fn join(&self, parts: &[&str]) -> String {
         self.platform.join(parts)
     }
 
     /// `process.env[name]`
-    pub(crate) fn variable(&self, name: &str) -> Option<String> {
+    pub fn variable(&self, name: &str) -> Option<String> {
         variable(&(self.environment)(), name, self.platform).map(str::to_owned)
     }
 
     /// `readdirSync(folder)`. Node sorts the names by their bytes on macOS and Linux. On Windows both leave them as the
     /// disk has them.
-    pub(crate) fn names_in(&self, folder: &str) -> io::Result<Vec<String>> {
+    pub fn names_in(&self, folder: &str) -> io::Result<Vec<String>> {
         let mut names = self.disk.names_in(folder)?;
         if !self.platform.is_windows() {
             names.sort_unstable();
@@ -152,7 +152,7 @@ impl Machine {
     }
 
     /// Does work that waits for the disk on a thread for that.
-    pub(crate) async fn blocking<Answer: Send + 'static>(
+    pub async fn blocking<Answer: Send + 'static>(
         &self,
         work: impl FnOnce(&Self) -> Answer + Send + 'static,
     ) -> Answer {
@@ -163,6 +163,27 @@ impl Machine {
             Err(failure) if failure.is_cancelled() => std::future::pending().await,
             Err(failure) => std::panic::resume_unwind(failure.into_panic()),
         }
+    }
+}
+
+impl Machine {
+    /// Every parent of a folder, the nearest first.
+    pub fn parents_of(&self, folder: &str) -> Vec<String> {
+        let next = |folder: &str| Some(self.platform.dirname(folder)).filter(|parent| parent != folder);
+        std::iter::successors(next(folder), |folder| next(folder)).collect()
+    }
+
+    /// Whether something is there. A file that is locked or may not be read is, and reading it says so.
+    pub fn is_present(&self, path: &str) -> bool {
+        match self.disk.stat(path) {
+            Ok(_) => true,
+            Err(error) => !is_not_found(&error) && !is_not_a_directory(&error),
+        }
+    }
+
+    /// `<config>/projects` for `<config>/projects/<folder>/<file>`.
+    pub fn projects_root_of(&self, transcript_path: &str) -> String {
+        self.platform.dirname(&self.platform.dirname(transcript_path))
     }
 }
 
