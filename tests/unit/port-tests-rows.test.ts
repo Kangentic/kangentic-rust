@@ -36,7 +36,7 @@ describe('port-tests-rows', () => {
   });
 
   it('takes a row whose tests are there, or that says why it has none', () => {
-    expect(problemsOfTests([row(), row({ tests: [], untested: 'Only a second computer shows it.' })], tests)).toEqual([]);
+    expect(problemsOfTests([row(), row({ tests: [], untested: 'Only a second computer shows it.' }), row({ open: [{ kind: 'slow', why: 'No test has that many.' }] })], tests)).toEqual([]);
   });
 
   it.each([
@@ -47,6 +47,9 @@ describe('port-tests-rows', () => {
     ['does harm and only gives a reason', { tests: [], untested: 'Hard to show.', harm: 'ends-processes' }],
     ['has a test and says that it has none', { untested: 'Hard to show.' }],
     ['gives an empty reason', { tests: [], untested: ' ' }],
+    ['leaves a failure open that it does not have', { open: [{ kind: 'no-right', why: 'Nothing holds the clock.' }] }],
+    ['leaves a failure open without a reason', { open: [{ kind: 'slow', why: '' }] }],
+    ['does harm and leaves a failure open', { harm: 'removes-files', open: [{ kind: 'slow', why: 'No test has that many.' }] }],
   ])('fails on a row that %s', (_, changes) => {
     expect(problemsOfTests([row(changes)], tests)).toHaveLength(1);
   });

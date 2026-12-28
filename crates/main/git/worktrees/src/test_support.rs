@@ -174,14 +174,11 @@ impl Repository {
     }
 }
 
-/// How long a test waits at the most. One start of git was seen to take a second while other programs were built.
-pub(crate) const LONG_ENOUGH: Duration = Duration::from_mins(10);
-
-/// Shell code that waits until `condition` holds, for some minutes at the most. The test that would let it go on can
+/// Shell code that waits until `condition` holds, for a minute or two at the most. The test that would let it go on can
 /// have failed, and nothing else ends what git started.
 pub(crate) fn waits_until(condition: &str) -> String {
     format!(
-        "n=0; until {condition}; do n=$((n+1)); [ $n -lt 5000 ] || exit 1; sleep 0.06; done >&2"
+        "n=0; until {condition}; do n=$((n+1)); [ $n -lt 1000 ] || exit 1; sleep 0.06; done >&2"
     )
 }
 
@@ -772,7 +769,7 @@ pub(crate) fn fake_worktrees_on(platform: Platform, disk: FaultyDisk) -> FakeWor
         Arc::new(NoTelemetry),
         Arc::default(),
     );
-    let parts = GitParts {
+    let git = Git::new(GitParts {
         off_main: Arc::new(OffMain::new(Arc::new(SystemProcesses), platform, None)),
         files: files.clone(),
         platform,
@@ -788,8 +785,7 @@ pub(crate) fn fake_worktrees_on(platform: Platform, disk: FaultyDisk) -> FakeWor
             args: Vec::new(),
             shell: true,
         }),
-    };
-    let git = Git::waiting_for_origin(parts, LONG_ENOUGH);
+    });
     let pull_requests = Arc::new(FakePullRequests::default());
     let app_files = Arc::new(FakeAppFiles::default());
     let processes = Arc::new(FakeProcesses::default());
