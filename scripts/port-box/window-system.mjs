@@ -213,6 +213,31 @@ await check('a double click makes it large, and small again', async () => {
   await until('the size from before', () => placeOf(window).width === before.width);
 });
 
+/** Presses one of the three buttons at the end of a title bar: 1 is minimize and 2 is maximize. */
+const pressControl = async (number) => {
+  const at = await onScreen(`[data-testid="window-controls"] button:nth-of-type(${number})`);
+  x('mousemove', at.x, at.y, 'click', 1);
+};
+const isMinimized = () => /Iconic|HIDDEN/.test(execFileSync('xprop', ['-id', window, 'WM_STATE', '_NET_WM_STATE'], { encoding: 'utf8' }));
+
+await check('its button makes it large, and small again', async () => {
+  const before = placeOf(window);
+  await pressControl(2);
+  await until('a large window', () => placeOf(window).width === 1920);
+  await sleep(600);
+  await pressControl(2);
+  await until('the size from before', () => placeOf(window).width === before.width);
+});
+
+await check('its button minimizes it, and it comes back', async () => {
+  const before = placeOf(window);
+  await pressControl(1);
+  await until('a minimized window', isMinimized);
+  x('windowmap', window, 'windowactivate', window);
+  await until('the window to come back', () => !isMinimized());
+  await until('its place from before', () => placeOf(window).width === before.width);
+});
+
 await check('the page hears the next press after the window was moved', async () => {
   const from = await onScreen(TITLE_BAR, 0.3);
   await pull(from, { x: from.x - 40, y: from.y - 20 });

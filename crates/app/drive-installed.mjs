@@ -1,7 +1,7 @@
 /**
  * One short walk through the program that people get, as a person takes it: start it, open a project, create a task, move
- * it, look at its agent's terminal, open a page in its Browser pane, change a setting, quit, start again, and find all
- * of it as it was.
+ * it, look at its agent's terminal, open a page in its Browser pane, change a setting, close the window and open it again
+ * over the agent that went on, quit, start again, and find all of it as it was.
  *
  *   cargo run -p kangentic-app -- package
  *   node crates/app/drive-installed.mjs <the program> [a folder for pictures] [--with-agent]
@@ -85,10 +85,10 @@ const paneShows = () => until('the page in the pane', async () => await app.page
   ({ pane, script }) => document.querySelector(pane)?.executeJavaScript(script), { pane: PANE, script: 'document.querySelector("h1")?.textContent' },
 ) === '/shop', 30_000);
 
-/** The agent of the task has said that it runs. */
+/** The session of the task, once its agent has said that it runs. */
 const agentRuns = (taskId) => until('the agent of the task', async () => {
   const session = (await app.ask('session:list')).find((one) => one.taskId === taskId && one.status === 'running');
-  return session && JSON.stringify(await app.ask('session:getScrollback', { sessionId: session.id })).includes('MOCK_CLAUDE_');
+  return session && JSON.stringify(await app.ask('session:getScrollback', { sessionId: session.id })).includes('MOCK_CLAUDE_') && session;
 }, 40_000);
 
 try {
@@ -126,6 +126,17 @@ try {
   await until('the switch to be off', async () => await prioritySwitch() === 'false');
   await closeSettings();
   say('changed a setting');
+
+  if (withAgent) {
+    const before = await agentRuns(task);
+    await close();
+    assert.doesNotThrow(() => process.kill(before.pid, 0), 'the agent goes on without a window');
+    await open();
+    await isProjectOpen();
+    const after = await agentRuns(task);
+    assert.deepEqual([after.id, after.pid], [before.id, before.pid], 'the same agent');
+    say('closed the window, and the agent went on until it was opened again');
+  }
 
   await close();
   say(stopCore());

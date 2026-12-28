@@ -122,6 +122,7 @@ export class AppWindow {
     await this.page.waitFor(({ around, name }) => {
       document.querySelector('[data-drive]')?.removeAttribute('data-drive');
       const button = [...document.querySelectorAll(`${around} button`)].find((one) => one.innerText.trim() === name);
+      button?.scrollIntoView({ block: 'nearest' });
       button?.setAttribute('data-drive', '');
       return !!button;
     }, { around: selector, name: text }, { what: `the button ${text}` });

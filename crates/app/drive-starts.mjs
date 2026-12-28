@@ -10,7 +10,8 @@
  *
  * On Linux, in the container (`node scripts/port-box.mjs window starts`), because this ends a process and asks for the
  * keyboard: a second start brings no second window, and a core that is killed under an open window comes back under it, with
- * what was typed still there.
+ * what was typed still there. A list of the projects that is broken asks before there is a board and is left as it is, and a
+ * data folder that cannot be used is named.
  *
  * It runs on a new data folder of its own.
  */
@@ -128,6 +129,73 @@ async function aCoreThatDiesComesBack() {
   say('the core was killed, came back under the open window, and saved what had been typed before');
 }
 
+/** Starts the program with no driver, for what shows before there is a page. */
+function startAlone(environment) {
+  const child = spawn(program, ['--unfocused'], { env: environment, stdio: ['ignore', 'pipe', 'pipe'] });
+  const started = { child, code: null, said: '' };
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', (bytes) => { started.said += bytes; });
+  child.once('exit', (code) => { started.code = code; });
+  return started;
+}
+
+/** The names of the windows of the app that are on the screen. */
+function namesOfWindows() {
+  const ask = (...words) => execFileSync('xdotool', words, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try {
+    return ask('search', '--onlyvisible', '--class', 'kangentic').split('\n').map((id) => ({ id, name: ask('getwindowname', id) }));
+  } catch {
+    // It answers with an error when there is none.
+    return [];
+  }
+}
+
+const pictureOfTheScreen = (name) => execFileSync('import', ['-window', 'root', path.join(home, name)]);
+
+/** The database of all projects holds junk. The question comes, Quit ends the program, and the file is as it was. */
+async function aBrokenListOfProjectsAsks() {
+  const broken = path.join(home, 'broken');
+  fs.mkdirSync(broken);
+  const file = path.join(broken, 'index.db');
+  const junk = Buffer.from('this is no database '.repeat(500));
+  fs.writeFileSync(file, junk);
+  const environment = environmentOf(broken);
+  const started = startAlone(environment);
+  try {
+    const [question] = await until('the question', () => {
+      const found = namesOfWindows();
+      return found.length > 0 && found;
+    }, 30_000);
+    await sleep(1_000);
+    pictureOfTheScreen('broken-database.png');
+    assert.deepEqual(fs.readFileSync(file), junk, 'the file waits for the answer');
+    execFileSync('xdotool', ['windowactivate', '--sync', question.id, 'key', 'Escape']);
+    await until('the program to end', () => started.code !== null);
+    assert.deepEqual(fs.readFileSync(file), junk, 'the file is as it was');
+    say(`a broken list of the projects asked ("${question.name}"), and Quit left the file alone`);
+  } finally {
+    started.child.kill();
+    execFileSync(program, ['stop'], { env: environment });
+  }
+}
+
+/** A file has the name of the data folder. */
+async function aFolderThatCannotBeUsedIsNamed() {
+  const place = path.join(home, 'no-folder');
+  fs.writeFileSync(place, 'a file');
+  const started = startAlone(environmentOf(place));
+  try {
+    await until('the program to end or to show something', () => started.code !== null || namesOfWindows().length > 0, 30_000);
+    await sleep(2_000);
+    pictureOfTheScreen('no-folder.png');
+    const shown = namesOfWindows().map(({ name }) => name);
+    assert.ok(started.said.includes(place), `it names the folder. It said "${started.said.trim()}", ended with ${started.code} and showed ${JSON.stringify(shown)}`);
+    assert.equal(fs.readFileSync(place, 'utf8'), 'a file');
+    say(`a data folder that cannot be used is named: ${started.said.trim()}`);
+  } finally {
+    started.child.kill();
+  }
+}
+
 try {
   app = await openWindow({ program, env, args: [LIKE_A_PERSON] });
   if (isLinux) {
@@ -135,6 +203,8 @@ try {
     await aCoreThatDiesComesBack();
     await app.close();
     app = null;
+    await aBrokenListOfProjectsAsks();
+    await aFolderThatCannotBeUsedIsNamed();
   } else {
     await theNextWindowWaits();
   }
