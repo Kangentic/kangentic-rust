@@ -4,14 +4,13 @@
  * Only the port: `core` is its command, and 0.74.0 takes no lock of one instance under test. Only the container: the
  * second program is started by this spec with the environment of the spec.
  *
- * `node scripts/port-box.mjs specs two-programs` plays it.
+ * `node scripts/port-box.mjs specs two-programs.rust` plays it.
  */
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { boxEnvironment } from '../../../scripts/port-spec/box.mjs';
 import {
   cleanupTempProject,
   cleanupTestDataDir,
@@ -55,6 +54,8 @@ test('a second program on the same data folder ends by itself, and no card or se
 
     const executable = process.env.PORT_SPEC_EXECUTABLE;
     if (!executable) throw new Error('PORT_SPEC_EXECUTABLE is missing. Start this through scripts/port-spec.mjs.');
+    // Not at the top: Playwright reads all files first, and what it read of this script then breaks the launch in each.
+    const { boxEnvironment } = await import('../../../scripts/port-spec/box.mjs');
     // Another build than the first, as after an update.
     const started = spawn(executable, ['core', 'another-build'], {
       cwd: profile,
