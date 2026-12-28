@@ -4,6 +4,7 @@
 //! has to be built, and writes the one state that `preview --status` and the tools read.
 
 use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant, SystemTime};
 
 use super::children::Builder;
@@ -69,6 +70,8 @@ pub struct Updates {
     question: Option<Question>,
     answers: Option<String>,
     restart: Option<Restart>,
+    /// Tells whether the core that was started last answers.
+    new_core: Option<Receiver<bool>>,
     /// Since when the builders wait, because the window needs the disk and the processors itself.
     window_first: Option<Instant>,
     /// Since when no window runs the page.
@@ -116,6 +119,7 @@ impl Updates {
             question: None,
             answers: None,
             restart: None,
+            new_core: None,
             window_first: None,
             opens: None,
             open_since: None,
@@ -174,6 +178,9 @@ impl Updates {
                 self.page_first = is_in_both && (self.page_first || !was_due);
                 let shows = is_in_both && shows_in_page(name);
                 self.shows_in_page = shows && (self.shows_in_page || !was_due);
+                if !self.shows_in_page {
+                    self.screen.program_is_due(name);
+                }
             }
             match in_page {
                 Some(true) if self.pages.takes_updates() => {
@@ -198,7 +205,40 @@ impl Updates {
         }
     }
 
+    /// The window was told to start this core, and `answers` says once whether it does.
+    pub fn core_starts(&mut self, answers: Receiver<bool>) {
+        self.new_core = Some(answers);
+    }
+
+    /// The program is there, and the window goes on with what it had.
+    pub fn core_failed(&mut self, words: String) {
+        self.new_core = None;
+        self.screen.program_failed(words);
+    }
+
+    fn look_at_new_core(&mut self) {
+        let answers = match self.new_core.as_ref().map(Receiver::try_recv) {
+            None | Some(Err(TryRecvError::Empty)) => return,
+            Some(Ok(answers)) => answers,
+            Some(Err(TryRecvError::Disconnected)) => false,
+        };
+        self.new_core = None;
+        // Another one is built already, and that one counts.
+        if self.core.is_at_work() {
+            return;
+        }
+        if answers {
+            self.screen.program_shown();
+        } else {
+            self.screen.program_failed(
+                "The program is built, and its core does not answer. The log of the preview can say why."
+                    .to_owned(),
+            );
+        }
+    }
+
     fn look_at_program(&mut self, ways: &Ways<'_>) -> Next {
+        self.look_at_new_core();
         let log = self.files.log();
         let length = || std::fs::metadata(&log).map_or(0, |about| about.len());
         let before = length();
@@ -233,17 +273,24 @@ impl Updates {
             }
             Ok(Found::Failed) => {
                 (ways.say)("The program did not build, so the core stays as it is.");
-                self.screen
-                    .program_failed(words_since(&log, self.said_before));
-                self.restart = None;
+                // Something was saved meanwhile, which can be the repair, and is built next.
+                if !self.core.is_due() {
+                    self.screen
+                        .program_failed(words_since(&log, self.said_before));
+                    self.restart = None;
+                }
             }
             Ok(Found::Same) => {
                 self.built = self.building_since.take();
-                self.screen.program_shown();
+                if self.new_core.is_some() {
+                    self.screen.core_starts();
+                } else {
+                    self.screen.program_shown();
+                }
             }
             Ok(Found::NewProgram) => {
                 self.built = self.building_since.take();
-                self.screen.program_shown();
+                self.screen.core_starts();
                 if self.restart == Some(Restart::Asked) {
                     self.restart = Some(Restart::Underway(Instant::now()));
                     return Next::Restart;
@@ -327,6 +374,7 @@ impl Updates {
     /// The window is a new one, of this build of the program.
     pub fn window_is_new(&mut self, build: String) {
         self.restart = None;
+        self.new_core = None;
         self.screen.window_is_new();
         self.core.is_shown(build);
     }

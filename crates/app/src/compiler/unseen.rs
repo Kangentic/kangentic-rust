@@ -3,6 +3,9 @@
 //! The compiler writes a new description of a crate (its metadata) for every edit, also when only the body of a function changed.
 //! Each crate that uses it then counts as changed, which is 13 for `ui-board`. When all that they see of the sources is as before,
 //! the earlier description still says the truth. So it is put back, and none of them is compiled.
+//!
+//! A description also names the ones of the crates it uses. When one of those is new, the earlier one is wrong whatever the sources
+//! say, and the compiler then finds "no such crate".
 
 use std::fs::{self, File};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -73,7 +76,7 @@ fn note_of(repeat: &Repeat) -> PathBuf {
     PathBuf::from(format!("{}.seen", repeat.stem.display()))
 }
 
-/// What others see of the sources, and the description that says so.
+/// What others see of the sources, what the crate uses, and the description that says so.
 fn note_for(repeat: &Repeat) -> Option<String> {
     let listed = fs::read_to_string(format!("{}.d", repeat.stem.display())).ok()?;
     let mut seen = DefaultHasher::new();
@@ -87,6 +90,10 @@ fn note_for(repeat: &Repeat) -> Option<String> {
             Some(outline) => outline.hash(&mut seen),
             None => bytes.hash(&mut seen),
         }
+    }
+    for library in &repeat.libraries {
+        let about = fs::metadata(library).ok()?;
+        (library, about.len(), about.modified().ok()?).hash(&mut seen);
     }
     let about = fs::metadata(repeat.output("rmeta")).ok()?;
     let written = about
@@ -177,6 +184,26 @@ mod tests {
                 "says two"
             );
         }
+    }
+
+    /// Two saves of a crate in a row: the first compile is not whole, so what it says of itself is new to all that use it.
+    #[test]
+    fn puts_nothing_back_when_a_crate_it_uses_says_something_new() {
+        let Compile { folder, repeat } = one_compile();
+        write_note(&repeat);
+        assert!(Unseen::edit_of(&repeat).is_some());
+        let used = folder.path().join("libother-2.rmeta");
+        let written = fs::metadata(&used).unwrap().modified().unwrap();
+        fs::write(&used, "says two").unwrap();
+        assert!(Unseen::edit_of(&repeat).is_none());
+        // The same words at another time are another compile.
+        fs::write(&used, "one").unwrap();
+        let used = File::options().write(true).open(&used).unwrap();
+        used.set_modified(written + std::time::Duration::from_secs(1))
+            .unwrap();
+        assert!(Unseen::edit_of(&repeat).is_none());
+        used.set_modified(written).unwrap();
+        assert!(Unseen::edit_of(&repeat).is_some());
     }
 
     #[test]

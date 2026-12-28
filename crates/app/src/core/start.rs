@@ -189,6 +189,17 @@ async fn connect(guard: &RunGuard, core: &CoreProgram) -> Result<Window, AppErro
     }
 }
 
+/// Whether a core of this build answers in this data folder now. Starts none.
+pub async fn answers_as(guard: &RunGuard, build: &str) -> bool {
+    match Window::connect(guard, Role::Core).await {
+        Ok(window) => window
+            .request(&AskBuild {})
+            .await
+            .is_ok_and(|its| its == build),
+        Err(_) => false,
+    }
+}
+
 /// Asks the core of this data folder to stop, and says whether there was one.
 pub async fn stop_core(guard: &RunGuard) -> Result<bool, AppError> {
     match Window::connect(guard, Role::Core).await {
@@ -301,6 +312,8 @@ mod tests {
         let found = match of_build("new", connect).await {
             Ok(window) => {
                 let build = window.request(&AskBuild {}).await.unwrap();
+                assert!(answers_as(guard, &build).await);
+                assert!(!answers_as(guard, "another").await);
                 ask_to_stop(&window).await.unwrap();
                 Ok(build)
             }
@@ -327,5 +340,6 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let guard = RunGuard::new(folder.path()).unwrap();
         assert!(!stop_core(&guard).await.unwrap());
+        assert!(!answers_as(&guard, "new").await);
     }
 }

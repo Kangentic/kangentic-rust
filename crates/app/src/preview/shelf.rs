@@ -127,7 +127,7 @@ impl Shelf {
                 written.is_ok_and(|written| written.elapsed().unwrap_or_default() < GIVEN_UP)
             };
             let is_unfinished = entry.file_name().to_string_lossy().starts_with(UNFINISHED);
-            if !stays.contains(&folder) && !(is_unfinished && is_young()) {
+            if !(stays.contains(&folder) || is_unfinished && is_young()) {
                 Kept::new(folder.clone(), self.needs).forget();
                 let _ = fs::remove_dir_all(&folder);
             }

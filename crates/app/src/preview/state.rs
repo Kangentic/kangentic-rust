@@ -351,6 +351,13 @@ impl Screen {
         };
     }
 
+    /// This file was saved, and only a new program has it. The build of an earlier save can still run, and this one comes after it.
+    pub fn program_is_due(&mut self, file: &str) {
+        if !matches!(self.program, Program::Building(_)) {
+            self.program_builds(&format!("{file} was saved"), false);
+        }
+    }
+
     pub fn program_failed(&mut self, words: String) {
         self.program = Program::Failed(("the program".to_owned(), words));
     }
@@ -359,7 +366,16 @@ impl Screen {
         matches!(self.program, Program::Failed(..))
     }
 
-    /// The core is of the newest program.
+    /// It is built, and its core does not answer yet. What shows in the page does not wait for that either.
+    pub fn core_starts(&mut self) {
+        let work = Work::now("the core of the new program, which starts");
+        self.program = match &self.program {
+            Program::BuildingBehind(_) => Program::BuildingBehind(work),
+            _ => Program::Building(work),
+        };
+    }
+
+    /// The core is of the newest program, and answers.
     pub fn program_shown(&mut self) {
         self.program = Program::Shown;
     }
@@ -466,6 +482,44 @@ mod tests {
 
     fn builds(screen: &Screen) -> bool {
         matches!(screen.state(), State::Building { .. })
+    }
+
+    /// The program is still built for an edit that is on the screen, and then something is saved that only a new core shows.
+    #[test]
+    fn a_save_of_the_core_is_not_done_while_an_earlier_build_runs() {
+        let mut screen = Screen::new(true);
+        screen.program_builds("badge.rs was saved", true);
+        assert!(matches!(screen.state(), State::OnScreen { .. }));
+        screen.program_is_due("quit.rs");
+        let State::Building { what, .. } = screen.state() else {
+            panic!("{:?}", screen.state());
+        };
+        assert_eq!(what, "the program, because quit.rs was saved");
+        screen.program_is_due("other.rs");
+        assert!(matches!(screen.state(), State::Building { what, .. } if what.contains("quit.rs")));
+        screen.program_shown();
+        assert_eq!(screen.state(), State::UpToDate);
+        screen.program_failed("error: no".to_owned());
+        screen.program_is_due("quit.rs");
+        assert!(builds(&screen), "the repair is still to be built");
+    }
+
+    #[test]
+    fn a_new_core_counts_once_it_answers() {
+        let mut screen = Screen::new(true);
+        screen.program_builds("quit.rs was saved", false);
+        screen.core_starts();
+        assert!(
+            matches!(screen.state(), State::Building { what, .. } if what.starts_with("the core"))
+        );
+        screen.program_shown();
+        assert_eq!(screen.state(), State::UpToDate);
+        screen.program_builds("badge.rs was saved", true);
+        screen.core_starts();
+        assert!(
+            matches!(screen.state(), State::OnScreen { .. }),
+            "the page has it"
+        );
     }
 
     #[test]

@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitCode, ExitStatus, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, channel};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
@@ -31,7 +32,7 @@ use super::page_builder::{KEPT, PageBuilder};
 use super::together::Together;
 use super::updates::{Next, Updates, Ways};
 use super::window::{EARLIER_PAGE, NEW_CORE, NEWEST_PAGE, QUIT, RESTART, WINDOW};
-use crate::core::{build_of, copy_of, stop_core};
+use crate::core::{answers_as, build_of, copy_of, stop_core};
 use crate::error::AppError;
 use crate::live::{self, FOLDER, Tools, plain, say_to, viewer_build};
 use crate::place::{COPIED_FROM, DATA_DIR, Place, folder_in, original_program};
@@ -40,6 +41,8 @@ use crate::shipped::{VIEWER_FOLDER, beside_this_program};
 /// The app of the task gives a preview 1500 ms to say that it heard the stop.
 const LOOK_FOR_STOP: Duration = Duration::from_millis(250);
 const LOOK_AGAIN: Duration = Duration::from_millis(100);
+/// How long a new core may take until it answers. The one before it ends first, which can take 15 s by itself.
+const CORE_ANSWERS: Duration = Duration::from_secs(40);
 /// As long as the original gives its app to quit.
 const WINDOW_ENDS: Duration = Duration::from_secs(8);
 
@@ -459,10 +462,18 @@ impl<'a> Preview<'a> {
             return Ok(());
         }
         // The one that runs is then as good as a new one.
-        if let Err(error) = Self::built_program().and_then(|program| self.keep(&program)) {
-            self.log.say(&format!("the core stays as it is: {error}"));
-            return Ok(());
-        }
+        let kept = Self::built_program().and_then(|program| self.keep(&program));
+        let build = kept.and_then(|()| {
+            build_of(&self.program).map_err(AppError::io("cannot tell which program runs"))
+        });
+        let build = match build {
+            Ok(build) => build,
+            Err(error) => {
+                self.log.say(&format!("the core stays as it is: {error}"));
+                updates.core_failed(error.to_string());
+                return Ok(());
+            }
+        };
         if let Some(window) = window {
             if next == Next::Restart {
                 self.log.say("The app is asked to restart.");
@@ -470,9 +481,27 @@ impl<'a> Preview<'a> {
             } else {
                 self.log.say("A core of the new program takes over.");
                 self.tell(window, NEW_CORE);
+                updates.core_starts(self.hear_new_core(build));
             }
         }
         Ok(())
+    }
+
+    /// Asks beside the rest, because a core that has just started takes its time.
+    fn hear_new_core(&self, build: String) -> Receiver<bool> {
+        let (tell, answers) = channel();
+        let guard = self.guard.clone();
+        tauri::async_runtime::spawn(async move {
+            let asks = async {
+                while !answers_as(&guard, &build).await {
+                    tokio::time::sleep(LOOK_AGAIN).await;
+                }
+            };
+            let has_answered = tokio::time::timeout(CORE_ANSWERS, asks).await.is_ok();
+            // Nobody waits for it once the window is another one.
+            let _ = tell.send(has_answered);
+        });
+        answers
     }
 
     /// Beside the rest, because the window waits for its new core.

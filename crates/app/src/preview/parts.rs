@@ -18,7 +18,7 @@ pub enum RunBy {
 use RunBy::{Core, Nobody, Preview, Window};
 
 /// The modules of `crates/app/src`, a folder with a `/` after it. What it does not name fails the test below.
-const OF_THE_APP: [(&str, RunBy); 53] = [
+const OF_THE_APP: [(&str, RunBy); 55] = [
     ("bridge.rs", Window),
     ("clean/", Nobody),
     ("command.rs", Window),
@@ -36,6 +36,7 @@ const OF_THE_APP: [(&str, RunBy); 53] = [
     ("left_out.rs", Preview),
     ("lib.rs", Nobody),
     ("live.rs", Preview),
+    ("mac_app.rs", Window),
     ("main.rs", Window),
     ("marks.rs", Window),
     ("menu_click.rs", Window),
@@ -63,6 +64,7 @@ const OF_THE_APP: [(&str, RunBy); 53] = [
     ("taskbar.rs", Window),
     ("terminal_host.rs", Core),
     ("unpacked.rs", Window),
+    ("webkit/", Window),
     ("window.rs", Window),
     ("window/", Window),
     ("window_arguments.rs", Window),
