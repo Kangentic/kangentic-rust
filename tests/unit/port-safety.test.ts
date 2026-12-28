@@ -85,11 +85,29 @@ describe('port-safety', () => {
       const files = { 'tests/main.rs': 'mod common;\nmod reads;\n#[path = "app/main.rs"]\nmod app;', 'tests/common/mod.rs': '', 'tests/reads.rs': '', 'tests/app/main.rs': 'mod fakes;', 'tests/app/fakes.rs': '' };
       expect(lost(joined, files)).toEqual([]);
       expect(lost(joined, { ...files, 'tests/writes.rs': '#[test] fn writes() {}' })).toEqual([expect.stringContaining('crates/one/tests/writes.rs: no test program has it')]);
-      expect(lost(joined, { ...files, 'tests/main.rs': 'mod common;\n// mod reads;\nmod app;' })).toEqual([expect.stringContaining('tests/reads.rs')]);
+      expect(lost(joined, { ...files, 'tests/main.rs': 'mod common;\n// mod reads;\n#[path = "app/main.rs"]\nmod app;' })).toEqual([expect.stringContaining('tests/reads.rs')]);
+    });
+
+    it('finds a file with the name of a module that lies elsewhere', () => {
+      const files = { 'tests/main.rs': 'mod store;\nmod whole { mod inner; }', 'tests/store.rs': 'mod rows;', 'tests/store/rows.rs': '', 'tests/whole/inner.rs': '' };
+      expect(lost(joined, files)).toEqual([]);
+      expect(lost(joined, { ...files, 'tests/old/rows.rs': '#[test] fn never_runs() {}' })).toEqual([expect.stringContaining('tests/old/rows.rs')]);
+      expect(lost(joined, { ...files, 'tests/inner.rs': '' })).toEqual([expect.stringContaining('tests/inner.rs')]);
+      expect(lost(joined, { ...files, 'tests/rows.rs': '#[path = "store/rows.rs"]\nmod rows;' })).toEqual([expect.stringContaining('tests/rows.rs')]);
+    });
+
+    it('takes a file that the code of the crate or a test of another crate names', () => {
+      const shared = { name: 'two', manifest: joined, dependsOn: [], files: [
+        { file: 'crates/two/tests/main.rs', text: '#[path = "../../one/tests/common/clock.rs"]\nmod clock;' }] };
+      const one = { name: 'one', manifest: joined, dependsOn: [], files: [
+        { file: 'crates/one/src/lib.rs', text: '#[cfg(test)]\n#[path = "../tests/common/folders.rs"]\nmod folders;' }, { file: 'crates/one/tests/main.rs', text: '' },
+        { file: 'crates/one/tests/common/folders.rs', text: '' }, { file: 'crates/one/tests/common/clock.rs', text: '' }] };
+      expect(findLostTests([one, shared])).toEqual([]);
+      expect(findLostTests([one])).toEqual([expect.stringContaining('common/clock.rs')]);
     });
 
     it('takes a file that a path names, and a program of its own', () => {
-      const files = { 'tests/main.rs': '#[path = "../common/folders.rs"]\nmod places;', 'tests/common/folders.rs': '', 'tests/german.rs': '' };
+      const files = { 'tests/main.rs': '#[path = "common/folders.rs"]\nmod places;', 'tests/common/folders.rs': '', 'tests/german.rs': '' };
       expect(lost(`${joined}[[test]]\nname = "german"\npath = "tests/german.rs"\n`, files)).toEqual([]);
     });
 

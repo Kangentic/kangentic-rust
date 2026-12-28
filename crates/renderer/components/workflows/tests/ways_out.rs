@@ -314,7 +314,6 @@ fn Questions() -> Element {
     }
 }
 
-/// The words are those of `WorkflowDialogs.tsx`.
 #[test]
 fn a_question_names_what_a_start_resets_and_a_delete_takes_no_more_unless_it_is_ticked() {
     let mut page = VirtualDom::new(Questions);

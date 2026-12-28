@@ -850,8 +850,8 @@ async fn a_folder_link_git_never_knew_stays_whole_too() {
     assert!(real.repository.exists("shared/file.txt"));
 }
 
-/// Kept from the original: it takes out the links it wrote down, so git meets one that was made by hand. Whether
-/// git goes into a junction depends on its version. The app's own delete never does.
+/// Kept from 0.74.0: only the links that were written down are taken out, so git meets one that was made by hand.
+/// Whether git goes into a junction depends on its version. The app's own delete never does.
 #[tokio::test(start_paused = true)]
 async fn a_link_made_by_hand_is_still_there_when_git_is_asked() {
     let seen: Arc<Mutex<Vec<bool>>> = Arc::default();

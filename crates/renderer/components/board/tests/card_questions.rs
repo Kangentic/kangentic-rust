@@ -1,4 +1,4 @@
-//! What a card asks before its task goes, used the way a person does. `TaskCard.tsx` and `ConfirmDialog.tsx` say what it does.
+//! What a card asks before its task goes, used the way a person does.
 
 use std::cell::RefCell;
 use std::collections::HashMap;

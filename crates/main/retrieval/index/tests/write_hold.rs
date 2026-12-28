@@ -1,7 +1,8 @@
-//! The budget hears of every write. It is told by a watcher of the whole process, so this test has a file of
-//! its own.
+//! The budget hears of every write. It is told by a watcher of the whole process, so this test has a
+//! program of its own.
+#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
-use crate::common;
+mod common;
 
 use std::sync::{Arc, Mutex};
 

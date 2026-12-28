@@ -288,8 +288,8 @@ impl EndingSessions for ReadsAtTheEnd {
     fn dispose(&self) {}
 }
 
-/// Another program holds the database when the quit begins. The system can end the app while the terminals close, and the next
-/// start still goes on with each agent.
+/// Another program holds the database when the quit begins. The system can end the app while the
+/// terminals close, and the next start still goes on with each agent.
 // runs-here: the terminals are a fake that only reads the database.
 #[test]
 fn every_agent_is_noted_on_the_disk_before_the_first_terminal_ends() {
@@ -302,18 +302,22 @@ fn every_agent_is_noted_on_the_disk_before_the_first_terminal_ends() {
     let database = open();
     for number in 0..AGENTS {
         let statements = format!(
-            "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at, display_id, session_id)
-             SELECT 't-{number}', 't', id, 0, 't', 't', {number} + 1, 's-{number}' FROM swimlanes LIMIT 1;
-             INSERT INTO sessions (id, task_id, session_type, command, cwd, started_at, status, agent_session_id)
-             VALUES ('s-{number}', 't-{number}', 'claude_agent', 'claude', '/repo', 't', 'running', 'c-{number}');"
+            "INSERT INTO tasks (id, title, swimlane_id, position, created_at, updated_at,
+                                display_id, session_id)
+             SELECT 't-{number}', 't', id, 0, 't', 't', {number} + 1, 's-{number}'
+             FROM swimlanes LIMIT 1;
+             INSERT INTO sessions (id, task_id, session_type, command, cwd, started_at, status,
+                                   agent_session_id)
+             VALUES ('s-{number}', 't-{number}', 'claude_agent', 'claude', '/repo', 't', 'running',
+                     'c-{number}');"
         );
         database.execute_batch(&statements).unwrap();
     }
     let session = |number| {
         serde_json::from_value(json!({
-            "id": format!("s-{number}"), "taskId": format!("t-{number}"), "projectId": "p", "pid": 1,
-            "status": "running", "shell": "bash", "cwd": "/p", "startedAt": "t", "exitCode": null, "resuming": false,
-            "agentSessionId": null, "accountId": null,
+            "id": format!("s-{number}"), "taskId": format!("t-{number}"), "projectId": "p",
+            "pid": 1, "status": "running", "shell": "bash", "cwd": "/p", "startedAt": "t",
+            "exitCode": null, "resuming": false, "agentSessionId": null, "accountId": null,
         }))
         .unwrap()
     };

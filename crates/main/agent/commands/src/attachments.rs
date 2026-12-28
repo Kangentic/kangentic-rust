@@ -126,15 +126,15 @@ pub(crate) async fn attachments_of_call(
     Some(prepared)
 }
 
-/// What one call holds with one more file, or why it does not take that one.
-fn held_with(held: usize, more: usize) -> Result<usize, String> {
-    let held = held + more;
-    if held > MAX_HELD_HOST_MEGABYTES * 1024 * 1024 {
+/// Counts one more file to what a call holds, or says why the call does not take it.
+fn hold(held: &mut usize, more: usize) -> Result<(), String> {
+    if *held + more > MAX_HELD_HOST_MEGABYTES * 1024 * 1024 {
         return Err(format!(
             "one call attaches at most {MAX_HELD_HOST_MEGABYTES}MB from a host"
         ));
     }
-    Ok(held)
+    *held += more;
+    Ok(())
 }
 
 /// `fetchHostAttachments`
@@ -157,12 +157,7 @@ async fn fetch_from_host(requests: Vec<Request>, context: &CommandContext) -> Pr
                     Err(error) => Err(error.message().to_owned()),
                     Ok(HostFileRead::TooLarge(size)) => Err(attachment_too_large_message(size)),
                     Ok(HostFileRead::Missing) => Err("no such file on the host".to_owned()),
-                    Ok(HostFileRead::Bytes(bytes)) => {
-                        held_with(held, bytes.len()).map(|now_held| {
-                            held = now_held;
-                            bytes
-                        })
-                    }
+                    Ok(HostFileRead::Bytes(bytes)) => hold(&mut held, bytes.len()).map(|()| bytes),
                 }
             }
         };
@@ -284,17 +279,23 @@ mod tests {
     use kangentic_db_repositories::{LocalAttachmentFiles, read_file_as_attachment};
     use serde_json::{Value, json};
 
-    use super::{MAX_ATTACHMENT_BYTES, held_with, read_failure, requests_of};
+    use super::{MAX_ATTACHMENT_BYTES, hold, read_failure, requests_of};
 
     /// The sizes alone, because files this large would take the memory that the limit is there to save.
     #[test]
     fn the_files_of_one_call_count_together() {
         let largest = usize::try_from(MAX_ATTACHMENT_BYTES).unwrap();
-        let four = (0..4).try_fold(0, |held, _| held_with(held, largest));
-        assert_eq!(four, Ok(200 * 1024 * 1024));
-        let refused = "one call attaches at most 200MB from a host".to_owned();
-        assert_eq!(held_with(200 * 1024 * 1024, 1), Err(refused));
-        assert_eq!(held_with(200 * 1024 * 1024, 0), four);
+        let refused = || Err("one call attaches at most 200MB from a host".to_owned());
+        let mut held = 0;
+        for _ in 0..3 {
+            assert_eq!(hold(&mut held, largest), Ok(()));
+        }
+        // One that is refused takes no room, so a smaller one after it still goes.
+        assert_eq!(hold(&mut held, largest + 1), refused());
+        assert_eq!(hold(&mut held, largest), Ok(()));
+        assert_eq!(held, 200 * 1024 * 1024);
+        assert_eq!(hold(&mut held, 1), refused());
+        assert_eq!(hold(&mut held, 0), Ok(()));
     }
 
     #[test]

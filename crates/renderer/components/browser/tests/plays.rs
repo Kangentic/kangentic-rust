@@ -10,7 +10,8 @@ use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use kangentic_port_fixtures::load;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
-use kangentic_shared_content::keybindings::combo_match::ComboKeyState;
+use kangentic_shared_content::keybindings::combo_match::{ComboKeyState, key_state_matches_combo};
+use kangentic_shared_content::keybindings::registry::get_keybinding;
 use kangentic_shared_types::{BrowserPaneVisibility, BrowserPickedElement, Number};
 use kangentic_ui_browser::annotations::annotation_bar::AnnotationBarCorner;
 use kangentic_ui_browser::annotations::annotation_layer_script::{
@@ -331,18 +332,19 @@ impl InputPage for Keys {
     }
 }
 
+fn with_ctrl(key: &str) -> ComboKeyState {
+    ComboKeyState {
+        key: key.to_owned(),
+        ctrl_key: true,
+        ..ComboKeyState::default()
+    }
+}
+
 impl Keys {
     /// Whether the pane took the key, with Ctrl held.
     fn press(&self, key: &str) -> bool {
         let pressed = Pressed {
-            key: ComboKeyState {
-                key: key.to_owned(),
-                code: String::new(),
-                ctrl_key: true,
-                meta_key: false,
-                alt_key: false,
-                shift_key: false,
-            },
+            key: with_ctrl(key),
             is_taken: Cell::default(),
         };
         let listeners = self.listeners.borrow().clone();
@@ -389,6 +391,9 @@ fn the_send_key_works_only_in_a_note() {
     let keys = Rc::clone(&shown.keys);
     draw(&scene, VirtualDom::new(PaneKeys).with_root_context(shown));
 
+    let send = get_keybinding("browser.sendAnnotations").unwrap();
+    let is_it = key_state_matches_combo(&with_ctrl("Enter"), send.default_combo, false);
+    assert!(is_it, "{} is another key", send.default_combo);
     assert!(!keys.press("Enter"));
     assert!(keys.press("z"));
     // The mark is gone, and nothing was sent: the note is still there.

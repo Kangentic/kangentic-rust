@@ -48,6 +48,10 @@ workspace = true
 name = "all"
 path = "tests/main.rs"
 
+[[test]]
+name = "development"
+path = "tests/development.rs"
+
 [dependencies]
 brotli = "9"
 futures-util = { workspace = true, features = ["std"] }

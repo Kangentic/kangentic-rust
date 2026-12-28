@@ -47,6 +47,8 @@ describe('port-tests-rows', () => {
     ['does harm and only gives a reason', { tests: [], untested: 'Hard to show.', harm: 'ends-processes' }],
     ['has a test and says that it has none', { untested: 'Hard to show.' }],
     ['gives an empty reason', { tests: [], untested: ' ' }],
+    ['has only a test that never runs here', { tests: ['crates/main/queue/src/tests.rs#ends_a_program'] }],
+    ['leaves a failure open and has no list of them', { failures: undefined, open: [{ kind: 'slow', why: 'Nobody wrote it.' }] }],
     ['leaves a failure open that it does not have', { open: [{ kind: 'no-right', why: 'Nothing holds the clock.' }] }],
     ['leaves a failure open without a reason', { open: [{ kind: 'slow', why: '' }] }],
     ['does harm and leaves a failure open', { harm: 'removes-files', open: [{ kind: 'slow', why: 'No test has that many.' }] }],
@@ -57,11 +59,13 @@ describe('port-tests-rows', () => {
   it('lets a row of main wait for its test, and no new one, and none that lacks nothing', () => {
     const open = [{ kind: 'slow', why: 'Nobody wrote it.' }];
     const lacking = [{ tests: [] }, { harm: 'removes-files', open }];
-    const before = new Set(['fetch-ends']);
+    const before = [row({ tests: [] })];
     for (const changes of lacking) {
       const waiting = row({ ...changes, waits: 'test-rest' });
+      const lost = row({ tests: ['crates/main/git/src/fetch.rs#gone'] });
+      expect(problemsOfTests([waiting], tests, { before: [lost] })).toEqual(['fetch-ends: had its test before this branch, so it cannot wait for one']);
       expect(problemsOfTests([waiting], tests, { before })).toEqual([]);
-      expect(problemsOfTests([waiting], tests, { before: new Set() })).toEqual(['fetch-ends: is new, so its test comes with it']);
+      expect(problemsOfTests([waiting], tests, { before: [] })).toEqual(['fetch-ends: is new, so its test comes with it']);
       expect(markedLater([row(changes)])).toEqual([{ id: 'fetch-ends', waits: 'test-rest' }]);
       expect(markedLater([waiting])).toEqual([]);
     }
@@ -71,6 +75,30 @@ describe('port-tests-rows', () => {
       expect(problemsOfTests([waiting], tests, { before })).toEqual(['fetch-ends: waits for test-rest, and lacks no test']);
       expect(markedLater([waiting])).toEqual([{ id: 'fetch-ends', waits: null }]);
     }
+  });
+
+  it('lets a row say that its tests show less than was thought, and not that a new failure has none', () => {
+    const admits = row({ harm: 'writes-data', open: [{ kind: 'slow', why: 'Nobody tried it.' }], waits: 'test-rest' });
+    expect(problemsOfTests([admits], tests, { before: [row({ harm: 'writes-data' })] })).toEqual([]);
+    const fewer = row({ harm: 'writes-data', failures: [] });
+    expect(problemsOfTests([admits], tests, { before: [fewer] })).toEqual([expect.stringContaining('cannot wait for one')]);
+  });
+
+  it('misses a row that is gone, unless another one names its tests', () => {
+    const other = row({ id: 'fetch-hangs' });
+    expect(problemsOfTests([other], tests, { before: [row()] })).toEqual([]);
+    expect(problemsOfTests([], tests, { before: [row()] })).toEqual([`fetch-ends: is gone. A row that takes its place names its tests too: ${PLAIN}`]);
+    expect(problemsOfTests([other], tests, { before: [row({ tests: [], waits: 'test-rest' })] })).toEqual([expect.stringContaining('still waited for a test')]);
+  });
+
+  it('takes a test that runs beside one of the container, and any at the level of the container', () => {
+    const ends = 'crates/main/queue/src/tests.rs#ends_a_program';
+    expect(problemsOfTests([row({ tests: [PLAIN, ends] }), row({ level: 'container', tests: [ends] })], tests)).toEqual([]);
+  });
+
+  it('refuses a name that two tests of one file have', () => {
+    const twice = testsOf([{ name: 'a', dependsOn: [], files: [{ file: 'crates/a/src/lib.rs', text: 'mod one {\n#[test]\nfn works() {}\n}\nmod two {\n#[test]\nfn works() {}\n}' }] }]);
+    expect(problemsOfTests([row({ tests: ['crates/a/src/lib.rs#works'] })], twice)).toEqual([expect.stringContaining('Give each its own name')]);
   });
 
   it('asks nothing of a level that is not held, but a named test has to be there', () => {
@@ -84,12 +112,14 @@ describe('port-tests-rows', () => {
   });
 
   it('finds the sentence of a check of the real window in its program', () => {
-    const texts = new Map([['crates/app/drive.mjs', "said('moved a card\\'s place');"], ['crates/main/pane/checks.rs', 'check("a page is drawn")']]);
+    const texts = new Map([['crates/app/drive.mjs', "// said('moved nothing');\nsaid('moved a card\\'s place');"], ['crates/main/pane/checks.rs', 'check("a page is drawn")']]);
     const problems = (test: string) => problemsOfTests([row({ level: 'screen', tests: [test] })], tests, { textOf: (file: string) => texts.get(file) });
     expect(problems("crates/app/drive.mjs#moved a card's place")).toEqual([]);
     expect(problems('crates/main/pane/checks.rs#a page is drawn')).toEqual([]);
     expect(problems('crates/app/drive.mjs#moved a column')).toEqual(['fetch-ends: no check says crates/app/drive.mjs#moved a column']);
     expect(problems('crates/app/gone.mjs#moved a card')).toHaveLength(1);
+    // A part of a word, and a sentence that only a comment has.
+    for (const sentence of ['a car', 'oved', 'moved nothing']) expect(problems(`crates/app/drive.mjs#${sentence}`)).toHaveLength(1);
     expect(problemsOfTests([row({ tests: ['crates/main/pane/checks.rs#a page is drawn'] })], tests, { textOf: (file: string) => texts.get(file) })).toHaveLength(1);
   });
 
@@ -99,6 +129,12 @@ describe('port-tests-rows', () => {
     expect(mended([row({ tests: ['crates/main/git/tests/all.rs#plain'] })], tests).changed).toEqual([{ id: 'fetch-ends', tests: ['crates/main/git/src/fetch.rs#plain'] }]);
     expect(mended([row({ tests: ['crates/shared/all.rs#plain'] })], tests)).toEqual({ changed: [], open: ['fetch-ends: crates/shared/all.rs#plain'] });
     expect(mended([row()], tests)).toEqual({ changed: [], open: [] });
+    // Only a crate elsewhere has a test of that name. A crate that moved has it in the same file.
+    const elsewhere = 'crates/shared/time/src/late.rs#a_fetch_that_hangs_is_ended';
+    expect(mended([row({ tests: [elsewhere] })], tests)).toEqual({ changed: [], open: [`fetch-ends: ${elsewhere}`] });
+    expect(mended([row({ tests: ['crates/git/src/fetch.rs#plain'] })], tests).changed).toEqual([{ id: 'fetch-ends', tests: ['crates/main/git/src/fetch.rs#plain'] }]);
+    // What a program says is no test in Rust.
+    expect(mended([row({ tests: ['crates/app/drive.mjs#moved a card', 'crates/main/pane/checks.rs#a page is drawn'] })], tests)).toEqual({ changed: [], open: [] });
   });
 
   it('looks for a test in the crates that port the originals of a row', () => {

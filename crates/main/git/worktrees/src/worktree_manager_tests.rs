@@ -255,7 +255,7 @@ async fn a_worktree_whose_folder_went_comes_back_with_its_commits() {
     assert_eq!((second.base_branch, second.fork_point_sha), (None, None));
 }
 
-/// `createWorktree` cuts a branch that is not there from the base, also for a task that had a worktree.
+/// A branch that is not there is made from the base, also for a task that had a worktree.
 #[tokio::test]
 async fn a_worktree_whose_branch_went_too_starts_again_from_the_base() {
     let project = Project::new().await;

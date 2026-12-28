@@ -1,4 +1,4 @@
-//! The field for a comment on picked lines, used the way a person does. `LineCommentField.tsx` says what it does.
+//! The field for a comment on picked lines, used the way a person does.
 
 use std::cell::{Cell, RefCell};
 use std::future::{Future, poll_fn};

@@ -326,8 +326,7 @@ async fn has_ended_in_a_step(mut change: Pin<&mut impl Future>) -> bool {
     .await
 }
 
-/// `local-artifact-store.ts` does both in the turn of the artifact, so the later one never writes a list it read before the
-/// other's change.
+/// Both take the turn of the artifact, so the later one never writes a list it read before the other's change.
 #[tokio::test]
 async fn a_version_deleted_during_a_save_stays_deleted_and_the_new_one_is_kept() {
     // The delete is asked for after each step of the save, from before the first one to past the last.
@@ -364,7 +363,7 @@ async fn a_version_deleted_during_a_save_stays_deleted_and_the_new_one_is_kept()
     }
 }
 
-/// `local-artifact-store.ts` deletes in the turn of the artifact too, so no save leaves half a folder behind.
+/// A delete takes the turn of the artifact too, so no save leaves half a folder behind.
 #[tokio::test]
 async fn an_artifact_deleted_during_a_save_leaves_nothing_of_itself() {
     // The delete is asked for after each step of the save, from before the first one to past the last.

@@ -52,6 +52,10 @@ workspace = true
 name = "all"
 path = "tests/main.rs"
 
+[[test]]
+name = "write_hold"
+path = "tests/write_hold.rs"
+
 [dependencies]
 futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true

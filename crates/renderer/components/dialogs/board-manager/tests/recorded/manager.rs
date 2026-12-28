@@ -529,6 +529,7 @@ fn a_save_goes_on_in_its_project_when_another_one_opens() {
 
     let (is_saved, _) = save(&queue, &app, &start);
     assert!(is_saved);
+    assert_eq!(app.app.projects.get().current_id(), Some("two"));
     for method in [
         "swimlanes.delete",
         "swimlanes.update",

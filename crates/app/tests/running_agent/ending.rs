@@ -1,5 +1,5 @@
-//! How the core ends while an agent works: when the system tells it to, by force in the middle of a move, and before an agent
-//! has started. The expected rows are those of `syncShutdownCleanup` of 0.74.0.
+//! How the core ends while an agent works: when the system tells it to, by force in the middle of a
+//! move, and right after a move that starts one.
 
 use super::agents::{also_in_the_agent, hosts_of, runs};
 use super::*;
@@ -41,7 +41,8 @@ async fn begin_move(core: &AgentRun, task: &Task, column: &str) {
     drop(answer.unwrap());
 }
 
-/// As when the computer shuts down. What an agent has let go of on purpose, such as a script of the user, may live on.
+/// As when the computer shuts down. What an agent has let go of on purpose, such as a script of the
+/// user, may live on.
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn a_shutdown_of_the_system_notes_the_agent_and_leaves_none_of_the_apps_programs() {
@@ -77,12 +78,14 @@ async fn a_shutdown_of_the_system_notes_the_agent_and_leaves_none_of_the_apps_pr
     signal_process(&let_go.to_string(), "-KILL");
 }
 
-/// The end comes while the first terminal of the agent is made.
+/// The end is asked for right after the move. How far the start is by then differs from run to run, and
+/// whatever it began has to be gone.
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn an_agent_that_was_still_starting_does_not_outlive_the_app() {
     let mut core = AgentRun::begin(TestBox::here().unwrap()).await;
-    let input = json!({ "title": "Fix the door", "description": "", "swimlane_id": core.column("To Do").await });
+    let to_do = core.column("To Do").await;
+    let input = json!({ "title": "Fix the door", "description": "", "swimlane_id": to_do });
     let asked = json!({ "input": input, "projectId": null });
     let task = core.send::<tasks::Create>(asked).await;
     begin_move(&core, &task, "Executing").await;
@@ -95,7 +98,8 @@ async fn an_agent_that_was_still_starting_does_not_outlive_the_app() {
     until("no agent runs", LIMIT, || agents_that_run(&core) == 0).await;
 }
 
-/// It crashes twice, the second time right after its start. The board is whole, and the agent has its conversation.
+/// It crashes twice, the second time right after its start. The board is whole, and the agent has its
+/// conversation.
 #[tokio::test]
 #[ignore = "needs the VM"]
 async fn an_app_that_crashed_during_a_move_and_again_at_its_start_goes_on_with_the_agent() {

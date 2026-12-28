@@ -13,4 +13,3 @@ mod real_ssh;
 mod resume_endpoint;
 mod ssh;
 mod support;
-mod system_host;

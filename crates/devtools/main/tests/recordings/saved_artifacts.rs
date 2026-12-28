@@ -332,7 +332,7 @@ async fn seeds_an_artifact_of_every_sample() {
     assert_eq!(indexed.len(), entries.len());
 }
 
-/// `seedArtifacts` looks for no set that is there. Each press adds one, and the ones before it stay.
+/// Kept from 0.74.0: a seed looks for no set that is there. Each press adds one, and the ones before it stay.
 #[tokio::test]
 async fn a_second_seed_adds_a_set_beside_the_first() {
     let stage = Stage::new();

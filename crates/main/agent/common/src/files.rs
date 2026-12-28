@@ -80,7 +80,8 @@ pub fn is_not_found(error: &io::Error) -> bool {
     }
 }
 
-/// Whether Node calls the error `ENOTDIR`, which it never does on Windows.
+/// Whether Node calls the error `ENOTDIR`. On Windows it does so only when it lists a file as a folder, and Rust's error for
+/// that is one of [`is_not_found`]. So a list that has to tell the two apart asks for the kind of the entry first.
 #[must_use]
 pub fn is_not_a_directory(error: &io::Error) -> bool {
     error.kind() == io::ErrorKind::NotADirectory

@@ -1,5 +1,7 @@
-//! The real sockets, folders and log of the host program, which only Linux has.
+//! The real sockets, folders and log of the host program, which only Linux has. It has a program of
+//! its own, because it changes the working folder of its process.
 #![cfg(target_os = "linux")]
+#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 use std::os::unix::fs::PermissionsExt;
 

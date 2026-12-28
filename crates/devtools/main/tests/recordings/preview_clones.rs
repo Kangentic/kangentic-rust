@@ -295,7 +295,7 @@ async fn never_reaches_a_repository_above_the_clone() {
     );
 }
 
-/// `createPreviewClone` checks the board's file out before it makes the project, whose first columns come from it.
+/// The board's file is checked out before the project is made, because its first columns come from that file.
 // runs-here: git is a closure here, and only the repository of the test is made with a real one.
 #[tokio::test]
 async fn takes_the_file_of_the_board_before_the_project_has_columns() {

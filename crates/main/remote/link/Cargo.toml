@@ -42,6 +42,10 @@ workspace = true
 name = "all"
 path = "tests/main.rs"
 
+[[test]]
+name = "system_host"
+path = "tests/system_host.rs"
+
 [dependencies]
 base64.workspace = true
 bytes.workspace = true

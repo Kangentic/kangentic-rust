@@ -531,7 +531,7 @@ mod tests {
         );
     }
 
-    /// `encodeImageFileAsPng` draws at `IMAGE_LONG_EDGE_CAP`, so the work does not grow with the picture.
+    /// It is drawn at `IMAGE_LONG_EDGE_CAP`, so the work does not grow with the picture.
     #[test]
     fn a_very_large_dropped_picture_is_drawn_small_as_a_png() {
         let mut images = Fake::new(Some((40_000.0, 20_000.0)), &[1.0]);

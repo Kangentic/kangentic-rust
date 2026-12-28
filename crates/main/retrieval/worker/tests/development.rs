@@ -1,8 +1,9 @@
 //! The developer tools' own methods in the worker, as the program of a development build hands them in.
 //!
 //! It has a program of its own, because the worker sets hooks for every database of its process.
+#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
-use crate::common;
+mod common;
 
 use std::rc::Rc;
 use std::sync::Arc;

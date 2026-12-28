@@ -4,7 +4,6 @@
 mod archive;
 mod common;
 mod conversation;
-mod development;
 mod graph;
 mod indexer;
 mod methods;
