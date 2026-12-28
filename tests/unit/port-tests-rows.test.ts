@@ -90,6 +90,7 @@ describe('port-tests-rows', () => {
     expect(problems('crates/main/pane/checks.rs#a page is drawn')).toEqual([]);
     expect(problems('crates/app/drive.mjs#moved a column')).toEqual(['fetch-ends: no check says crates/app/drive.mjs#moved a column']);
     expect(problems('crates/app/gone.mjs#moved a card')).toHaveLength(1);
+    expect(problemsOfTests([row({ tests: ['crates/main/pane/checks.rs#a page is drawn'] })], tests, { textOf: (file: string) => texts.get(file) })).toHaveLength(1);
   });
 
   it('gives a test that moved its new place, and leaves one that could be two', () => {
