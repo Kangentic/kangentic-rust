@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-browser-sessions"
-description = "Who owns a browser pane, what an agent may do in it, and its cookies, crashes and downloads"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Who owns a browser pane, what an agent may do in it, and its cookies, crashes and downloads"
 
 [package.metadata.port]
 sources = [
@@ -55,6 +55,8 @@ open = []
 workspace = true
 
 [dependencies]
+futures-util = { workspace = true, features = ["std"] }
+jiff.workspace = true
 kangentic-analytics.workspace = true
 kangentic-artifact-viewer.workspace = true
 kangentic-browser-cdp.workspace = true
@@ -62,8 +64,6 @@ kangentic-browser-pane.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
-futures-util = { workspace = true, features = ["std"] }
-jiff.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
 serde_json.workspace = true

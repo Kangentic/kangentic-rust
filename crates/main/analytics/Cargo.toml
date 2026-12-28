@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-analytics"
-description = "What the app would report about its use and its errors"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "What the app would report about its use and its errors"
 
 [package.metadata.port]
 sources = [

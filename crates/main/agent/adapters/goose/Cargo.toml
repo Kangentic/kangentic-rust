@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-agent-goose"
-description = "The Goose adapter"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The Goose adapter"
 
 [package.metadata.port]
 sources = [
@@ -40,8 +40,8 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-kangentic-boards-shared.workspace = true
 async-trait.workspace = true
+kangentic-boards-shared.workspace = true
 kangentic-port-fixtures.workspace = true
 proptest.workspace = true
 tempfile.workspace = true

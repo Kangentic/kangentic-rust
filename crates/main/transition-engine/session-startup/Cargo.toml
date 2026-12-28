@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-transition-engine-session-startup"
-description = "Starting the sessions of a project with the app"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Starting the sessions of a project with the app"
 
 [package.metadata.port]
 sources = [

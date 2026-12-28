@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-run-guard"
-description = "Keeps the port away from the daily app's data and from real projects"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Keeps the port away from the daily app's data and from real projects"
 
 [lints]
 workspace = true
@@ -16,14 +16,15 @@ tracing.workspace = true
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
 
-[target.'cfg(windows)'.dependencies]
-windows = { workspace = true, features = [
+[target.'cfg(windows)'.dependencies.windows]
+workspace = true
+features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_JobObjects",
     "Win32_System_Threading",
-] }
+]
 
 [dev-dependencies]
 tempfile.workspace = true

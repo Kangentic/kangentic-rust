@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-boards-shared"
-description = "What the boards share that issues are imported from: sign-ins, encrypted files, downloads and requests"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "What the boards share that issues are imported from: sign-ins, encrypted files, downloads and requests"
 
 [package.metadata.port]
 sources = [

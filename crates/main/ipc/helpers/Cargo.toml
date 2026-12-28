@@ -1,72 +1,72 @@
 [package]
 name = "kangentic-ipc-helpers"
-description = "What the app's messages share: starting an agent, a project's folder, a task's branch and its cleanup"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "What the app's messages share: starting an agent, a project's folder, a task's branch and its cleanup"
 
 [package.metadata.port]
 sources = [
-  "src/main/ipc/helpers/agent-spawn.ts",
-  "src/main/ipc/helpers/attachment-open.ts",
-  "src/main/ipc/helpers/auto-command-outcome.ts",
-  "src/main/ipc/helpers/automation-agent-deps.ts",
-  "src/main/ipc/helpers/automation-failures.ts",
-  "src/main/ipc/helpers/automation-run-again.ts",
-  "src/main/ipc/helpers/background-call-sink.ts",
-  "src/main/ipc/helpers/clipboard-image.ts",
-  "src/main/ipc/helpers/column-run-groups.ts",
-  "src/main/ipc/helpers/command-terminal-background-session.ts",
-  "src/main/ipc/helpers/command-terminal-browser.ts",
-  "src/main/ipc/helpers/command-terminal-history.ts",
-  "src/main/ipc/helpers/command-terminal-leftovers.ts",
-  "src/main/ipc/helpers/default-base-branch.ts",
-  "src/main/ipc/helpers/exit-message-carry.ts",
-  "src/main/ipc/helpers/exit-message-delivery.ts",
-  "src/main/ipc/helpers/handler-step-report.ts",
-  "src/main/ipc/helpers/hide-project.ts",
-  "src/main/ipc/helpers/idle-pause-lift.ts",
-  "src/main/ipc/helpers/idle-restart-keeps-recap.ts",
-  "src/main/ipc/helpers/index.ts",
-  "src/main/ipc/helpers/leftover-process-reports.ts",
-  "src/main/ipc/helpers/live-session-fate.ts",
-  "src/main/ipc/helpers/mcp-connection-watch.ts",
-  "src/main/ipc/helpers/move-ends-agent.ts",
-  "src/main/ipc/helpers/open-path.ts",
-  "src/main/ipc/helpers/owed-message-delivery.ts",
-  "src/main/ipc/helpers/paste-error-message.ts",
-  "src/main/ipc/helpers/pending-conversation-expired.ts",
-  "src/main/ipc/helpers/picker-start-folder.ts",
-  "src/main/ipc/helpers/plan-exit-target.ts",
-  "src/main/ipc/helpers/program-update-sessions.ts",
-  "src/main/ipc/helpers/project-create.ts",
-  "src/main/ipc/helpers/project-entry-search.ts",
-  "src/main/ipc/helpers/project-folder-removal.ts",
-  "src/main/ipc/helpers/project-list-changed.ts",
-  "src/main/ipc/helpers/project-repos.ts",
-  "src/main/ipc/helpers/project-setup.ts",
-  "src/main/ipc/helpers/queue-snapshot.ts",
-  "src/main/ipc/helpers/reap-verdict.ts",
-  "src/main/ipc/helpers/recovery-report.ts",
-  "src/main/ipc/helpers/remote-command-terminals.ts",
-  "src/main/ipc/helpers/resume-miss.ts",
-  "src/main/ipc/helpers/session-captures.ts",
-  "src/main/ipc/helpers/session-file-delivery.ts",
-  "src/main/ipc/helpers/session-folders.ts",
-  "src/main/ipc/helpers/spare-worktrees.ts",
-  "src/main/ipc/helpers/spawn-failure.ts",
-  "src/main/ipc/helpers/task-cleanup.ts",
-  "src/main/ipc/helpers/task-delete.ts",
-  "src/main/ipc/helpers/task-git.ts",
-  "src/main/ipc/helpers/task-profile.ts",
-  "src/main/ipc/helpers/task-report-assemble.ts",
-  "src/main/ipc/helpers/task-report.ts",
-  "src/main/ipc/helpers/task-running-work.ts",
-  "src/main/ipc/helpers/task-windows.ts",
-  "src/main/ipc/helpers/task-write-announce.ts",
-  "src/main/ipc/helpers/tool-breakdown-repair.ts",
-  "src/main/ipc/helpers/worktree-setup-error.ts",
+    "src/main/ipc/helpers/agent-spawn.ts",
+    "src/main/ipc/helpers/attachment-open.ts",
+    "src/main/ipc/helpers/auto-command-outcome.ts",
+    "src/main/ipc/helpers/automation-agent-deps.ts",
+    "src/main/ipc/helpers/automation-failures.ts",
+    "src/main/ipc/helpers/automation-run-again.ts",
+    "src/main/ipc/helpers/background-call-sink.ts",
+    "src/main/ipc/helpers/clipboard-image.ts",
+    "src/main/ipc/helpers/column-run-groups.ts",
+    "src/main/ipc/helpers/command-terminal-background-session.ts",
+    "src/main/ipc/helpers/command-terminal-browser.ts",
+    "src/main/ipc/helpers/command-terminal-history.ts",
+    "src/main/ipc/helpers/command-terminal-leftovers.ts",
+    "src/main/ipc/helpers/default-base-branch.ts",
+    "src/main/ipc/helpers/exit-message-carry.ts",
+    "src/main/ipc/helpers/exit-message-delivery.ts",
+    "src/main/ipc/helpers/handler-step-report.ts",
+    "src/main/ipc/helpers/hide-project.ts",
+    "src/main/ipc/helpers/idle-pause-lift.ts",
+    "src/main/ipc/helpers/idle-restart-keeps-recap.ts",
+    "src/main/ipc/helpers/index.ts",
+    "src/main/ipc/helpers/leftover-process-reports.ts",
+    "src/main/ipc/helpers/live-session-fate.ts",
+    "src/main/ipc/helpers/mcp-connection-watch.ts",
+    "src/main/ipc/helpers/move-ends-agent.ts",
+    "src/main/ipc/helpers/open-path.ts",
+    "src/main/ipc/helpers/owed-message-delivery.ts",
+    "src/main/ipc/helpers/paste-error-message.ts",
+    "src/main/ipc/helpers/pending-conversation-expired.ts",
+    "src/main/ipc/helpers/picker-start-folder.ts",
+    "src/main/ipc/helpers/plan-exit-target.ts",
+    "src/main/ipc/helpers/program-update-sessions.ts",
+    "src/main/ipc/helpers/project-create.ts",
+    "src/main/ipc/helpers/project-entry-search.ts",
+    "src/main/ipc/helpers/project-folder-removal.ts",
+    "src/main/ipc/helpers/project-list-changed.ts",
+    "src/main/ipc/helpers/project-repos.ts",
+    "src/main/ipc/helpers/project-setup.ts",
+    "src/main/ipc/helpers/queue-snapshot.ts",
+    "src/main/ipc/helpers/reap-verdict.ts",
+    "src/main/ipc/helpers/recovery-report.ts",
+    "src/main/ipc/helpers/remote-command-terminals.ts",
+    "src/main/ipc/helpers/resume-miss.ts",
+    "src/main/ipc/helpers/session-captures.ts",
+    "src/main/ipc/helpers/session-file-delivery.ts",
+    "src/main/ipc/helpers/session-folders.ts",
+    "src/main/ipc/helpers/spare-worktrees.ts",
+    "src/main/ipc/helpers/spawn-failure.ts",
+    "src/main/ipc/helpers/task-cleanup.ts",
+    "src/main/ipc/helpers/task-delete.ts",
+    "src/main/ipc/helpers/task-git.ts",
+    "src/main/ipc/helpers/task-profile.ts",
+    "src/main/ipc/helpers/task-report-assemble.ts",
+    "src/main/ipc/helpers/task-report.ts",
+    "src/main/ipc/helpers/task-running-work.ts",
+    "src/main/ipc/helpers/task-windows.ts",
+    "src/main/ipc/helpers/task-write-announce.ts",
+    "src/main/ipc/helpers/tool-breakdown-repair.ts",
+    "src/main/ipc/helpers/worktree-setup-error.ts",
 ]
 open = []
 
@@ -80,15 +80,16 @@ indexmap.workspace = true
 jiff.workspace = true
 kangentic-accounts.workspace = true
 kangentic-activity-tracking.workspace = true
+kangentic-agent-codex.workspace = true
+kangentic-agent-commands.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-agent-launch.workspace = true
-kangentic-pop-out.workspace = true
-kangentic-agent-codex.workspace = true
+kangentic-agent-mcp-http.workspace = true
 kangentic-analytics.workspace = true
-kangentic-config.workspace = true
 kangentic-artifacts.workspace = true
 kangentic-automations.workspace = true
 kangentic-browser-sessions.workspace = true
+kangentic-config.workspace = true
 kangentic-database.workspace = true
 kangentic-db-repositories.workspace = true
 kangentic-devtools.workspace = true
@@ -96,18 +97,17 @@ kangentic-diagnostics.workspace = true
 kangentic-git-core.workspace = true
 kangentic-git-worktrees.workspace = true
 kangentic-i18n.workspace = true
+kangentic-pop-out.workspace = true
+kangentic-pr.workspace = true
 kangentic-protocol.workspace = true
 kangentic-pty-lifecycle.workspace = true
 kangentic-pty-output.workspace = true
-kangentic-pr.workspace = true
 kangentic-remote-hosts.workspace = true
 kangentic-remote-link.workspace = true
 kangentic-retrieval-index.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
-kangentic-agent-commands.workspace = true
-kangentic-agent-mcp-http.workspace = true
 kangentic-transition-engine.workspace = true
 kangentic-transition-engine-session-startup.workspace = true
 kangentic-usage-stats.workspace = true

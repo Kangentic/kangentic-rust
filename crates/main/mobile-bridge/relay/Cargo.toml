@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-mobile-bridge-relay"
-description = "How the app pairs a phone and reaches it: the relay, the notifications and the uploads"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "How the app pairs a phone and reaches it: the relay, the notifications and the uploads"
 
 [package.metadata.port]
 sources = [
@@ -32,7 +32,6 @@ workspace = true
 [dependencies]
 futures-util = { workspace = true, features = ["sink", "std"] }
 http.workspace = true
-hyper-util = { workspace = true, features = ["client-legacy", "client-proxy", "client-proxy-system", "http1", "tokio"] }
 indexmap.workspace = true
 kangentic-analytics.workspace = true
 kangentic-db-repositories.workspace = true
@@ -52,6 +51,10 @@ tower-service = "0.3"
 tracing.workspace = true
 url.workspace = true
 webpki-roots = "1"
+
+[dependencies.hyper-util]
+workspace = true
+features = ["client-legacy", "client-proxy", "client-proxy-system", "http1", "tokio"]
 
 [dev-dependencies]
 jiff.workspace = true

@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-accounts"
-description = "Agent accounts: signing in, their order and limits, and moving sessions between them"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Agent accounts: signing in, their order and limits, and moving sessions between them"
 
 [package.metadata.port]
 sources = [

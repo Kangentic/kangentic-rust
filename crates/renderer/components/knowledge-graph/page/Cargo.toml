@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-ui-knowledge-graph"
-description = "The map of a project's conversations, its search box and its chat"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The map of a project's conversations, its search box and its chat"
 
 [package.metadata.port]
 sources = [
@@ -51,14 +51,14 @@ kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 kangentic-ui-common.workspace = true
-kangentic-ui-utils-text.workspace = true
 kangentic-ui-hooks.workspace = true
 kangentic-ui-kit.workspace = true
 kangentic-ui-pop-out.workspace = true
-kangentic-ui-settings-tabs.workspace = true
 kangentic-ui-settings-panel.workspace = true
+kangentic-ui-settings-tabs.workspace = true
 kangentic-ui-stores.workspace = true
 kangentic-ui-stores-board.workspace = true
+kangentic-ui-utils-text.workspace = true
 kangentic-ui-window-manager.workspace = true
 serde.workspace = true
 tracing.workspace = true
@@ -92,9 +92,9 @@ futures-util = { workspace = true, features = ["std"] }
 js-sys.workspace = true
 # What the header of a page asks for a window of its own.
 kangentic-artifact-viewer.workspace = true
+kangentic-port-fixtures.workspace = true
 # What the window of a conversation shows.
 kangentic-ui-conversation.workspace = true
 kangentic-ui-utils-board.workspace = true
-kangentic-port-fixtures.workspace = true
 serde_json.workspace = true
 wasm-bindgen.workspace = true

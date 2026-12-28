@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-agent-bridge"
-description = "One agent adapter as the terminals, the starts and the messages of the app each ask for it"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "One agent adapter as the terminals, the starts and the messages of the app each ask for it"
 
 # In the original there is one `AgentAdapter` that everybody holds. The crates here ask for it by traits of their own,
 # so this one ports no file.
@@ -15,28 +15,29 @@ sources = []
 workspace = true
 
 [dependencies]
+futures-util = { workspace = true, features = ["std"] }
 kangentic-accounts.workspace = true
 kangentic-activity-tracking.workspace = true
-kangentic-agent-claude.workspace = true
-kangentic-agent-droid.workspace = true
-kangentic-agent-warp.workspace = true
-kangentic-agent-claude-sessions.workspace = true
-kangentic-agent-ollama.workspace = true
-kangentic-agent-kilo.workspace = true
-kangentic-agent-common.workspace = true
-kangentic-agent-core.workspace = true
-kangentic-agent-launch.workspace = true
-kangentic-agent-antigravity.workspace = true
-kangentic-agent-qwen-code.workspace = true
-kangentic-agent-codex.workspace = true
 kangentic-agent-aider.workspace = true
+kangentic-agent-antigravity.workspace = true
+kangentic-agent-claude.workspace = true
+kangentic-agent-claude-sessions.workspace = true
+kangentic-agent-codex.workspace = true
+kangentic-agent-common.workspace = true
 kangentic-agent-copilot.workspace = true
+kangentic-agent-core.workspace = true
 kangentic-agent-cursor.workspace = true
-kangentic-agent-kimi.workspace = true
+kangentic-agent-droid.workspace = true
 kangentic-agent-gemini.workspace = true
-kangentic-agent-grok.workspace = true
-kangentic-agent-opencode.workspace = true
 kangentic-agent-goose.workspace = true
+kangentic-agent-grok.workspace = true
+kangentic-agent-kilo.workspace = true
+kangentic-agent-kimi.workspace = true
+kangentic-agent-launch.workspace = true
+kangentic-agent-ollama.workspace = true
+kangentic-agent-opencode.workspace = true
+kangentic-agent-qwen-code.workspace = true
+kangentic-agent-warp.workspace = true
 kangentic-analytics.workspace = true
 kangentic-ipc-handlers.workspace = true
 kangentic-ipc-helpers.workspace = true
@@ -46,7 +47,6 @@ kangentic-pty-sessions.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-types.workspace = true
 kangentic-transition-engine.workspace = true
-futures-util = { workspace = true, features = ["std"] }
 regex.workspace = true
 tokio = { workspace = true, features = ["rt", "sync"] }
 

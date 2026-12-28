@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-agent-claude-sessions"
-description = "The second half of the Claude adapter"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The second half of the Claude adapter"
 
 [package.metadata.port]
 sources = [
@@ -57,8 +57,8 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-kangentic-boards-shared.workspace = true
 async-trait.workspace = true
+kangentic-boards-shared.workspace = true
 kangentic-port-fixtures.workspace = true
 rusqlite.workspace = true
 tempfile.workspace = true

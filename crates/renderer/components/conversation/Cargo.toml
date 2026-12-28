@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-ui-conversation"
-description = "The conversation view, the title bar and the layout of the window"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The conversation view, the title bar and the layout of the window"
 
 [package.metadata.port]
 sources = [
@@ -54,8 +54,6 @@ kangentic-ui-backlog.workspace = true
 kangentic-ui-board.workspace = true
 kangentic-ui-common.workspace = true
 kangentic-ui-dialogs.workspace = true
-kangentic-ui-utils-board.workspace = true
-kangentic-ui-utils-text.workspace = true
 kangentic-ui-hooks.workspace = true
 kangentic-ui-kit.workspace = true
 kangentic-ui-pop-out.workspace = true
@@ -63,6 +61,8 @@ kangentic-ui-settings-panel.workspace = true
 kangentic-ui-stats.workspace = true
 kangentic-ui-stores.workspace = true
 kangentic-ui-stores-board.workspace = true
+kangentic-ui-utils-board.workspace = true
+kangentic-ui-utils-text.workspace = true
 kangentic-ui-window-manager.workspace = true
 regex.workspace = true
 serde.workspace = true
@@ -99,5 +99,5 @@ features = [
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 dioxus-ssr.workspace = true
 jiff.workspace = true
-tracing.workspace = true
 kangentic-port-fixtures.workspace = true
+tracing.workspace = true

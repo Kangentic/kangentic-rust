@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-agent-kimi"
-description = "The Kimi Code adapter"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The Kimi Code adapter"
 
 [package.metadata.port]
 sources = [

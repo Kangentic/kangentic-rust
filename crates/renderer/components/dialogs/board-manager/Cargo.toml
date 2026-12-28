@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-ui-board-manager"
-description = "The dialog that manages the columns of a board, their automations and the board's profiles"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The dialog that manages the columns of a board, their automations and the board's profiles"
 
 [package.metadata.port]
 sources = [
@@ -39,18 +39,35 @@ kangentic-shared-types.workspace = true
 kangentic-ui-backlog.workspace = true
 kangentic-ui-common.workspace = true
 kangentic-ui-dialogs.workspace = true
-kangentic-ui-utils-board.workspace = true
-kangentic-ui-utils-text.workspace = true
 kangentic-ui-hooks.workspace = true
 kangentic-ui-kit.workspace = true
 kangentic-ui-settings-panel.workspace = true
 kangentic-ui-stores.workspace = true
 kangentic-ui-stores-board.workspace = true
+kangentic-ui-utils-board.workspace = true
+kangentic-ui-utils-text.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 uuid = { workspace = true, features = ["js"] }
 wasm-bindgen.workspace = true
-web-sys = { workspace = true, features = ["ClipboardEvent", "DataTransfer", "Document", "Element", "Event", "EventTarget", "HtmlElement", "HtmlInputElement", "HtmlTextAreaElement", "DomRect", "KeyboardEvent", "Node", "Window"] }
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "ClipboardEvent",
+    "DataTransfer",
+    "Document",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlElement",
+    "HtmlInputElement",
+    "HtmlTextAreaElement",
+    "DomRect",
+    "KeyboardEvent",
+    "Node",
+    "Window",
+]
 
 [dev-dependencies]
 futures-util = { workspace = true, features = ["std"] }

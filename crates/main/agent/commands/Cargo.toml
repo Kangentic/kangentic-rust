@@ -1,49 +1,49 @@
 [package]
 name = "kangentic-agent-commands"
-description = "What each tool an agent calls does on a board"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "What each tool an agent calls does on a board"
 
 [package.metadata.port]
 sources = [
-  "src/main/agent/commands/account-commands.ts",
-  "src/main/agent/commands/activity-interval-commands.ts",
-  "src/main/agent/commands/analytics-commands.ts",
-  "src/main/agent/commands/artifact-commands.ts",
-  "src/main/agent/commands/artifact-params.ts",
-  "src/main/agent/commands/attachment-input.ts",
-  "src/main/agent/commands/automation-commands.ts",
-  "src/main/agent/commands/backlog-commands.ts",
-  "src/main/agent/commands/bounded-tail-read.ts",
-  "src/main/agent/commands/column-commands.ts",
-  "src/main/agent/commands/column-enums.ts",
-  "src/main/agent/commands/column-resolver.ts",
-  "src/main/agent/commands/column-task-order.ts",
-  "src/main/agent/commands/design-guide-commands.ts",
-  "src/main/agent/commands/dev-port-commands.ts",
-  "src/main/agent/commands/handoff-commands.ts",
-  "src/main/agent/commands/index.ts",
-  "src/main/agent/commands/inspect-commands.ts",
-  "src/main/agent/commands/inventory-commands.ts",
-  "src/main/agent/commands/label-and-priority.ts",
-  "src/main/agent/commands/move-message-limit.ts",
-  "src/main/agent/commands/profile-commands.ts",
-  "src/main/agent/commands/prompt-commands.ts",
-  "src/main/agent/commands/running-work-guard.ts",
-  "src/main/agent/commands/search-commands.ts",
-  "src/main/agent/commands/session-files-commands.ts",
-  "src/main/agent/commands/structured-transcript.ts",
-  "src/main/agent/commands/task-commands.ts",
-  "src/main/agent/commands/task-edit-note.ts",
-  "src/main/agent/commands/task-knowledge-lines.ts",
-  "src/main/agent/commands/task-ordering.ts",
-  "src/main/agent/commands/task-report-commands.ts",
-  "src/main/agent/commands/task-resolver.ts",
-  "src/main/agent/commands/types.ts",
-  "src/main/agent/commands/usage-commands.ts",
-  "src/main/agent/commands/workflow-commands.ts",
+    "src/main/agent/commands/account-commands.ts",
+    "src/main/agent/commands/activity-interval-commands.ts",
+    "src/main/agent/commands/analytics-commands.ts",
+    "src/main/agent/commands/artifact-commands.ts",
+    "src/main/agent/commands/artifact-params.ts",
+    "src/main/agent/commands/attachment-input.ts",
+    "src/main/agent/commands/automation-commands.ts",
+    "src/main/agent/commands/backlog-commands.ts",
+    "src/main/agent/commands/bounded-tail-read.ts",
+    "src/main/agent/commands/column-commands.ts",
+    "src/main/agent/commands/column-enums.ts",
+    "src/main/agent/commands/column-resolver.ts",
+    "src/main/agent/commands/column-task-order.ts",
+    "src/main/agent/commands/design-guide-commands.ts",
+    "src/main/agent/commands/dev-port-commands.ts",
+    "src/main/agent/commands/handoff-commands.ts",
+    "src/main/agent/commands/index.ts",
+    "src/main/agent/commands/inspect-commands.ts",
+    "src/main/agent/commands/inventory-commands.ts",
+    "src/main/agent/commands/label-and-priority.ts",
+    "src/main/agent/commands/move-message-limit.ts",
+    "src/main/agent/commands/profile-commands.ts",
+    "src/main/agent/commands/prompt-commands.ts",
+    "src/main/agent/commands/running-work-guard.ts",
+    "src/main/agent/commands/search-commands.ts",
+    "src/main/agent/commands/session-files-commands.ts",
+    "src/main/agent/commands/structured-transcript.ts",
+    "src/main/agent/commands/task-commands.ts",
+    "src/main/agent/commands/task-edit-note.ts",
+    "src/main/agent/commands/task-knowledge-lines.ts",
+    "src/main/agent/commands/task-ordering.ts",
+    "src/main/agent/commands/task-report-commands.ts",
+    "src/main/agent/commands/task-resolver.ts",
+    "src/main/agent/commands/types.ts",
+    "src/main/agent/commands/usage-commands.ts",
+    "src/main/agent/commands/workflow-commands.ts",
 ]
 open = []
 
@@ -59,18 +59,18 @@ kangentic-accounts.workspace = true
 kangentic-activity-tracking.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-agent-launch.workspace = true
-kangentic-config.workspace = true
 kangentic-artifacts.workspace = true
 kangentic-automations.workspace = true
+kangentic-config.workspace = true
 kangentic-database.workspace = true
 kangentic-db-repositories.workspace = true
 kangentic-design-serve.workspace = true
 kangentic-git-core.workspace = true
 kangentic-git-worktrees.workspace = true
 kangentic-i18n.workspace = true
+kangentic-pr.workspace = true
 kangentic-protocol.workspace = true
 kangentic-pty-host.workspace = true
-kangentic-pr.workspace = true
 kangentic-remote-hosts.workspace = true
 kangentic-remote-link.workspace = true
 kangentic-retrieval-index.workspace = true

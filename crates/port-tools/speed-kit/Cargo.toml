@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-speed-kit"
-description = "Measures a part of the port the way scripts/port-speed.mjs measures its original. For examples only"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Measures a part of the port the way scripts/port-speed.mjs measures its original. For examples only"
 
 # No original does this.
 [package.metadata.port]
@@ -21,5 +21,6 @@ mimalloc = ["dep:mimalloc"]
 mimalloc = { version = "3", optional = true }
 serde_json.workspace = true
 
-[target.'cfg(windows)'.dependencies]
-windows = { workspace = true, features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_WindowsProgramming"] }
+[target.'cfg(windows)'.dependencies.windows]
+workspace = true
+features = ["Win32_Foundation", "Win32_System_Threading", "Win32_System_WindowsProgramming"]

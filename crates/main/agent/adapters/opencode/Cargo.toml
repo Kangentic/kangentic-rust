@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-agent-opencode"
-description = "The OpenCode adapter"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The OpenCode adapter"
 
 [package.metadata.port]
 sources = [

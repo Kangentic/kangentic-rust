@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-mobile-bridge"
-description = "What a paired phone can see and do"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "What a paired phone can see and do"
 
 [package.metadata.port]
 sources = [
@@ -60,31 +60,31 @@ futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-activity-tracking.workspace = true
+kangentic-agent-commands.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-agent-core.workspace = true
 kangentic-analytics.workspace = true
-kangentic-config.workspace = true
-kangentic-ipc-handlers.workspace = true
-kangentic-ipc-session-handlers.workspace = true
-kangentic-ipc-task-handlers.workspace = true
-kangentic-ipc-helpers.workspace = true
 kangentic-automations.workspace = true
 kangentic-boards-shared.workspace = true
+kangentic-config.workspace = true
 kangentic-db-repositories.workspace = true
 kangentic-git-core.workspace = true
 kangentic-git-worktrees.workspace = true
 kangentic-i18n.workspace = true
+kangentic-ipc-handlers.workspace = true
+kangentic-ipc-helpers.workspace = true
+kangentic-ipc-session-handlers.workspace = true
+kangentic-ipc-task-handlers.workspace = true
 kangentic-mobile-bridge-relay.workspace = true
+kangentic-pr.workspace = true
 kangentic-protocol.workspace = true
 kangentic-pty-host.workspace = true
 kangentic-pty-lifecycle.workspace = true
 kangentic-pty-sessions.workspace = true
-kangentic-pr.workspace = true
 kangentic-retrieval-index.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
-kangentic-agent-commands.workspace = true
 kangentic-transition-engine.workspace = true
 kangentic-usage-stats.workspace = true
 kangentic-workflows.workspace = true

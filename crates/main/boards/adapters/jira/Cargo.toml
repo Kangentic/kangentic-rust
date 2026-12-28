@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-boards-jira"
-description = "Importing issues from Jira"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Importing issues from Jira"
 
 [package.metadata.port]
 sources = [

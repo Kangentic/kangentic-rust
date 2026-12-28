@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-retrieval-embedder"
-description = "Search by meaning: the local model and its worker, the records of tasks, changes, commits and code, and the task summaries"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Search by meaning: the local model and its worker, the records of tasks, changes, commits and code, and the task summaries"
 
 [package.metadata.port]
 sources = [
@@ -46,15 +46,12 @@ kangentic-agent-launch.workspace = true
 kangentic-analytics.workspace = true
 kangentic-config.workspace = true
 kangentic-database.workspace = true
-kangentic-transcription.workspace = true
 kangentic-i18n.workspace = true
 kangentic-retrieval-index.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
-# No stable 2.0 exists yet, so exactly this one. `api-30` is the library the app ships, 1.30.0, which is
-# loaded by path at run time. The default features would download another one while building.
-ort = { version = "=2.0.0-rc.15", default-features = false, features = ["api-30", "directml", "load-dynamic", "std", "webgpu"] }
+kangentic-transcription.workspace = true
 regex.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
@@ -65,6 +62,13 @@ thiserror.workspace = true
 tokenizers = { version = "0.23.2", default-features = false, features = ["fancy-regex"] }
 tokio.workspace = true
 tracing.workspace = true
+
+# No stable 2.0 exists yet, so exactly this one. `api-30` is the library the app ships, 1.30.0, which is
+# loaded by path at run time. The default features would download another one while building.
+[dependencies.ort]
+version = "=2.0.0-rc.15"
+default-features = false
+features = ["api-30", "directml", "load-dynamic", "std", "webgpu"]
 
 [dev-dependencies]
 base64.workspace = true

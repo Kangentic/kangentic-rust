@@ -1,15 +1,13 @@
 [package]
 name = "kangentic-design-serve"
-description = "Running a project's serve command in a task's worktree, for the task's Design agent"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Running a project's serve command in a task's worktree, for the task's Design agent"
 
 [package.metadata.port]
-sources = [
-    "src/main/design-serve/design-serve.ts",
-]
+sources = ["src/main/design-serve/design-serve.ts"]
 open = []
 
 [lints]

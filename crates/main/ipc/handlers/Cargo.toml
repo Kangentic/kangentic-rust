@@ -1,39 +1,39 @@
 [package]
 name = "kangentic-ipc-handlers"
-description = "The last third of the app's messages, its notices, and how every message is registered"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The last third of the app's messages, its notices, and how every message is registered"
 
 [package.metadata.port]
 open = []
 sources = [
-  "src/main/i18n/language-handlers.ts",
-  "src/main/i18n/main-i18n.ts",
-  "src/main/ipc/handlers/accounts.ts",
-  "src/main/ipc/handlers/auto-spawn-reconcile.ts",
-  "src/main/ipc/handlers/backlog.ts",
-  "src/main/ipc/handlers/board.ts",
-  "src/main/ipc/handlers/browser-payload.ts",
-  "src/main/ipc/handlers/browser.ts",
-  "src/main/ipc/handlers/command-terminal-restore.ts",
-  "src/main/ipc/handlers/git-stats-capture.ts",
-  "src/main/ipc/handlers/session-metrics.ts",
-  "src/main/ipc/handlers/session-reconcile.ts",
-  "src/main/ipc/handlers/strategy-propagation.ts",
-  "src/main/ipc/handlers/task-detail-ownership.ts",
-  "src/main/ipc/handlers/task-runtime-override.ts",
-  "src/main/ipc/handlers/transient-sessions.ts",
-  "src/main/ipc/ipc-context.ts",
-  "src/main/ipc/register-all.ts",
-  "src/main/ipc/send-to-renderer.ts",
-  "src/main/ipc/task-lifecycle-lock.ts",
-  "src/main/notifications/app-badge-display.ts",
-  "src/main/notifications/app-badge.ts",
-  "src/main/notifications/badge-overlay-image.ts",
-  "src/main/notifications/design-agent-hold.ts",
-  "src/main/notifications/desktop-notifier.ts",
+    "src/main/i18n/language-handlers.ts",
+    "src/main/i18n/main-i18n.ts",
+    "src/main/ipc/handlers/accounts.ts",
+    "src/main/ipc/handlers/auto-spawn-reconcile.ts",
+    "src/main/ipc/handlers/backlog.ts",
+    "src/main/ipc/handlers/board.ts",
+    "src/main/ipc/handlers/browser-payload.ts",
+    "src/main/ipc/handlers/browser.ts",
+    "src/main/ipc/handlers/command-terminal-restore.ts",
+    "src/main/ipc/handlers/git-stats-capture.ts",
+    "src/main/ipc/handlers/session-metrics.ts",
+    "src/main/ipc/handlers/session-reconcile.ts",
+    "src/main/ipc/handlers/strategy-propagation.ts",
+    "src/main/ipc/handlers/task-detail-ownership.ts",
+    "src/main/ipc/handlers/task-runtime-override.ts",
+    "src/main/ipc/handlers/transient-sessions.ts",
+    "src/main/ipc/ipc-context.ts",
+    "src/main/ipc/register-all.ts",
+    "src/main/ipc/send-to-renderer.ts",
+    "src/main/ipc/task-lifecycle-lock.ts",
+    "src/main/notifications/app-badge-display.ts",
+    "src/main/notifications/app-badge.ts",
+    "src/main/notifications/badge-overlay-image.ts",
+    "src/main/notifications/design-agent-hold.ts",
+    "src/main/notifications/desktop-notifier.ts",
 ]
 
 [lints]
@@ -53,47 +53,47 @@ kangentic-activity-tracking.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-agent-core.workspace = true
 kangentic-agent-launch.workspace = true
-kangentic-task-detail.workspace = true
+kangentic-agent-mcp-http.workspace = true
 kangentic-analytics.workspace = true
-kangentic-config.workspace = true
-kangentic-ipc-session-handlers.workspace = true
-kangentic-ipc-task-handlers.workspace = true
-kangentic-ipc-helpers.workspace = true
 kangentic-artifact-viewer.workspace = true
 kangentic-artifacts.workspace = true
 kangentic-automations.workspace = true
-kangentic-boards-shared.workspace = true
-kangentic-boards-jira.workspace = true
-kangentic-boards-linear.workspace = true
-kangentic-boards-registry.workspace = true
-kangentic-boards-trello.workspace = true
 kangentic-boards-asana.workspace = true
 kangentic-boards-bitbucket.workspace = true
 kangentic-boards-gitlab.workspace = true
+kangentic-boards-jira.workspace = true
+kangentic-boards-linear.workspace = true
+kangentic-boards-registry.workspace = true
+kangentic-boards-shared.workspace = true
+kangentic-boards-trello.workspace = true
 kangentic-browser-pane.workspace = true
 kangentic-browser-sessions.workspace = true
+kangentic-config.workspace = true
 kangentic-core-link.workspace = true
 kangentic-database.workspace = true
 kangentic-db-repositories.workspace = true
-kangentic-diagnostics.workspace = true
 kangentic-design-serve.workspace = true
+kangentic-diagnostics.workspace = true
 kangentic-git-core.workspace = true
 kangentic-git-worktrees.workspace = true
 kangentic-i18n.workspace = true
+kangentic-ipc-helpers.workspace = true
+kangentic-ipc-session-handlers.workspace = true
+kangentic-ipc-task-handlers.workspace = true
+kangentic-pr.workspace = true
 kangentic-protocol.workspace = true
 kangentic-pty-host.workspace = true
 kangentic-pty-lifecycle.workspace = true
 kangentic-pty-output.workspace = true
-kangentic-transcription.workspace = true
 kangentic-pty-sessions.workspace = true
-kangentic-pr.workspace = true
 kangentic-remote-hosts.workspace = true
 kangentic-retrieval-index.workspace = true
 kangentic-retrieval-worker.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
-kangentic-agent-mcp-http.workspace = true
+kangentic-task-detail.workspace = true
+kangentic-transcription.workspace = true
 kangentic-transition-engine.workspace = true
 kangentic-usage-stats.workspace = true
 kangentic-workflows.workspace = true

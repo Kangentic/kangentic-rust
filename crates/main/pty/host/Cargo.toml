@@ -1,42 +1,42 @@
 [package]
 name = "kangentic-pty-host"
-description = "The process that owns every terminal, and the ports terminals talk through"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The process that owns every terminal, and the ports terminals talk through"
 
 [package.metadata.port]
 sources = [
-  "src/main/dev-ports/dev-port-allocator.ts",
-  "src/main/pty/host/agent-process-presence.ts",
-  "src/main/pty/host/dead-root-orphans.ts",
-  "src/main/pty/host/exited-root-wait.ts",
-  "src/main/pty/host/history-view.ts",
-  "src/main/pty/host/host-cli-processes.ts",
-  "src/main/pty/host/host-exec.ts",
-  "src/main/pty/host/host-handled-error.ts",
-  "src/main/pty/host/host-process-table.ts",
-  "src/main/pty/host/host-process-tree-probe.ts",
-  "src/main/pty/host/host-scheduling-gap.ts",
-  "src/main/pty/host/host-spawn-service.ts",
-  "src/main/pty/host/host-transcript-sink.ts",
-  "src/main/pty/host/protocol.ts",
-  "src/main/pty/host/pty-host-client.ts",
-  "src/main/pty/host/pty-host-core.ts",
-  "src/main/pty/host/pty-host-entry.ts",
-  "src/main/pty/host/pty-host-report.ts",
-  "src/main/pty/host/pty-host-request-errors.ts",
-  "src/main/pty/host/root-pid-gate.ts",
-  "src/main/pty/host/shutdown-wait.ts",
-  "src/main/pty/host/spawn-worker/protocol.ts",
-  "src/main/pty/host/spawn-worker/spawn-worker-entry.ts",
-  "src/main/pty/host/spawn-worker/spawn-worker-handler.ts",
-  "src/main/pty/host/transcript-worker/protocol.ts",
-  "src/main/pty/host/transcript-worker/transcript-store.ts",
-  "src/main/pty/host/transcript-worker/transcript-worker-entry.ts",
-  "src/main/pty/host/utility-pty-host-transport.ts",
-  "src/main/pty/host/worker-spawn-service.ts",
+    "src/main/dev-ports/dev-port-allocator.ts",
+    "src/main/pty/host/agent-process-presence.ts",
+    "src/main/pty/host/dead-root-orphans.ts",
+    "src/main/pty/host/exited-root-wait.ts",
+    "src/main/pty/host/history-view.ts",
+    "src/main/pty/host/host-cli-processes.ts",
+    "src/main/pty/host/host-exec.ts",
+    "src/main/pty/host/host-handled-error.ts",
+    "src/main/pty/host/host-process-table.ts",
+    "src/main/pty/host/host-process-tree-probe.ts",
+    "src/main/pty/host/host-scheduling-gap.ts",
+    "src/main/pty/host/host-spawn-service.ts",
+    "src/main/pty/host/host-transcript-sink.ts",
+    "src/main/pty/host/protocol.ts",
+    "src/main/pty/host/pty-host-client.ts",
+    "src/main/pty/host/pty-host-core.ts",
+    "src/main/pty/host/pty-host-entry.ts",
+    "src/main/pty/host/pty-host-report.ts",
+    "src/main/pty/host/pty-host-request-errors.ts",
+    "src/main/pty/host/root-pid-gate.ts",
+    "src/main/pty/host/shutdown-wait.ts",
+    "src/main/pty/host/spawn-worker/protocol.ts",
+    "src/main/pty/host/spawn-worker/spawn-worker-entry.ts",
+    "src/main/pty/host/spawn-worker/spawn-worker-handler.ts",
+    "src/main/pty/host/transcript-worker/protocol.ts",
+    "src/main/pty/host/transcript-worker/transcript-store.ts",
+    "src/main/pty/host/transcript-worker/transcript-worker-entry.ts",
+    "src/main/pty/host/utility-pty-host-transport.ts",
+    "src/main/pty/host/worker-spawn-service.ts",
 ]
 open = []
 
@@ -44,6 +44,8 @@ open = []
 workspace = true
 
 [dependencies]
+futures-util = { workspace = true, features = ["std"] }
+indexmap.workspace = true
 kangentic-activity-tracking.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-analytics.workspace = true
@@ -60,8 +62,6 @@ kangentic-run-guard.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
-futures-util = { workspace = true, features = ["std"] }
-indexmap.workspace = true
 regex.workspace = true
 rusqlite.workspace = true
 serde.workspace = true
@@ -71,27 +71,28 @@ tokio = { workspace = true, features = ["net", "rt", "sync", "time"] }
 tracing.workspace = true
 tracing-subscriber = { workspace = true, features = ["registry", "std"] }
 
-[target."cfg(windows)".dependencies]
-windows = { workspace = true, features = [
-  "Win32_Foundation",
-  "Win32_Networking_WinSock",
-  "Win32_Security",
-  "Win32_Storage_FileSystem",
-  "Win32_System_Console",
-  "Win32_System_IO",
-  "Win32_System_LibraryLoader",
-  "Win32_System_Pipes",
-  "Win32_System_Threading",
-] }
+[target."cfg(windows)".dependencies.windows]
+workspace = true
+features = [
+    "Win32_Foundation",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_IO",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Pipes",
+    "Win32_System_Threading",
+]
 
 [target."cfg(unix)".dependencies]
 libc.workspace = true
 
 [dev-dependencies]
-kangentic-speed-kit.workspace = true
 bytes.workspace = true
 kangentic-port-fixtures.workspace = true
 kangentic-pty-screen-grid.workspace = true
+kangentic-speed-kit.workspace = true
 kangentic-terminal-view = { workspace = true, features = ["default"] }
 proptest.workspace = true
 tempfile.workspace = true

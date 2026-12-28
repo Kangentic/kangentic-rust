@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-port-fixtures"
-description = "Test helper: compares a ported function with what the TypeScript original returned"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Test helper: compares a ported function with what the TypeScript original returned"
 
 [lints]
 workspace = true

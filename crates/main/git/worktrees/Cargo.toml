@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-git-worktrees"
-description = "The worktrees of a project's tasks: made, copied into, linked, listed, moved aside and removed"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The worktrees of a project's tasks: made, copied into, linked, listed, moved aside and removed"
 
 [package.metadata.port]
 sources = [

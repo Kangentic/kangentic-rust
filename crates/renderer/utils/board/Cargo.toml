@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-ui-utils-board"
-description = "What the screens share for the board, focus, sounds, dictation and number formats"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "What the screens share for the board, focus, sounds, dictation and number formats"
 
 [package.metadata.port]
 sources = [

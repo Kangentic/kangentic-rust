@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-transition-engine"
-description = "What moving a card does to its agent: which session it gets, how it starts, and what is sent to it"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "What moving a card does to its agent: which session it gets, how it starts, and what is sent to it"
 
 [package.metadata.port]
 sources = [
@@ -48,8 +48,8 @@ kangentic-activity-tracking.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-agent-launch.workspace = true
 kangentic-analytics.workspace = true
-kangentic-config.workspace = true
 kangentic-browser-sessions.workspace = true
+kangentic-config.workspace = true
 kangentic-database.workspace = true
 kangentic-db-repositories.workspace = true
 kangentic-git-core.workspace = true

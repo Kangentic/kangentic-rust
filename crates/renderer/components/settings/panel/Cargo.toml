@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-ui-settings-panel"
-description = "The frame of the settings panel, and the accounts"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The frame of the settings panel, and the accounts"
 
 [package.metadata.port]
 open = []
@@ -52,12 +52,12 @@ kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 kangentic-terminal-view = { workspace = true, features = ["default"] }
 kangentic-ui-common.workspace = true
-kangentic-ui-utils-board.workspace = true
-kangentic-ui-utils-text.workspace = true
 kangentic-ui-hooks.workspace = true
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores.workspace = true
 kangentic-ui-stores-board.workspace = true
+kangentic-ui-utils-board.workspace = true
+kangentic-ui-utils-text.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
 wasm-bindgen.workspace = true

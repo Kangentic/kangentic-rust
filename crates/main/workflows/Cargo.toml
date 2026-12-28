@@ -1,53 +1,53 @@
 [package]
 name = "kangentic-workflows"
-description = "Linked tasks that run on their own: links, locks, turn checks, recovery and the workflow agent"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Linked tasks that run on their own: links, locks, turn checks, recovery and the workflow agent"
 
 [package.metadata.port]
 sources = [
-  "src/main/workflows/engine/workflow-engine-core.ts",
-  "src/main/workflows/workflow-agent-effort.ts",
-  "src/main/workflows/workflow-agent-prompt.ts",
-  "src/main/workflows/workflow-agent-record.ts",
-  "src/main/workflows/workflow-agent.ts",
-  "src/main/workflows/workflow-board-announce.ts",
-  "src/main/workflows/workflow-catch-up.ts",
-  "src/main/workflows/workflow-changed.ts",
-  "src/main/workflows/workflow-complete.ts",
-  "src/main/workflows/workflow-engine-host.ts",
-  "src/main/workflows/workflow-format.ts",
-  "src/main/workflows/workflow-hang-check.ts",
-  "src/main/workflows/workflow-hidden-project.ts",
-  "src/main/workflows/workflow-home.ts",
-  "src/main/workflows/workflow-lanes.ts",
-  "src/main/workflows/workflow-limits.ts",
-  "src/main/workflows/workflow-lock-check.ts",
-  "src/main/workflows/workflow-memory-gate.ts",
-  "src/main/workflows/workflow-needs-owner.ts",
-  "src/main/workflows/workflow-never-started.ts",
-  "src/main/workflows/workflow-no-changes.ts",
-  "src/main/workflows/workflow-paused-tasks.ts",
-  "src/main/workflows/workflow-project-delete.ts",
-  "src/main/workflows/workflow-project-probe.ts",
-  "src/main/workflows/workflow-prompt-facts.ts",
-  "src/main/workflows/workflow-recovery-state.ts",
-  "src/main/workflows/workflow-recovery.ts",
-  "src/main/workflows/workflow-reopen.ts",
-  "src/main/workflows/workflow-report.ts",
-  "src/main/workflows/workflow-requests.ts",
-  "src/main/workflows/workflow-runtime.ts",
-  "src/main/workflows/workflow-service.ts",
-  "src/main/workflows/workflow-session-refresh.ts",
-  "src/main/workflows/workflow-step-condition.ts",
-  "src/main/workflows/workflow-step.ts",
-  "src/main/workflows/workflow-task-plan-approval.ts",
-  "src/main/workflows/workflow-tasks.ts",
-  "src/main/workflows/workflow-view-service.ts",
-  "src/main/workflows/workflow-wait.ts",
-  "src/main/workflows/workflow-wake.ts",
+    "src/main/workflows/engine/workflow-engine-core.ts",
+    "src/main/workflows/workflow-agent-effort.ts",
+    "src/main/workflows/workflow-agent-prompt.ts",
+    "src/main/workflows/workflow-agent-record.ts",
+    "src/main/workflows/workflow-agent.ts",
+    "src/main/workflows/workflow-board-announce.ts",
+    "src/main/workflows/workflow-catch-up.ts",
+    "src/main/workflows/workflow-changed.ts",
+    "src/main/workflows/workflow-complete.ts",
+    "src/main/workflows/workflow-engine-host.ts",
+    "src/main/workflows/workflow-format.ts",
+    "src/main/workflows/workflow-hang-check.ts",
+    "src/main/workflows/workflow-hidden-project.ts",
+    "src/main/workflows/workflow-home.ts",
+    "src/main/workflows/workflow-lanes.ts",
+    "src/main/workflows/workflow-limits.ts",
+    "src/main/workflows/workflow-lock-check.ts",
+    "src/main/workflows/workflow-memory-gate.ts",
+    "src/main/workflows/workflow-needs-owner.ts",
+    "src/main/workflows/workflow-never-started.ts",
+    "src/main/workflows/workflow-no-changes.ts",
+    "src/main/workflows/workflow-paused-tasks.ts",
+    "src/main/workflows/workflow-project-delete.ts",
+    "src/main/workflows/workflow-project-probe.ts",
+    "src/main/workflows/workflow-prompt-facts.ts",
+    "src/main/workflows/workflow-recovery-state.ts",
+    "src/main/workflows/workflow-recovery.ts",
+    "src/main/workflows/workflow-reopen.ts",
+    "src/main/workflows/workflow-report.ts",
+    "src/main/workflows/workflow-requests.ts",
+    "src/main/workflows/workflow-runtime.ts",
+    "src/main/workflows/workflow-service.ts",
+    "src/main/workflows/workflow-session-refresh.ts",
+    "src/main/workflows/workflow-step-condition.ts",
+    "src/main/workflows/workflow-step.ts",
+    "src/main/workflows/workflow-task-plan-approval.ts",
+    "src/main/workflows/workflow-tasks.ts",
+    "src/main/workflows/workflow-view-service.ts",
+    "src/main/workflows/workflow-wait.ts",
+    "src/main/workflows/workflow-wake.ts",
 ]
 # The shapes that the engine core plans with (CorePlace, CoreTask, CoreLink, CoreWorkflow and CoreIntent) are here twice:
 # in engine_app and in workflow_engine_core, which was written in another crate at the same time. The app turns one into
@@ -64,8 +64,8 @@ jiff.workspace = true
 kangentic-activity-tracking.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-agent-launch.workspace = true
-kangentic-config.workspace = true
 kangentic-browser-sessions.workspace = true
+kangentic-config.workspace = true
 kangentic-database.workspace = true
 kangentic-db-repositories.workspace = true
 kangentic-diagnostics.workspace = true

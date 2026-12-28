@@ -1,49 +1,49 @@
 [package]
 name = "kangentic-config"
-description = "Settings files, kangentic.json, the open databases, and the power holds"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Settings files, kangentic.json, the open databases, and the power holds"
 
 [package.metadata.port]
 sources = [
-  "src/main/config/apply-runtime-config.ts",
-  "src/main/config/board-config-manager.ts",
-  "src/main/config/board-config/apply-automations.ts",
-  "src/main/config/board-config/apply-config.ts",
-  "src/main/config/board-config/atomic-write.ts",
-  "src/main/config/board-config/build-config.ts",
-  "src/main/config/board-config/column-field-defaults.ts",
-  "src/main/config/board-config/config-helpers.ts",
-  "src/main/config/board-config/priority-levels.ts",
-  "src/main/config/board-config/prune-profile-references.ts",
-  "src/main/config/board-config/split-config.ts",
-  "src/main/config/config-manager.ts",
-  "src/main/config/data-dir-failure.ts",
-  "src/main/config/paths.ts",
-  "src/main/config/shipped-design-guides.ts",
-  "src/main/config/write-failure-notice.ts",
-  "src/main/db/attachment-filename.ts",
-  "src/main/db/database.ts",
-  "src/main/db/db-report.ts",
-  "src/main/db/global-db-dialog.ts",
-  "src/main/db/recorded-pty-grid.ts",
-  "src/main/db/soft-db.ts",
-  "src/main/db/sqlite-error.ts",
-  "src/main/db/statement-cache.ts",
-  "src/main/db/string-list.ts",
-  "src/main/db/table-exists.ts",
-  "src/main/db/transaction.ts",
-  "src/main/db/write-lock-probe.ts",
-  "src/main/platform/app-nap-activity.ts",
-  "src/main/platform/app-nap-holder.ts",
-  "src/main/platform/app-nap-main.ts",
-  "src/main/platform/show-minimized-inactive.ts",
-  "src/main/platform/stay-awake-blocker.ts",
-  "src/main/platform/stay-awake-holder.ts",
-  "src/main/platform/stay-awake-main.ts",
-  "src/main/projects/project-paused-tasks.ts",
+    "src/main/config/apply-runtime-config.ts",
+    "src/main/config/board-config-manager.ts",
+    "src/main/config/board-config/apply-automations.ts",
+    "src/main/config/board-config/apply-config.ts",
+    "src/main/config/board-config/atomic-write.ts",
+    "src/main/config/board-config/build-config.ts",
+    "src/main/config/board-config/column-field-defaults.ts",
+    "src/main/config/board-config/config-helpers.ts",
+    "src/main/config/board-config/priority-levels.ts",
+    "src/main/config/board-config/prune-profile-references.ts",
+    "src/main/config/board-config/split-config.ts",
+    "src/main/config/config-manager.ts",
+    "src/main/config/data-dir-failure.ts",
+    "src/main/config/paths.ts",
+    "src/main/config/shipped-design-guides.ts",
+    "src/main/config/write-failure-notice.ts",
+    "src/main/db/attachment-filename.ts",
+    "src/main/db/database.ts",
+    "src/main/db/db-report.ts",
+    "src/main/db/global-db-dialog.ts",
+    "src/main/db/recorded-pty-grid.ts",
+    "src/main/db/soft-db.ts",
+    "src/main/db/sqlite-error.ts",
+    "src/main/db/statement-cache.ts",
+    "src/main/db/string-list.ts",
+    "src/main/db/table-exists.ts",
+    "src/main/db/transaction.ts",
+    "src/main/db/write-lock-probe.ts",
+    "src/main/platform/app-nap-activity.ts",
+    "src/main/platform/app-nap-holder.ts",
+    "src/main/platform/app-nap-main.ts",
+    "src/main/platform/show-minimized-inactive.ts",
+    "src/main/platform/stay-awake-blocker.ts",
+    "src/main/platform/stay-awake-holder.ts",
+    "src/main/platform/stay-awake-main.ts",
+    "src/main/projects/project-paused-tasks.ts",
 ]
 
 [lints]
@@ -71,14 +71,15 @@ thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 
-[target.'cfg(windows)'.dependencies]
-windows = { workspace = true, features = [
+[target.'cfg(windows)'.dependencies.windows]
+workspace = true
+features = [
     "Win32_Foundation",
     "Win32_System_Power",
     "Win32_System_SystemServices",
     "Win32_System_Threading",
     "Win32_UI_WindowsAndMessaging",
-] }
+]
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2.workspace = true

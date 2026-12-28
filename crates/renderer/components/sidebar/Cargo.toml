@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-ui-sidebar"
-description = "The project sidebar"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The project sidebar"
 
 [package.metadata.port]
 sources = [
@@ -42,15 +42,29 @@ kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 kangentic-ui-common.workspace = true
-kangentic-ui-utils-board.workspace = true
-kangentic-ui-utils-text.workspace = true
 kangentic-ui-hooks.workspace = true
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores.workspace = true
 kangentic-ui-stores-board.workspace = true
+kangentic-ui-utils-board.workspace = true
+kangentic-ui-utils-text.workspace = true
 serde.workspace = true
 wasm-bindgen.workspace = true
-web-sys = { workspace = true, features = ["Document", "Element", "Event", "EventTarget", "HtmlElement", "HtmlInputElement", "DomRect", "KeyboardEvent", "Node", "Window"] }
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "Document",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlElement",
+    "HtmlInputElement",
+    "DomRect",
+    "KeyboardEvent",
+    "Node",
+    "Window",
+]
 
 [dev-dependencies]
 # What an example page needs to run by itself.

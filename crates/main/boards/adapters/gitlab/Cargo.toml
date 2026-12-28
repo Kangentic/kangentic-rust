@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-boards-gitlab"
-description = "Importing issues from GitLab, and asking it about merge requests"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Importing issues from GitLab, and asking it about merge requests"
 
 [package.metadata.port]
 sources = [

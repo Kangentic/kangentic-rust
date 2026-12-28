@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-agent-launch"
-description = "What every agent adapter shares around a launch: prompts, transcripts, launch options and plan approval"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "What every agent adapter shares around a launch: prompts, transcripts, launch options and plan approval"
 
 [package.metadata.port]
 sources = [

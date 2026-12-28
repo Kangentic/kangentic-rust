@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-boards-trello"
-description = "Importing cards from Trello"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Importing cards from Trello"
 
 [package.metadata.port]
 sources = [

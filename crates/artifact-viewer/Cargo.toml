@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-artifact-viewer"
-description = "The page that shows an artifact, and what a window can ask the app for"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The page that shows an artifact, and what a window can ask the app for"
 
 [package.metadata.port]
 sources = [

@@ -1,19 +1,19 @@
 [package]
 name = "kangentic-database"
-description = "The global database and a project's database, created and opened as 0.74.0 leaves them"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The global database and a project's database, created and opened as 0.74.0 leaves them"
 
 [package.metadata.port]
 sources = [
-  "src/main/db/migrations.ts",
-  "src/main/db/migrations/automations-migration.ts",
-  "src/main/db/migrations/default-data.ts",
-  "src/main/db/migrations/global-schema.ts",
-  "src/main/db/migrations/project-schema.ts",
-  "src/main/db/migrations/spawn-agent-config-migration.ts",
+    "src/main/db/migrations.ts",
+    "src/main/db/migrations/automations-migration.ts",
+    "src/main/db/migrations/default-data.ts",
+    "src/main/db/migrations/global-schema.ts",
+    "src/main/db/migrations/project-schema.ts",
+    "src/main/db/migrations/spawn-agent-config-migration.ts",
 ]
 open = []
 

@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-protocol"
-description = "What the desktop app and a paired phone say to each other: messages, pairing and encryption"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "What the desktop app and a paired phone say to each other: messages, pairing and encryption"
 
 [package.metadata.port]
 sources = [
@@ -57,9 +57,13 @@ jiff.workspace = true
 miniz_oxide.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-snow = { version = "0.10.3", default-features = false, features = ["std", "use-blake2", "use-chacha20poly1305", "use-curve25519"] }
 thiserror.workspace = true
 x25519-dalek = "3"
+
+[dependencies.snow]
+version = "0.10.3"
+default-features = false
+features = ["std", "use-blake2", "use-chacha20poly1305", "use-curve25519"]
 
 [dev-dependencies]
 kangentic-port-fixtures.workspace = true

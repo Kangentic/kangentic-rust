@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-boards-registry"
-description = "Every board that issues are imported from, and the daily renewal of their sign-ins"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Every board that issues are imported from, and the daily renewal of their sign-ins"
 
 [package.metadata.port]
 sources = [

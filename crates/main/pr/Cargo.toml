@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-pr"
-description = "Pull requests: their state, checks and creation on each platform, and commit and push"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Pull requests: their state, checks and creation on each platform, and commit and push"
 
 [package.metadata.port]
 sources = [
@@ -58,11 +58,11 @@ kangentic-agent-common.workspace = true
 kangentic-analytics.workspace = true
 kangentic-artifacts.workspace = true
 kangentic-automations.workspace = true
-kangentic-boards-shared.workspace = true
-kangentic-boards-github-issues.workspace = true
 kangentic-boards-azure-devops.workspace = true
 kangentic-boards-bitbucket.workspace = true
+kangentic-boards-github-issues.workspace = true
 kangentic-boards-gitlab.workspace = true
+kangentic-boards-shared.workspace = true
 kangentic-database.workspace = true
 kangentic-db-repositories.workspace = true
 kangentic-diagnostics.workspace = true

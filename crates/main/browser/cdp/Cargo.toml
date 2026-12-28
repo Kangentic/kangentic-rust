@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-browser-cdp"
-description = "Drives a page over the DevTools protocol for the browser tools agents use"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Drives a page over the DevTools protocol for the browser tools agents use"
 
 [package.metadata.port]
 sources = [

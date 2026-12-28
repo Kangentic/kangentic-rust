@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-ui-kit"
-description = "What the screens share: the look, the icons, dragging, and the way to the core"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "What the screens share: the look, the icons, dragging, and the way to the core"
 
 # No original does this. It stands in for `@dnd-kit` and `lucide-react`, and holds a copy of
 # `src/renderer/index.css` that a test compares with it.

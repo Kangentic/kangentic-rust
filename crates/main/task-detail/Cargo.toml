@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-task-detail"
-description = "Which window shows a task's detail"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Which window shows a task's detail"
 
 [package.metadata.port]
 sources = [

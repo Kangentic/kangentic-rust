@@ -1,11 +1,11 @@
 [package]
 name = "kangentic-i18n"
-description = "The app's text in 15 languages, and numbers, lists and dates as each language writes them"
 version.workspace = true
-edition.workspace = true
-rust-version.workspace = true
-publish.workspace = true
 build = "build/main.rs"
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "The app's text in 15 languages, and numbers, lists and dates as each language writes them"
 
 # Empty on purpose. This crate does Lingui's and the browser's part, which are libraries in the
 # original. The files under src/ that call them belong to shared-domain, app-messages, ui-sidebar

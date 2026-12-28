@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-boards-bitbucket"
-description = "Importing pull requests from Bitbucket, and asking it about them"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Importing pull requests from Bitbucket, and asking it about them"
 
 [package.metadata.port]
 sources = [

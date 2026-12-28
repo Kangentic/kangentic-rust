@@ -1,38 +1,38 @@
 [package]
 name = "kangentic-ipc-task-handlers"
-description = "What the screens ask of the app about tasks, projects and files"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "What the screens ask of the app about tasks, projects and files"
 
 [package.metadata.port]
 sources = [
-  "src/main/fs/directory-move.ts",
-  "src/main/ipc/handlers/git-actions.ts",
-  "src/main/ipc/handlers/git-diff.ts",
-  "src/main/ipc/handlers/leftover-processes.ts",
-  "src/main/ipc/handlers/local-artifacts.ts",
-  "src/main/ipc/handlers/mcp-server.ts",
-  "src/main/ipc/handlers/metrics-snapshot-timer.ts",
-  "src/main/ipc/handlers/mobile-bridge.ts",
-  "src/main/ipc/handlers/monitor.ts",
-  "src/main/ipc/handlers/own-call-turn-wait.ts",
-  "src/main/ipc/handlers/pop-out.ts",
-  "src/main/ipc/handlers/project-paused-tasks.ts",
-  "src/main/ipc/handlers/project-relocate.ts",
-  "src/main/ipc/handlers/projects.ts",
-  "src/main/ipc/handlers/search.ts",
-  "src/main/ipc/handlers/session-grid-persistence.ts",
-  "src/main/ipc/handlers/session-pause.ts",
-  "src/main/ipc/handlers/session-resume-controllers.ts",
-  "src/main/ipc/handlers/session-resume-for-agent.ts",
-  "src/main/ipc/handlers/session-resume-on-open.ts",
-  "src/main/ipc/handlers/session-resume.ts",
-  "src/main/ipc/handlers/session-start.ts",
-  "src/main/ipc/handlers/session-transcript-path.ts",
-  "src/main/ipc/handlers/task-move-controllers.ts",
-  "src/main/ipc/handlers/task-move.ts",
+    "src/main/fs/directory-move.ts",
+    "src/main/ipc/handlers/git-actions.ts",
+    "src/main/ipc/handlers/git-diff.ts",
+    "src/main/ipc/handlers/leftover-processes.ts",
+    "src/main/ipc/handlers/local-artifacts.ts",
+    "src/main/ipc/handlers/mcp-server.ts",
+    "src/main/ipc/handlers/metrics-snapshot-timer.ts",
+    "src/main/ipc/handlers/mobile-bridge.ts",
+    "src/main/ipc/handlers/monitor.ts",
+    "src/main/ipc/handlers/own-call-turn-wait.ts",
+    "src/main/ipc/handlers/pop-out.ts",
+    "src/main/ipc/handlers/project-paused-tasks.ts",
+    "src/main/ipc/handlers/project-relocate.ts",
+    "src/main/ipc/handlers/projects.ts",
+    "src/main/ipc/handlers/search.ts",
+    "src/main/ipc/handlers/session-grid-persistence.ts",
+    "src/main/ipc/handlers/session-pause.ts",
+    "src/main/ipc/handlers/session-resume-controllers.ts",
+    "src/main/ipc/handlers/session-resume-for-agent.ts",
+    "src/main/ipc/handlers/session-resume-on-open.ts",
+    "src/main/ipc/handlers/session-resume.ts",
+    "src/main/ipc/handlers/session-start.ts",
+    "src/main/ipc/handlers/session-transcript-path.ts",
+    "src/main/ipc/handlers/task-move-controllers.ts",
+    "src/main/ipc/handlers/task-move.ts",
 ]
 open = []
 
@@ -48,33 +48,33 @@ kangentic-activity-tracking.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-agent-core.workspace = true
 kangentic-agent-launch.workspace = true
-kangentic-pop-out.workspace = true
+kangentic-agent-mcp-http.workspace = true
 kangentic-analytics.workspace = true
-kangentic-config.workspace = true
-kangentic-ipc-helpers.workspace = true
 kangentic-artifacts.workspace = true
 kangentic-automations.workspace = true
 kangentic-boards-shared.workspace = true
-kangentic-monitor.workspace = true
 kangentic-browser-sessions.workspace = true
+kangentic-config.workspace = true
 kangentic-database.workspace = true
 kangentic-db-repositories.workspace = true
-kangentic-diagnostics.workspace = true
 kangentic-design-serve.workspace = true
+kangentic-diagnostics.workspace = true
 kangentic-git-core.workspace = true
 kangentic-git-worktrees.workspace = true
 kangentic-i18n.workspace = true
+kangentic-ipc-helpers.workspace = true
+kangentic-monitor.workspace = true
+kangentic-pop-out.workspace = true
+kangentic-pr.workspace = true
 kangentic-protocol.workspace = true
 kangentic-pty-lifecycle.workspace = true
 kangentic-pty-output.workspace = true
-kangentic-pr.workspace = true
 kangentic-remote-hosts.workspace = true
 kangentic-remote-link.workspace = true
 kangentic-retrieval-index.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
-kangentic-agent-mcp-http.workspace = true
 kangentic-transition-engine.workspace = true
 kangentic-transition-engine-session-startup.workspace = true
 kangentic-usage-stats.workspace = true

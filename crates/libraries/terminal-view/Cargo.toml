@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-terminal-view"
-description = "A terminal's content and its drawing in the app's page, without xterm.js"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "A terminal's content and its drawing in the app's page, without xterm.js"
 
 # No original in `src/` is ported here. What this follows is xterm.js, and each file names its part.
 [package.metadata.port]
@@ -31,66 +31,66 @@ wasm-bindgen = { workspace = true, optional = true }
 workspace = true
 optional = true
 features = [
-  "AddEventListenerOptions",
-  "CanvasPattern",
-  "CanvasRenderingContext2d",
-  "ClipboardEvent",
-  "CompositionEvent",
-  "CssStyleDeclaration",
-  "DataTransfer",
-  "Document",
-  "DomMatrix",
-  "DomRect",
-  "DomTokenList",
-  "Element",
-  "Event",
-  "EventTarget",
-  "FocusOptions",
-  "HtmlCanvasElement",
-  "HtmlElement",
-  "HtmlTextAreaElement",
-  "ImageData",
-  "InputEvent",
-  "IntersectionObserver",
-  "IntersectionObserverEntry",
-  "KeyboardEvent",
-  "MediaQueryList",
-  "MessageChannel",
-  "MessagePort",
-  "MouseEvent",
-  "Navigator",
-  "Node",
-  "Path2d",
-  "Performance",
-  "PointerEvent",
-  "ResizeObserver",
-  "ResizeObserverBoxOptions",
-  "ResizeObserverEntry",
-  "ResizeObserverOptions",
-  "ResizeObserverSize",
-  "TextMetrics",
-  "Touch",
-  "TouchEvent",
-  "TouchList",
-  "Url",
-  "WebGl2RenderingContext",
-  "WebGlBuffer",
-  "WebGlContextAttributes",
-  "WebGlProgram",
-  "WebGlShader",
-  "WebGlTexture",
-  "WebGlUniformLocation",
-  "WebGlVertexArrayObject",
-  "WebglLoseContext",
-  "WheelEvent",
-  "Window",
+    "AddEventListenerOptions",
+    "CanvasPattern",
+    "CanvasRenderingContext2d",
+    "ClipboardEvent",
+    "CompositionEvent",
+    "CssStyleDeclaration",
+    "DataTransfer",
+    "Document",
+    "DomMatrix",
+    "DomRect",
+    "DomTokenList",
+    "Element",
+    "Event",
+    "EventTarget",
+    "FocusOptions",
+    "HtmlCanvasElement",
+    "HtmlElement",
+    "HtmlTextAreaElement",
+    "ImageData",
+    "InputEvent",
+    "IntersectionObserver",
+    "IntersectionObserverEntry",
+    "KeyboardEvent",
+    "MediaQueryList",
+    "MessageChannel",
+    "MessagePort",
+    "MouseEvent",
+    "Navigator",
+    "Node",
+    "Path2d",
+    "Performance",
+    "PointerEvent",
+    "ResizeObserver",
+    "ResizeObserverBoxOptions",
+    "ResizeObserverEntry",
+    "ResizeObserverOptions",
+    "ResizeObserverSize",
+    "TextMetrics",
+    "Touch",
+    "TouchEvent",
+    "TouchList",
+    "Url",
+    "WebGl2RenderingContext",
+    "WebGlBuffer",
+    "WebGlContextAttributes",
+    "WebGlProgram",
+    "WebGlShader",
+    "WebGlTexture",
+    "WebGlUniformLocation",
+    "WebGlVertexArrayObject",
+    "WebglLoseContext",
+    "WheelEvent",
+    "Window",
 ]
 
 [dev-dependencies]
-kangentic-speed-kit.workspace = true
-serde.workspace = true
 kangentic-port-fixtures.workspace = true
+kangentic-speed-kit.workspace = true
 proptest.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 
 [[example]]

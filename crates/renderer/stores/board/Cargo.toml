@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-ui-stores-board"
-description = "The board and session state behind the screens"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The board and session state behind the screens"
 
 [package.metadata.port]
 sources = [
@@ -49,9 +49,9 @@ kangentic-i18n.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
+kangentic-ui-kit.workspace = true
 kangentic-ui-utils-board.workspace = true
 kangentic-ui-utils-text.workspace = true
-kangentic-ui-kit.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true

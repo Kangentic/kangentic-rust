@@ -1,43 +1,43 @@
 [package]
 name = "kangentic-retrieval-worker"
-description = "The search worker: the map of the conversations, their index and archive, and the process that answers for all of it"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The search worker: the map of the conversations, their index and archive, and the process that answers for all of it"
 
 [package.metadata.port]
 sources = [
-  "src/main/retrieval/archive/transcript-archive.ts",
-  "src/main/retrieval/conversation/command-terminal-search.ts",
-  "src/main/retrieval/conversation/conversation-indexer.ts",
-  "src/main/retrieval/conversation/conversation-usage-store.ts",
-  "src/main/retrieval/conversation/transcript-chunker.ts",
-  "src/main/retrieval/graph/cluster-labels.ts",
-  "src/main/retrieval/graph/coverage-aggregate.ts",
-  "src/main/retrieval/graph/graph-service.ts",
-  "src/main/retrieval/graph/neighbor-edges.ts",
-  "src/main/retrieval/graph/projection-engine.ts",
-  "src/main/retrieval/graph/projection-math.ts",
-  "src/main/retrieval/graph/region-names.ts",
-  "src/main/retrieval/graph/stepwise.ts",
-  "src/main/retrieval/worker/answer-prepare.ts",
-  "src/main/retrieval/worker/archive-methods.ts",
-  "src/main/retrieval/worker/checkpoint-labels.ts",
-  "src/main/retrieval/worker/checkpoint-pacing.ts",
-  "src/main/retrieval/worker/checkpoint-runner.ts",
-  "src/main/retrieval/worker/checkpoint-thread/checkpoint-thread-entry.ts",
-  "src/main/retrieval/worker/checkpoint-thread/protocol.ts",
-  "src/main/retrieval/worker/closed-projects.ts",
-  "src/main/retrieval/worker/history-read-queue.ts",
-  "src/main/retrieval/worker/index-methods.ts",
-  "src/main/retrieval/worker/index-status.ts",
-  "src/main/retrieval/worker/methods.ts",
-  "src/main/retrieval/worker/protocol.ts",
-  "src/main/retrieval/worker/retrieval-worker.ts",
-  "src/main/retrieval/worker/transcript-methods.ts",
-  "src/main/retrieval/worker/unpacked-packages.ts",
-  "src/main/retrieval/worker/worker-app-nap.ts",
+    "src/main/retrieval/archive/transcript-archive.ts",
+    "src/main/retrieval/conversation/command-terminal-search.ts",
+    "src/main/retrieval/conversation/conversation-indexer.ts",
+    "src/main/retrieval/conversation/conversation-usage-store.ts",
+    "src/main/retrieval/conversation/transcript-chunker.ts",
+    "src/main/retrieval/graph/cluster-labels.ts",
+    "src/main/retrieval/graph/coverage-aggregate.ts",
+    "src/main/retrieval/graph/graph-service.ts",
+    "src/main/retrieval/graph/neighbor-edges.ts",
+    "src/main/retrieval/graph/projection-engine.ts",
+    "src/main/retrieval/graph/projection-math.ts",
+    "src/main/retrieval/graph/region-names.ts",
+    "src/main/retrieval/graph/stepwise.ts",
+    "src/main/retrieval/worker/answer-prepare.ts",
+    "src/main/retrieval/worker/archive-methods.ts",
+    "src/main/retrieval/worker/checkpoint-labels.ts",
+    "src/main/retrieval/worker/checkpoint-pacing.ts",
+    "src/main/retrieval/worker/checkpoint-runner.ts",
+    "src/main/retrieval/worker/checkpoint-thread/checkpoint-thread-entry.ts",
+    "src/main/retrieval/worker/checkpoint-thread/protocol.ts",
+    "src/main/retrieval/worker/closed-projects.ts",
+    "src/main/retrieval/worker/history-read-queue.ts",
+    "src/main/retrieval/worker/index-methods.ts",
+    "src/main/retrieval/worker/index-status.ts",
+    "src/main/retrieval/worker/methods.ts",
+    "src/main/retrieval/worker/protocol.ts",
+    "src/main/retrieval/worker/retrieval-worker.ts",
+    "src/main/retrieval/worker/transcript-methods.ts",
+    "src/main/retrieval/worker/unpacked-packages.ts",
+    "src/main/retrieval/worker/worker-app-nap.ts",
 ]
 
 [lints]
@@ -49,6 +49,7 @@ futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
 kangentic-activity-tracking.workspace = true
+kangentic-agent-commands.workspace = true
 kangentic-agent-common.workspace = true
 kangentic-agent-core.workspace = true
 kangentic-agent-launch.workspace = true
@@ -57,13 +58,12 @@ kangentic-config.workspace = true
 kangentic-database.workspace = true
 kangentic-db-repositories.workspace = true
 kangentic-diagnostics.workspace = true
-kangentic-retrieval-embedder.workspace = true
 kangentic-remote-link.workspace = true
+kangentic-retrieval-embedder.workspace = true
 kangentic-retrieval-index.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
-kangentic-agent-commands.workspace = true
 kangentic-usage-stats.workspace = true
 regex.workspace = true
 rusqlite.workspace = true

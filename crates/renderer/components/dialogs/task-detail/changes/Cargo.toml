@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-ui-changes"
-description = "The Changes panel, the diff of a file and the comparison of two pictures"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The Changes panel, the diff of a file and the comparison of two pictures"
 
 [package.metadata.port]
 sources = [
@@ -41,6 +41,7 @@ indexmap.workspace = true
 js-sys.workspace = true
 kangentic-artifact-viewer.workspace = true
 kangentic-core-link.workspace = true
+kangentic-diff-editor.workspace = true
 kangentic-i18n.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
@@ -49,15 +50,14 @@ kangentic-ui-app.workspace = true
 kangentic-ui-board.workspace = true
 kangentic-ui-changes-list.workspace = true
 kangentic-ui-common.workspace = true
-kangentic-diff-editor.workspace = true
-kangentic-ui-utils-board.workspace = true
-kangentic-ui-utils-text.workspace = true
 kangentic-ui-hooks.workspace = true
 kangentic-ui-kit.workspace = true
 kangentic-ui-pop-out.workspace = true
 kangentic-ui-stores.workspace = true
 kangentic-ui-stores-board.workspace = true
 kangentic-ui-task-detail.workspace = true
+kangentic-ui-utils-board.workspace = true
+kangentic-ui-utils-text.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true

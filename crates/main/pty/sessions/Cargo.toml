@@ -1,31 +1,31 @@
 [package]
 name = "kangentic-pty-sessions"
-description = "The session manager: every terminal the app has, and what runs in it"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The session manager: every terminal the app has, and what runs in it"
 
 [package.metadata.port]
 sources = [
-  "src/main/pty/abandoned-launches.ts",
-  "src/main/pty/agent-launch-report.ts",
-  "src/main/pty/agent-safe-point.ts",
-  "src/main/pty/automated-keys-guard.ts",
-  "src/main/pty/history-view-report.ts",
-  "src/main/pty/hyperlink-env.ts",
-  "src/main/pty/launch-network-state.ts",
-  "src/main/pty/launch-output-class.ts",
-  "src/main/pty/output-settle.ts",
-  "src/main/pty/paste-engine.ts",
-  "src/main/pty/prompt-draft-ledger.ts",
-  "src/main/pty/session-manager-report.ts",
-  "src/main/pty/session-manager.ts",
-  "src/main/pty/session-queue.ts",
-  "src/main/pty/session-registry.ts",
-  "src/main/pty/slash-command.ts",
-  "src/main/pty/task-reap-failure-report.ts",
-  "src/main/pty/terminal-trace.ts",
+    "src/main/pty/abandoned-launches.ts",
+    "src/main/pty/agent-launch-report.ts",
+    "src/main/pty/agent-safe-point.ts",
+    "src/main/pty/automated-keys-guard.ts",
+    "src/main/pty/history-view-report.ts",
+    "src/main/pty/hyperlink-env.ts",
+    "src/main/pty/launch-network-state.ts",
+    "src/main/pty/launch-output-class.ts",
+    "src/main/pty/output-settle.ts",
+    "src/main/pty/paste-engine.ts",
+    "src/main/pty/prompt-draft-ledger.ts",
+    "src/main/pty/session-manager-report.ts",
+    "src/main/pty/session-manager.ts",
+    "src/main/pty/session-queue.ts",
+    "src/main/pty/session-registry.ts",
+    "src/main/pty/slash-command.ts",
+    "src/main/pty/task-reap-failure-report.ts",
+    "src/main/pty/terminal-trace.ts",
 ]
 open = []
 
@@ -33,9 +33,12 @@ open = []
 workspace = true
 
 [dependencies]
-kangentic-agent-launch.workspace = true
+futures-util = { workspace = true, features = ["std"] }
+indexmap.workspace = true
+jiff.workspace = true
 kangentic-activity-tracking.workspace = true
 kangentic-agent-common.workspace = true
+kangentic-agent-launch.workspace = true
 kangentic-analytics.workspace = true
 kangentic-config.workspace = true
 kangentic-git-core.workspace = true
@@ -50,9 +53,6 @@ kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 kangentic-transition-engine.workspace = true
 kangentic-usage-stats.workspace = true
-futures-util = { workspace = true, features = ["std"] }
-indexmap.workspace = true
-jiff.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true

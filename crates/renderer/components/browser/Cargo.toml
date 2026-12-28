@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-ui-browser"
-description = "The Browser pane: its toolbar, its page and the annotations made on it"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The Browser pane: its toolbar, its page and the annotations made on it"
 
 [package.metadata.port]
 sources = [
@@ -45,13 +45,13 @@ kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 kangentic-ui-common.workspace = true
-kangentic-ui-utils-board.workspace = true
-kangentic-ui-utils-text.workspace = true
 kangentic-ui-hooks.workspace = true
 kangentic-ui-kit.workspace = true
 kangentic-ui-pop-out.workspace = true
 kangentic-ui-stores.workspace = true
 kangentic-ui-stores-board.workspace = true
+kangentic-ui-utils-board.workspace = true
+kangentic-ui-utils-text.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
@@ -61,7 +61,29 @@ wasm-bindgen-futures.workspace = true
 
 [dependencies.web-sys]
 workspace = true
-features = ["CanvasRenderingContext2d", "CssStyleDeclaration", "Document", "DomRect", "Element", "Event", "EventTarget", "FocusOptions", "HtmlCanvasElement", "HtmlElement", "HtmlImageElement", "HtmlInputElement", "MouseEvent", "MutationObserver", "MutationObserverInit", "MutationRecord", "Node", "PointerEvent", "Storage", "WheelEvent", "Window"]
+features = [
+    "CanvasRenderingContext2d",
+    "CssStyleDeclaration",
+    "Document",
+    "DomRect",
+    "Element",
+    "Event",
+    "EventTarget",
+    "FocusOptions",
+    "HtmlCanvasElement",
+    "HtmlElement",
+    "HtmlImageElement",
+    "HtmlInputElement",
+    "MouseEvent",
+    "MutationObserver",
+    "MutationObserverInit",
+    "MutationRecord",
+    "Node",
+    "PointerEvent",
+    "Storage",
+    "WheelEvent",
+    "Window",
+]
 
 [dev-dependencies]
 # What an example page needs to run by itself.

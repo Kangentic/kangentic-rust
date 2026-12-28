@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-core-link"
-description = "The link between a window and the processes that outlive it: the core, and the one that holds the terminals"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The link between a window and the processes that outlive it: the core, and the one that holds the terminals"
 
 # No original does this. The numbers of `backpressure-controller.ts` are here, and its port is
 # `pty-output`'s.
@@ -25,14 +25,15 @@ kangentic-run-guard.workspace = true
 tokio.workspace = true
 uuid.workspace = true
 
-[target.'cfg(windows)'.dependencies]
-windows = { workspace = true, features = [
+[target.'cfg(windows)'.dependencies.windows]
+workspace = true
+features = [
     "Win32_Foundation",
     "Win32_Security",
     "Win32_Security_Authorization",
     "Win32_System_JobObjects",
     "Win32_System_Threading",
-] }
+]
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 kangentic-shared-types.workspace = true

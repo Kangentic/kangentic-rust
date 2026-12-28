@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-ui-changes-list"
-description = "The parts around a diff: the changed files, the commit graph, the sections beside it, and dictation's chip"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The parts around a diff: the changed files, the commit graph, the sections beside it, and dictation's chip"
 
 [package.metadata.port]
 sources = [
@@ -40,13 +40,13 @@ kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 kangentic-ui-app.workspace = true
 kangentic-ui-common.workspace = true
-kangentic-ui-utils-board.workspace = true
-kangentic-ui-utils-text.workspace = true
 kangentic-ui-hooks.workspace = true
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores.workspace = true
 kangentic-ui-stores-board.workspace = true
 kangentic-ui-task-detail.workspace = true
+kangentic-ui-utils-board.workspace = true
+kangentic-ui-utils-text.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 wasm-bindgen.workspace = true
@@ -68,4 +68,7 @@ kangentic-shared-content.workspace = true
 kangentic-ui-board.workspace = true
 tracing.workspace = true
 wasm-bindgen-futures.workspace = true
-web-sys = { workspace = true, features = ["HtmlTextAreaElement", "KeyboardEvent", "Location", "Window"] }
+
+[dev-dependencies.web-sys]
+workspace = true
+features = ["HtmlTextAreaElement", "KeyboardEvent", "Location", "Window"]

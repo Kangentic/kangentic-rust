@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-boards-github-issues"
-description = "Importing issues and projects from GitHub, and its pull requests, through gh"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Importing issues and projects from GitHub, and its pull requests, through gh"
 
 [package.metadata.port]
 sources = [

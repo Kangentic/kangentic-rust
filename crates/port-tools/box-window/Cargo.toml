@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-box-window"
-description = "Stands where the app's window stands, for a page in a browser in the test container"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Stands where the app's window stands, for a page in a browser in the test container"
 
 # No original has this. It is for the port's own tests, and the app never depends on it.
 [package.metadata.port]
@@ -16,8 +16,8 @@ workspace = true
 [dependencies]
 futures-util = { workspace = true, features = ["sink", "std"] }
 kangentic-browser-pane.workspace = true
-kangentic-core-link.workspace = true
 kangentic-browser-pane-link.workspace = true
+kangentic-core-link.workspace = true
 kangentic-run-guard.workspace = true
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }

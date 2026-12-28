@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-monitor"
-description = "What the Agent Monitor shows: a row for each agent of every project, and the details of a task"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "What the Agent Monitor shows: a row for each agent of every project, and the details of a task"
 
 [package.metadata.port]
 sources = [

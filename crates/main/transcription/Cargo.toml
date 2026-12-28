@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-transcription"
-description = "Speech to text: models, engines, the worker they run in, and the service the windows talk to"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "Speech to text: models, engines, the worker they run in, and the service the windows talk to"
 
 [package.metadata.port]
 sources = [
@@ -35,10 +35,10 @@ sources = [
 workspace = true
 
 [dependencies]
+indexmap.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
-indexmap.workspace = true
 libloading = "0.9"
 reqwest = { workspace = true, features = ["multipart"] }
 serde.workspace = true

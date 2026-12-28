@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-chromium-pane"
-description = "The browser pane drawn by a Chromium of the app's own, for macOS and Linux"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The browser pane drawn by a Chromium of the app's own, for macOS and Linux"
 
 # No original is ported here: Electron's own <webview> did this job, as for `browser-pane`.
 [package.metadata.port]
@@ -58,18 +58,19 @@ cef = { version = "=156.7.0", default-features = false, optional = true }
 [build-dependencies]
 serde_json.workspace = true
 
-[target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = [
-  "Wdk_System_Threading",
-  "Win32_Foundation",
-  "Win32_Graphics_Gdi",
-  "Win32_Security",
-  "Win32_System_Diagnostics_ToolHelp",
-  "Win32_System_LibraryLoader",
-  "Win32_System_Threading",
-  "Win32_UI_Input_KeyboardAndMouse",
-  "Win32_UI_WindowsAndMessaging",
-] }
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62"
+features = [
+    "Wdk_System_Threading",
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_WindowsAndMessaging",
+]
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # The sandbox is off in the test container, and nowhere else.
@@ -82,20 +83,49 @@ x11rb = { version = "0.14", features = ["shape"] }
 # Its reader of the processes of a Mac.
 kangentic-pty-output.workspace = true
 objc2.workspace = true
-objc2-app-kit = { workspace = true, features = ["std", "NSApplication", "NSEvent", "NSGraphics", "NSMenu", "NSResponder", "NSView", "NSWindow", "objc2-quartz-core", "objc2-core-foundation"] }
 objc2-core-foundation = { workspace = true, features = ["std", "CFCGTypes", "CFDate", "CFRunLoop"] }
 objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGPath"] }
-objc2-foundation = { workspace = true, features = ["std", "NSArray", "NSEnumerator", "NSGeometry", "NSString", "NSThread", "objc2-core-foundation"] }
-objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "CALayer", "CAShapeLayer", "objc2-core-foundation", "objc2-core-graphics"] }
+
+[target.'cfg(target_os = "macos")'.dependencies.objc2-app-kit]
+workspace = true
+features = [
+    "std",
+    "NSApplication",
+    "NSEvent",
+    "NSGraphics",
+    "NSMenu",
+    "NSResponder",
+    "NSView",
+    "NSWindow",
+    "objc2-quartz-core",
+    "objc2-core-foundation",
+]
+
+[target.'cfg(target_os = "macos")'.dependencies.objc2-foundation]
+workspace = true
+features = [
+    "std",
+    "NSArray",
+    "NSEnumerator",
+    "NSGeometry",
+    "NSString",
+    "NSThread",
+    "objc2-core-foundation",
+]
+
+[target.'cfg(target_os = "macos")'.dependencies.objc2-quartz-core]
+version = "0.3"
+default-features = false
+features = ["std", "CALayer", "CAShapeLayer", "objc2-core-foundation", "objc2-core-graphics"]
 
 [dev-dependencies]
+base64.workspace = true
+jiff.workspace = true
 kangentic-browser-cdp.workspace = true
 kangentic-browser-sessions.workspace = true
 kangentic-run-guard.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
-base64.workspace = true
-jiff.workspace = true
 tempfile.workspace = true
 tokio.workspace = true
 
@@ -108,10 +138,7 @@ x11rb = { version = "0.14", features = ["shape", "xtest"] }
 [target.'cfg(windows)'.dev-dependencies]
 tauri = { workspace = true, features = ["test", "wry"] }
 webview2-com.workspace = true
-windows = { version = "0.62", features = [
-  "Win32_Storage_Xps",
-  "Win32_System_ProcessStatus",
-] }
+windows = { version = "0.62", features = ["Win32_Storage_Xps", "Win32_System_ProcessStatus"] }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 objc2-app-kit = { workspace = true, features = ["NSGraphicsContext"] }

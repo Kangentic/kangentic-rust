@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-mcp-server"
-description = "The HTTP server agents call tools on, and the argument checks for every tool"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The HTTP server agents call tools on, and the argument checks for every tool"
 
 # No original is ported here. `agent-core` ports `src/main/agent/mcp-http-server.ts`, and `agent-mcp-http` the
 # tools. The recordings run that file's exported helpers and the two libraries it is built on.

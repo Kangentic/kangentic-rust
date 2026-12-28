@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-shared-domain"
-description = "The rules several parts of the app share: workflows, agents, conversations, git, sessions and terminals"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The rules several parts of the app share: workflows, agents, conversations, git, sessions and terminals"
 
 [package.metadata.port]
 sources = [

@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-ui-artifacts"
-description = "The artifact views, the language prompts and the first steps of a new user"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The artifact views, the language prompts and the first steps of a new user"
 
 [package.metadata.port]
 sources = [
@@ -83,13 +83,13 @@ kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 kangentic-ui-board.workspace = true
 kangentic-ui-common.workspace = true
-kangentic-ui-utils-board.workspace = true
-kangentic-ui-utils-text.workspace = true
 kangentic-ui-hooks.workspace = true
 kangentic-ui-kit.workspace = true
 kangentic-ui-pop-out.workspace = true
 kangentic-ui-stores.workspace = true
 kangentic-ui-stores-board.workspace = true
+kangentic-ui-utils-board.workspace = true
+kangentic-ui-utils-text.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 url.workspace = true

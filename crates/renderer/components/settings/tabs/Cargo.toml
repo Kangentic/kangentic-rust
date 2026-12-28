@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-ui-settings-tabs"
-description = "The tabs of the settings panel"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The tabs of the settings panel"
 
 [package.metadata.port]
 open = []
@@ -66,14 +66,14 @@ kangentic-ui-artifacts.workspace = true
 kangentic-ui-backlog.workspace = true
 kangentic-ui-common.workspace = true
 kangentic-ui-dialogs.workspace = true
-kangentic-ui-utils-board.workspace = true
-kangentic-ui-utils-text.workspace = true
 kangentic-ui-hooks.workspace = true
 kangentic-ui-kit.workspace = true
 kangentic-ui-pop-out.workspace = true
 kangentic-ui-settings-panel.workspace = true
 kangentic-ui-stores.workspace = true
 kangentic-ui-stores-board.workspace = true
+kangentic-ui-utils-board.workspace = true
+kangentic-ui-utils-text.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
@@ -82,7 +82,18 @@ wasm-bindgen-futures.workspace = true
 
 [dependencies.web-sys]
 workspace = true
-features = ["Clipboard", "Document", "Element", "EventTarget", "HtmlElement", "HtmlInputElement", "KeyboardEvent", "Navigator", "Node", "Window"]
+features = [
+    "Clipboard",
+    "Document",
+    "Element",
+    "EventTarget",
+    "HtmlElement",
+    "HtmlInputElement",
+    "KeyboardEvent",
+    "Navigator",
+    "Node",
+    "Window",
+]
 
 [dev-dependencies]
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }

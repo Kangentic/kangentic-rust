@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-agent-grok"
-description = "The Grok adapter"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The Grok adapter"
 
 [package.metadata.port]
 sources = [
@@ -33,10 +33,10 @@ open = []
 workspace = true
 
 [dependencies]
-kangentic-agent-common.workspace = true
-kangentic-agent-launch.workspace = true
-kangentic-agent-cursor.workspace = true
 kangentic-agent-adapters-shared.workspace = true
+kangentic-agent-common.workspace = true
+kangentic-agent-cursor.workspace = true
+kangentic-agent-launch.workspace = true
 kangentic-i18n.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true

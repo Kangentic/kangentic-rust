@@ -1,10 +1,10 @@
 [package]
 name = "kangentic-devtools-screens"
-description = "The developer tools' own screens, and the tools an agent inspects a preview with"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The developer tools' own screens, and the tools an agent inspects a preview with"
 
 [package.metadata.port]
 sources = [
@@ -41,13 +41,13 @@ kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
 kangentic-ui-common.workspace = true
-kangentic-ui-utils-board.workspace = true
-kangentic-ui-utils-text.workspace = true
 kangentic-ui-hooks.workspace = true
 kangentic-ui-kit.workspace = true
 kangentic-ui-settings-panel.workspace = true
 kangentic-ui-stores.workspace = true
 kangentic-ui-stores-board.workspace = true
+kangentic-ui-utils-board.workspace = true
+kangentic-ui-utils-text.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tracing.workspace = true
@@ -84,6 +84,7 @@ features = [
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 async-trait.workspace = true
 kangentic-agent-common.workspace = true
+kangentic-agent-mcp-http.workspace = true
 kangentic-analytics.workspace = true
 kangentic-browser-cdp.workspace = true
 kangentic-database.workspace = true
@@ -91,9 +92,8 @@ kangentic-devtools.workspace = true
 kangentic-diagnostics.workspace = true
 kangentic-mcp-server.workspace = true
 kangentic-protocol.workspace = true
-kangentic-run-guard.workspace = true
 kangentic-retrieval-index.workspace = true
-kangentic-agent-mcp-http.workspace = true
+kangentic-run-guard.workspace = true
 reqwest.workspace = true
 rusqlite.workspace = true
 thiserror.workspace = true

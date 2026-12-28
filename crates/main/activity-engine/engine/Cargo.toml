@@ -1,22 +1,22 @@
 [package]
 name = "kangentic-activity-engine"
-description = "The engine that says what each agent is doing"
 version.workspace = true
 edition.workspace = true
-rust-version.workspace = true
 publish.workspace = true
+rust-version.workspace = true
+description = "The engine that says what each agent is doing"
 
 [package.metadata.port]
 sources = [
-  "src/main/activity-engine/engine/activity-engine.ts",
-  "src/main/activity-engine/engine/counter-snapshot.ts",
-  "src/main/activity-engine/engine/event-handlers.ts",
-  "src/main/activity-engine/engine/index.ts",
-  "src/main/activity-engine/engine/predicate.ts",
-  "src/main/activity-engine/engine/shapes.ts",
-  "src/main/activity-engine/engine/snapshot-writer.ts",
-  "src/main/activity-engine/engine/state-factory.ts",
-  "src/main/activity-engine/engine/watchdog.ts",
+    "src/main/activity-engine/engine/activity-engine.ts",
+    "src/main/activity-engine/engine/counter-snapshot.ts",
+    "src/main/activity-engine/engine/event-handlers.ts",
+    "src/main/activity-engine/engine/index.ts",
+    "src/main/activity-engine/engine/predicate.ts",
+    "src/main/activity-engine/engine/shapes.ts",
+    "src/main/activity-engine/engine/snapshot-writer.ts",
+    "src/main/activity-engine/engine/state-factory.ts",
+    "src/main/activity-engine/engine/watchdog.ts",
 ]
 open = []
 
