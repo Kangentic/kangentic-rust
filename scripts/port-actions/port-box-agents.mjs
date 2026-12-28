@@ -15,7 +15,7 @@
 //   --screens <folder>  the port's built page (default crates/app/screens)
 //   --wait-minutes <n>  how long it waits for its turn before it gives up (default 60)
 //
-// It plays the last commit, as scripts/port-box.mjs does, in the same container and after the same queue. What it
+// It plays the last commit, as scripts/port-box.mjs does, in one of the same containers, with no other run beside it. What it
 // found is in dist/port-actions/<probe>, a folder for each. It needs the Linux side of scripts/port-bench (`box-window.mjs`,
 // `system-linux.mjs`, `gestures.mjs`).
 //
@@ -81,6 +81,7 @@ async function main() {
   const removeFolder = () => fs.rmSync(folder, { recursive: true, force: true });
   const docker = openDocker({
     pause,
+    isAlone: true,
     waitForMemory: memoryGate({ needed: 12 * 1024 ** 3, longest: Infinity, pause }),
     stopped: () => {
       removeFolder();
