@@ -109,7 +109,7 @@ pub enum DragNews {
 pub trait DragHelp {
     /// How to drag by keyboard. A screen reader says it for each item.
     fn instructions(&self) -> String;
-    /// What a screen reader calls an item: `sortable_role_description` of `ui-utils-board`.
+    /// What a screen reader calls an item.
     fn role_description(&self) -> String;
     fn announce(&self, news: &DragNews) -> String;
     /// Whether the person moved to this element by keyboard. A click also gives it the keyboard, and

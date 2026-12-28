@@ -11,7 +11,7 @@ use web_sys::{
     ScrollBehavior, ScrollIntoViewOptions, ScrollLogicalPosition, ScrollToOptions, Window,
 };
 
-use crate::page_timers;
+use kangentic_page::page_timers;
 
 use super::geometry::{Point, Rect};
 use super::scrolling::Scroller;

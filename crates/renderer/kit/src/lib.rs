@@ -2,7 +2,7 @@
 //!
 //! How a screen crate uses it is in `.claude/rules/rust-screens.md`.
 
-pub mod drag;
+pub use kangentic_drag as drag;
 pub mod icon;
 pub mod link;
 mod live;
