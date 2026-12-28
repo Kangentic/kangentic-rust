@@ -763,12 +763,15 @@ fn outputs_of(name: &str) -> Vec<Value> {
     cases.map(|case| case["output"].clone()).collect()
 }
 
-/// Takes out when a wait for the agent's whole screen ended well. The original looks for it every 100 ms, and here the
-/// news ends the wait.
-fn take_screen_answers(entries: &mut Vec<Value>) -> Vec<f64> {
-    let answer = [json!("settled"), json!("awaitAltScreen"), json!(true)];
+/// Takes out when a wait for the agent's whole screen, or for its input, ended well. The original looks for either every
+/// 100 ms, and here the news ends the wait.
+fn take_ready_answers(entries: &mut Vec<Value>) -> Vec<f64> {
+    let answers = ["awaitAltScreen", "awaitInputReady"]
+        .map(|name| [json!("settled"), json!(name), json!(true)]);
     let taken = entries.extract_if(.., |entry| {
-        entry.as_array().is_some_and(|entry| entry[1..] == answer)
+        entry
+            .as_array()
+            .is_some_and(|entry| answers.iter().any(|answer| entry[1..] == *answer))
     });
     taken.map(|entry| entry[0].as_f64().unwrap()).collect()
 }
@@ -811,8 +814,8 @@ fn assert_plays(label: &str, case: &Case, recorded: &Value, platform: Platform) 
         with_reports_last(with_numbered_ids(player.fake.log.take()), are_lists)
     });
     let (came, recorded) = (
-        take_screen_answers(&mut played),
-        take_screen_answers(&mut expected),
+        take_ready_answers(&mut played),
+        take_ready_answers(&mut expected),
     );
     assert_eq!(came.len(), recorded.len(), "{label}");
     for (came, recorded) in came.iter().zip(&recorded) {

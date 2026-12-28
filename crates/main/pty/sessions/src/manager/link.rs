@@ -427,6 +427,7 @@ impl SessionManager {
         }
         if event.r#type == EventType::Prompt {
             self.took_prompt.borrow_mut().insert(session_id.to_owned());
+            self.may_take_input.notify_waiters();
             let is_guess = event.detail.as_deref() == Some(PromptReason::PtyActivity.as_str());
             if let Some(session) = self.registry.get(session_id).filter(|_| !is_guess) {
                 self.set_once(&session.prompt_observed_at);

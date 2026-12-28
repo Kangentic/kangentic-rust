@@ -142,7 +142,7 @@ impl SessionManager {
                 tokio::select! {
                     biased;
                     () = signal.cancelled() => return false,
-                    () = manager.alt_screen_entered.notified() => {}
+                    () = manager.may_take_input.notified() => {}
                     () = manager.parts.main.sleep(ALT_SCREEN_POLL) => {}
                 }
                 if manager.has_alt_screen(&id) {
@@ -156,7 +156,7 @@ impl SessionManager {
     }
 
     /// `awaitInputReady(sessionId, timeoutMs, signal)`: some agents take keys only once they have the whole
-    /// screen.
+    /// screen. As in [`Self::await_alt_screen`], the news ends the wait.
     pub fn await_input_ready(
         self: &Rc<Self>,
         session_id: &str,
@@ -182,7 +182,11 @@ impl SessionManager {
                 if is_cancelled(signal.as_ref()) || manager.now() >= deadline {
                     return false;
                 }
-                manager.parts.main.sleep(ALT_SCREEN_POLL).await;
+                tokio::select! {
+                    biased;
+                    () = manager.may_take_input.notified() => {}
+                    () = manager.parts.main.sleep(ALT_SCREEN_POLL) => {}
+                }
             }
         })
     }

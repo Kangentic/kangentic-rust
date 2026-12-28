@@ -233,8 +233,8 @@ pub struct SessionManager {
     input_in_alternate_screen: RefCell<HashSet<String>>,
     took_prompt: RefCell<HashSet<String>>,
     in_alt_screen: RefCell<HashMap<String, bool>>,
-    /// Wakes who waits for a session to have the whole screen.
-    alt_screen_entered: Notify,
+    /// Wakes who waits for a session to have the whole screen, or to take a prompt.
+    may_take_input: Notify,
     bracketed_paste: RefCell<HashMap<String, bool>>,
     buffer_cols: RefCell<HashMap<String, u32>>,
     /// How many ask for the output of each session.
@@ -369,7 +369,7 @@ impl SessionManager {
                 input_in_alternate_screen: RefCell::default(),
                 took_prompt: RefCell::default(),
                 in_alt_screen: RefCell::default(),
-                alt_screen_entered: Notify::new(),
+                may_take_input: Notify::new(),
                 bracketed_paste: RefCell::default(),
                 buffer_cols: RefCell::default(),
                 data_taps: RefCell::default(),

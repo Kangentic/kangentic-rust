@@ -188,7 +188,7 @@ impl SessionManager {
                     ReassertTrigger::AltScreenEnter,
                     true,
                 );
-                self.alt_screen_entered.notify_waiters();
+                self.may_take_input.notify_waiters();
             }
             HostEvent::PasteMode {
                 session_id,
