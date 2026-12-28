@@ -12,13 +12,13 @@ use kangentic_ui_hooks::datetime::LocalTime;
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::ARROW_DOWN;
 use kangentic_ui_stores_board::screen::use_effect_on;
+use kangentic_virtual_list::rows_while_scrolling::SCROLL_RESTS_AFTER_MS;
 use web_sys::Element as WebElement;
 
 use super::conversation_skeleton::ConversationSkeleton;
 use super::conversation_view::LogicalScroll;
 use super::display_rows::DisplayRows;
 use super::entry::EntryParts;
-use super::rows_while_scrolling::SCROLL_RESTS_AFTER_MS;
 use super::scrollbar_math::{
     BOTTOM_EPSILON_PX, ScrollGeometry, ScrollbarLook, ThumbGeometry, compute_thumb_geometry,
     is_scrolled_to_bottom, shows_rail, thumb_position_to_offset,

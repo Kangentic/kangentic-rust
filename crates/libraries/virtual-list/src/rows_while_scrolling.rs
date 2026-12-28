@@ -4,7 +4,7 @@
 //! fast screen. Here several rows come and go together, before anybody can see them, and the drawing after the
 //! scroll has the rows of the original again.
 
-use super::virtual_list::{DrawnRows, OVERSCAN};
+use crate::virtual_list::{DrawnRows, OVERSCAN};
 
 /// The library takes the list to rest after this long without a scroll.
 pub const SCROLL_RESTS_AFTER_MS: i32 = 150;

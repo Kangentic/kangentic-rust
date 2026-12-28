@@ -1,17 +1,18 @@
-//! The list beside the library of the original, in a page made of numbers: `fixtures/record/virtual-list.ts`.
+//! The list beside the library of the original, in a page made of numbers: `fixtures/record.ts`.
+#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
+use std::ops::Deref;
+use std::rc::Rc;
 
-use kangentic_ui_conversation::conversation::virtual_list::{
+use kangentic_port_fixtures::Case;
+use kangentic_virtual_list::virtual_list::{
     ListOptions, ListRows, ScrollPage, VirtualList, is_webkit,
 };
-use kangentic_ui_stores_board::Shared;
 use serde::Deserialize;
+use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
-
-use crate::check;
-use crate::play::read;
 
 const FRAME_MS: f64 = 16.0;
 const RESTS_AFTER_MS: f64 = 150.0;
@@ -51,6 +52,35 @@ impl ListRows for Rows {
     fn estimated_height(&self, index: usize) -> f64 {
         self.0[index].2
     }
+}
+
+/// Rows that are the same only as long as nobody made new ones.
+#[derive(Default, Clone)]
+struct Shared(Rc<Rows>);
+
+impl PartialEq for Shared {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Deref for Shared {
+    type Target = Rows;
+
+    fn deref(&self) -> &Rows {
+        &self.0
+    }
+}
+
+/// Runs `check` on every case of a recording.
+fn check(fixture: &str, check: impl Fn(&Case)) {
+    for case in kangentic_port_fixtures::load(env!("CARGO_MANIFEST_DIR"), fixture) {
+        check(&case);
+    }
+}
+
+fn read<T: DeserializeOwned>(value: &Value) -> T {
+    serde_json::from_value(value.clone()).unwrap()
 }
 
 /// The element that scrolls.
@@ -132,10 +162,10 @@ enum Waiting {
 /// The component around the list.
 #[derive(Default)]
 struct Host {
-    list: VirtualList<Rows>,
+    list: VirtualList<Shared>,
     world: World,
     listed: Listed,
-    rows: Shared<Rows>,
+    rows: Shared,
     page: Page,
     is_attached: bool,
     must_draw: bool,
@@ -208,7 +238,7 @@ impl Host {
         let drawn: BTreeMap<usize, usize> = drawn
             .map(|drawn| {
                 (drawn.first..=drawn.last)
-                    .map(|index| (self.rows.0[index].0, index))
+                    .map(|index| (self.rows.0.0[index].0, index))
                     .collect()
             })
             .unwrap_or_default();
@@ -296,7 +326,7 @@ impl Host {
                 let rows = self.listed.first..self.listed.first + self.listed.count;
                 let rows = rows.filter(|row| !self.listed.gone.contains(row));
                 let rows = rows.map(|row| (row, format!("row-{row}"), self.world.estimates[row]));
-                self.rows = Shared::new(Rows(rows.collect()));
+                self.rows = Shared(Rc::new(Rows(rows.collect())));
                 self.draw();
                 self.draw_all();
             }

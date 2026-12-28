@@ -2,8 +2,8 @@
 //! height than was thought, or when history comes in above the reader.
 //!
 //! This is what the conversation uses of `@tanstack/virtual-core` 3.22.2: one column of rows, each known by its
-//! key, in an element that scrolls. `VirtualRows` of `ui-common` has less of it: rows known by their place, of one
-//! estimated height, with no history above them and no way to the end. Left out is what a finger on an iPhone needs.
+//! key, in an element that scrolls. [`measured_rows`](crate::measured_rows) has less of it: no history above the rows
+//! and no way to the end. Left out is what a finger on an iPhone needs.
 //!
 //! The list cannot always scroll its element: WebKit loses a part of the next turn of the wheel when it does, and drops
 //! the write while the element bounces at an end. What the list wanted to scroll meanwhile is its `hold`. The list
@@ -12,10 +12,10 @@
 //! Nothing in here touches the page. A method that has something for its component to do leaves it in [`Asks`].
 
 use std::collections::{HashMap, HashSet};
+use std::ops::Deref;
 
-use kangentic_ui_stores_board::Shared;
-
-use super::scrollbar_math::MeasuredRow;
+use crate::clamped::{Clamped, is_about, is_read_back};
+use crate::layout::Layout;
 
 /// Rows drawn above and below the ones in view.
 pub const OVERSCAN: usize = 8;
@@ -38,6 +38,34 @@ pub trait ListRows {
     fn count(&self) -> usize;
     fn key(&self, index: usize) -> &str;
     fn estimated_height(&self, index: usize) -> f64;
+}
+
+/// One row of a list that is a `Vec` of pointers to its rows.
+pub trait ListRow {
+    fn key(&self) -> &str;
+    fn estimated_height(&self) -> f64;
+}
+
+impl<Row: Deref<Target: ListRow>> ListRows for Vec<Row> {
+    fn count(&self) -> usize {
+        self.len()
+    }
+
+    fn key(&self, index: usize) -> &str {
+        self[index].key()
+    }
+
+    fn estimated_height(&self, index: usize) -> f64 {
+        self[index].estimated_height()
+    }
+}
+
+/// A row that was measured, and where it starts in the list.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct MeasuredRow {
+    pub index: usize,
+    pub start: f64,
+    pub size: f64,
 }
 
 /// The element the list scrolls in.
@@ -88,13 +116,6 @@ enum ScrollDirection {
     Backward,
 }
 
-/// A scroll that went less far than it was meant to, because the page was not as high yet.
-#[derive(Debug, Clone, Copy)]
-struct Clamped {
-    target: f64,
-    max_at_write: f64,
-}
-
 /// Where the list scrolled to itself, until the page says so.
 #[derive(Debug, Clone)]
 struct Write {
@@ -141,19 +162,15 @@ enum Scrolled {
     External,
 }
 
+/// `Rows` is a pointer to [`ListRows`], and two are equal when they are the same list. The list is laid out anew for
+/// one that is not equal to the last.
 pub struct VirtualList<Rows> {
-    rows: Shared<Rows>,
+    rows: Rows,
     options: ListOptions,
     is_attached: bool,
     /// The measured heights, by key.
     sizes: HashMap<String, f64>,
-    /// Of each row, as of the last layout: where it starts, and its height.
-    starts: Vec<f64>,
-    heights: Vec<f64>,
-    /// Other rows than at the last layout.
-    is_stale: bool,
-    /// By how much rows changed since the last layout.
-    pending: Vec<(usize, f64)>,
+    layout: Layout,
     /// Rows that are in the page again and were not measured since.
     remounted: HashSet<String>,
     /// The height of the element. Zero until it is in the page.
@@ -183,17 +200,14 @@ pub struct VirtualList<Rows> {
     asks: Asks,
 }
 
-impl<Rows: ListRows + Default> Default for VirtualList<Rows> {
+impl<Rows: Default> Default for VirtualList<Rows> {
     fn default() -> Self {
         Self {
-            rows: Shared::new(Rows::default()),
+            rows: Rows::default(),
             options: ListOptions::default(),
             is_attached: false,
             sizes: HashMap::new(),
-            starts: Vec::new(),
-            heights: Vec::new(),
-            is_stale: true,
-            pending: Vec::new(),
+            layout: Layout::default(),
             remounted: HashSet::new(),
             outer: 0.0,
             offset: 0.0,
@@ -217,21 +231,12 @@ impl<Rows: ListRows + Default> Default for VirtualList<Rows> {
     }
 }
 
-fn is_about(left: f64, right: f64) -> bool {
-    (left - right).abs() < 1.01
-}
-
-/// The page rounds what was asked of it.
-fn is_read_back(left: f64, right: f64) -> bool {
-    (left - right).abs() < 1.5
-}
-
 #[expect(clippy::float_cmp, reason = "the original compares with ===")]
 fn is_same(left: f64, right: f64) -> bool {
     left == right
 }
 
-impl<Rows: ListRows> VirtualList<Rows> {
+impl<Rows: Deref<Target: ListRows> + PartialEq> VirtualList<Rows> {
     /// What there is to do since this was last asked.
     pub fn take_asks(&mut self) -> Asks {
         std::mem::take(&mut self.asks)
@@ -257,50 +262,30 @@ impl<Rows: ListRows> VirtualList<Rows> {
         self.rows.count()
     }
 
-    fn height_of(&self, index: usize) -> f64 {
-        let measured = self.sizes.get(self.rows.key(index)).copied();
-        measured.unwrap_or_else(|| self.rows.estimated_height(index))
-    }
-
     fn lay_out(&mut self) {
-        let changed = std::mem::take(&mut self.pending);
-        let first = if std::mem::take(&mut self.is_stale) {
-            self.heights = (0..self.count())
-                .map(|index| self.height_of(index))
-                .collect();
-            self.starts.clear();
-            0
-        } else {
-            let Some(first) = changed.iter().map(|(index, _)| *index).min() else {
-                return;
-            };
-            for (index, _) in changed {
-                self.heights[index] = self.height_of(index);
-            }
-            self.starts.truncate(first + 1);
-            first
+        let (rows, sizes) = (&*self.rows, &self.sizes);
+        let height_of = |index| {
+            let measured = sizes.get(rows.key(index)).copied();
+            measured.unwrap_or_else(|| rows.estimated_height(index))
         };
-        let mut end = self.starts.pop().unwrap_or(self.options.padding_start);
-        for height in &self.heights[first..] {
-            self.starts.push(end);
-            end += height;
-        }
+        self.layout
+            .reckon(rows.count(), self.options.padding_start, height_of);
     }
 
     fn total(&mut self) -> f64 {
         self.lay_out();
-        let last = self.starts.last().zip(self.heights.last());
-        let end = last.map_or(self.options.padding_start, |(start, height)| start + height);
+        let end = self.layout.end().unwrap_or(self.options.padding_start);
         (end + self.options.padding_end).max(0.0)
     }
 
     fn index_at(&mut self, offset: f64) -> Option<usize> {
         self.lay_out();
         // The original's search, which decides between rows of no height as it does.
-        let (mut low, mut high) = (0, self.starts.len().checked_sub(1)?);
+        let starts = self.layout.starts();
+        let (mut low, mut high) = (0, starts.len().checked_sub(1)?);
         while low <= high {
             let middle = usize::midpoint(low, high);
-            let start = self.starts[middle];
+            let start = starts[middle];
             if start < offset {
                 low = middle + 1;
             } else if start > offset {
@@ -325,8 +310,8 @@ impl<Rows: ListRows> VirtualList<Rows> {
         self.lay_out();
         Some(MeasuredRow {
             index,
-            start: *self.starts.get(index)?,
-            size: *self.heights.get(index)?,
+            start: *self.layout.starts().get(index)?,
+            size: *self.layout.heights().get(index)?,
         })
     }
 
@@ -343,10 +328,7 @@ impl<Rows: ListRows> VirtualList<Rows> {
         let max_offset = (total + self.trailing - self.outer).max(0.0);
         let offset = self.offset.min(max_offset);
         let first = self.index_at(offset)?;
-        let mut last = first;
-        while last < last_row && self.starts[last] + self.heights[last] < offset + self.outer {
-            last += 1;
-        }
+        let last = self.layout.last_above(first, offset + self.outer);
         Some(DrawnRows { first, last })
     }
 
@@ -360,7 +342,7 @@ impl<Rows: ListRows> VirtualList<Rows> {
     }
 
     /// The rows for the drawing that starts now.
-    pub fn set_rows(&mut self, rows: Shared<Rows>, options: ListOptions) {
+    pub fn set_rows(&mut self, rows: Rows, options: ListOptions) {
         if rows == self.rows && is_same(options.padding_start, self.options.padding_start) {
             self.lay_out();
             self.options = options;
@@ -373,14 +355,14 @@ impl<Rows: ListRows> VirtualList<Rows> {
         };
         self.rows = rows;
         self.options = options;
-        self.is_stale = true;
+        self.layout.forget();
         if let Some(place) = place.filter(|_| !self.waits_for_read_back()) {
             self.keep_place(&place);
         }
     }
 
     /// The row the reader is at, before other rows come.
-    fn reader_place(&mut self, next: &Shared<Rows>, options: ListOptions) -> Option<ReaderPlace> {
+    fn reader_place(&mut self, next: &Rows, options: ListOptions) -> Option<ReaderPlace> {
         self.lay_out();
         let (count, next_count) = (self.count(), next.count());
         let is_other_row =
@@ -396,13 +378,14 @@ impl<Rows: ListRows> VirtualList<Rows> {
             return None;
         }
         let mut index = self.index_at(self.offset)?;
-        while index + 1 < count && is_same(self.starts[index + 1], self.starts[index]) {
+        let starts = self.layout.starts();
+        while index + 1 < count && is_same(starts[index + 1], starts[index]) {
             index += 1;
         }
         Some(ReaderPlace {
             key: self.rows.key(index).to_owned(),
             index,
-            start: self.starts[index],
+            start: starts[index],
             has_other_ends,
         })
     }
@@ -414,7 +397,7 @@ impl<Rows: ListRows> VirtualList<Rows> {
         let Some(index) = index.or_else(|| (0..self.count()).find(is_it)) else {
             return;
         };
-        let start = self.starts[index];
+        let start = self.layout.starts()[index];
         if !place.has_other_ends && (start - place.start).abs() <= 0.01 {
             return;
         }
@@ -798,12 +781,12 @@ impl<Rows: ListRows> VirtualList<Rows> {
         has_scrolled: bool,
         page: &impl ScrollPage,
     ) -> (bool, bool) {
-        if self.is_stale {
+        if self.layout.is_stale() {
             self.lay_out();
         }
         let key = self.rows.key(index);
         let measured = self.sizes.get(key).copied();
-        let known = measured.unwrap_or(self.heights[index]);
+        let known = measured.unwrap_or(self.layout.heights()[index]);
         let change = height - known;
         if is_same(change, 0.0) {
             self.sizes.entry(key.to_owned()).or_insert(height);
@@ -812,18 +795,14 @@ impl<Rows: ListRows> VirtualList<Rows> {
         // As in the original, rows before it count with their new height only in these cases.
         let is_gliding = self.way.is_some_and(|way| way.is_smooth());
         let counts_pending = has_scrolled || (self.options.keeps_place && !is_gliding);
-        let moved = self
-            .pending
-            .iter()
-            .filter(|(row, _)| counts_pending && *row < index);
-        let start = self.starts[index] + moved.map(|(_, change)| change).sum::<f64>();
+        let start = self.layout.start_now(index, counts_pending);
         let is_above = if is_remounted || measured.is_none() {
             start < self.offset
         } else {
             start + known <= self.offset && self.direction != Some(ScrollDirection::Backward)
         };
         self.sizes.insert(key.to_owned(), height);
-        self.pending.push((index, change));
+        self.layout.changed(index, change);
         let scrolls = is_above && !is_gliding && !self.waits_for_read_back();
         if scrolls && !self.can_write() {
             self.hold += change;
@@ -853,19 +832,13 @@ impl<Rows: ListRows> VirtualList<Rows> {
     }
 
     fn clamped_by(&self, target: f64, page: &impl ScrollPage) -> Option<Clamped> {
-        let max_at_write = self.max_offset(page);
-        (target > max_at_write + 0.5).then_some(Clamped {
-            target,
-            max_at_write,
-        })
+        Clamped::by(target, self.max_offset(page))
     }
 
     /// Scrolls the rest of the way once the page is higher. The answer is whether it did.
     fn retry_clamped(&mut self, page: &impl ScrollPage) -> bool {
         let max = self.max_offset(page);
-        let clamped = self
-            .clamped
-            .filter(|clamped| max > clamped.max_at_write + 0.5);
+        let clamped = self.clamped.filter(|clamped| clamped.can_go_on(max));
         let Some(clamped) = clamped.filter(|_| self.can_write()) else {
             return false;
         };

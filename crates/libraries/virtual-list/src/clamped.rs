@@ -1,0 +1,32 @@
+//! Where a scroll of the list ended, and how it is told from one of the user.
+
+/// A scroll that went less far than it was meant to, because the page was not as high yet.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Clamped {
+    pub target: f64,
+    pub max_at_write: f64,
+}
+
+impl Clamped {
+    /// `None` when the page goes as far as `target`.
+    pub fn by(target: f64, max_at_write: f64) -> Option<Self> {
+        (target > max_at_write + 0.5).then_some(Self {
+            target,
+            max_at_write,
+        })
+    }
+
+    /// Whether the page, which scrolls to `max` now, has become higher since.
+    pub fn can_go_on(&self, max: f64) -> bool {
+        max > self.max_at_write + 0.5
+    }
+}
+
+pub(crate) fn is_about(left: f64, right: f64) -> bool {
+    (left - right).abs() < 1.01
+}
+
+/// The page rounds what was asked of it.
+pub(crate) fn is_read_back(left: f64, right: f64) -> bool {
+    (left - right).abs() < 1.5
+}

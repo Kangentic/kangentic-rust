@@ -2,14 +2,14 @@
  * `@tanstack/virtual-core` as the conversation uses it, in a page made of numbers.
  *
  * The page has an element that scrolls, rows with a height of their own, frames, and a size watch that tells a frame
- * later. `tests/recorded/virtual_list.rs` has the same page. A drawing comes after the step that asked for it, as in
+ * later. `tests/virtual_list.rs` has the same page. A drawing comes after the step that asked for it, as in
  * the port, never inside of it.
  *
  * The second recording plays it as WebKit, where the library listens to the wheel.
  */
 import { Virtualizer, elementScroll, observeElementOffset, observeElementRect } from '@tanstack/virtual-core';
 // The library keeps its first answer about the browser. This is its own way to ask again.
-import { _resetIOSDetectionForTests, isWebKit } from '../../../../../../node_modules/@tanstack/virtual-core/dist/esm/ios-gesture.js';
+import { _resetIOSDetectionForTests, isWebKit } from '../../../../node_modules/@tanstack/virtual-core/dist/esm/ios-gesture.js';
 
 /** What a list shows: `count` rows from row `first` on, without the ones in `gone`. With `turns` the wheel turns meanwhile. */
 interface Listed { turns?: boolean; first: number; count: number; gone?: number[]; top?: boolean; bottom?: boolean; paged: boolean }

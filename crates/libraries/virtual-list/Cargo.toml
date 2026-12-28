@@ -1,0 +1,20 @@
+[package]
+name = "kangentic-virtual-list"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "Long lists that draw only the rows in view"
+
+# No original does this. It stands in for TanStack Virtual (@tanstack/virtual-core).
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+kangentic-shared-types.workspace = true
+serde.workspace = true
+serde_json.workspace = true

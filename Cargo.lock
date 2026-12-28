@@ -7155,6 +7155,7 @@ dependencies = [
  "kangentic-ui-stores-board",
  "kangentic-ui-utils-board",
  "kangentic-ui-utils-text",
+ "kangentic-virtual-list",
  "serde",
  "serde_json",
  "tracing",
@@ -7391,6 +7392,7 @@ dependencies = [
  "kangentic-ui-kit",
  "kangentic-ui-utils-board",
  "kangentic-ui-utils-text",
+ "kangentic-virtual-list",
  "qrcode",
  "serde",
  "serde_json",
@@ -7455,6 +7457,7 @@ dependencies = [
  "kangentic-ui-utils-board",
  "kangentic-ui-utils-text",
  "kangentic-ui-window-manager",
+ "kangentic-virtual-list",
  "regex",
  "serde",
  "serde_json",
@@ -7863,6 +7866,7 @@ dependencies = [
  "kangentic-ui-utils-board",
  "kangentic-ui-utils-text",
  "kangentic-ui-window-manager",
+ "kangentic-virtual-list",
  "serde",
  "serde_json",
  "tracing",
@@ -8004,6 +8008,16 @@ dependencies = [
  "thiserror 2.0.24",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "kangentic-virtual-list"
+version = "0.74.0"
+dependencies = [
+ "kangentic-port-fixtures",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

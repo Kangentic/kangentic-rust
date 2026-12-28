@@ -6,24 +6,24 @@ use std::sync::Arc;
 
 use dioxus::prelude::MountedEvent;
 use kangentic_ui_common::page::{self, ElementRef, Frame, Listener, Resized, SizeWatch, Timeout};
+use kangentic_virtual_list::rows_while_scrolling::{
+    NextDrawing, SCROLL_RESTS_AFTER_MS, next_drawing, rows_while_scrolling,
+};
+use kangentic_virtual_list::virtual_list::{
+    DrawnRows, ListOptions, ListRow, ScrollPage, VirtualList, is_webkit,
+};
 use wasm_bindgen::JsCast;
 use web_sys::{Element, HtmlElement, ScrollBehavior, ScrollToOptions};
 
 use super::ConversationViewPaging;
 use crate::conversation::conversation_paging::WindowEdge;
-use crate::conversation::display_rows::{DisplayRows, Row};
-use crate::conversation::rows_while_scrolling::{
-    NextDrawing, SCROLL_RESTS_AFTER_MS, next_drawing, rows_while_scrolling,
-};
+use crate::conversation::display_rows::{DisplayRow, DisplayRows};
 use crate::conversation::scrollbar_math::{
     BOTTOM_EPSILON_PX, FAR_FROM_BOTTOM_PX, MeasuredRow, ScrollGeometry, is_scrolled_to_bottom,
     shows_rail,
 };
 use crate::conversation::settle_scroll::{SettleAlign, compute_settle_scroll_top};
 use crate::conversation::use_conversation_paging::EdgeStatus;
-use crate::conversation::virtual_list::{
-    DrawnRows, ListOptions, ListRows, ScrollPage, VirtualList, is_webkit,
-};
 use crate::page::{PassiveListener, set_scroll_top, user_agent};
 
 const WHEEL_RESTS_AFTER_MS: i32 = 150;
@@ -33,17 +33,13 @@ const MAX_SETTLE_TICKS: u32 = 12;
 const SETTLE_TICK_MS: i32 = 16;
 const STABLE_TICKS_NEEDED: u32 = 2;
 
-impl ListRows for Vec<Row> {
-    fn count(&self) -> usize {
-        self.len()
+impl ListRow for DisplayRow {
+    fn key(&self) -> &str {
+        &self.uuid
     }
 
-    fn key(&self, index: usize) -> &str {
-        &self[index].uuid
-    }
-
-    fn estimated_height(&self, index: usize) -> f64 {
-        self[index].estimated_height
+    fn estimated_height(&self) -> f64 {
+        self.estimated_height
     }
 }
 
@@ -130,7 +126,7 @@ pub struct ListView {
     itself: Weak<Self>,
     redraw: Arc<dyn Fn() + Send + Sync>,
     pub container: ElementRef,
-    list: RefCell<VirtualList<Vec<Row>>>,
+    list: RefCell<VirtualList<DisplayRows>>,
     /// As of the last drawing.
     rows: RefCell<DisplayRows>,
     paging: RefCell<Option<ConversationViewPaging>>,
@@ -416,7 +412,7 @@ impl ListView {
     }
 
     /// Tells the list about the page, and does what it asks for then.
-    fn tell(&self, news: impl FnOnce(&mut VirtualList<Vec<Row>>, &Page)) {
+    fn tell(&self, news: impl FnOnce(&mut VirtualList<DisplayRows>, &Page)) {
         if let Some(page) = self.page() {
             news(&mut self.list.borrow_mut(), &page);
             self.follow();

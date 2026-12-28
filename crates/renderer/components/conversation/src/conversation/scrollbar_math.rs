@@ -1,5 +1,6 @@
 //! Where the scrollbar's thumb is, and what a place on its rail means: `scrollbar-math.ts`.
 
+pub use kangentic_virtual_list::virtual_list::MeasuredRow;
 use serde::Serialize;
 
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize)]
@@ -112,14 +113,6 @@ impl ScrollbarLook {
                 .zip(edges(other.thumb))
                 .all(is_same_edge)
     }
-}
-
-/// A row that was measured, and where it starts in the list.
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct MeasuredRow {
-    pub index: usize,
-    pub start: f64,
-    pub size: f64,
 }
 
 /// The place in the whole transcript that a scroll offset shows. `row_logical` has the place of each row.

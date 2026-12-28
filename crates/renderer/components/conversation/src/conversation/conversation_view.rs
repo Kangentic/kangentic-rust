@@ -18,6 +18,7 @@ use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::{ARCHIVE, LOADER_CIRCLE, MESSAGE_SQUARE_EXCLAMATION_POINT};
 use kangentic_ui_stores_board::screen::{Screens, use_effect_on};
 use kangentic_ui_stores_board::{Running, Shared};
+use kangentic_virtual_list::virtual_list::ListOptions;
 use wasm_bindgen::JsCast;
 
 use self::list_view::{ListView, SettleTarget};
@@ -34,7 +35,6 @@ use super::entry::EntryParts;
 use super::route_slice::ConversationSlice;
 use super::scrollbar_math::{LoadedRows, logical_at_offset, offset_at_logical};
 use super::use_conversation_paging::{ConversationPaging, EdgeStatus, Pager};
-use super::virtual_list::ListOptions;
 use crate::page::{self, px};
 
 mod list_view;
