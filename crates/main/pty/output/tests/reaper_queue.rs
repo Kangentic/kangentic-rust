@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use kangentic_pty_output::process_tag::census::CensusLiveRoot;
 use kangentic_pty_output::process_tag::paths::Platform;
@@ -22,8 +22,8 @@ const TASK: &str = "7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7";
 const OTHER_TASK: &str = "0b1c2d3e-4f50-4617-8829-3a4b5c6d7e8f";
 const PROJECT: &str = "/home/dev/project";
 const OTHER_PROJECT: &str = "/home/dev/other";
-/// Long enough for a thread that could go on to do so.
-const A_MOMENT: Duration = Duration::from_millis(80);
+/// Only a caller that never comes into the line takes this long.
+const TOO_LONG: Duration = Duration::from_secs(30);
 
 fn tagged(pid: u32, task_id: &str, directory: &str) -> ScannedProcess {
     ScannedProcess {
@@ -136,6 +136,30 @@ struct Gate {
     release: Sender<()>,
 }
 
+impl Gate {
+    /// Waits until that many callers are in line behind the first one, which this gate holds.
+    fn until_in_line(
+        &self,
+        reaper: &TaggedReaper<&Computer, &Computer>,
+        queue: ReapQueue,
+        count: usize,
+    ) {
+        let started = Instant::now();
+        loop {
+            let waiting = reaper.waiting(queue);
+            if waiting == count {
+                return;
+            }
+            if started.elapsed() > TOO_LONG {
+                // The threads of a test end before it does, so the first one has to go on.
+                self.release.send(()).unwrap();
+                assert_eq!(waiting, count, "callers in line");
+            }
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
+}
+
 fn computer(scans: Vec<Vec<ScannedProcess>>) -> (Computer, Gate) {
     let (waiting_sender, waiting) = channel();
     let (release, release_receiver) = channel();
@@ -188,9 +212,9 @@ fn overlapping(
     thread::scope(|scope| {
         let mut threads = vec![scope.spawn(move || reaper.request(first))];
         gate.waiting.recv().unwrap();
-        for other in others {
+        for (ahead, other) in others.into_iter().enumerate() {
             threads.push(scope.spawn(move || reaper.request(other)));
-            thread::sleep(A_MOMENT);
+            gate.until_in_line(reaper, ReapQueue::Reap, ahead + 1);
         }
         assert_eq!(computer.log.lock().unwrap().starts, [ReapQueue::Reap]);
         gate.release.send(()).unwrap();
@@ -283,7 +307,7 @@ fn stops_run_one_at_a_time() {
         let first = scope.spawn(|| reaper.stop(&stop_request(2001)));
         gate.waiting.recv().unwrap();
         let second = scope.spawn(|| reaper.stop(&stop_request(2002)));
-        thread::sleep(A_MOMENT);
+        gate.until_in_line(reaper, ReapQueue::Stop, 1);
         {
             let log = computer.log.lock().unwrap();
             assert_eq!((log.scans, log.starts.len()), (1, 1));
@@ -306,12 +330,12 @@ fn stops_run_in_the_order_they_were_asked_for() {
     let (computer, gate) = computer(vec![everybody]);
     let reaper = &TaggedReaper::new(&computer, &computer);
     thread::scope(|scope| {
-        for pid in pids.clone() {
+        for (ahead, pid) in pids.clone().enumerate() {
             scope.spawn(move || reaper.stop(&stop_request(pid)));
-            if pid == 2001 {
+            if ahead == 0 {
                 gate.waiting.recv().unwrap();
             }
-            thread::sleep(A_MOMENT);
+            gate.until_in_line(reaper, ReapQueue::Stop, ahead);
         }
         gate.release.send(()).unwrap();
     });
@@ -354,7 +378,7 @@ fn a_reap_that_panics_leaves_nobody_waiting() {
         let first = scope.spawn(request);
         gate.waiting.recv().unwrap();
         let second = scope.spawn(request);
-        thread::sleep(A_MOMENT);
+        gate.until_in_line(reaper, ReapQueue::Reap, 1);
         gate.release.send(()).unwrap();
         assert_eq!(
             first.join().unwrap().failure_code,
@@ -384,9 +408,9 @@ fn a_batch_that_panics_leaves_the_other_batches_to_their_callers() {
         let first = scope.spawn(|| reaper.request(reap_request(TASK, PROJECT, true)));
         gate.waiting.recv().unwrap();
         let asking = scope.spawn(|| reaper.request(reap_request(TASK, PROJECT, false)));
-        thread::sleep(A_MOMENT);
+        gate.until_in_line(reaper, ReapQueue::Reap, 1);
         let killing = scope.spawn(|| reaper.request(reap_request(OTHER_TASK, OTHER_PROJECT, true)));
-        thread::sleep(A_MOMENT);
+        gate.until_in_line(reaper, ReapQueue::Reap, 2);
         gate.release.send(()).unwrap();
         assert_eq!(first.join().unwrap().killed_pids, [2001]);
         let asked = asking.join().unwrap();

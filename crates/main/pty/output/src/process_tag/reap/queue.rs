@@ -183,6 +183,21 @@ impl<Reader: ProcessReader, Around: Surroundings> TaggedReaper<Reader, Around> {
         }
     }
 
+    /// How many callers are in line behind the one whose turn it is.
+    pub fn waiting(&self, queue: ReapQueue) -> usize {
+        match queue {
+            ReapQueue::Reap => {
+                let line = lock(&self.line);
+                line.pending.values().map(|batch| batch.waiters.len()).sum()
+            }
+            ReapQueue::Stop => {
+                let line = lock(&self.stop_line);
+                let unfinished = line.next_number - line.served_number;
+                usize::try_from(unfinished.saturating_sub(1)).unwrap_or(usize::MAX)
+            }
+        }
+    }
+
     /// Whether each process still runs. `None` when nothing proves it either way.
     pub fn check_running(&self, identities: &[ProcessIdentity]) -> Vec<Option<bool>> {
         identities
