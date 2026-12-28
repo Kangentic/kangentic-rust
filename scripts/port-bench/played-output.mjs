@@ -55,17 +55,29 @@ function lookWithin(selector) {
   window.__portBench.options.terminal = selector;
 }
 
+/**
+ * Runs in the page: looks for the end of a flood only once all of it has come. Each look reads a pixel back from the
+ * graphics card, and the page stands still until the card is done.
+ */
+function lookOnceAllCame(least) {
+  const { watch } = window.__portBench;
+  const { look } = watch;
+  watch.look = () => window.__played.pieces.reduce((sum, { bytes, carried }) => sum + (bytes ?? 0) + (carried ?? 0), 0) >= least && look();
+}
+
 /** The middle of each step between two pieces of output. */
 function wayOfPieces(notes) {
-  const pieces = notes.filter(({ bytes }) => bytes > 10_000);
-  const drawn = notes.filter(({ drawnAt }) => drawnAt);
-  const next = (list, field, after) => list.find((note) => note[field] >= after)?.[field];
-  const steps = pieces.map(({ cameAt, takenAt }) => {
-    const told = drawn.find(({ drawnAt }) => drawnAt >= cameAt);
-    return [takenAt - cameAt, told?.drawnAt - takenAt, told?.answeredAt - told?.drawnAt, next(pieces, 'cameAt', told?.drawnAt) - told?.drawnAt];
-  }).filter((step) => step.every(Number.isFinite));
-  const names = ['taken in', 'until the note goes', 'its answer', 'from the note to the next piece'];
-  return `${pieces.length} pieces of ${format(median(pieces.map(({ bytes }) => bytes)) / 1024)} KB: ${names.map((name, at) => `${name} ${format(median(steps.map((step) => step[at])))}`).join(', ')} ms`;
+  const pieces = notes.filter(({ bytes }) => bytes > 0);
+  const drawn = notes.filter(({ answeredAt }) => answeredAt);
+  const carrying = drawn.filter(({ carried }) => carried > 0);
+  const kilobytes = (values) => `${(values.reduce((sum, value) => sum + value, 0) / 1024).toFixed(0)} KB`;
+  const middle = (values) => values.length > 0 ? `${format(median(values))} ms` : 'none';
+  const waits = drawn.slice(1).map(({ drawnAt }, at) => drawnAt - drawn[at].answeredAt).filter((wait) => wait >= 0);
+  return [
+    `${pieces.length} pieces by themselves with ${kilobytes(pieces.map(({ bytes }) => bytes))}, taken in ${middle(pieces.map(({ cameAt, takenAt }) => takenAt - cameAt))}`,
+    `${carrying.length} of ${drawn.length} answers with ${kilobytes(carrying.map(({ carried }) => carried))}, there in ${middle(drawn.map(({ drawnAt, answeredAt }) => answeredAt - drawnAt))}`,
+    `from an answer to the next note ${middle(waits)}`,
+  ].join('; ');
 }
 
 function measure(opened, only) {
@@ -96,6 +108,7 @@ function measure(opened, only) {
         const start = await page.evaluate(pageNow);
         const end = openWindow();
         await page.evaluate(() => { window.__played.pieces = []; });
+        await page.evaluate(lookOnceAllCame, FLOOD_MB * 1024 * 1024);
         await page.press(FLOOD);
         const { milliseconds } = await waitForSwap(60_000);
         console.log(`    ${wayOfPieces(await page.evaluate(() => window.__played.pieces.splice(0)))}`);
