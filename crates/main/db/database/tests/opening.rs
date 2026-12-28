@@ -1,10 +1,6 @@
 //! What opens, what is refused, and that a refusal changes nothing.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
 
-mod common;
+use crate::common;
 
 use std::cell::Cell;
 use std::fs;

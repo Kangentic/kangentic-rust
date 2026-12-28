@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The process that owns every terminal, and the ports terminals talk through"
+autotests = false
 
 [package.metadata.port]
 sources = [
@@ -42,6 +43,10 @@ open = []
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
 
 [dependencies]
 futures-util = { workspace = true, features = ["std"] }

@@ -7,7 +7,7 @@ use kangentic_ui_stores_board::sessions::CompletedViewRequest;
 use kangentic_ui_task_detail::completed::completed_task_view::CompletedTaskView;
 use serde_json::{Value, json};
 
-use crate::stage::{Shown, Stage, read};
+use super::stage::{Shown, Stage, read};
 
 fn view(props: &Value) -> Element {
     let task: Shared<Task> = Shared::new(read(&props["task"]));
@@ -65,5 +65,5 @@ pub const COMPLETED: Shown = Shown { view, step };
 
 #[test]
 fn a_finished_task_shows_what_the_original_shows() {
-    crate::play::check_drawn("completed-task-view", COMPLETED);
+    super::play::check_drawn("completed-task-view", COMPLETED);
 }

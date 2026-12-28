@@ -10,8 +10,8 @@ use kangentic_ui_task_detail::TaskDetailHostProvider;
 use kangentic_ui_task_detail::task_detail_header::TaskDetailHeader;
 use serde_json::{Value, json};
 
-use crate::shared::elsewhere::part;
-use crate::stage::{Scene, Shown, Stage, put_sessions, read, scene_host};
+use super::shared::elsewhere::part;
+use super::stage::{Scene, Shown, Stage, put_sessions, read, scene_host};
 
 /// A callback that writes this line down.
 fn says(line: Value) -> Callback<()> {
@@ -165,10 +165,10 @@ pub const HEADER: Shown = Shown {
 
 #[test]
 fn the_bar_of_a_window_is_the_one_of_the_original() {
-    crate::play::check_drawn("task-detail-header", HEADER);
+    super::play::check_drawn("task-detail-header", HEADER);
 }
 
 #[test]
 fn the_menu_of_a_window_does_what_the_one_of_the_original_does() {
-    crate::play::check_drawn("task-detail-menu", HEADER);
+    super::play::check_drawn("task-detail-menu", HEADER);
 }

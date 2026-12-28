@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The search worker: the map of the conversations, their index and archive, and the process that answers for all of it"
+autotests = false
 
 [package.metadata.port]
 sources = [
@@ -42,6 +43,10 @@ sources = [
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
 
 [dependencies]
 brotli = "9"

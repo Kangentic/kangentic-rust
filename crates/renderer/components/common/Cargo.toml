@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The components every screen is built from: buttons, menus, tooltips, pickers and dialogs"
+autotests = false
 
 [package.metadata.port]
 open = []
@@ -87,6 +88,18 @@ sources = [
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[[test]]
+name = "priority_labels"
+path = "tests/priority_labels.rs"
+
+[[test]]
+name = "small_parts"
+path = "tests/small_parts.rs"
 
 [dependencies]
 base64.workspace = true

@@ -1,10 +1,5 @@
 //! The components beside what the original drew.
 
-#![expect(
-    clippy::expect_used,
-    reason = "a case that does not read as expected fails its test"
-)]
-
 #[path = "../../examples/pages/charts.rs"]
 mod charts;
 mod charts_drawn;

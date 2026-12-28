@@ -1,11 +1,5 @@
 //! The dialog that adds a project, beside what the original draws.
 
-#![expect(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    reason = "a case that does not read as expected fails its test"
-)]
-
 use std::panic::AssertUnwindSafe;
 use std::rc::Rc;
 
@@ -30,8 +24,8 @@ use kangentic_ui_stores::ssh::SshState;
 use serde_json::{Value, json};
 use shared::{FakeApp, Queue};
 
-mod drawn;
-mod shared;
+use crate::drawn;
+use crate::shared;
 
 /// An app around it that has the icon of a setting's tip, as the original draws it.
 struct Tips {

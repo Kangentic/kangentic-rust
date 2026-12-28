@@ -34,7 +34,7 @@ use kangentic_shared_types::{LocalArtifact, Number, ViewerVersionRef};
 use serde_json::{Value, json};
 use tokio::time::{Instant, sleep, timeout};
 
-use crate::support::{load, plain_error};
+use super::support::{load, plain_error};
 
 fn blank(width: u32, height: u32) -> RgbaPicture {
     let pixels = usize::try_from(width * height).unwrap();

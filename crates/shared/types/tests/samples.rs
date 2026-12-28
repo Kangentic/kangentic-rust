@@ -9,11 +9,6 @@
 //! npx tsc --ignoreConfig --noEmit --strict --skipLibCheck --target esnext --module esnext
 //!   --moduleResolution bundler --types node crates/shared/types/fixtures/record.ts
 //! ```
-#![expect(
-    clippy::panic,
-    clippy::unwrap_used,
-    reason = "helpers of the tests below"
-)]
 
 use std::fmt::Debug;
 

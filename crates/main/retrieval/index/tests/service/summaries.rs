@@ -11,7 +11,7 @@ use kangentic_shared_types::{
 };
 use serde_json::{Value, json};
 
-use crate::fakes::{App, pass, settle};
+use super::fakes::{App, pass, settle};
 
 const MARGIN: Duration = Duration::from_millis(100);
 

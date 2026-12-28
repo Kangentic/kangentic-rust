@@ -9,7 +9,7 @@ use kangentic_ui_workflows::workflow_canvas::{MoveCards, WorkflowCanvas};
 use kangentic_ui_workflows::workflow_layout::Point;
 use serde_json::{Value, json};
 
-use crate::app::{read, use_app};
+use super::app::{read, use_app};
 
 const TASKS: usize = 100;
 const A_COLUMN: usize = 10;

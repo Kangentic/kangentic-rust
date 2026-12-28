@@ -1,8 +1,4 @@
 //! The screen without a window, on the grids the original's emulator ended with.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a recording that does not read as expected fails the test"
-)]
 
 use std::cell::RefCell;
 
@@ -12,7 +8,7 @@ use kangentic_pty_output::buffer::mode_reset::TerminalCursor;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::each_case;
+use super::each_case;
 
 /// The cells of a line, as `lineOf` in the recorder shortens them.
 #[derive(Deserialize)]

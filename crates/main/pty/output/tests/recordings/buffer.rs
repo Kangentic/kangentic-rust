@@ -17,7 +17,7 @@ use kangentic_pty_output::buffer::spawn_handoff::{
 };
 use serde_json::{Value, json};
 
-use crate::each_case;
+use super::each_case;
 
 /// What each session's terminal does when it is paused or resumed.
 #[derive(Default)]

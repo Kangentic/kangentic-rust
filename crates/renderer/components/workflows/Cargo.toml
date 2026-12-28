@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The Workflows page with its canvas, the update notes and the search palette"
+autotests = false
 
 [package.metadata.port]
 open = []
@@ -62,6 +63,10 @@ sources = [
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
 
 [dependencies]
 dioxus.workspace = true

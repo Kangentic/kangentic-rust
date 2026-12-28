@@ -1,5 +1,4 @@
 //! The rules against recordings of the original.
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 use std::sync::{Arc, Mutex};
 

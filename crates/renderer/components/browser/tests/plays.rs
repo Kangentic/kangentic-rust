@@ -1,12 +1,6 @@
 //! The hooks of the pane, played beside the originals. `fixtures/record/plays.ts` has the steps.
 
-#![expect(
-    clippy::panic,
-    clippy::unwrap_used,
-    reason = "a step that does not read as expected fails its test"
-)]
-
-mod support;
+use crate::support;
 
 use std::rc::Rc;
 

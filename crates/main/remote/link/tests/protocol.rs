@@ -1,5 +1,4 @@
 //! The frames, the parts and the messages, against what the originals returned.
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 use bytes::Bytes;
 use kangentic_port_fixtures::{Case, load};

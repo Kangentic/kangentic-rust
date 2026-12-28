@@ -1,6 +1,5 @@
 //! Which window gets a session's text. The cases are those of the original's
 //! `dictation-session-owners` test.
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};

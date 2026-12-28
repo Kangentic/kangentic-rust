@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The windows inside the app: open, tile, focus, close and restore"
+autotests = false
 
 [package.metadata.port]
 sources = [
@@ -62,6 +63,10 @@ open = []
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
 
 [dependencies]
 dioxus.workspace = true

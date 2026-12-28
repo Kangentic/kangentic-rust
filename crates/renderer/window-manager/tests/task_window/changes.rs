@@ -6,7 +6,7 @@ use kangentic_ui_stores_board::Ids;
 use kangentic_ui_stores_board::sessions::TaskRequest;
 use serde_json::Value;
 
-use crate::stage::{Stage, put_sessions, read};
+use super::stage::{Stage, put_sessions, read};
 
 pub const TASK: &str = "task-1";
 

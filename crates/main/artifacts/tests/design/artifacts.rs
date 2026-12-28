@@ -24,8 +24,8 @@ use kangentic_artifacts::artifacts::view_state::{close_artifacts_view, save_arti
 use kangentic_shared_types::{ArtifactsConfig, DesignGuideChange};
 use serde_json::{Value, json};
 
-use crate::artifact_app::{FakeAnnouncements, FakeDatabases, FakeSettings, PROJECT, Reports};
-use crate::load;
+use super::artifact_app::{FakeAnnouncements, FakeDatabases, FakeSettings, PROJECT, Reports};
+use super::load;
 
 #[test]
 fn says_who_draws_a_design() {

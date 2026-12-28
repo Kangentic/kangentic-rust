@@ -17,8 +17,8 @@ use kangentic_pty_output::process_tag::scan::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::each_case;
-use crate::processes::{
+use super::each_case;
+use super::processes::{
     RecordedFiles, RecordedProcess, processes, shown_connections, shown_labels, shown_scan,
 };
 

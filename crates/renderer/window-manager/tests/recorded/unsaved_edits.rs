@@ -6,9 +6,9 @@ use kangentic_ui_window_manager::components::unsaved_edits::{
 };
 use serde_json::{Value, json};
 
-use crate::cases;
-use crate::pieces::pieces;
-use crate::scene::{Step, read};
+use super::cases;
+use super::pieces::pieces;
+use super::scene::{Step, read};
 
 /// The longest description that can be saved, in the original.
 const LONGEST: usize = 27_500;

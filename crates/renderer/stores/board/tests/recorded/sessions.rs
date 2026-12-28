@@ -11,8 +11,8 @@ use kangentic_ui_stores_board::{Shared, rows};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::play::{Arguments, Gave, Stage, play_all};
-use crate::rows::grow;
+use super::play::{Arguments, Gave, Stage, play_all};
+use super::rows::grow;
 
 fn cases(fixture: &str) -> Vec<Case> {
     load(env!("CARGO_MANIFEST_DIR"), fixture)

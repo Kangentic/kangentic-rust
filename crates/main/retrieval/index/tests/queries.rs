@@ -1,11 +1,7 @@
 //! What the app sends the search worker, and what it makes of the answer: the cases of
 //! `tests/unit/retrieval-queries.test.ts` and `retrieval-queries-command-terminal.test.ts`.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
 
-mod common;
+use crate::common;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

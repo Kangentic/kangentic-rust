@@ -23,7 +23,7 @@ use rusqlite::Connection;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
 
-use crate::local::local_disk;
+use super::local::local_disk;
 
 /// One database for every project.
 pub struct FakeDatabases(Mutex<Connection>);

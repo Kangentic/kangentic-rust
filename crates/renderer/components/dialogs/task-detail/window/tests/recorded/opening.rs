@@ -20,7 +20,7 @@ use kangentic_ui_utils_board::terminal_capture_registry::TerminalScrollbackCaptu
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::shared::{FakeApp, Queue, asked, sorted};
+use super::shared::{FakeApp, Queue, asked, sorted};
 
 fn stage() -> (Rc<Queue>, FakeApp) {
     let queue = Rc::new(Queue::default());

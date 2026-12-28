@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "What the app would report about its use and its errors"
+autotests = false
 
 [package.metadata.port]
 sources = [
@@ -31,6 +32,10 @@ open = []
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
 
 [dependencies]
 hmac = "0.13"

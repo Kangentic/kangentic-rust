@@ -13,9 +13,9 @@ use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_utils_board::page::Clock;
 use serde_json::json;
 
-use crate::pieces::pieces;
-use crate::shared::dialogs::{Queue, StillPage};
-use crate::shared::{Build, FakeLayout, Page};
+use super::pieces::pieces;
+use super::shared::dialogs::{Queue, StillPage};
+use super::shared::{Build, FakeLayout, Page};
 
 struct Around(FakeLayout);
 

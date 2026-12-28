@@ -1,11 +1,6 @@
 //! The app's side of the search worker. The cases are those of the original's `retrieval-client.test.ts` and
 //! `retrieval-crash-report.test.ts`. No process starts: the test plays the worker.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
-
 use std::io;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};

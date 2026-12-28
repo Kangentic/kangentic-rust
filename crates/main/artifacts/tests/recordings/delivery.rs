@@ -43,11 +43,11 @@ use tempfile::TempDir;
 use tokio::sync::oneshot;
 use tokio::time::{sleep, timeout};
 
-use crate::app::{
+use super::app::{
     FakeAgents, FakeDatabases, FakeReports, FakeSessions, FakeTerminals, FakeWindows, PasteEnd,
 };
-use crate::local::local_disk;
-use crate::support::{MemoryFs, NOW_MS, ROOT, machine, plain_error};
+use super::local::local_disk;
+use super::support::{MemoryFs, NOW_MS, ROOT, machine, plain_error};
 
 pub const ARTIFACT: &str = "artifact0001";
 const DESIGNER: Option<&str> = Some("design-session");

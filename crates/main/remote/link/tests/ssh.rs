@@ -1,6 +1,5 @@
 //! What runs `ssh`, against the originals run through the same scripts (`fixtures/ssh-script.ts`). No program is
 //! started: the script plays its part.
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 use std::collections::{HashSet, VecDeque};
 use std::path::PathBuf;
@@ -33,7 +32,7 @@ use serde_json::{Value, json};
 use tokio::sync::{mpsc, watch};
 use tokio::time::{Instant, sleep};
 
-mod support;
+use crate::support;
 
 use support::programs::{FakePrograms, Played, settle};
 

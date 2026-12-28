@@ -9,11 +9,6 @@
 //! JSON.stringify({ cases: await record() })
 //! ```
 
-#![expect(
-    clippy::expect_used,
-    reason = "a case that does not read as expected fails its test"
-)]
-
 use std::any::Any;
 use std::cell::Cell;
 use std::collections::HashSet;
@@ -37,9 +32,9 @@ use kangentic_ui_backlog::linear::LinearScreens;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::stage::{HeldCore, Stage, Walk};
+use self::stage::{HeldCore, Stage, Walk};
 
-mod drawn;
+use crate::drawn;
 #[path = "../examples/pages/stage.rs"]
 mod stage;
 

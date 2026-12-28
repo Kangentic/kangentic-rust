@@ -30,7 +30,7 @@ use tokio::net::TcpStream;
 use tokio::sync::oneshot;
 use tokio::time::timeout;
 
-use crate::support::{load, machine, plain_error};
+use super::support::{load, machine, plain_error};
 
 const PORT: u16 = 5000;
 

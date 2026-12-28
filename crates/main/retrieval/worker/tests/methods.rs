@@ -1,11 +1,7 @@
 //! Everything the worker answers, asked step by step beside the original, with what it asked the agents and git
 //! meanwhile, and what it told the app.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
 
-mod common;
+use crate::common;
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};

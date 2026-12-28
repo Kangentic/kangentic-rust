@@ -24,9 +24,9 @@ use kangentic_shared_types::{
 use serde_json::{Value, json};
 use tracing_subscriber::layer::SubscriberExt as _;
 
-use crate::artifact_app::{FakeSessions, PROJECT};
-use crate::design_agent_app::{ROOT, Rig, SESSIONS, gate, refusal, settle, until};
-use crate::lines::Lines;
+use super::artifact_app::{FakeSessions, PROJECT};
+use super::design_agent_app::{ROOT, Rig, SESSIONS, gate, refusal, settle, until};
+use super::lines::Lines;
 
 const MOVED_ON: &str = "The task moved on before its Design agent started.";
 const EXITED: &str = "The Design agent exited as it started.";

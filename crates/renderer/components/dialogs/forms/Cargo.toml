@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The dialogs for tasks and projects, and the pickers of models, branches, fonts and icons"
+autotests = false
 
 [package.metadata.port]
 sources = [
@@ -28,6 +29,10 @@ sources = [
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
 
 [dependencies]
 dioxus.workspace = true

@@ -14,8 +14,6 @@ use kangentic_ui_dialogs::icon_picker_dialog::IconPickerDialog;
 
 use crate::send::send;
 
-mod send;
-
 type Reports = Rc<RefCell<Vec<(&'static str, &'static str)>>>;
 
 /// An app whose icons fail to load, which is what `Outside` does by itself.

@@ -29,11 +29,11 @@ use kangentic_db_repositories::DesignAgentUsageRepository;
 use kangentic_shared_types::{Number, Session, SessionUsage};
 use serde_json::json;
 
-use crate::artifact_app::{
+use super::artifact_app::{
     FakeAgent, FakeAgents, FakeDatabases, FakeSessions, PROJECT, Reports, session,
 };
-use crate::design_agent_app::{DesignerFacts, FakeDesigner};
-use crate::load;
+use super::design_agent_app::{DesignerFacts, FakeDesigner};
+use super::load;
 
 #[test]
 fn reads_the_conversation_a_task_keeps() {

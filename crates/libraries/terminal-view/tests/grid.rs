@@ -1,8 +1,4 @@
 //! The grid against what the original terminal held after the same output.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a test reports a broken recording by panicking"
-)]
 
 use std::fmt::Write as _;
 use std::fs;

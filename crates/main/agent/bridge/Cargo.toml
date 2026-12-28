@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "One agent adapter as the terminals, the starts and the messages of the app each ask for it"
+autotests = false
 
 # In the original there is one `AgentAdapter` that everybody holds. The crates here ask for it by traits of their own,
 # so this one ports no file.
@@ -13,6 +14,10 @@ sources = []
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
 
 [dependencies]
 futures-util = { workspace = true, features = ["std"] }

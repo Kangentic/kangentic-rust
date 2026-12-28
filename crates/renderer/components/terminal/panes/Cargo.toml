@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The bottom panel's terminals, the bar under a terminal, the shell pane and the monitor"
+autotests = false
 
 [package.metadata.port]
 sources = [
@@ -49,6 +50,10 @@ open = []
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
 
 [dependencies]
 dioxus.workspace = true

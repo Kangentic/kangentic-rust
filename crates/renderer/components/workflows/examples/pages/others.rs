@@ -27,7 +27,7 @@ use serde_json::{Value, json};
 use wasm_bindgen::JsCast;
 use web_sys::HtmlElement;
 
-use crate::app::main_process::MainProcess;
+use super::app::main_process::MainProcess;
 
 pub struct Others {
     pub main: Rc<MainProcess>,

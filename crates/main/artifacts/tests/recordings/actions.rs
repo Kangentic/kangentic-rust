@@ -18,10 +18,10 @@ use kangentic_shared_types::{Number, Project, ProjectRemote};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-use crate::app::{FakeReports, local_artifacts};
-use crate::delivery::project;
-use crate::serve::{no_viewer, sent};
-use crate::support::{machine, plain_error};
+use super::app::{FakeReports, local_artifacts};
+use super::delivery::project;
+use super::serve::{no_viewer, sent};
+use super::support::{machine, plain_error};
 
 const TASK: &str = "11111111-2e84-4348-85f6-a36480245a20";
 

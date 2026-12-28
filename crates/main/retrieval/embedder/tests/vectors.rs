@@ -3,7 +3,6 @@
 //! `node crates/main/retrieval/embedder/fixtures/record-vectors.mjs` downloads the models and records what the original worker
 //! says. A model that is not on this computer is skipped, and the test says so. For the graphics card, record with
 //! `--device dml` and set `KANGENTIC_EMBEDDING_DEVICE=dml`.
-#![expect(clippy::expect_used, clippy::panic, reason = "a test")]
 
 use std::path::{Path, PathBuf};
 

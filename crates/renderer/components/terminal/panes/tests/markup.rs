@@ -1,14 +1,9 @@
 //! Each component as HTML beside what the original draws from the same stores and props. A scenario is the JSON that
 //! `fixtures/record/scenarios.ts` writes.
 
-#![expect(
-    clippy::expect_used,
-    reason = "a case that does not read as expected fails its test"
-)]
-
 #[path = "../examples/pages/app.rs"]
 #[expect(dead_code, reason = "the walks use the rest of it")]
-mod app;
+pub(crate) mod app;
 #[path = "../../../board/tests/pieces/mod.rs"]
 mod pieces;
 

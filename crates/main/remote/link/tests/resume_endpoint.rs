@@ -1,5 +1,4 @@
 //! The endpoint, against the original run through the same scripts (`fixtures/endpoint-script.ts`).
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

@@ -14,7 +14,7 @@ use kangentic_retrieval_index::retrieval_service::{
 use kangentic_shared_types::{ActivityState, SessionStatus};
 use serde_json::{Value, json};
 
-use crate::fakes::{App, pass, settle};
+use super::fakes::{App, pass, settle};
 
 /// Longer than any task needs, and much shorter than a wait of the service.
 const MARGIN: Duration = Duration::from_millis(100);

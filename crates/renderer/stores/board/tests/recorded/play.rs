@@ -15,8 +15,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use crate::fake_window::FakeWindow;
-use crate::rows::{grow, shrink};
+use super::fake_window::FakeWindow;
+use super::rows::{grow, shrink};
 
 /// What an action gave back: at once, or later. The error is the text of what it threw.
 pub enum Gave {

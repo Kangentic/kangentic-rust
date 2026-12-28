@@ -1,9 +1,4 @@
 //! The parts that decide without a page, against what the original answered.
-#![expect(
-    clippy::panic,
-    clippy::unwrap_used,
-    reason = "a test fails by panicking"
-)]
 
 use std::sync::Arc;
 use std::time::Duration;

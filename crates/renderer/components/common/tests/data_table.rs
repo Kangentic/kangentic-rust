@@ -1,12 +1,7 @@
 //! The rows a long table draws beside what `@tanstack/virtual-core` draws, and the cases of
 //! `tests/unit/data-table-sort.test.ts` and `tests/unit/data-table-colgroup.test.ts`.
 
-#![expect(
-    clippy::expect_used,
-    reason = "a case that does not read as expected fails its test"
-)]
-
-mod pieces;
+use crate::pieces;
 
 use std::cell::{Cell, RefCell};
 

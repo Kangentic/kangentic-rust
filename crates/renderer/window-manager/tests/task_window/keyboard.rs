@@ -9,7 +9,7 @@ use kangentic_ui_stores::Subscription;
 use kangentic_ui_utils_board::keybindings::ComboEvent;
 use serde_json::json;
 
-use crate::stage::Scene;
+use super::stage::Scene;
 
 struct Listener {
     id: u32,

@@ -1,10 +1,6 @@
 //! The parts of the worker that keep something between two requests, against the original.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
 
-mod common;
+use crate::common;
 
 use std::cell::RefCell;
 use std::panic::AssertUnwindSafe;

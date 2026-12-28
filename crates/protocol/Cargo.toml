@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "What the desktop app and a paired phone say to each other: messages, pairing and encryption"
+autotests = false
 
 [package.metadata.port]
 sources = [
@@ -44,6 +45,10 @@ sources = [
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
 
 [dependencies]
 base64.workspace = true

@@ -1,7 +1,6 @@
 //! Sleep, a wake and a shutdown on Linux, over a real message bus. The login manager is played here, because the test
 //! container has none. What it is asked is what Electron asks it.
 #![cfg(target_os = "linux")]
-#![expect(clippy::unwrap_used, reason = "a test")]
 
 use std::io::{PipeReader, Read as _, pipe};
 use std::process::Command;
@@ -72,7 +71,7 @@ async fn hears_sleep_and_shutdown_and_holds_them_up() {
         again.args([
             "--ignored",
             "--exact",
-            "hears_sleep_and_shutdown_and_holds_them_up",
+            "login_manager_on_linux::hears_sleep_and_shutdown_and_holds_them_up",
         ]);
         assert!(again.env(HAS_A_BUS, "1").status().unwrap().success());
         return;

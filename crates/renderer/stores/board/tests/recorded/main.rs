@@ -1,9 +1,5 @@
 //! The port beside the original, on what `fixtures/record.ts` recorded.
-#![expect(
-    clippy::panic,
-    clippy::unwrap_used,
-    reason = "a test fails by panicking"
-)]
+
 #![expect(
     clippy::unit_arg,
     reason = "an action that gives nothing back is one line of a table"

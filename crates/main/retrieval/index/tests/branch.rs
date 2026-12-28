@@ -1,11 +1,6 @@
 //! Which branch the index reads, and what git says of it: the cases of the original's `branch-git.test.ts`.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
-
-mod common;
+use crate::common;
 
 use std::path::{Path, PathBuf};
 use std::process::Command;

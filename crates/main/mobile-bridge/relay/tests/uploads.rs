@@ -1,12 +1,7 @@
 //! The files a phone sends, against recordings of the original. What the recorder cannot reach, the copy to an
 //! SSH host and the sweep, runs the cases of the original's own tests.
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "the helpers here run only in tests"
-)]
 
-mod common;
+use crate::common;
 
 use std::collections::{BTreeMap, HashSet, VecDeque};
 use std::io;

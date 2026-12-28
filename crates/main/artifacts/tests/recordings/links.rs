@@ -47,10 +47,10 @@ use serde_json::{Value, json};
 use tokio::time::Instant;
 use url::Url;
 
-use crate::converted::pictures;
-use crate::pages::Site;
-use crate::source::{NoReports, conversions};
-use crate::support::{load, plain_error};
+use super::converted::pictures;
+use super::pages::Site;
+use super::source::{NoReports, conversions};
+use super::support::{load, plain_error};
 
 /// A long file by its length.
 fn shown_files(files: &[ArtifactFileInput]) -> Vec<Value> {

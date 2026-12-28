@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "A canvas that pans and zooms, with cards to move and lines to draw between them"
+autotests = false
 
 # No original in `src/` is ported here. It stands in for @xyflow/react 13.1.0 and @xyflow/system 1.0.2.
 [package.metadata.port]
@@ -12,6 +13,10 @@ sources = []
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
 
 [dependencies]
 dioxus.workspace = true

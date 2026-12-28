@@ -1,11 +1,6 @@
 //! The summaries of the finished tasks against recordings of the original.
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "a helper of a test fails it by panicking"
-)]
 
-mod common;
+use crate::common;
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, VecDeque};

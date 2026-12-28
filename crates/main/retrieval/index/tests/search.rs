@@ -1,11 +1,7 @@
 //! Searches over an index with vectors in the real `sqlite-vec`, against recordings of the original, and the
 //! ranking of what they find.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
 
-mod common;
+use crate::common;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ops::Deref;

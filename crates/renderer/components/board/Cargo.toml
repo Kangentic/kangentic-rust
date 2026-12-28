@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The board: its columns, cards, menus, toolbar parts and the activity panel for developers"
+autotests = false
 
 [package.metadata.port]
 sources = [
@@ -54,6 +55,10 @@ sources = [
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
 
 [dependencies]
 dioxus.workspace = true

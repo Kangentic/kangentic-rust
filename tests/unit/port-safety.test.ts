@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blank, findUnsafeTests } from '../../scripts/port-safety.mjs';
+import { blank, dependenciesOf, findLostTests, findUnsafeTests } from '../../scripts/port-safety.mjs';
 
 const crate = (text: string, name = 'kangentic-a', dependsOn: string[] = []) => ({ name, dependsOn, files: [{ file: `crates/${name}/src/lib.rs`, text }] });
 const found = (...texts: string[]): string[] => findUnsafeTests(texts.map((text) => crate(text))).map(({ test }: { test: string }) => test);
@@ -43,6 +43,15 @@ describe('port-safety', () => {
     expect(findUnsafeTests([owner, crate(user, 'kangentic-b')])).toHaveLength(0);
   });
 
+  it('keeps what only the tests of a crate use away from the crates above it', () => {
+    const manifest = '[dependencies]\nkangentic-a.workspace = true\nserde = "1"\n\n[target.\'cfg(windows)\'.dev-dependencies]\nkangentic-b = { workspace = true }\n\n[dev-dependencies]\nkangentic-a.workspace = true\nkangentic-pty.workspace = true\n';
+    expect(dependenciesOf(manifest)).toEqual({ dependsOn: ['kangentic-a', 'kangentic-b', 'kangentic-pty'], onlyInTests: ['kangentic-b', 'kangentic-pty'] });
+    const owner = crate('pub fn open() { CommandBuilder::new(shell); }', 'kangentic-pty');
+    const middle = { ...crate('pub fn draws() { open(); }\n#[test]\nfn opens() { open(); }', 'kangentic-b', ['kangentic-pty']), onlyInTests: ['kangentic-pty'] };
+    const above = crate('#[test]\nfn drawn() { draws(); }', 'kangentic-c', ['kangentic-b']);
+    expect(findUnsafeTests([owner, middle, above]).map(({ test }) => test)).toEqual(['opens']);
+  });
+
   it('accepts a written reason, and not an empty one', () => {
     expect(found('// runs-here: starts only this test program\n#[test]\nfn own() { Command::new(exe).spawn(); }')).toEqual([]);
     expect(found('// runs-here:\n#[test]\nfn own() { Command::new(exe).spawn(); }')).toEqual(['own']);
@@ -65,5 +74,28 @@ describe('port-safety', () => {
     const text = "let a: &'static str = \"\\\"{\"; // }\nlet b = '\\'';";
     expect(blank(text)).toHaveLength(text.length);
     expect(blank(text)).not.toMatch(/[{}"]/);
+  });
+
+  describe('test programs', () => {
+    const lost = (manifest: string, files: Record<string, string>): string[] =>
+      findLostTests([{ name: 'one', manifest, dependsOn: [], files: Object.entries(files).map(([file, text]) => ({ file: `crates/one/${file}`, text })) }]);
+    const joined = 'autotests = false\n[[test]]\nname = "all"\npath = "tests/main.rs"\n';
+
+    it('finds a file that has no line in the one program', () => {
+      const files = { 'tests/main.rs': 'mod common;\nmod reads;\n#[path = "app/main.rs"]\nmod app;', 'tests/common/mod.rs': '', 'tests/reads.rs': '', 'tests/app/main.rs': 'mod fakes;', 'tests/app/fakes.rs': '' };
+      expect(lost(joined, files)).toEqual([]);
+      expect(lost(joined, { ...files, 'tests/writes.rs': '#[test] fn writes() {}' })).toEqual([expect.stringContaining('crates/one/tests/writes.rs: no test program has it')]);
+      expect(lost(joined, { ...files, 'tests/main.rs': 'mod common;\n// mod reads;\nmod app;' })).toEqual([expect.stringContaining('tests/reads.rs')]);
+    });
+
+    it('takes a file that a path names, and a program of its own', () => {
+      const files = { 'tests/main.rs': '#[path = "../common/folders.rs"]\nmod places;', 'tests/common/folders.rs': '', 'tests/german.rs': '' };
+      expect(lost(`${joined}[[test]]\nname = "german"\npath = "tests/german.rs"\n`, files)).toEqual([]);
+    });
+
+    it('asks for one program when a crate has three', () => {
+      expect(lost('', { 'tests/a.rs': '', 'tests/b.rs': '' })).toEqual([]);
+      expect(lost('', { 'tests/a.rs': '', 'tests/b.rs': '', 'tests/c/main.rs': '' })).toEqual([expect.stringContaining('one: 3 test programs')]);
+    });
   });
 });

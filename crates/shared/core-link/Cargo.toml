@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The link between a window and the processes that outlive it: the core, and the one that holds the terminals"
+autotests = false
 
 # No original does this. The numbers of `backpressure-controller.ts` are here, and its port is
 # `pty-output`'s.
@@ -15,6 +16,14 @@ sources = []
 workspace = true
 
 # A screen needs only the message types, so the rest is left out of its build.
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[[test]]
+name = "flood"
+path = "tests/flood.rs"
+
 [dependencies]
 serde.workspace = true
 serde_json = { workspace = true, features = ["raw_value"] }

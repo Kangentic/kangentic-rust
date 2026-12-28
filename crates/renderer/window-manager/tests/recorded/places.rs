@@ -14,7 +14,7 @@ use kangentic_ui_window_manager::{ManagedWindow, TileTree, WindowManagers};
 use serde::Deserialize;
 use serde_json::json;
 
-use crate::{cases, samples};
+use super::{cases, samples};
 
 #[test]
 fn an_edge_of_the_layer() {

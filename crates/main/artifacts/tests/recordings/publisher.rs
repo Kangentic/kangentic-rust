@@ -33,11 +33,11 @@ use tokio::sync::oneshot;
 use tokio::task::{JoinHandle, yield_now};
 use tokio::time::{Instant, sleep};
 
-use crate::app::{
+use super::app::{
     FakeDatabases, FakeReports, FakeSessions, FakeTerminals, FakeWindows, PasteEnd, Pasted,
     local_artifacts,
 };
-use crate::support::{MemoryFs, ROOT, machine, plain_error};
+use super::support::{MemoryFs, ROOT, machine, plain_error};
 
 const PAGE: &str = "https://claude.ai/public/artifacts/0000aaaa-1111-2222-3333-444455556666";
 const OTHER_PAGE: &str = "https://claude.ai/public/artifacts/7777cccc-1111-2222-3333-444455556666";

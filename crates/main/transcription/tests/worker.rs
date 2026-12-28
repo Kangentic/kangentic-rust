@@ -1,6 +1,5 @@
 //! The worker loop with fake engines, on a held clock. The cases are those of the original's
 //! `dictation-worker` test.
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

@@ -1,11 +1,5 @@
 //! The plain functions beside what the originals answered. `fixtures/record.ts` has the cases.
 
-#![expect(
-    clippy::panic,
-    clippy::unwrap_used,
-    reason = "a case that does not read as expected fails its test"
-)]
-
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::{
     BrowserAnnotationDraft, BrowserAnnotationStroke, BrowserCrashKind, BrowserPickedElement,

@@ -1,13 +1,7 @@
 //! Each component as HTML beside what the original draws with the same props, and the plain functions.
 //! `fixtures/record.ts` has the same cases by the same names.
 
-#![expect(
-    clippy::expect_used,
-    clippy::panic,
-    reason = "a case that does not read as expected fails its test"
-)]
-
-mod pieces;
+use crate::pieces;
 
 use std::panic::AssertUnwindSafe;
 use std::rc::Rc;

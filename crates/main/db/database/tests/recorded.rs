@@ -1,10 +1,6 @@
 //! What the crate leaves in a database, against what the original left there (`fixtures/record.ts`).
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
 
-mod common;
+use crate::common;
 
 use common::{DataFolder, FixedStamps, filled_rows, object_names, objects, plain, rows, strings};
 use kangentic_database::{DEFAULT_SWIMLANES, DatabaseKind, global_in_memory, project_in_memory};

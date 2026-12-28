@@ -2,7 +2,7 @@
 //!
 //! It has a program of its own, because the worker sets hooks for every database of its process.
 
-mod common;
+use crate::common;
 
 use std::rc::Rc;
 use std::sync::Arc;

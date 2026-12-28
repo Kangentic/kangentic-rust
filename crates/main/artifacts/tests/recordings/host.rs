@@ -12,7 +12,7 @@ use kangentic_remote_link::protocol::messages::{HostCommandRequest, HostCommandR
 use kangentic_shared_types::ValueLocation;
 use serde_json::{Value, json};
 
-use crate::support::{load, plain_error};
+use super::support::{load, plain_error};
 
 type Later<T> = std::pin::Pin<Box<dyn Future<Output = T> + Send>>;
 

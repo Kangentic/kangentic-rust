@@ -1,10 +1,6 @@
 //! Which agent answers, and the sessions that wait for a question. The cases are those of the original's
 //! `knowledge-graph-answer-handler.test.ts`, `background-run-account.test.ts` and `answer-session-pool.test.ts`.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
 use std::io;
 use std::num::NonZeroUsize;
 use std::path::PathBuf;

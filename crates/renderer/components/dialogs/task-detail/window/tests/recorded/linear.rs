@@ -10,7 +10,7 @@ use kangentic_ui_stores_board::screen::Life;
 use kangentic_ui_task_detail::linear::{LinearSetupDialog, LinearTeamPicker};
 use serde_json::{Value, json};
 
-use crate::stage::{Scene, Shown, Stage, read};
+use super::stage::{Scene, Shown, Stage, read};
 
 /// The scene, which writes down what is reported in it.
 fn use_scene() -> Rc<Scene> {
@@ -92,10 +92,10 @@ pub const PICKER: Shown = Shown {
 
 #[test]
 fn linear_is_connected_as_in_the_original() {
-    crate::play::check_drawn("linear-setup-dialog", SETUP);
+    super::play::check_drawn("linear-setup-dialog", SETUP);
 }
 
 #[test]
 fn a_team_of_linear_is_picked_as_in_the_original() {
-    crate::play::check_drawn("linear-team-picker", PICKER);
+    super::play::check_drawn("linear-team-picker", PICKER);
 }

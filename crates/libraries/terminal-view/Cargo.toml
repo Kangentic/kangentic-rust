@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "A terminal's content and its drawing in the app's page, without xterm.js"
+autotests = false
 
 # No original in `src/` is ported here. What this follows is xterm.js, and each file names its part.
 [package.metadata.port]
@@ -17,6 +18,10 @@ workspace = true
 default = ["page"]
 # The code that needs a page. Without it the crate is the content, the view and the drawing's plan.
 page = ["dep:js-sys", "dep:thiserror", "dep:wasm-bindgen", "dep:web-sys"]
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
 
 [dependencies]
 # js-sys and wasm-bindgen are exact: `dx`, which builds the app's screens, reads only what 0.2.120 writes.

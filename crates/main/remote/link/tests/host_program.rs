@@ -1,8 +1,7 @@
 //! The host program over a system in memory. The original starts itself as it loads, so no recording holds it:
 //! the texts, codes and orders here are the ones in `host-main.ts`.
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
-mod support;
+use crate::support;
 
 use std::collections::{HashSet, VecDeque};
 use std::sync::{Arc, Mutex};

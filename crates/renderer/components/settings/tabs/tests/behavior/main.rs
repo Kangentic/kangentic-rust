@@ -1,38 +1,32 @@
 //! What the tabs save, ask and say: the cases of the `tests/ui/` specs that are about them. The texts are those the
 //! specs expect. What only a browser shows is compared by the walks of `examples/original/walks.ts`.
 
-#![expect(
-    clippy::expect_used,
-    clippy::panic,
-    reason = "a case that does not read as expected fails its test"
-)]
-
 mod account_tabs;
 mod agent_tab;
 #[allow(clippy::unwrap_used, reason = "it is of the tests of that crate")]
 #[path = "../../../../artifacts/tests/shared/mod.rs"]
-mod artifacts;
+pub(crate) mod artifacts;
 #[path = "../../examples/pages/board_desk.rs"]
-mod board_desk;
+pub(crate) mod board_desk;
 mod config_tabs;
 #[path = "../../examples/pages/desk.rs"]
-mod desk;
+pub(crate) mod desk;
 #[allow(clippy::unwrap_used, reason = "it is of the tests of that crate")]
 #[path = "../../../../dialogs/forms/tests/shared/mod.rs"]
-mod dialogs;
+pub(crate) mod dialogs;
 mod dictation_tab;
 mod driver;
 #[path = "../../../../board/examples/pages/app/keyboard.rs"]
-mod keyboard;
+pub(crate) mod keyboard;
 mod list_tabs;
 mod look_tabs;
 mod mobile_devices_tab;
 mod notice_tabs;
 #[path = "../../../../common/examples/pages/outside.rs"]
-mod outside;
+pub(crate) mod outside;
 mod plain_tabs;
 #[path = "../../examples/pages/shown_tabs.rs"]
-mod shown_tabs;
+pub(crate) mod shown_tabs;
 mod ssh_tab;
 
 use serde_json::{Value, json};

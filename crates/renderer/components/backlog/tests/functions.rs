@@ -1,10 +1,5 @@
 //! The plain functions beside what the originals answered.
 
-#![expect(
-    clippy::expect_used,
-    reason = "markup that does not read as expected fails its test"
-)]
-
 use dioxus::prelude::*;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{ExternalIssue, ImportSource, OrUnknown, TaskIssueLinkChanges};
@@ -28,7 +23,7 @@ use kangentic_ui_backlog::view::column_widths::{
 use kangentic_ui_utils_text::text_measure::TextMeasurer;
 use serde_json::{Value, json};
 
-mod drawn;
+use crate::drawn;
 
 const HERE: &str = env!("CARGO_MANIFEST_DIR");
 

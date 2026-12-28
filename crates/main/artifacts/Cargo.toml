@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The pages agents make: their versions, the local server that shows them, their pictures, and the Design agent"
+autotests = false
 
 [package.metadata.port]
 sources = [
@@ -88,6 +89,14 @@ open = [
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[[test]]
+name = "translated"
+path = "tests/translated.rs"
 
 [dependencies]
 async-trait.workspace = true

@@ -1,10 +1,5 @@
 //! The plain functions beside what the original answers. `fixtures/record.ts` has the inputs.
 
-#![expect(
-    clippy::expect_used,
-    reason = "a recorded value the port cannot read has to fail the test"
-)]
-
 use std::collections::BTreeMap;
 
 use jiff::tz::TimeZone;

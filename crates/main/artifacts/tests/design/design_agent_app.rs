@@ -45,11 +45,11 @@ use serde_json::{Value, json};
 use tokio::runtime::Handle;
 use tokio::sync::oneshot;
 
-use crate::artifact_app::{
+use super::artifact_app::{
     FakeDatabases, FakeProjects, FakeSessions, FakeSettings, PROJECT, Reports,
 };
-use crate::design_agent_facts::{NoProcesses, cli_targets};
-use crate::memory::MemoryFiles;
+use super::design_agent_facts::{NoProcesses, cli_targets};
+use super::memory::MemoryFiles;
 
 pub const ROOT: &str = "/repos/app";
 pub const SESSIONS: &str = "/repos/app/.kangentic/sessions";

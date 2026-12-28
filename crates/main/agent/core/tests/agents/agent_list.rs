@@ -34,8 +34,8 @@ use serde_json::{Value, json};
 use tempfile::TempDir;
 use tokio::sync::watch;
 
-use crate::computer::Computer;
-use crate::stand_in::{Cli, Discoveries, StandIn, held, models, permission, plain_facts};
+use super::computer::Computer;
+use super::stand_in::{Cli, Discoveries, StandIn, held, models, permission, plain_facts};
 
 /// How long a launch takes to settle here.
 const SETTLES_AFTER: Duration = Duration::from_secs(15);

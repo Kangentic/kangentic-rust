@@ -13,7 +13,7 @@ use kangentic_ui_conversation::conversation::tui_anchor::match_tui_viewport_to_r
 use kangentic_ui_hooks::datetime::LocalTime;
 use serde_json::{Value, json};
 
-use crate::{check, entries};
+use super::{check, entries};
 
 #[test]
 fn keeps_the_rows_that_did_not_change() {

@@ -1,11 +1,6 @@
 //! The app's end of the embedding worker. The cases are those of the original's `embed-client.test.ts`. No process
 //! starts: the test plays the worker.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
-
 use std::io;
 use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

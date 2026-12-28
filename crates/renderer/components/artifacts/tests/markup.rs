@@ -1,12 +1,6 @@
 //! What each component draws first, beside what the original draws with the same props and stores. The cases are the
 //! walks of `examples/original/walks.ts`.
 
-#![expect(
-    clippy::panic,
-    clippy::unwrap_used,
-    reason = "a case that does not read as expected fails its test"
-)]
-
 use std::panic::AssertUnwindSafe;
 use std::rc::Rc;
 
@@ -29,7 +23,7 @@ mod drawn;
 mod draws;
 #[path = "../../common/examples/pages/outside.rs"]
 mod outside;
-mod shared;
+use crate::shared;
 
 #[component]
 fn Shows(drawing: Drawing) -> Element {

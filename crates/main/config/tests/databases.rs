@@ -1,9 +1,5 @@
 //! The open databases, over real files in a folder of the test's own, and the dialog over windows that only note
 //! what they are asked.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
 
 use std::collections::VecDeque;
 use std::error::Error;

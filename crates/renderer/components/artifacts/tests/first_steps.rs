@@ -1,11 +1,6 @@
 //! The first steps and the language prompt, beside the originals. `fixtures/record/first-steps.ts` has the inputs.
 //! The other cases are those of `overseer-mascot-frames.test.ts` in `tests/unit/` and `display-language.spec.ts` in
 //! `tests/ui/`.
-#![expect(
-    clippy::panic,
-    clippy::unwrap_used,
-    reason = "a test fails by panicking"
-)]
 
 use std::path::Path;
 use std::{fs, io};
@@ -27,7 +22,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use shared::Queue;
 
-mod shared;
+use crate::shared;
 
 const CRATE: &str = env!("CARGO_MANIFEST_DIR");
 

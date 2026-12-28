@@ -1,13 +1,8 @@
 //! What the artifact screens do besides drawing. The cases are those of `artifacts-first-save.test.ts`,
 //! `artifacts-focus.test.ts`, `artifact-publish-ui.test.ts`, `open-artifact-link.test.ts` and
 //! `use-artifact-stills.test.ts` in `tests/unit/`, and what the originals do where those say nothing.
-#![expect(
-    clippy::panic,
-    clippy::unwrap_used,
-    reason = "a test fails by panicking"
-)]
 
-mod shared;
+use crate::shared;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;

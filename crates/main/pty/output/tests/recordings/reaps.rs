@@ -1,8 +1,4 @@
 //! Reaps on a computer that is a list of answers. Nothing here looks at a real process, or stops one.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a recording that does not read as expected fails the test"
-)]
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -22,8 +18,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::each_case;
-use crate::processes::{RecordedProcess, processes};
+use super::each_case;
+use super::processes::{RecordedProcess, processes};
 
 /// The computer of one recorded script.
 struct Computer {

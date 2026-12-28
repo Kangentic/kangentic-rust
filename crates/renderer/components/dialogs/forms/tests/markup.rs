@@ -1,13 +1,6 @@
 //! What each component draws first beside what the original draws with the same props and stores.
 //! `fixtures/record/markup.ts` has the same cases by the same names.
 
-#![expect(
-    clippy::expect_used,
-    clippy::panic,
-    clippy::unwrap_used,
-    reason = "a case that does not read as expected fails its test"
-)]
-
 use std::panic::AssertUnwindSafe;
 use std::rc::Rc;
 
@@ -30,8 +23,8 @@ use kangentic_ui_stores::{Shared, put};
 use serde_json::{Value, json};
 use shared::{FakeApp, Queue, project};
 
-mod drawn;
-mod shared;
+use crate::drawn;
+use crate::shared;
 
 fn placement(value: WorktreePlacement, blocked_reason: Option<&str>) -> Element {
     let blocked_reason = blocked_reason.map(str::to_owned);

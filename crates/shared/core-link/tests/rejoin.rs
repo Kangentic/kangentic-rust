@@ -1,7 +1,6 @@
 //! A window leaves a terminal and comes back, and no byte is lost or repeated.
-#![expect(clippy::unwrap_used, clippy::panic, reason = "test code")]
 
-mod common;
+use crate::common;
 
 use std::io::Write as _;
 use std::sync::Arc;
@@ -80,7 +79,7 @@ async fn five_leaves_and_rejoins_lose_and_repeat_nothing() {
         let until = seen.len() + TURN;
         if turn == 2 {
             // This window is a process of its own. It writes down what it read, and crashes.
-            let mut crashing = this_program_again("read and crash", folder.path())
+            let mut crashing = this_program_again("rejoin::again", "read and crash", folder.path())
                 .spawn()
                 .unwrap();
             let status = soon(tokio::task::spawn_blocking(move || crashing.wait()))

@@ -2,12 +2,6 @@
 //! those of the original's `embed-engine.test.ts`, `embed-store-access-closed-project.test.ts` and
 //! `embed-worker.test.ts`.
 
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "a helper of a test fails it by panicking"
-)]
-
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

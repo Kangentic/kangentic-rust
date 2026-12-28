@@ -1,7 +1,6 @@
 //! Two windows on one core see the same state.
-#![expect(clippy::unwrap_used, reason = "test code")]
 
-mod common;
+use crate::common;
 
 use std::collections::HashMap;
 use std::future::pending;

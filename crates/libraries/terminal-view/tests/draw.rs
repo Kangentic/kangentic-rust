@@ -1,9 +1,4 @@
 //! What is drawn, against what the original's WebGL drawing did with the same cells.
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "a test reports a broken recording by panicking"
-)]
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;

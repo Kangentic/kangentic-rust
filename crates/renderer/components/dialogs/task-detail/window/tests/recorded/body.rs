@@ -23,7 +23,7 @@ use kangentic_ui_task_detail::{AttachmentWithPreview, TaskDetailHost, TaskDetail
 use kangentic_ui_utils_board::task_progress::SessionDisplayKind;
 use serde_json::{Value, json};
 
-use crate::stage::{Scene, Shown, Stage, read, scene_host};
+use super::stage::{Scene, Shown, Stage, read, scene_host};
 
 fn text(value: &Value) -> Option<String> {
     value.as_str().map(str::to_owned)
@@ -271,15 +271,15 @@ pub const BODY: Shown = Shown {
 
 #[test]
 fn the_small_parts_are_those_of_the_original() {
-    crate::play::check_drawn("body-parts", PARTS);
+    super::play::check_drawn("body-parts", PARTS);
 }
 
 #[test]
 fn a_task_waits_in_line_as_in_the_original() {
-    crate::play::check_drawn("queued-placeholder", QUEUED);
+    super::play::check_drawn("queued-placeholder", QUEUED);
 }
 
 #[test]
 fn the_body_of_the_window_is_that_of_the_original() {
-    crate::play::check_drawn("task-detail-body", BODY);
+    super::play::check_drawn("task-detail-body", BODY);
 }

@@ -15,7 +15,7 @@ use kangentic_port_fixtures::load;
 use kangentic_shared_types::{SubmissionContextType, TranscriptPageDirection};
 use serde_json::{Value, json};
 
-use crate::computer::Computer;
+use super::computer::Computer;
 
 /// `[]` and "it has none" are the same here.
 fn filled<T: serde::Serialize>(list: &[T]) -> Value {

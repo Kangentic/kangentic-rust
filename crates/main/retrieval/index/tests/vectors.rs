@@ -1,12 +1,8 @@
 //! Vectors in the real `sqlite-vec`, which the recorder cannot load: the cases of
 //! `tests/unit/vec-layout-migration.test.ts`, `retrieval-store-vec-reconcile-stop.test.ts` and those of
 //! `retrieval-store-sql.test.ts` that use it.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
 
-mod common;
+use crate::common;
 
 use std::cell::Cell;
 use std::collections::BTreeMap;

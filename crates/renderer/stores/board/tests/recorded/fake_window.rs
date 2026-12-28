@@ -24,8 +24,8 @@ use kangentic_ui_stores_board::{SessionState, Shared, Store, Subscription};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::play::project;
-use crate::rows::{grow, shrink};
+use super::play::project;
+use super::rows::{grow, shrink};
 
 type Settled = Rc<RefCell<Option<Result<Value, String>>>>;
 

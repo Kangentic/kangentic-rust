@@ -19,8 +19,8 @@ use kangentic_ui_conversation::layout::welcome_readiness::derive_welcome_readine
 use kangentic_ui_conversation::layout::welcome_screen::WelcomeScreen;
 use serde_json::Value;
 
-use crate::draw::{app, first_drawing};
-use crate::shared::{Build, FakeLayout};
+use super::draw::{app, first_drawing};
+use super::shared::{Build, FakeLayout};
 
 /// Runs `check` for every case, and prints each that differs.
 pub fn each_case(recording: &str, check: impl Fn(&Case)) {

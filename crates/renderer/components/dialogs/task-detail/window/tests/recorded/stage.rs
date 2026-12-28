@@ -45,7 +45,7 @@ use kangentic_ui_utils_text::registration::Registration;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::shared::{FakeApp, Host, call_line, sorted};
+use super::shared::{FakeApp, Host, call_line, sorted};
 
 /// The app of a task's own window. Only its buttons ask for it here.
 #[path = "../../../../../../pop-out/examples/pages/quiet_app.rs"]

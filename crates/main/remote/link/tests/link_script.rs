@@ -1,5 +1,4 @@
 //! The link and the hub, against the originals run through the same scripts (`fixtures/link-script.ts`).
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -30,7 +29,7 @@ use serde_json::{Map, Value, json};
 use tokio::sync::oneshot;
 use tokio::time::{Instant, interval_at, sleep};
 
-mod support;
+use crate::support;
 
 use support::wire::{Cut, wire};
 

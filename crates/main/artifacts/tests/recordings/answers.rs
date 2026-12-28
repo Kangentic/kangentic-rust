@@ -10,7 +10,7 @@ use kangentic_artifacts::answer_turns::{
 use kangentic_shared_types::{SessionEvent, ipc};
 use serde_json::{Value, json};
 
-use crate::app::{FakeAgents, FakeWindows};
+use super::app::{FakeAgents, FakeWindows};
 
 const SESSION: &str = "design-session";
 const HELD: Option<&str> = Some("row-notes");

@@ -13,7 +13,7 @@ use kangentic_artifacts::files::{ArtifactCopySource, ArtifactDirEntry, ArtifactF
 use kangentic_shared_types::ValueLocation;
 use tempfile::TempDir;
 
-use crate::support::{machine, plain_error};
+use super::support::{machine, plain_error};
 
 /// Moves and deletes at once. The real one waits and tries again.
 pub struct PlainDisk;

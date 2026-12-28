@@ -1,8 +1,6 @@
 //! What a task's window over the board knows and does: `BoardTaskDetailHost.tsx`.
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
-#[path = "shared/mod.rs"]
-mod shared;
+use crate::shared;
 
 use std::cell::RefCell;
 use std::rc::Rc;

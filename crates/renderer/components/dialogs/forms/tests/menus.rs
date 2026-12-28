@@ -1,11 +1,6 @@
 //! What the menus of the fields hold for a typed text, beside the originals' menus. `fixtures/record/menus.ts` has
 //! the same options, fonts and models.
 
-#![expect(
-    clippy::expect_used,
-    reason = "markup that does not read fails its test"
-)]
-
 use std::collections::HashMap;
 use std::panic::AssertUnwindSafe;
 use std::rc::Rc;
@@ -22,7 +17,7 @@ use kangentic_ui_kit::link::{Core, FakeCore, use_core_provider};
 use kangentic_ui_utils_board::format_tokens::{DisplayNames, build_offered_ids_by_display_name};
 use serde_json::json;
 
-mod drawn;
+use crate::drawn;
 
 /// An app around it that does nothing.
 struct Quiet;

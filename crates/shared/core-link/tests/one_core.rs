@@ -1,6 +1,6 @@
 //! A running core is found, and a second one refuses to start.
 
-mod common;
+use crate::common;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -34,7 +34,7 @@ impl Request for End {
 
 fn start_core(folder: &Path) -> impl FnOnce() -> std::io::Result<()> + Send + 'static {
     let folder = PathBuf::from(folder);
-    move || start_detached(&mut this_program_again("core", &folder)).map(|_| ())
+    move || start_detached(&mut this_program_again("one_core::again", "core", &folder)).map(|_| ())
 }
 
 #[tokio::test]
@@ -177,7 +177,7 @@ async fn a_core_goes_on_when_the_window_that_started_it_crashes() {
     let guard = folder.guard();
     // Read to its end, which comes when the window is gone. A core that held on to the window's output
     // would keep whoever started the window waiting.
-    let mut window = this_program_again("window", folder.path());
+    let mut window = this_program_again("one_core::again", "window", folder.path());
     let window = soon(tokio::task::spawn_blocking(move || window.output())).await;
     assert!(!window.unwrap().unwrap().status.success());
 

@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The app's own terminal emulator as the screen without a window that the terminal host reads"
+autotests = false
 
 # No original in `src/` is ported here. It stands for `Terminal` of `@xterm/headless`.
 [package.metadata.port]
@@ -12,6 +13,10 @@ sources = []
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
 
 [dependencies]
 kangentic-pty-output.workspace = true

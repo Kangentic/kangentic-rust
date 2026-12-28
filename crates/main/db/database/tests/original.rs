@@ -1,12 +1,7 @@
 //! The port and the app on one file. The app's side is its own code on its own driver, in a Node
 //! process that ends by itself (`original.mjs`). Every file is in a temp folder.
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "a helper of a test fails it by panicking"
-)]
 
-mod common;
+use crate::common;
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;

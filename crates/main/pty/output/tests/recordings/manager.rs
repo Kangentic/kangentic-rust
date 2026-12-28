@@ -1,8 +1,4 @@
 //! The buffer manager, on the same events and the same screen as the original in `fixtures/record/manager.ts`.
-#![expect(
-    clippy::unwrap_used,
-    reason = "an event that does not read as expected fails the test"
-)]
 
 use std::collections::HashSet;
 use std::error::Error;
@@ -19,7 +15,7 @@ use kangentic_pty_output::buffer::mode_reset::TerminalCursor;
 use kangentic_pty_output::buffer::output_peek::PEEK_LINE_COUNT;
 use serde_json::{Value, json};
 
-use crate::{each_case, short};
+use super::{each_case, short};
 
 const START: i64 = 1_767_225_600_000;
 const HISTORY_LINES: usize = 14;

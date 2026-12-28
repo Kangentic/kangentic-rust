@@ -1,8 +1,7 @@
 //! Running a program on the host. The answers come from the original's own test, played against a fake shell,
 //! because the recorder refuses to start programs.
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
-mod support;
+use crate::support;
 
 use std::sync::Arc;
 use std::time::Duration;

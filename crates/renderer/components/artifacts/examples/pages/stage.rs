@@ -16,7 +16,7 @@ use wasm_bindgen::JsValue;
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen_futures::JsFuture;
 
-use crate::outside::Example;
+use crate::outside::{self, Example};
 use draws::{Drawing, Drawn, Told, WithSetKeys, fill};
 use shared::FakeApp;
 

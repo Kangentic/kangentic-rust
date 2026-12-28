@@ -4,11 +4,6 @@
 //! models are too large to commit, so a model that is not on this computer is skipped, and said so.
 //! They are read from the folder `scripts/smoke-dictation.mjs` keeps them in. The library is the
 //! app's own, from `node_modules`.
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "a test fails by panicking"
-)]
 
 use std::collections::BTreeMap;
 use std::io::Write;

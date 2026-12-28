@@ -1,12 +1,7 @@
 //! The sweeps of the records and the commit search against recordings of the original: the same steps on a
 //! database with the same tables, with the same answers of git.
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "a helper of a test fails it by panicking"
-)]
 
-mod common;
+use crate::common;
 
 use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

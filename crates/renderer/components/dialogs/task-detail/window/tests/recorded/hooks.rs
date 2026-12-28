@@ -19,8 +19,8 @@ use kangentic_ui_task_detail::use_task_session_state::{TaskSessionInput, use_tas
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::play::check;
-use crate::stage::{Act, Played, Stage, host, put_sessions, read};
+use super::play::check;
+use super::stage::{Act, Played, Stage, host, put_sessions, read};
 
 fn no_step(_: &Stage, name: &str, _: &[Value]) {
     unreachable!("{name}");

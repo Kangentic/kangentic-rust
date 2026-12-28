@@ -1,11 +1,6 @@
 //! How the engines behave over time, on a fake speech library and fake engines. The cases are those of
 //! the original's `chunked-offline-engine`, `hybrid-engine`, `sherpa-online-engine`,
 //! `sherpa-whisper-engine`, `engine-build` and `dictation-live-slot-integration` tests.
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "a test fails by panicking"
-)]
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::mpsc::{Receiver, Sender, channel};

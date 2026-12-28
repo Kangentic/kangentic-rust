@@ -1,7 +1,6 @@
 //! What a real PowerShell keeps of the lines typed into it. Its history is a file of the test, never the user's, and no
 //! profile is read.
 #![cfg(windows)]
-#![expect(clippy::unwrap_used, reason = "the helpers of a test fail with it")]
 
 use std::path::Path;
 use std::time::Duration;

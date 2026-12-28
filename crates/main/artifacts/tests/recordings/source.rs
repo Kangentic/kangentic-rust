@@ -20,9 +20,9 @@ use kangentic_remote_hosts::host_transfer::HostCommandAccess;
 use kangentic_remote_link::protocol::messages::{HostCommandRequest, HostCommandResult};
 use serde_json::{Value, json};
 
-use crate::converted::{pictures, shown_files};
-use crate::local::link_folder;
-use crate::support::load;
+use super::converted::{pictures, shown_files};
+use super::local::link_folder;
+use super::support::load;
 
 pub struct NoReports;
 

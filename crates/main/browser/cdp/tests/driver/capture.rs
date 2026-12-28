@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use tokio::runtime::Handle;
 use tokio::time::sleep;
 
-use crate::fake_page::{FakePage, ReplyRule};
+use super::fake_page::{FakePage, ReplyRule};
 
 const VISIBLE: Option<WindowState> = Some(WindowState {
     minimized: false,

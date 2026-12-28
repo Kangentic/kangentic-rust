@@ -16,10 +16,10 @@ use kangentic_ui_task_detail::use_task_session_state::{TaskSessionInput, use_tas
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::form::form_line;
-use crate::play::check;
-use crate::shared::Host;
-use crate::stage::{Drawing, Played, Stage, host, put_sessions, read};
+use super::form::form_line;
+use super::play::check;
+use super::shared::Host;
+use super::stage::{Drawing, Played, Stage, host, put_sessions, read};
 
 /// `LANES` of `fixtures/record/actions.ts`.
 fn lanes() -> Value {

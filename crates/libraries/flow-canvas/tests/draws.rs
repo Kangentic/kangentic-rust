@@ -1,10 +1,5 @@
 //! What a canvas draws again when one of its cards moves, with cards and lines that are no workflow.
 
-#![expect(
-    clippy::expect_used,
-    reason = "a canvas that was not drawn fails its test"
-)]
-
 use std::cell::RefCell;
 use std::rc::Rc;
 

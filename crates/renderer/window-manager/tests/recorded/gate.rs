@@ -14,7 +14,7 @@ use kangentic_ui_window_manager::terminal::manager_resize_gate::{
 use kangentic_ui_window_manager::terminal::resize_coalescer::WindowTerminalResizes;
 use serde_json::{Value, json};
 
-use crate::cases;
+use super::cases;
 
 type Listeners = Rc<RefCell<Vec<(u32, GateEvent, Rc<dyn Fn(Option<GatePointer>)>)>>>;
 

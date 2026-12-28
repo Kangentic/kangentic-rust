@@ -1,12 +1,6 @@
 //! The shell beside an agent: the cases of the original's `shell-pane-service.test.ts`. No shell starts.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
-
-#[path = "common/folders.rs"]
-mod folders;
+use crate::service::folders;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

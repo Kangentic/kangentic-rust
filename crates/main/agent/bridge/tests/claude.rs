@@ -1,6 +1,5 @@
 //! Claude's real adapter behind the bridge, on a computer with an empty home folder, no variables and no programs. What
 //! the adapter itself answers is tested against the original in its own crate. Here it is that each question reaches it.
-#![expect(clippy::unwrap_used, reason = "the helpers of a test fail with it")]
 
 use std::path::{Path, PathBuf};
 use std::rc::Rc;

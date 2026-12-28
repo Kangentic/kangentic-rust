@@ -1,10 +1,5 @@
 //! What each side reads of the other's payloads: whole samples, and every member of them taken out, set to
 //! a wrong value, or joined by one that is not known.
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "the helpers here run only in tests"
-)]
 
 use kangentic_port_fixtures::{Case, load};
 use kangentic_protocol::capabilities::task_report::parse_task_report;

@@ -1,7 +1,6 @@
 //! Crash dumps and the reports made of them, against recordings of the original.
-#![expect(clippy::unwrap_used, reason = "the helpers here run only in tests")]
 
-mod common;
+use crate::common;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;

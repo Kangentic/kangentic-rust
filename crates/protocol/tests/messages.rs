@@ -1,7 +1,6 @@
 //! Messages and their frames, the QR code, the signed roster and sealed push notifications.
-#![expect(clippy::unwrap_used, reason = "the helpers here run only in tests")]
 
-mod support;
+use crate::support;
 
 use jiff::Timestamp;
 use kangentic_port_fixtures::Case;

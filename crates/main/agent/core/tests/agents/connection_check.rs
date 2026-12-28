@@ -22,8 +22,8 @@ use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{RelayAnswer, RelayHttp, Re
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::stand_in::held;
-use crate::transcripts::world::Conversations;
+use super::stand_in::held;
+use super::transcripts::world::Conversations;
 
 #[derive(Clone, Default, Deserialize)]
 #[serde(default)]

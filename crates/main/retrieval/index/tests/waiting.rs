@@ -1,11 +1,7 @@
 //! Writes that wait for others: the cases of `tests/unit/write-budget.test.ts`, `timed-slices.test.ts` and
 //! `index-builds-quiet.test.ts`, on a clock the test moves.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
 
-mod common;
+use crate::common;
 
 use std::cell::{Cell, RefCell};
 use std::future::ready;

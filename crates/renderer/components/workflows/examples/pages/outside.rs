@@ -24,7 +24,7 @@ use kangentic_ui_utils_board::open::{TimedToastInput, ToastVariant as ShownVaria
 use kangentic_ui_utils_board::overlay_gate::OverlayGate;
 use kangentic_ui_utils_text::icon_registry::IconCatalogSource;
 
-use crate::shared_outside::Example;
+use super::shared_outside::Example;
 
 pub struct WalkOutside {
     pub under: Rc<dyn Outside>,

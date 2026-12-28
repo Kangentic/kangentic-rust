@@ -2,7 +2,6 @@
 //!
 //! The error texts and codes were measured on the original downloader (Node 24.15) with the same
 //! answers.
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 use std::io::{self, Write};
 use std::path::Path;

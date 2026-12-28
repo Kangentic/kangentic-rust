@@ -25,7 +25,7 @@ use kangentic_shared_types::{LocalArtifact, Number};
 use serde_json::{Map, Value, json};
 use tokio::time::{Instant, sleep};
 
-use crate::support::{MemoryFs, ROOT, load, machine, plain_error};
+use super::support::{MemoryFs, ROOT, load, machine, plain_error};
 
 const NONCE: &str = "abc123";
 const SERVED: &str = "http://127.0.0.1:4000/a/token/v1.rabc";

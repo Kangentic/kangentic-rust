@@ -10,7 +10,7 @@ use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{ArtifactNoteInput, LocalArtifact, ViewerVersionRef};
 use serde_json::Value;
 
-use crate::support::load;
+use super::support::load;
 
 /// The `ArtifactMessageBrief` of a recording.
 struct About {

@@ -12,7 +12,7 @@ use kangentic_artifacts::originals::office::{
 use serde_json::{Value, json};
 use zip::write::{SimpleFileOptions, ZipWriter};
 
-use crate::support::load;
+use super::support::load;
 
 const MEGABYTE: usize = 1024 * 1024;
 

@@ -17,7 +17,7 @@ use kangentic_shared_types::{
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::support::{MemoryFs, ROOT, load, machine};
+use super::support::{MemoryFs, ROOT, load, machine};
 
 fn file_inputs(files: &Value) -> Vec<ArtifactFileInput> {
     let files = files.as_array().unwrap().iter();

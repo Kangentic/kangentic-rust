@@ -1,6 +1,11 @@
 //! 100 MB of output does not slow a key press.
 //!
 //! The bound is loose, because other work shares this computer. `examples/measure.rs` has the numbers.
+#![expect(
+    clippy::expect_used,
+    clippy::unwrap_used,
+    reason = "a test fails by panicking"
+)]
 
 mod common;
 

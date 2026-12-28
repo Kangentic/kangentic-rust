@@ -1,17 +1,12 @@
 //! What locating the folder of a project does, by the cases of "Project Relocation" in
 //! `tests/ui/project-sidebar-actions.spec.ts` and the branches of the original's `handleLocate`.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "a case that does not read as expected fails its test"
-)]
-
 use kangentic_ui_dialogs::project_path_missing_dialog::locate_project;
 use kangentic_ui_stores::Shared;
 use serde_json::{Value, json};
 use shared::{FakeApp, Queue, project};
 
-mod shared;
+use crate::shared;
 
 /// Two projects. The folder of the second is gone, and the first may be open.
 fn gone(queue: &Queue, open: Option<&str>) -> FakeApp {

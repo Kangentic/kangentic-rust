@@ -23,7 +23,7 @@ use kangentic_ui_stores::Shared;
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
-use crate::{load, only};
+use super::{load, only};
 
 #[test]
 fn tabs() {

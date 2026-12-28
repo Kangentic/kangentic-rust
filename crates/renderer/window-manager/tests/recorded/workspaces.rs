@@ -4,7 +4,7 @@ use kangentic_ui_window_manager::persistence::workspace::{
 };
 use kangentic_ui_window_manager::{ManagedWindow, TileTree, WindowContentKind};
 
-use crate::cases;
+use super::cases;
 
 #[test]
 fn a_layout_to_save() {

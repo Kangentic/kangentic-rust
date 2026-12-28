@@ -28,7 +28,7 @@ use kangentic_shared_types::{ArtifactsConfig, Session, SessionEvent};
 use serde_json::json;
 use tokio::time::Instant;
 
-use crate::artifact_app::{FakeDatabases, FakeSessions, FakeSettings, PROJECT, Reports, session};
+use super::artifact_app::{FakeDatabases, FakeSessions, FakeSettings, PROJECT, Reports, session};
 
 const GUIDE: &str = "One decision per board.";
 const EDITED: &str = "Draw every option side by side.";

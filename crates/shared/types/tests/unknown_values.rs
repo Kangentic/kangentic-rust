@@ -1,5 +1,4 @@
 //! A value the original's types do not list is kept as it was read, never refused and never changed.
-#![expect(clippy::unwrap_used, reason = "a helper of the test below")]
 
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_types::*;

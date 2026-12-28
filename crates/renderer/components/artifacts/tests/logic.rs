@@ -1,11 +1,5 @@
 //! The plain functions of the artifact views beside the originals. `fixtures/record/logic.ts` has the inputs.
 
-#![expect(
-    clippy::expect_used,
-    clippy::panic,
-    reason = "a case that does not read as expected fails its test"
-)]
-
 use kangentic_port_fixtures::load;
 use kangentic_shared_content::artifacts::viewer_protocol::{ViewerInsets, ViewerViewState};
 use kangentic_shared_types::{

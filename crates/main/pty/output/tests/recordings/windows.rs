@@ -1,9 +1,5 @@
 //! The Windows reader on a made-up computer. Every handle is checked: none is used after it is closed,
 //! closed twice, or left open.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a recording that does not read as expected fails the test"
-)]
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -18,9 +14,9 @@ use kangentic_pty_output::process_tag::scan::{ProcessIdentity, ProcessReader, Sc
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::each_case;
-use crate::linux::{recorded_processes, shown_socket, single_answers};
-use crate::processes::{RecordedFiles, ascending, shown_scan, step_name};
+use super::each_case;
+use super::linux::{recorded_processes, shown_socket, single_answers};
+use super::processes::{RecordedFiles, ascending, shown_scan, step_name};
 
 const OWN_PID: u32 = 5;
 

@@ -20,7 +20,7 @@ use kangentic_shared_types::{Number, Project, Task};
 use serde_json::json;
 use tokio::task::yield_now;
 
-use crate::delivery::{Rig, project, until};
+use super::delivery::{Rig, project, until};
 
 struct Designer {
     refusal: Mutex<Option<&'static str>>,
@@ -49,7 +49,7 @@ impl RelayDesigner for Designer {
         ready(
             session
                 .map(Some)
-                .ok_or_else(|| crate::support::plain_error("start failed")),
+                .ok_or_else(|| super::support::plain_error("start failed")),
         )
         .boxed()
     }

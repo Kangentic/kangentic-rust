@@ -1,11 +1,6 @@
 //! The use counts and the run's state, against recordings of the original.
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "the helpers here run only in tests"
-)]
 
-mod common;
+use crate::common;
 
 use std::io;
 use std::path::{Path, PathBuf};

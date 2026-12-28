@@ -1,6 +1,6 @@
 //! A real terminal through the link, with a program that prints and ends by itself.
 
-mod common;
+use crate::common;
 
 use std::io::{Read, Write};
 use std::sync::Arc;

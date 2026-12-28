@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The frame of the settings panel, and the accounts"
+autotests = false
 
 [package.metadata.port]
 open = []
@@ -42,6 +43,14 @@ workspace = true
 [features]
 # `__KANGENTIC_DEV__` in a release build, as the page of the app always is. `kangentic-app` turns it on with its own.
 devtools = []
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[[test]]
+name = "german"
+path = "tests/german.rs"
 
 [dependencies]
 dioxus.workspace = true

@@ -33,8 +33,8 @@ use kangentic_ui_workflows::workflows_page::WorkflowsPage;
 use kangentic_ui_workflows::workflows_view::WorkflowsView;
 use serde_json::{Value, json};
 
-use crate::app::read;
-use crate::stage::{DETAIL, PROPS, change_props};
+use super::app::read;
+use super::stage::{DETAIL, PROPS, change_props};
 
 type Told = Callback<Value>;
 

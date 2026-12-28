@@ -23,7 +23,7 @@ use kangentic_port_fixtures::Case;
 use kangentic_shared_types::ValueLocation;
 use serde_json::{Value, json};
 
-use crate::support::load;
+use super::support::load;
 
 /// As `record.ts` shortens a long text.
 fn shortened(text: String) -> String {

@@ -23,10 +23,10 @@ use kangentic_ui_window_manager::{WindowContentKind, WindowManager};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::cases;
-use crate::gate::{FakeWindow, gate_of, pointer as gate_pointer};
-use crate::scene::{Step, plain, read};
-use crate::store::{self, act};
+use super::cases;
+use super::gate::{FakeWindow, gate_of, pointer as gate_pointer};
+use super::scene::{Step, plain, read};
+use super::store::{self, act};
 
 const OVERLAY: PixelRect = PixelRect {
     left: 64.0,

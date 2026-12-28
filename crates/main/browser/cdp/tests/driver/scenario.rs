@@ -22,7 +22,7 @@ use tokio::runtime::Handle;
 use tokio::task::yield_now;
 use tokio::time::sleep;
 
-use crate::fake_page::{FakePage, ReplyRule};
+use super::fake_page::{FakePage, ReplyRule};
 
 pub async fn plays_as_recorded(fixture: &str) {
     for case in load(env!("CARGO_MANIFEST_DIR"), fixture) {

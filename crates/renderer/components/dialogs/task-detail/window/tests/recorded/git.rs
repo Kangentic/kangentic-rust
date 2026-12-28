@@ -14,8 +14,8 @@ use kangentic_ui_task_detail::git::use_git_actions::{GitCheckout, use_git_action
 use kangentic_ui_task_detail::git::use_staging_actions::{DiscardRestoresTo, use_staging_actions};
 use serde_json::{Value, json};
 
-use crate::shared::elsewhere::part;
-use crate::stage::{Scene, Shown, Stage, read};
+use super::shared::elsewhere::part;
+use super::stage::{Scene, Shown, Stage, read};
 
 fn text(value: &Value) -> Option<String> {
     value.as_str().map(str::to_owned)
@@ -184,12 +184,12 @@ pub const STAGING: Shown = Shown {
 
 #[test]
 fn the_git_actions_of_a_checkout_are_those_of_the_original() {
-    crate::play::check_drawn("git-actions", ACTIONS);
+    super::play::check_drawn("git-actions", ACTIONS);
 }
 
 #[test]
 fn the_files_of_a_checkout_are_staged_and_discarded_as_in_the_original() {
-    crate::play::check_drawn("staging-actions", STAGING);
+    super::play::check_drawn("staging-actions", STAGING);
 }
 
 /// `6 * 20 + 18`, and `14 * 20 + 18`: the bounds of `DraftTextField.tsx`.

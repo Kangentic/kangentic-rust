@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The global database and a project's database, created and opened as 0.74.0 leaves them"
+autotests = false
 
 [package.metadata.port]
 sources = [
@@ -19,6 +20,14 @@ open = []
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[[test]]
+name = "transaction_watchers"
+path = "tests/transaction_watchers.rs"
 
 [dependencies]
 jiff.workspace = true

@@ -1,11 +1,6 @@
 //! The notifications to a phone, against recordings of the original.
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "the helpers here run only in tests"
-)]
 
-mod common;
+use crate::common;
 
 use std::collections::{HashMap, HashSet};
 use std::io;

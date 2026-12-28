@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The window of a task: its header, its tabs, its edit form, its finished view and its git menu"
+autotests = false
 
 [package.metadata.port]
 sources = [
@@ -56,6 +57,10 @@ sources = [
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
 
 [dependencies]
 dioxus.workspace = true

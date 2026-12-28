@@ -8,7 +8,7 @@ use kangentic_ui_stores_board::Shared;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::{check, entries};
+use super::{check, entries};
 
 #[derive(Deserialize)]
 struct Sample {

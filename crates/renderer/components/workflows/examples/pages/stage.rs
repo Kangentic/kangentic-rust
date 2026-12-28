@@ -21,10 +21,10 @@ use serde_json::{Value, json};
 use wasm_bindgen::closure::Closure;
 use wasm_bindgen::{JsCast, JsError, JsValue};
 
-use crate::app::main_process::{Answers, MainProcess};
-use crate::app::{board_state, read, use_app_with};
-use crate::parts::Part;
-use crate::walk_app::{WalkApp, fill_updater, fill_workflows, fill_workflows_page, use_walk_app};
+use super::app::main_process::{Answers, MainProcess};
+use super::app::{board_state, read, use_app_with};
+use super::parts::Part;
+use super::walk_app::{WalkApp, fill_updater, fill_workflows, fill_workflows_page, use_walk_app};
 
 /// `NOW` of the board's scenarios: noon in UTC on the second of January 2026.
 const NOW: f64 = 1_767_355_200_000.0;

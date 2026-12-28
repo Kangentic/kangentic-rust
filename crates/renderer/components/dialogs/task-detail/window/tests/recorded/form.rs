@@ -12,9 +12,9 @@ use kangentic_ui_task_detail::use_task_actions::TaskForm;
 use kangentic_ui_task_detail::{TaskDetailEditForm, TaskDetailHostProvider};
 use serde_json::{Value, json};
 
-use crate::header::use_changed_host;
-use crate::shared::elsewhere::part;
-use crate::stage::{Shown, Stage, read};
+use super::header::use_changed_host;
+use super::shared::elsewhere::part;
+use super::stage::{Shown, Stage, read};
 
 /// What a form holds, by the names of the original.
 pub fn form_line(form: &TaskForm) -> Value {
@@ -98,10 +98,10 @@ pub const FORM: Shown = Shown {
 
 #[test]
 fn the_form_of_a_task_is_the_one_of_the_original() {
-    crate::play::check_drawn("task-detail-edit-form", FORM);
+    super::play::check_drawn("task-detail-edit-form", FORM);
 }
 
 #[test]
 fn the_form_holds_the_issues_that_are_added_and_removed() {
-    crate::play::check_drawn("edit-form-issues", FORM);
+    super::play::check_drawn("edit-form-issues", FORM);
 }

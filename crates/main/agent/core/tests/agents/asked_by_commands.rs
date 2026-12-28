@@ -18,9 +18,9 @@ use kangentic_retrieval_index::remote_targets::{
 use kangentic_shared_types::ResolvedExecutionTarget;
 use serde_json::{Value, json};
 
-use crate::computer::Computer;
-use crate::stand_in::{Cli, StandIn, held, plain_facts};
-use crate::transcripts::world::{World, agents};
+use super::computer::Computer;
+use super::stand_in::{Cli, StandIn, held, plain_facts};
+use super::transcripts::world::{World, agents};
 
 /// Each answer against the members the original's adapter has, for every agent of the app.
 #[test]

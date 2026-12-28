@@ -46,11 +46,11 @@ use kangentic_ui_window_manager::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::changes::{TASK, change};
-use crate::keyboard::Keyboard;
-use crate::shared::{self, FakeApp};
-use crate::stage::{RootProps, Scene, SceneCore, SceneOutside, Shown, Stage, read, scene_host};
-use crate::views::{Views, links};
+use super::changes::{TASK, change};
+use super::keyboard::Keyboard;
+use super::shared::{self, FakeApp};
+use super::stage::{RootProps, Scene, SceneCore, SceneOutside, Shown, Stage, read, scene_host};
+use super::views::{Views, links};
 
 const WINDOW: &str = "w-window-1";
 

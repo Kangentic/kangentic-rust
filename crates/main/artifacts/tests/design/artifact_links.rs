@@ -21,7 +21,7 @@ use kangentic_shared_types::{
 };
 use serde_json::{Value, json};
 
-use crate::artifact_app::{
+use super::artifact_app::{
     Detect, FakeAgent, FakeAgents, FakeAnnouncements, FakeDatabases, FakeProjects, FakeSessions,
     FakeSettings, PROJECT, Reports,
 };

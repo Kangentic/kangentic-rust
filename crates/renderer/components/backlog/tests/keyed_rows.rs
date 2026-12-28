@@ -1,10 +1,5 @@
 //! The rows the Import dialog draws beside what `@tanstack/virtual-core` draws.
 
-#![expect(
-    clippy::expect_used,
-    reason = "a step that does not read as expected fails its test"
-)]
-
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 

@@ -1,8 +1,3 @@
-#![expect(
-    clippy::unwrap_used,
-    reason = "a recording that does not read as expected fails the test"
-)]
-
 use std::collections::{HashMap, HashSet};
 use std::net::IpAddr;
 
@@ -37,8 +32,8 @@ use kangentic_pty_output::process_tag::tag::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::each_case;
-use crate::processes::{
+use super::each_case;
+use super::processes::{
     PLATFORMS, RecordedFiles, RecordedProcess, ascending, identity, identity_text, pids_of,
     processes,
 };

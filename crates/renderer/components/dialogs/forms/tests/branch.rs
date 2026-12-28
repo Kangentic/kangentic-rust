@@ -1,12 +1,6 @@
 //! The Branch field, and how a task runs, beside what the originals draw. The recordings hold the properties and
 //! the stores of each case, so both sides read the same ones.
 
-#![expect(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    reason = "a case that does not read as expected fails its test"
-)]
-
 use std::rc::Rc;
 
 use compare::{compare, given, text};
@@ -25,9 +19,8 @@ use kangentic_ui_utils_text::worktree_placement::WorktreeBlocker;
 use serde_json::{Value, json};
 use shared::{FakeApp, Queue};
 
-mod compare;
-mod drawn;
-mod shared;
+use crate::compare;
+use crate::shared;
 
 #[test]
 fn a_shut_picker_draws_what_the_original_draws() {

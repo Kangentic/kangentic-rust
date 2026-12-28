@@ -1,7 +1,6 @@
 //! The helper, against the original run through the same scripts (`fixtures/helper-script.ts`).
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
-mod support;
+use crate::support;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex};

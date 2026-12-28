@@ -1,10 +1,6 @@
 //! How the conversations get into the index, step by step beside the original.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
 
-mod common;
+use crate::common;
 
 use std::cell::Cell;
 use std::sync::Arc;

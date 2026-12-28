@@ -38,9 +38,9 @@ use kangentic_ui_stores_board::{Shared, Store};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::pieces::pieces;
-use crate::play::FakeWindow;
-use crate::{check, entries};
+use super::pieces::pieces;
+use super::play::FakeWindow;
+use super::{check, entries};
 
 /// What a test draws, with what the parts read from around them.
 #[component]

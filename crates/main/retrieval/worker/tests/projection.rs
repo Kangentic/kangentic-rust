@@ -1,8 +1,4 @@
 //! Whole maps against what the original builds, with the order of its work and the length of every rest.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -26,7 +22,7 @@ use kangentic_shared_types::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-mod common;
+use crate::common;
 use common::{RecordedStamps, Shared, Timeline, query};
 
 fn recorded(fixture: &str) -> Vec<Case> {

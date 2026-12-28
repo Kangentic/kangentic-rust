@@ -1,9 +1,5 @@
 //! A project's database for a test, as the recordings had it.
 #![allow(dead_code, reason = "each test file uses a part of it")]
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
 
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};

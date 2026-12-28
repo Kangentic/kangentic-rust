@@ -9,7 +9,7 @@ use kangentic_transcription::messages::{WorkerReply, WorkerRequest};
 use kangentic_transcription::speech::SherpaOnnx;
 use kangentic_transcription::worker::run_worker;
 
-const WORKER: &str = "process::the_worker_itself";
+const WORKER: &str = "app::process::the_worker_itself";
 
 async fn next(worker: &mut StartedWorker) -> WorkerEvent {
     let event = tokio::time::timeout(Duration::from_secs(20), worker.events.recv());

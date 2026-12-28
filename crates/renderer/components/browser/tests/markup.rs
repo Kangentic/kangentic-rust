@@ -1,17 +1,9 @@
 //! The small screens of the pane as they are drawn first, beside what the originals draw, and the two sums of the
 //! annotations. `fixtures/record/markup.ts` has the cases.
 
-#![expect(
-    clippy::expect_used,
-    clippy::panic,
-    clippy::unwrap_used,
-    reason = "a case that does not read as expected fails its test"
-)]
-
 #[path = "../../common/tests/pieces/mod.rs"]
 mod pieces;
-#[expect(dead_code, reason = "no screen here plays a step")]
-mod support;
+use crate::support;
 
 use std::panic::AssertUnwindSafe;
 use std::rc::Rc;

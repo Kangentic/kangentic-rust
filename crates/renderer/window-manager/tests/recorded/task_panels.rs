@@ -16,11 +16,11 @@ use kangentic_ui_window_manager::components::task_panels::{TaskPanel, TaskPanels
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::cases;
-use crate::gate::FakeWindow;
-use crate::gestures::{FakePage, Lines, note};
-use crate::samples;
-use crate::scene::{Step, read};
+use super::cases;
+use super::gate::FakeWindow;
+use super::gestures::{FakePage, Lines, note};
+use super::samples;
+use super::scene::{Step, read};
 
 /// What the session store needs. It asks for a shell, and no answer comes.
 struct Asked(Lines);

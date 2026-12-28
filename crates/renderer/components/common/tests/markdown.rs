@@ -1,12 +1,7 @@
 //! Markdown beside what react-markdown reads and draws, and the cases of
 //! `tests/unit/markdown-document-render.test.ts`.
 
-#![expect(
-    clippy::expect_used,
-    reason = "a case that does not read as expected fails its test"
-)]
-
-mod pieces;
+use crate::pieces;
 
 use std::panic::AssertUnwindSafe;
 use std::rc::Rc;

@@ -12,7 +12,7 @@ use kangentic_ui_window_manager::{
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::cases;
+use super::cases;
 
 /// One action of a recording: its name, and what it was called with.
 pub struct Step(pub Vec<Value>);

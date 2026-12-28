@@ -22,7 +22,7 @@ use kangentic_artifacts::page_copy::{
 use serde_json::{Value, json};
 use tokio::task::yield_now;
 
-use crate::support::{load, plain_error};
+use super::support::{load, plain_error};
 
 const MEGABYTE: usize = 1024 * 1024;
 

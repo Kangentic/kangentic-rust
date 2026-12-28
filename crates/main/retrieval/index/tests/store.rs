@@ -1,11 +1,6 @@
 //! The index store against recordings of the original: the same calls on a database with the same tables.
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "a helper of a test fails it by panicking"
-)]
 
-mod common;
+use crate::common;
 
 use std::cell::Cell;
 use std::collections::HashMap;

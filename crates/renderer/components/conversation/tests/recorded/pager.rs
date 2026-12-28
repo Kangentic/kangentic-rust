@@ -27,9 +27,9 @@ use kangentic_ui_utils_board::page::Spawn;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::check;
-use crate::paging::number;
-use crate::play::{FakeWindow, play, read};
+use super::check;
+use super::paging::number;
+use super::play::{FakeWindow, play, read};
 
 fn arguments(input: &impl Serialize) -> [Value; 1] {
     [serde_json::to_value(input).unwrap()]

@@ -1,6 +1,5 @@
 //! Callers of the reaper on threads of their own: who is done together, and who waits. The cases are the
 //! original's (`tests/unit/task-tagged-reap.test.ts`), on a made-up computer.
-#![expect(clippy::unwrap_used, reason = "test code")]
 
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, Sender, channel};

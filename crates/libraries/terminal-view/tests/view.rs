@@ -1,9 +1,4 @@
 //! Keys, the mouse, the selection, scrolling, links and search against what the original terminal did.
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "a test reports a broken recording by panicking"
-)]
 
 use std::collections::HashMap;
 

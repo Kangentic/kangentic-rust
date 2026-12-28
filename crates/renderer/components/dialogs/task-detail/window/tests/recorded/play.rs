@@ -13,8 +13,8 @@ use kangentic_ui_stores_board::screen::{SESSIONS, show_store};
 use serde_json::{Value, json};
 use tracing::{Level, Metadata, Subscriber, span};
 
-use crate::drawn::{self, Page};
-use crate::stage::{
+use super::drawn::{self, Page};
+use super::stage::{
     Drawn, Played, RootProps, SceneOutside, Shown, Signals, Stage, Subject, change_host, root,
 };
 

@@ -1,10 +1,5 @@
 //! The port beside what `fixtures/record.ts` recorded of the original.
 
-#![expect(
-    clippy::expect_used,
-    reason = "a case that does not read as expected fails its test"
-)]
-
 mod charts;
 mod stats;
 

@@ -19,8 +19,8 @@ use tokio::runtime::Handle;
 use tokio::sync::oneshot;
 use tokio::time::sleep;
 
+use super::super::stand_in::held;
 use super::world::{ScriptedAgent, World, agents};
-use crate::stand_in::held;
 
 /// A read the test lets end.
 struct HeldRead {

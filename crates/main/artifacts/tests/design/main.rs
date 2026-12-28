@@ -1,11 +1,5 @@
 //! The links of a task and its Design agent, against recordings of the original.
 
-#![expect(
-    clippy::unwrap_used,
-    clippy::panic,
-    reason = "the helpers here run only in tests"
-)]
-
 mod artifact_app;
 mod artifact_links;
 mod artifacts;

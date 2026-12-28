@@ -15,7 +15,7 @@ use kangentic_shared_content::artifacts::canvas_manifest::CanvasManifest;
 use kangentic_shared_types::ValueLocation;
 use serde_json::json;
 
-use crate::support::load;
+use super::support::load;
 
 fn text_of(file: &ArtifactFileInput) -> [String; 2] {
     let bytes = file.as_bytes().unwrap();

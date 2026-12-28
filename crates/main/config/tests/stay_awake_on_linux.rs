@@ -1,7 +1,6 @@
 //! Stay awake on Linux, over a real message bus. The two services of a desktop are played here, because the test container
 //! has none, and what they hear is what Chromium asks them in 0.74.0.
 #![cfg(target_os = "linux")]
-#![expect(clippy::unwrap_used, reason = "a test")]
 
 use std::process::Command;
 use std::sync::Arc;
@@ -77,7 +76,11 @@ async fn asks_the_desktop_not_to_sleep() {
     if std::env::var_os(HAS_A_BUS).is_none() {
         let mut again = Command::new("dbus-run-session");
         again.arg("--").arg(std::env::current_exe().unwrap());
-        again.args(["--ignored", "--exact", "asks_the_desktop_not_to_sleep"]);
+        again.args([
+            "--ignored",
+            "--exact",
+            "stay_awake_on_linux::asks_the_desktop_not_to_sleep",
+        ]);
         assert!(again.env(HAS_A_BUS, "1").status().unwrap().success());
         return;
     }

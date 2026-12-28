@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The agent registry, conversations, the server agents connect to, and the hook program"
+autotests = false
 
 [package.metadata.port]
 sources = [
@@ -31,6 +32,22 @@ sources = [
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[[test]]
+name = "agent_hook"
+path = "tests/agent_hook.rs"
+
+[[test]]
+name = "language"
+path = "tests/language.rs"
+
+[[test]]
+name = "server"
+path = "tests/server/main.rs"
 
 [dependencies]
 kangentic-accounts.workspace = true

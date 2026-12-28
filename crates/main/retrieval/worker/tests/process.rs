@@ -1,11 +1,7 @@
 //! The worker's process: its messages over real databases in a folder of the test's own, and the process itself, which
 //! is this test program started again.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
 
-mod common;
+use crate::common;
 
 use std::path::Path;
 use std::sync::Arc;
@@ -215,7 +211,7 @@ fn the_tool_calls_of_old_sessions_are_counted_from_their_logs() {
     assert_eq!(json!(replayed), expected);
 }
 
-const WORKER: &str = "the_worker_itself";
+const WORKER: &str = "process::the_worker_itself";
 
 fn launch_real_worker(folder: &Path, kills: bool) -> StartedRetrievalWorker {
     let arguments = ["--exact", WORKER, "--ignored", "--nocapture"].map(Into::into);

@@ -1,8 +1,4 @@
 //! Reads the process tables of the recordings, which hold the original's own field names.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a recording that does not read as expected fails the test"
-)]
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 

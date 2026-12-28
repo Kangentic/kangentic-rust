@@ -1,8 +1,7 @@
 //! The real dialers, against servers this file starts on 127.0.0.1. No test here reaches any other
 //! computer.
-#![expect(clippy::unwrap_used, reason = "the helpers here run only in tests")]
 
-mod common;
+use crate::common;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

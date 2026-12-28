@@ -1,11 +1,5 @@
 //! The form of a new task, beside what the original draws and what its own handlers do.
 
-#![expect(
-    clippy::expect_used,
-    clippy::unwrap_used,
-    reason = "a case that does not read as expected fails its test"
-)]
-
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::future::ready;
@@ -36,9 +30,8 @@ use kangentic_ui_stores::Shared;
 use serde_json::{Value, json};
 use shared::{FakeApp, Queue};
 
-mod compare;
-mod drawn;
-mod shared;
+use crate::compare;
+use crate::shared;
 
 fn rows<Row>(rows: Vec<Row>) -> Shared<Vec<Shared<Row>>> {
     Shared::new(rows.into_iter().map(Shared::new).collect())

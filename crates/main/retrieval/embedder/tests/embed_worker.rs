@@ -1,10 +1,5 @@
 //! The model files, and the real worker process: this test program, started again as the worker.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
-
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -91,7 +86,7 @@ async fn a_model_is_here_once_all_its_files_are() {
     assert_eq!(last.downloaded_bytes, last.total_bytes);
 }
 
-const WORKER: &str = "the_worker_itself";
+const WORKER: &str = "embed_worker::the_worker_itself";
 
 async fn next(worker: &mut StartedEmbedWorker) -> EmbedWorkerEvent {
     let event = tokio::time::timeout(Duration::from_secs(20), worker.events.recv());

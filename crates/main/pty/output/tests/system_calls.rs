@@ -1,6 +1,5 @@
 //! The thin layer under the readers: the loops around `libproc`, the runner of small tools, and on Windows
 //! the real calls, which only look.
-#![expect(clippy::unwrap_used, reason = "a failed step fails the test")]
 
 use kangentic_pty_output::process_tag::readers::darwin::DarwinKernel;
 use kangentic_pty_output::process_tag::readers::libproc::{LibProc, LibProcKernel};
@@ -176,7 +175,7 @@ mod windows {
             let mut tagged = Command::new(std::env::current_exe().unwrap());
             tagged.args([
                 "--exact",
-                "windows::finds_this_program_with_its_tag_and_folder",
+                "system_calls::windows::finds_this_program_with_its_tag_and_folder",
             ]);
             tagged.env(TASK_PROCESS_TAG_ENV, "7a1f2c3d-4b5e-4f60-8a71-92b3c4d5e6f7");
             assert!(tagged.output().unwrap().status.success());
@@ -202,7 +201,9 @@ mod windows {
         assert!(!own.exited && !own.environment_unreadable);
         assert_eq!(reader.is_running(&own.identity()), Some(true));
         let labels = reader.describe(&[own]);
-        assert!(labels[&own_pid].starts_with("system_calls"));
+        let program = std::env::current_exe().unwrap();
+        let name = program.file_stem().unwrap().to_str().unwrap();
+        assert!(labels[&own_pid].starts_with(name));
         let mut reused = own.identity();
         reused.start_key.push('0');
         assert_eq!(reader.is_running(&reused), Some(false));

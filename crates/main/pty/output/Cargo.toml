@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "What a terminal wrote, held and sampled, and which processes belong to a task"
+autotests = false
 
 [package.metadata.port]
 sources = [
@@ -35,6 +36,10 @@ open = []
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
 
 [dependencies]
 indexmap.workspace = true

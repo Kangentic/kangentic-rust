@@ -32,10 +32,10 @@ use kangentic_ui_window_manager::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::bridges::{FakeSession, Stores};
-use crate::pieces::pieces;
-use crate::scene::{Step, plain, read};
-use crate::{cases, store};
+use super::bridges::{FakeSession, Stores};
+use super::pieces::pieces;
+use super::scene::{Step, plain, read};
+use super::{cases, store};
 
 const CONTAINER: ContainerSize = ContainerSize {
     width: 1200.0,

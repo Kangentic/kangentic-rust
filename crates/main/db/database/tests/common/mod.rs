@@ -1,5 +1,4 @@
 //! Shared by the tests: fixed time and ids, a data folder, and everything a database holds.
-#![expect(dead_code, reason = "each test file uses a part of this")]
 
 use std::cell::Cell;
 use std::fs;

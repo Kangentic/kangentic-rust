@@ -1,9 +1,8 @@
 //! Which caught errors are reported, and with what. What an error is read as and which are reported twice
 //! are compared with recordings. The original hands a report to an SDK the recorder refuses, so what goes
 //! into a report is checked with the cases of its own tests.
-#![expect(clippy::unwrap_used, reason = "the helpers here run only in tests")]
 
-mod common;
+use crate::common;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};

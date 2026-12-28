@@ -1,7 +1,6 @@
 //! What the helper does with files, against the originals run over the same disk and clock.
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
-mod support;
+use crate::support;
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, OnceLock, Weak};

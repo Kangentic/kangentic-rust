@@ -18,9 +18,9 @@ use kangentic_ui_stores_board::sessions::PendingTuiAnchor;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::check;
-use crate::pager::{edge, position, status, tidy};
-use crate::play::{FakeWindow, play, read};
+use super::check;
+use super::pager::{edge, position, status, tidy};
+use super::play::{FakeWindow, play, read};
 
 fn show(state: &ConversationState) -> Value {
     let uuids = state.visible_entries.iter().map(|entry| entry.uuid());

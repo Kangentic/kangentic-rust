@@ -1,9 +1,8 @@
 //! What reaches the SDK that sends reports, and what is changed in a report first. The last is compared with
 //! a recording. The recorder refuses the SDK, so the calls to it are checked with the cases of the original's
 //! own tests, against a fake.
-#![expect(clippy::unwrap_used, reason = "the helpers here run only in tests")]
 
-mod common;
+use crate::common;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};

@@ -22,7 +22,7 @@ use kangentic_shared_types::ValueLocation;
 use serde_json::{Value, json};
 use tokio::sync::Notify;
 
-use crate::support::{MemoryFs, ROOT, load};
+use super::support::{MemoryFs, ROOT, load};
 
 const NOW: &str = "2026-12-24T13:05:00.000Z";
 

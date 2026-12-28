@@ -17,7 +17,7 @@ use kangentic_transcription::messages::{EnsureEngine, WorkerReply, WorkerRequest
 use kangentic_transcription::selection::select_engine;
 use tokio::task::JoinHandle;
 
-use crate::fake_worker::{CEILING, FakeWorker, HEAVY_IDLE, World, pass, settle};
+use super::fake_worker::{CEILING, FakeWorker, HEAVY_IDLE, World, pass, settle};
 
 const IDLE: Duration = Duration::from_secs(30 * 60);
 const FINALIZE: Duration = Duration::from_secs(30);

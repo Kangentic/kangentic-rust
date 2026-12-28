@@ -1,8 +1,6 @@
 //! Keys, handshakes and the message encryption, byte for byte against the original.
 
-#![expect(clippy::unwrap_used, reason = "the helpers here run only in tests")]
-
-mod support;
+use crate::support;
 
 use std::collections::HashMap;
 use std::sync::Arc;

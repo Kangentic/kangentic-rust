@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "Drives a page over the DevTools protocol for the browser tools agents use"
+autotests = false
 
 [package.metadata.port]
 sources = [
@@ -24,6 +25,10 @@ open = []
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
 
 [dependencies]
 base64.workspace = true

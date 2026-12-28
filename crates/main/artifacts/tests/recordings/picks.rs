@@ -11,7 +11,7 @@ use kangentic_artifacts::live_page::PageFrame;
 use kangentic_shared_types::Number;
 use serde_json::{Value, json};
 
-use crate::support::load;
+use super::support::load;
 
 const BOARD: &str = "http://127.0.0.1:4321/a/board.html";
 const VIEWER: &str = "http://127.0.0.1:4321/viewer";

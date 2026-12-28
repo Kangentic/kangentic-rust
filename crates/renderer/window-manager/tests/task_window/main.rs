@@ -2,7 +2,6 @@
 //!
 //! `fixtures/record/whole-window.tsx` says what the steps do. The page, the core and the app of a scene are those
 //! `ui-task-detail` tests its parts with.
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 mod changes;
 #[path = "../../../components/dialogs/task-detail/window/tests/recorded/drawn.rs"]

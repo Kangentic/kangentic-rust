@@ -22,9 +22,9 @@ use kangentic_ui_window_manager::views::{
 use kangentic_ui_window_manager::{ManagedWindow, WindowsApp};
 use serde_json::json;
 
-use crate::shared::elsewhere::part;
-use crate::shared::sorted;
-use crate::stage::Scene;
+use super::shared::elsewhere::part;
+use super::shared::sorted;
+use super::stage::Scene;
 
 /// What other crates draw in the window, as the stand-ins of the recorder have it.
 #[derive(Default)]

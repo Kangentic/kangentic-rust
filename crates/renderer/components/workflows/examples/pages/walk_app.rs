@@ -55,14 +55,14 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::app::main_process::MainProcess;
-use crate::app::read;
-use crate::dialogs::WalkDialogs;
-use crate::others::Others;
-use crate::outside::WalkOutside;
-use crate::quiet_app::quiet_app;
-use crate::shared_outside::Example;
-use crate::window::WalkWindow;
+use super::app::main_process::MainProcess;
+use super::app::read;
+use super::dialogs::WalkDialogs;
+use super::others::Others;
+use super::outside::WalkOutside;
+use super::quiet_app::quiet_app;
+use super::shared_outside::Example;
+use super::window::WalkWindow;
 
 /// Puts the fields a walk names over those of a state.
 macro_rules! lay_over {

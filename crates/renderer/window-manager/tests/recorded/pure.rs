@@ -22,7 +22,7 @@ use proptest::prelude::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::cases;
+use super::cases;
 
 #[test]
 fn geometry() {

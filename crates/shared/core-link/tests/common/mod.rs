@@ -1,6 +1,5 @@
 //! What the tests share: a core to connect to, and this test program started again as a second process.
 #![allow(dead_code, reason = "each test program uses a part of it")]
-#![expect(clippy::unwrap_used, clippy::expect_used, reason = "test code")]
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -89,11 +88,11 @@ impl Topic for Added {
 const TASK: &str = "CORE_LINK_TEST_TASK";
 const FOLDER: &str = "CORE_LINK_TEST_FOLDER";
 
-/// This test program again, running only the test called `again`, which does `task` and ends by itself.
-pub fn this_program_again(task: &str, folder: &Path) -> Command {
+/// This test program again, running only the test `again` of one file, which does `task` and ends by itself.
+pub fn this_program_again(again: &str, task: &str, folder: &Path) -> Command {
     let mut command = Command::new(std::env::current_exe().unwrap());
     command
-        .args(["--exact", "again", "--nocapture"])
+        .args(["--exact", again, "--nocapture"])
         .env(TASK, task)
         .env(FOLDER, folder);
     command

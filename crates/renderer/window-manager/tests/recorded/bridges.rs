@@ -46,11 +46,11 @@ use kangentic_ui_window_manager::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::gate::{FakeWindow, resizes_of};
-use crate::markup::{FakeViews, use_page};
-use crate::pieces::pieces;
-use crate::scene::{Scene, SceneLink, Step, read};
-use crate::{cases, samples, store};
+use super::gate::{FakeWindow, resizes_of};
+use super::markup::{FakeViews, use_page};
+use super::pieces::pieces;
+use super::scene::{Scene, SceneLink, Step, read};
+use super::{cases, samples, store};
 
 #[derive(Deserialize)]
 struct FakeTask {

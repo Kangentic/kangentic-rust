@@ -22,8 +22,8 @@ use kangentic_remote_hosts::host_transfer::ProjectHosts;
 use kangentic_shared_types::{LocalArtifactSummary, LocalArtifactsChangedEvent, ProjectRemote};
 use tempfile::TempDir;
 
-use crate::local::{PlainDisk, local_disk};
-use crate::support::{MemoryFs, machine, plain_error};
+use super::local::{PlainDisk, local_disk};
+use super::support::{MemoryFs, machine, plain_error};
 
 const TASK: &str = "11111111-2e84-4348-85f6-a36480245a20";
 const OTHER: &str = "22222222-2e84-4348-85f6-a36480245a20";

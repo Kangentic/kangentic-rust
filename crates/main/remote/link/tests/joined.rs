@@ -1,8 +1,7 @@
 //! The link and the helper together, over connections in memory. The cases come from the original's own tests:
 //! `remote-link-gate`, `remote-link-review-fixes`, `remote-large-reply` and `remote-backfill-pacing`.
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
-mod support;
+use crate::support;
 
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex, OnceLock};

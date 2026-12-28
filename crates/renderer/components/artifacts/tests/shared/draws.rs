@@ -53,9 +53,9 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use super::outside::Example;
 use super::shared::drawn::guest_stage;
 use super::shared::{FakeApp, task};
-use crate::outside::Example;
 
 /// The time in both pages, and in the recording.
 const NOW: &str = "2026-12-05T10:00:00Z";

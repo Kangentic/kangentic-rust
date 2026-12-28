@@ -1,7 +1,6 @@
 //! The relay client against its recording, and the decision about a proxy.
-#![expect(clippy::unwrap_used, reason = "the helpers here run only in tests")]
 
-mod common;
+use crate::common;
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};

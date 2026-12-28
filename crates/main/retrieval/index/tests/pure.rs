@@ -1,10 +1,6 @@
 //! What turns a question into a search, against recordings of the original.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
 
-mod common;
+use crate::common;
 
 use std::sync::Mutex;
 

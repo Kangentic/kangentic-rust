@@ -1,6 +1,5 @@
 //! The cases of `tests/unit/artifacts-chip.test.ts`, and those of `agentDrawerHeight` in
 //! `tests/unit/artifact-agent-drawer.test.ts`.
-#![expect(clippy::unwrap_used, reason = "a test fails by panicking")]
 
 use kangentic_shared_types::{LocalArtifactSummary, TaskArtifact};
 use kangentic_ui_artifacts::artifacts::artifacts_chip::{only_artifact_id, task_artifact_count};

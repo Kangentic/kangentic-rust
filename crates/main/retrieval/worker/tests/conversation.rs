@@ -1,11 +1,7 @@
 //! How a transcript is cut, the ledger of what each turn used, and the search of the Command Terminals, each compared
 //! with the original.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
 
-mod common;
+use crate::common;
 
 use common::{Shared, query};
 use kangentic_port_fixtures::load;

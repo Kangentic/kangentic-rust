@@ -3,11 +3,6 @@
 //! after a late answer of the main process is in the walks of the example, because the answer waits by the browser's
 //! timer.
 
-#![expect(
-    clippy::expect_used,
-    reason = "a case that does not run fails its test"
-)]
-
 #[allow(
     dead_code,
     reason = "the app of the example, of which a test takes a part"

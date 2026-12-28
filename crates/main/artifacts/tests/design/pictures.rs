@@ -15,7 +15,7 @@ use kangentic_artifacts::picture::{
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::load;
+use super::load;
 
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 struct HexPicture {

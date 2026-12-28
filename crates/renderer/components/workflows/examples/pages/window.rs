@@ -22,7 +22,7 @@ use kangentic_ui_stores_board::window::{Answer, FailureText, OpenProject, Toast,
 use kangentic_ui_window_manager::WindowManager;
 use serde_json::{Value, json};
 
-use crate::app::main_process::MainProcess;
+use super::app::main_process::MainProcess;
 
 pub struct WalkWindow {
     pub under: Rc<dyn Window>,

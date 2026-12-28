@@ -1,8 +1,4 @@
 //! The pure half of the map against what the original answers.
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
 
 use std::cell::RefCell;
 
@@ -29,7 +25,7 @@ use kangentic_retrieval_worker::graph::stepwise::{Stepwise, run_in_slices, run_t
 use kangentic_shared_types::{KnowledgeGraphGranularity, KnowledgeGraphProjection};
 use serde_json::{Value, json};
 
-mod common;
+use crate::common;
 use common::Timeline;
 
 fn recorded(fixture: &str) -> Vec<Case> {

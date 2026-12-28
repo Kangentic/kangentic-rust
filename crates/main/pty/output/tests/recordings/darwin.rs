@@ -16,9 +16,9 @@ use kangentic_pty_output::process_tag::scan::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::each_case;
-use crate::linux::{RecordedSignals, recorded_processes, shown_socket, single_answers};
-use crate::processes::{RecordedFiles, ascending, shown_scan, step_name};
+use super::each_case;
+use super::linux::{RecordedSignals, recorded_processes, shown_socket, single_answers};
+use super::processes::{RecordedFiles, ascending, shown_scan, step_name};
 
 #[derive(Deserialize)]
 #[serde(untagged)]

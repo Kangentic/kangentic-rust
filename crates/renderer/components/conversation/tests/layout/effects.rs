@@ -14,12 +14,12 @@ use kangentic_ui_window_manager::store::window_store::OpenWindow;
 use kangentic_ui_window_manager::window_managers;
 use serde_json::{Value, json};
 
-use crate::draw::{Shows, ShowsProps};
-use crate::markup::{answer, each_case};
-use crate::pieces::pieces;
-use crate::play::{FakeWindow, play};
-use crate::shared::dialogs::FakeApp;
-use crate::shared::{Build, FakeLayout, Page};
+use super::draw::{Shows, ShowsProps};
+use super::markup::{answer, each_case};
+use super::pieces::pieces;
+use super::play::{FakeWindow, play};
+use super::shared::dialogs::FakeApp;
+use super::shared::{Build, FakeLayout, Page};
 
 /// The parts whose coming and going is written down.
 const PARTS: [&str; 12] = [

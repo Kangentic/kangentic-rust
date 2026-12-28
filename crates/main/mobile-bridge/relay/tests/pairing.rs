@@ -1,8 +1,7 @@
 //! Pairing a phone, with the cases of the original's own tests. A handshake is random, so it has no
 //! recording.
-#![expect(clippy::unwrap_used, reason = "the helpers here run only in tests")]
 
-mod common;
+use crate::common;
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};

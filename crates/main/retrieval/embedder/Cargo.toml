@@ -5,6 +5,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "Search by meaning: the local model and its worker, the records of tasks, changes, commits and code, and the task summaries"
+autotests = false
 
 [package.metadata.port]
 sources = [
@@ -36,6 +37,10 @@ open = []
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
 
 [dependencies]
 futures-util = { workspace = true, features = ["std"] }

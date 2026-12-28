@@ -1,11 +1,6 @@
 //! What the app asks of the search worker in the background: the cases of the original's
 //! `checkpoint-driver.test.ts` and `graph-facade.test.ts`. The test plays the worker's side.
 
-#![expect(
-    clippy::unwrap_used,
-    reason = "a helper of a test fails it by panicking"
-)]
-
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;

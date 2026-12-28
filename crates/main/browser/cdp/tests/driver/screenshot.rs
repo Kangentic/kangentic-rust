@@ -24,7 +24,7 @@ use serde_json::{Value, json};
 use tokio::runtime::Handle;
 use tokio::time::sleep;
 
-use crate::fake_page::{FakePage, ReplyRule};
+use super::fake_page::{FakePage, ReplyRule};
 
 /// An image the page answers with: its size, and its length in bytes.
 type Picture = (u32, u32, usize);
@@ -949,7 +949,7 @@ impl Studio {
             .position(|method| method == "Page.captureScreenshot")
             .unwrap();
         self.page.change(|state| {
-            let drawn = |frame: &&crate::fake_page::FrameCall| frame.commands_before < capture;
+            let drawn = |frame: &&super::fake_page::FrameCall| frame.commands_before < capture;
             state.frames.iter().filter(drawn).count()
         })
     }

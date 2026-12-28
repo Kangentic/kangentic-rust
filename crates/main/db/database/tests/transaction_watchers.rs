@@ -1,6 +1,6 @@
 //! What a transaction tells its watchers: the after-commit cases of
 //! `tests/unit/transaction-helper.test.ts`, and the same for the lock observer and the timer. The watchers are
-//! set for the whole process, so these tests have a file of their own and take turns.
+//! set for the whole process, so these tests are a program of their own and take turns.
 #![expect(
     clippy::unwrap_used,
     reason = "a helper of a test fails it by panicking"

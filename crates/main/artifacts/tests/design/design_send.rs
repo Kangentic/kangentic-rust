@@ -19,8 +19,8 @@ use kangentic_artifacts::artifacts::outside::{BriefAbout, DesignDeliveries, Wire
 use kangentic_shared_types::Project;
 use tokio::sync::oneshot;
 
-use crate::artifact_app::PROJECT;
-use crate::design_agent_app::{ROOT, Rig, gate, refusal, settle, until};
+use super::artifact_app::PROJECT;
+use super::design_agent_app::{ROOT, Rig, gate, refusal, settle, until};
 
 type Key = (String, String);
 

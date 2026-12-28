@@ -11,7 +11,7 @@ use kangentic_retrieval_index::retrieval_service::{
 use kangentic_shared_types::{KnowledgeGraphSummaryCountsState as State, Number};
 use serde_json::{Value, json};
 
-use crate::fakes::{App, CAUGHT_UP, Held, caught, project, settle};
+use super::fakes::{App, CAUGHT_UP, Held, caught, project, settle};
 
 async fn status(app: &App) -> Value {
     serde_json::to_value(app.service.status().await).unwrap()
