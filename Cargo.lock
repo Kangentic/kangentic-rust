@@ -4813,6 +4813,9 @@ dependencies = [
  "futures-util",
  "global-hotkey",
  "gtk",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
  "image",
  "indexmap",
  "jiff",
@@ -4879,6 +4882,7 @@ dependencies = [
  "kangentic-mobile-bridge-relay",
  "kangentic-monitor",
  "kangentic-notifications",
+ "kangentic-page-patch",
  "kangentic-pop-out",
  "kangentic-pr",
  "kangentic-protocol",
@@ -4954,6 +4958,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.24",
  "tokio",
+ "tokio-tungstenite",
  "tokio-util",
  "tracing",
  "tracing-subscriber",
@@ -6321,6 +6326,18 @@ dependencies = [
  "js-sys",
  "wasm-bindgen",
  "web-sys",
+]
+
+[[package]]
+name = "kangentic-page-patch"
+version = "0.74.0"
+dependencies = [
+ "quote",
+ "syn 2.0.119",
+ "tempfile",
+ "thiserror 2.0.24",
+ "wasm-encoder",
+ "wasmparser",
 ]
 
 [[package]]

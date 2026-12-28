@@ -2,7 +2,7 @@
 //!
 //! For a logic edit `dx` 0.7.10 links the page's own crate and every crate that was compiled since it started, whole, and the page
 //! then takes all of that in. For an edit in `ui-board` that is 100 MB. This links only the object files that the edit
-//! reaches (`crates/page-patch`), some 5 of 568, and `dx` takes all else from the page by its name, as it does with the libraries.
+//! reaches (`crates/port-tools/page-patch`), some 5 of 568, and `dx` takes all else from the page by its name, as it does with the libraries.
 //!
 //! When it cannot tell what an edit reaches, it links what `dx` asked for. That takes longer and shows the same.
 

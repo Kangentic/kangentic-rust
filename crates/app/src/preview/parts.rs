@@ -105,9 +105,23 @@ pub fn run_by(name: &str) -> RunBy {
     Core
 }
 
+/// The libraries that draw, or say to a screen what to draw.
+const DRAWN_WITH: [&str; 9] = [
+    "crates/libraries/charts/",
+    "crates/libraries/color-picker/",
+    "crates/libraries/diff-editor/",
+    "crates/libraries/drag/",
+    "crates/libraries/flow-canvas/",
+    "crates/libraries/graph-view/",
+    "crates/libraries/markdown/",
+    "crates/libraries/page/",
+    "crates/libraries/virtual-list/",
+];
+
 /// Whether somebody who saves this file looks for it on the page. The program takes a few functions from these crates too.
 pub fn shows_in_page(name: &str) -> bool {
-    name.starts_with("crates/ui-")
+    let is_in = |folder: &&str| name.starts_with(folder);
+    name.starts_with("crates/renderer/") || DRAWN_WITH.iter().any(|folder| is_in(&folder))
 }
 
 fn of_module(module: &str) -> Option<RunBy> {
@@ -123,6 +137,45 @@ mod tests {
     use std::path::Path;
 
     use super::*;
+
+    /// A folder that was moved would be of nobody, and no build says so.
+    #[test]
+    fn the_folders_of_other_crates_are_there() {
+        let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for folder in OF_THE_WINDOW.iter().chain(&DRAWN_WITH) {
+            let is_there =
+                checkout.join(folder).is_dir() || checkout.join(format!("{folder}.rs")).is_file();
+            assert!(is_there, "{folder} is not there");
+        }
+        for file in [
+            "crates/renderer/components/board/src/swimlane.rs",
+            "crates/libraries/drag/src/lib.rs",
+        ] {
+            assert!(checkout.join(file).is_file(), "{file} is not there");
+            assert!(shows_in_page(file), "{file}");
+        }
+        for file in [
+            "crates/libraries/mcp-server/src/lib.rs",
+            "crates/main/git/core/src/lib.rs",
+        ] {
+            assert!(checkout.join(file).is_file(), "{file} is not there");
+            assert!(!shows_in_page(file), "{file}");
+        }
+        let libraries = fs::read_dir(checkout.join("crates/libraries")).unwrap();
+        for library in libraries.flatten() {
+            let manifest =
+                fs::read_to_string(library.path().join("Cargo.toml")).unwrap_or_default();
+            let name = format!(
+                "crates/libraries/{}/",
+                library.file_name().to_string_lossy()
+            );
+            let draws = manifest.lines().any(|line| line.starts_with("dioxus"));
+            assert!(
+                !draws || shows_in_page(&name),
+                "{name} draws and is not listed"
+            );
+        }
+    }
 
     fn modules_in(folder: &Path, inside: &str, found: &mut Vec<String>) {
         for entry in fs::read_dir(folder).unwrap().flatten() {

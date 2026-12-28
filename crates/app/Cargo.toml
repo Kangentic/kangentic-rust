@@ -190,7 +190,7 @@ kangentic-mobile-bridge.workspace = true
 kangentic-mobile-bridge-relay.workspace = true
 kangentic-monitor.workspace = true
 kangentic-notifications.workspace = true
-kangentic-page-patch = { path = "../page-patch" }
+kangentic-page-patch.workspace = true
 kangentic-pop-out.workspace = true
 kangentic-pr.workspace = true
 kangentic-protocol.workspace = true
