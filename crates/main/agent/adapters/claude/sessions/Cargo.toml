@@ -1,6 +1,6 @@
 [package]
 name = "kangentic-agent-claude-sessions"
-description = "The second half of the Claude adapter, and the Kilo and Ollama adapters"
+description = "The second half of the Claude adapter"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -29,20 +29,6 @@ sources = [
     "src/main/agent/adapters/claude/tool-results-written.ts",
     "src/main/agent/adapters/claude/transcript-cleanup.ts",
     "src/main/agent/adapters/claude/trust-manager.ts",
-    "src/main/agent/adapters/kilo/command-builder.ts",
-    "src/main/agent/adapters/kilo/detector.ts",
-    "src/main/agent/adapters/kilo/event-parser.ts",
-    "src/main/agent/adapters/kilo/index.ts",
-    "src/main/agent/adapters/kilo/kilo-adapter.ts",
-    "src/main/agent/adapters/kilo/paths.ts",
-    "src/main/agent/adapters/kilo/remote-client.ts",
-    "src/main/agent/adapters/kilo/session-id.ts",
-    "src/main/agent/adapters/kilo/startup-failure.ts",
-    "src/main/agent/adapters/kilo/transcript-cleanup.ts",
-    "src/main/agent/adapters/kilo/version.ts",
-    "src/main/agent/adapters/ollama/capability-discovery.ts",
-    "src/main/agent/adapters/ollama/index.ts",
-    "src/main/agent/adapters/ollama/ollama-adapter.ts",
 ]
 open = []
 
@@ -50,12 +36,11 @@ open = []
 workspace = true
 
 [dependencies]
+kangentic-agent-adapters-shared = { path = "../../shared" }
 kangentic-agent-claude = { path = "../adapter" }
 kangentic-agent-common = { path = "../../../common" }
 kangentic-agent-launch = { path = "../../../launch" }
-kangentic-agent-opencode = { path = "../../opencode" }
 kangentic-config = { path = "../../../../config" }
-kangentic-boards-shared = { path = "../../../../boards/shared" }
 kangentic-i18n = { path = "../../../../../shared/i18n" }
 kangentic-pty-lifecycle = { path = "../../../../pty/lifecycle" }
 kangentic-shared-content = { path = "../../../../../shared/content" }
@@ -72,7 +57,7 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
-kangentic-agent-adapters-shared = { path = "../../shared" }
+kangentic-boards-shared = { path = "../../../../boards/shared" }
 async-trait = "0.1"
 kangentic-port-fixtures.workspace = true
 rusqlite.workspace = true

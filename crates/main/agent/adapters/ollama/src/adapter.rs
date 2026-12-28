@@ -8,6 +8,7 @@ use std::convert::Infallible;
 use std::fmt;
 use std::sync::{Arc, Mutex};
 
+use kangentic_agent_adapters_shared::opencode_goose::spawn::quote_prompt;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::{
     AgentDetector, AgentDetectorConfig, AgentInfo, DetectOptions, DetectionServices,
@@ -20,7 +21,6 @@ use kangentic_agent_launch::answer::run_cli_print_answer;
 use kangentic_agent_launch::launch::{
     DiscoveryWarmup, SPAWN_DISCOVERY_SETTLE, shim_family_key, standard_unix_fallback_paths,
 };
-use kangentic_agent_opencode::spawn::quote_prompt;
 use kangentic_i18n::t;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{
@@ -29,7 +29,7 @@ use kangentic_shared_types::{
 };
 
 use super::discovery::OllamaCli;
-use crate::adapter::{ConfiguredModel, SettingsChangeSpec, SpawnCommandOptions, filled};
+use crate::{ConfiguredModel, SettingsChangeSpec, SpawnCommandOptions, filled};
 use crate::{held, pattern};
 
 pub const DEFAULT_OLLAMA_MODEL: &str = "llama3.2";

@@ -16,6 +16,7 @@ pub mod browser_policy_hook;
 pub mod cli_identity;
 pub mod cli_print;
 pub mod cli_target;
+pub mod configured_model;
 pub mod directive_builders;
 pub mod exec_version;
 #[cfg(test)]

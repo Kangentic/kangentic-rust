@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use kangentic_activity_tracking::ActivitySource;
-use kangentic_agent_claude_sessions::ollama::OllamaAdapter;
+use kangentic_agent_ollama::OllamaAdapter;
 use kangentic_pty_host::core::agent::TerminalAgent;
 
 use crate::parts::Runtime;

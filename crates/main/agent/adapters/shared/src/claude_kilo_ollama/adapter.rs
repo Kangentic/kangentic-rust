@@ -1,11 +1,11 @@
 //! What the app hands an adapter, until the crate of `agent-adapter.ts` has it.
 //!
-//! These are types of that file, with the fields the adapters of this crate read.
+//! These are types of that file, with the fields the adapters of Claude, Kilo and Ollama read.
 
 use std::time::Duration;
 
-pub use kangentic_agent_claude::claude::model_display_name::ConfiguredModel;
 use kangentic_agent_common::agent::cli_target::{CliPlace, CliTarget};
+pub use kangentic_agent_common::agent::configured_model::ConfiguredModel;
 use kangentic_shared_types::{OrUnknown, PermissionMode, ResolvedExecutionTarget};
 use serde::Deserialize;
 
@@ -118,18 +118,18 @@ impl SpawnCommandOptions {
     }
 
     /// `projectRoot || cwd`
-    pub(crate) fn project_root_or_cwd(&self) -> &str {
+    pub fn project_root_or_cwd(&self) -> &str {
         filled(self.project_root.as_deref()).unwrap_or(&self.cwd)
     }
 
     /// The address and the token of the app's MCP server, when the session gets it. Kilo has to be told so.
-    pub(crate) fn mcp_server(&self) -> Option<(&str, &str)> {
+    pub fn mcp_server(&self) -> Option<(&str, &str)> {
         self.mcp_server_unless_off()
             .filter(|_| self.mcp_server_enabled == Some(true))
     }
 
     /// The same for Claude, which gets it unless it is told not to.
-    pub(crate) fn mcp_server_unless_off(&self) -> Option<(&str, &str)> {
+    pub fn mcp_server_unless_off(&self) -> Option<(&str, &str)> {
         let url = filled(self.mcp_server_url.as_deref())?;
         let token = filled(self.mcp_server_token.as_deref())?;
         (self.mcp_server_enabled != Some(false)).then_some((url, token))
@@ -137,7 +137,7 @@ impl SpawnCommandOptions {
 }
 
 /// The text, unless it is empty.
-pub(crate) fn filled(text: Option<&str>) -> Option<&str> {
+pub fn filled(text: Option<&str>) -> Option<&str> {
     text.filter(|text| !text.is_empty())
 }
 
@@ -155,12 +155,12 @@ pub struct SettingsChangeSpec {
 
 impl SettingsChangeSpec {
     /// The new model, when it changed and is not cleared.
-    pub(crate) fn new_model(&self) -> Option<&str> {
+    pub fn new_model(&self) -> Option<&str> {
         filled(self.model.as_deref()).filter(|_| self.model_changed)
     }
 
     /// The new effort, when it changed and is not cleared.
-    pub(crate) fn new_effort(&self) -> Option<&str> {
+    pub fn new_effort(&self) -> Option<&str> {
         filled(self.effort.as_deref()).filter(|_| self.effort_changed)
     }
 }

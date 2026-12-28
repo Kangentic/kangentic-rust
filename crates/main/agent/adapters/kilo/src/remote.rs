@@ -20,7 +20,7 @@ use kangentic_shared_types::{
 use serde_json::{Value, json};
 
 use super::command::{kilo_agent_for, kilo_server_username};
-use crate::adapter::filled;
+use crate::filled;
 use crate::is_truthy;
 
 const AUTH_FAILED: &str =

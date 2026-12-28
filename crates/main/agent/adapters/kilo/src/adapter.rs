@@ -53,7 +53,7 @@ use super::remote::{
     abandon_kilo_server_session, create_kilo_server_session, kilo_server_target, probe_kilo_server,
 };
 use super::session_id::is_kilo_session_id;
-use crate::adapter::{ConfiguredModel, ExitStep, SpawnCommandOptions, filled};
+use crate::{ConfiguredModel, ExitStep, SpawnCommandOptions, filled};
 use crate::{going_on, held, json_object};
 
 const REMOTE_MODE_CAVEAT: &str = "The server is the authority for providers, models, and MCP tools in remote mode. The Kangentic MCP server and the activity-tracking plugin are not available for remote Kilo CLI sessions, since the server read its config when it started. Leave the username empty to use the server default, kilo.";

@@ -15,8 +15,6 @@ use kangentic_agent_claude_sessions::claude::answers::{ClaudeRunError, OpenSessi
 use kangentic_agent_claude_sessions::claude::command_builder::ClaudeCommandError;
 use kangentic_agent_claude_sessions::claude::remote_trust::RemoteTrustError;
 use kangentic_agent_claude_sessions::claude::trust_manager::ClaudeTrustError;
-use kangentic_agent_claude_sessions::kilo::KiloCommandError;
-use kangentic_agent_claude_sessions::ollama::OllamaRunError;
 use kangentic_agent_codex::launch;
 use kangentic_agent_common::agent::answer_run_directory::AnswerDirectoryError;
 use kangentic_agent_common::agent::cli_print::CliPrintError;
@@ -27,7 +25,9 @@ use kangentic_agent_copilot::copilot::CopilotCommandError;
 use kangentic_agent_droid::adapter::HeadlessRunError;
 use kangentic_agent_gemini::gemini::{GeminiCommandError, GeminiHooksError};
 use kangentic_agent_grok::GrokCommandError;
+use kangentic_agent_kilo::KiloCommandError;
 use kangentic_agent_kimi::KimiMcpError;
+use kangentic_agent_ollama::OllamaRunError;
 use kangentic_agent_opencode::opencode::OpenCodeCommandError;
 use kangentic_agent_qwen_code as qwen_code;
 use kangentic_analytics::analytics::caught::{Caught, Facts};

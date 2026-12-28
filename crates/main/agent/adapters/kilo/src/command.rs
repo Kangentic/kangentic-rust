@@ -14,7 +14,7 @@ use kangentic_shared_types::{AgentExecutionServerAuth, OrUnknown, PermissionMode
 use serde_json::{Map, Value, json};
 
 use super::version::kilo_supports_auto_approve;
-use crate::adapter::{SpawnCommandOptions, filled};
+use crate::{SpawnCommandOptions, filled};
 
 pub const KILO_DEFAULT_SERVER_USERNAME: &str = "kilo";
 pub const KILO_REMOTE_SESSION_NOT_CREATED: &str =

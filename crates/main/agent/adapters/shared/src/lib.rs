@@ -4,6 +4,7 @@
 
 pub mod antigravity_qwen;
 pub mod claude_droid_warp;
+pub mod claude_kilo_ollama;
 pub mod codex_aider;
 pub mod copilot_kimi_cursor;
 pub mod gemini_grok;

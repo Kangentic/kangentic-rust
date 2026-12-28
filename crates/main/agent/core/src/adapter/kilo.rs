@@ -3,10 +3,8 @@
 use std::sync::Arc;
 
 use indexmap::IndexMap;
-use kangentic_agent_claude_sessions::kilo::{
-    KiloAdapter, describe_kilo_startup_failure, kilo_names_missing_conversation,
-};
 use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_kilo::{KiloAdapter, describe_kilo_startup_failure, kilo_names_missing_conversation};
 use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_agent_launch::launch::CreateSessionRequest;
 use kangentic_agent_opencode::spawn::AdapterServices;

@@ -4190,8 +4190,10 @@ dependencies = [
  "kangentic-agent-gemini",
  "kangentic-agent-goose",
  "kangentic-agent-grok",
+ "kangentic-agent-kilo",
  "kangentic-agent-kimi",
  "kangentic-agent-launch",
+ "kangentic-agent-ollama",
  "kangentic-agent-opencode",
  "kangentic-agent-qwen-code",
  "kangentic-agent-warp",
@@ -4245,7 +4247,6 @@ dependencies = [
  "kangentic-agent-claude",
  "kangentic-agent-common",
  "kangentic-agent-launch",
- "kangentic-agent-opencode",
  "kangentic-boards-shared",
  "kangentic-config",
  "kangentic-i18n",
@@ -4410,9 +4411,11 @@ dependencies = [
  "kangentic-agent-gemini",
  "kangentic-agent-goose",
  "kangentic-agent-grok",
+ "kangentic-agent-kilo",
  "kangentic-agent-kimi",
  "kangentic-agent-launch",
  "kangentic-agent-mcp-http",
+ "kangentic-agent-ollama",
  "kangentic-agent-opencode",
  "kangentic-agent-qwen-code",
  "kangentic-agent-warp",
@@ -4570,6 +4573,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-agent-kilo"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "indexmap",
+ "kangentic-agent-adapters-shared",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-agent-opencode",
+ "kangentic-boards-shared",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+]
+
+[[package]]
 name = "kangentic-agent-kimi"
 version = "0.74.0"
 dependencies = [
@@ -4658,6 +4684,26 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+]
+
+[[package]]
+name = "kangentic-agent-ollama"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "indexmap",
+ "kangentic-agent-adapters-shared",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-boards-shared",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "rusqlite",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
 ]
 
 [[package]]
@@ -4789,6 +4835,7 @@ dependencies = [
  "kangentic-agent-gemini",
  "kangentic-agent-launch",
  "kangentic-agent-mcp-http",
+ "kangentic-agent-ollama",
  "kangentic-agent-opencode",
  "kangentic-agent-warp",
  "kangentic-analytics",

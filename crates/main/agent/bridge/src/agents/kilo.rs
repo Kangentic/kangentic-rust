@@ -4,7 +4,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_activity_tracking::ActivitySource;
-use kangentic_agent_claude_sessions::kilo::{KiloAdapter, parse_kilo_event, parse_kilo_session_start};
+use kangentic_agent_kilo::{KiloAdapter, parse_kilo_event, parse_kilo_session_start};
 use kangentic_agent_opencode::opencode::parse_open_code_status;
 use kangentic_pty_host::core::agent::TerminalAgent;
 use kangentic_pty_sessions::agent::{HookLoadQuery, StoreQuery};

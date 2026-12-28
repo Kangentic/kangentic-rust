@@ -182,7 +182,7 @@ pub(super) fn exit_steps(steps: &[claude::ExitStep]) -> Vec<ExitSequenceStep> {
         .collect()
 }
 
-/// The options as the crate of Claude, Kilo and Ollama has them.
+/// The options as the adapters of Claude, Kilo and Ollama have them.
 pub(super) fn spawn_options(options: &SpawnCommandOptions) -> claude::SpawnCommandOptions {
     let account_folder = options
         .folder_account()

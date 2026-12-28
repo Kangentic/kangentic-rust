@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use std::sync::LazyLock;
 
 use indexmap::IndexMap;
+pub use kangentic_agent_common::agent::configured_model::ConfiguredModel;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_domain::agent::{humanize_model_id, resolve_model_selector, resolve_spaced_model_name};
 use kangentic_shared_domain::js;
@@ -57,14 +58,6 @@ pub fn humanize_claude_model_id(model_id: &str) -> Option<String> {
         None => humanize_model_id(model_id),
         Some(core) => humanize_model_id(&DATE_TAIL.replace(&REVISION_TAIL.replace(core, ""), "")),
     }
-}
-
-/// A model with the name it is shown under.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ConfiguredModel {
-    pub id: String,
-    pub display_name: String,
 }
 
 #[must_use]

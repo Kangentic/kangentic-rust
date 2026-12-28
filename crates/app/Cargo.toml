@@ -131,6 +131,7 @@ kangentic-agent-claude = { path = "../main/agent/adapters/claude/adapter" }
 kangentic-agent-droid = { path = "../main/agent/adapters/droid" }
 kangentic-agent-warp = { path = "../main/agent/adapters/warp" }
 kangentic-agent-claude-sessions = { path = "../main/agent/adapters/claude/sessions" }
+kangentic-agent-ollama = { path = "../main/agent/adapters/ollama" }
 kangentic-notifications = { path = "../main/notifications" }
 kangentic-agent-common = { path = "../main/agent/common" }
 kangentic-agent-core = { path = "../main/agent/core" }
