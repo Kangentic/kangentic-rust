@@ -10,6 +10,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { isTestBox } from './box.mjs';
 import { VM_MARK } from './end-to-end.mjs';
+import { helpersOf } from './files.mjs';
 
 const NAME = process.platform === 'win32' ? 'kangentic-app.exe' : 'kangentic-app';
 /** The rig's own scripts a program is played with. */
@@ -29,7 +30,7 @@ function isDevelopmentBuild(entry) {
 }
 
 /**
- * The original's main process. `tests/e2e/helpers.ts` wants it there for the port as well, so both need it. One with
+ * The original's main process. `tests/app/end-to-end/helpers.ts` wants it there for the port as well, so both need it. One with
  * the tools for developers is built each time, because `scripts/dev.js` leaves another that has them too.
  */
 export function buildOriginalProgram(root, { withTools = false } = {}) {
@@ -56,6 +57,7 @@ export function buildPortProgram(root, targetFolder, { withTools = false } = {})
 function keyOf(root, program) {
   const hash = createHash('sha256').update(fs.readFileSync(program));
   for (const name of PLAYED_WITH) hash.update(fs.readFileSync(path.join(root, 'scripts', 'port-spec', name)));
+  for (const file of helpersOf(root, 'e2e')) hash.update(fs.readFileSync(file));
   return hash.digest('hex').slice(0, 16);
 }
 

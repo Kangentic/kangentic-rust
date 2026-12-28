@@ -127,11 +127,13 @@ cd /box/in/checkout
 openbox > /dev/null 2>&1 &
 node crates/app/drive-panes.mjs "$1"
 node crates/app/drive.mjs "$1"
+# It leaves the terminal out: no agent starts here. `port-box.mjs window installed` has it.
+node crates/app/drive-installed.mjs "$1"
 DRIVE
 status=0
 runuser -u dev -- env HOME=/home/dev xvfb-run -a -s '-screen 0 1920x1200x24' dbus-run-session -- bash /tmp/drive.sh "$program" || status=$?
 [ "$status" = 0 ] || fail "driving the installed app ended with $status"
-say 'the installed app shows its board and its panes'
+say 'the installed app shows its board and its panes, and finds after a start what a person left in it'
 
 if [ "$kind" = deb ]; then dpkg --remove "$name" > /dev/null; else rpm --erase "$name"; fi
 check_gone

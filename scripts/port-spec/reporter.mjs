@@ -4,6 +4,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { specOf } from './files.mjs';
+import { textKey } from './results.mjs';
 
 /** Colors and cursor moves of Playwright's messages. */
 // eslint-disable-next-line no-control-regex
@@ -11,12 +13,6 @@ const ESCAPES = /\u001b\[[0-9;]*[A-Za-z]/g;
 
 function plain(text) {
   return (text ?? '').replace(ESCAPES, '');
-}
-
-/** `ui/<file>` or `e2e/<file>`. */
-function specOf(test) {
-  const file = test.location.file;
-  return `${path.basename(path.dirname(file))}/${path.basename(file)}`;
 }
 
 /** The names of the groups a case is in, and its own. A file can hold two of one name in two groups. */
@@ -63,6 +59,7 @@ export function read(test, result) {
   return {
     name: caseName(test),
     status,
+    ms: Math.round(result?.duration ?? 0),
     errors,
     notes: kept('port-rig'),
     console: kept('port-console'),
@@ -78,10 +75,10 @@ export default class PortSpecReporter {
 
   onBegin(_config, suite) {
     for (const test of suite.allTests()) {
-      const file = specOf(test);
+      const file = specOf(test.location.file);
       // `listCases` of `results.mjs` reads these.
       if (process.env.PORT_SPEC_LIST) console.log(JSON.stringify({ spec: file, name: caseName(test) }));
-      const entry = this.files.get(file) ?? { left: 0, tests: [] };
+      const entry = this.files.get(file) ?? { left: 0, tests: [], text: textKey(test.location.file) };
       entry.left += 1;
       entry.tests.push(test);
       this.files.set(file, entry);
@@ -91,7 +88,7 @@ export default class PortSpecReporter {
   }
 
   onTestEnd(test) {
-    const name = specOf(test);
+    const name = specOf(test.location.file);
     const entry = this.files.get(name);
     entry.left -= 1;
     if (entry.left > 0) return;
@@ -104,7 +101,7 @@ export default class PortSpecReporter {
     this.files.delete(name);
     this.done += 1;
     const cases = entry.tests.map((test) => read(test, test.results.at(-1)));
-    fs.appendFileSync(this.results, `${JSON.stringify({ spec: name, cases })}\n`);
+    fs.appendFileSync(this.results, `${JSON.stringify({ spec: name, text: entry.text, cases })}\n`);
     const passed = cases.filter((one) => one.status === 'passed').length;
     console.log(`${this.done}/${this.count} ${name}: ${passed} of ${cases.length} passed`);
   }

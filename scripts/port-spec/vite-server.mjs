@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-/** The specs that load from `DEV_SERVER_URL` of `tests/ui/dev-server.ts`. */
+/** The specs that load from `DEV_SERVER_URL` of `tests/app/screens/dev-server.ts`. */
 export const VITE_SPECS = new Set([
   'ui/changes-panel-lazy-retry.spec.ts',
   'ui/dev-restart.spec.ts',

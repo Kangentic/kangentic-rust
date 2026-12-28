@@ -1,6 +1,6 @@
 /**
  * An agent that runs beside a real page, in the port's real window on Linux: the tools that only such an agent has
- * (`port/e2e/session-page-steps.mjs`), and Send to the agent from the Browser pane, with a drawing and with agents that
+ * (`tests/app/end-to-end/session-page-steps.mjs`), and Send to the agent from the Browser pane, with a drawing and with agents that
  * swallow the Enter. The agents are the mocks of the specs, which stay as they are.
  *
  *   node scripts/port-box.mjs window agent
@@ -8,7 +8,7 @@
  * The window of the specs (`crates/port-tools/box-window`) opens no page, so these cases of `tests/e2e/browser-send-roundtrip`,
  * `browser-evidence-retry`, `browser-page-self-close`, `browser-parked-capture` and `local-artifacts-view` cannot play
  * there. The original plays the first list of steps through
- * `port/e2e/session-page-tools.spec.ts`. It starts agents, so it runs in the test container only.
+ * `tests/app/end-to-end/session-page-tools.spec.ts`. It starts agents, so it runs in the test container only.
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { askAboutPages, connectAsAgent, startSite } from '../../port/e2e/session-page-steps.mjs';
+import { askAboutPages, connectAsAgent, startSite } from '../../tests/app/end-to-end/session-page-steps.mjs';
 import { sleep } from '../../scripts/port-bench/cdp.mjs';
 import { openWebKitWindow } from '../../scripts/port-bench/webdriver.mjs';
 import { isTestBox } from '../../scripts/port-spec/box.mjs';

@@ -5,7 +5,7 @@
  *
  * `--core` puts the core of `page-core.mjs` and the `window.__monaco` of `page-editor.mjs` in the page, ahead of its
  * own scripts. A spec adds its mock with `addInitScript`, which runs before both. To look at a page by hand,
- * `--before` puts a script there instead, such as `tests/ui/mock-electron-api.js` and then one that seeds it.
+ * `--before` puts a script there instead, such as `tests/app/screens/mock-electron-api.js` and then one that seeds it.
  */
 import fs from 'node:fs';
 import http from 'node:http';

@@ -4,6 +4,8 @@
 //   drive   crates/app/drive.mjs: the board, the backlog, seven pages of the rail, and two restarts
 //   panes   crates/app/drive-panes.mjs: a Browser pane and the viewer of saved pages, which are Chromium's. Then once more with
 //           "graphics acceleration" off in the settings
+//   starts  crates/app/drive-starts.mjs: a second start, and a core that is killed under an open window
+//   installed  crates/app/drive-installed.mjs: the program of the deb that `port-box.mjs package` made of this commit, with an agent
 //   agent   crates/app/drive-agent-page.mjs: a mock agent that runs beside a real page, and what is sent to it from there
 //   system  window-system.mjs: the title bar, the edges, the menu, files, the microphone, a picture of the page, and movement
 //   secrets window-secrets.mjs: saved sign-ins that Electron and the port read from each other. It opens no window of the port
@@ -21,9 +23,28 @@ import { isTestBox } from '../port-spec/box.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = '/box/out/window';
 
-export const WINDOW_PARTS = ['drive', 'panes', 'agent', 'system', 'secrets', 'speed', 'look'];
+export const WINDOW_PARTS = ['drive', 'panes', 'starts', 'installed', 'agent', 'system', 'secrets', 'speed', 'look'];
 /** These measure, so they take the compiler's work for speed. What people get, `ship`, is one piece on top of it. */
 export const OPTIMIZED_PARTS = ['speed'];
+
+/** Says which commit the packages in `target` are of. `inside.mjs` writes it. */
+export const PACKAGED_COMMIT = path.join('target', 'ship', 'bundle', 'commit.txt');
+
+/**
+ * The program of the deb, unpacked and not installed. No agent may start where a package is installed
+ * (`port-box.mjs install`), so what people get is walked through with one in here.
+ */
+function unpackedProgram() {
+  const mark = path.join(ROOT, PACKAGED_COMMIT);
+  const now = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+  if (!fs.existsSync(mark) || fs.readFileSync(mark, 'utf8') !== now) throw new Error('There is no package of this commit. Run node scripts/port-box.mjs package first');
+  const folder = path.join(ROOT, 'target', 'ship', 'bundle', 'deb');
+  const [deb] = fs.readdirSync(folder).filter((name) => name.endsWith('.deb'));
+  const place = path.join(ROOT, 'target', 'ship', 'unpacked');
+  fs.rmSync(place, { recursive: true, force: true });
+  execFileSync('dpkg-deb', ['--extract', path.join(folder, deb), place]);
+  return path.join(place, 'usr', 'bin', 'kangentic-app');
+}
 
 const programIn = (profile) => path.join(ROOT, 'target', profile, 'kangentic-app');
 
@@ -41,6 +62,8 @@ const parts = {
     const play = (...words) => run(process.execPath, ['crates/app/drive-panes.mjs', programIn('debug'), ...words]);
     return await play() || play('--without-graphics-card');
   },
+  starts: () => run(process.execPath, ['crates/app/drive-starts.mjs', programIn('debug')]),
+  installed: () => run(process.execPath, ['crates/app/drive-installed.mjs', unpackedProgram(), path.join(OUT, 'installed'), '--with-agent']),
   agent: () => run(process.execPath, ['crates/app/drive-agent-page.mjs', programIn('debug'), path.join(OUT, 'agent')]),
   system: () => run(process.execPath, ['scripts/port-box/window-system.mjs', programIn('debug'), path.join(OUT, 'system')]),
   secrets: () => run(process.execPath, ['scripts/port-box/window-secrets.mjs', path.join(ROOT, 'target', 'debug', 'examples', 'secret_round_trip')]),

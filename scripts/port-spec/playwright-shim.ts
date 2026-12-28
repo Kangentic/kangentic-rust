@@ -1,8 +1,11 @@
 /**
  * What the specs get when they import `@playwright/test`. `tsconfig.json` beside this file points them here, so no
- * spec changes. It is Playwright itself, with three additions:
+ * spec changes. It is Playwright itself, with these additions:
  *
  * - No browser shows a window, and what a page of the rig says is kept with the test that runs.
+ * - The cases of a worker share one browser. Nearly every case starts its own, and each gets a view of the shared one
+ *   that has its contexts only. A context has its own storage, permissions and pages, so nothing goes from one case to
+ *   the next but the clipboard, which belongs to the browser.
  * - `_electron.launch` starts the program of `electron-launcher.ts`, and only for a file that may run here.
  * - With `--webkit` a spec that asks for Chromium gets WebKit, which knows neither its switches nor its permissions.
  */
@@ -93,7 +96,7 @@ function watchBrowser(browser: Browser): Browser {
   return browser;
 }
 
-/** The specs start the app through this, in `tests/e2e/helpers.ts`. */
+/** The specs start the app through this, in `tests/app/end-to-end/helpers.ts`. */
 export const _electron = {
   async launch(options: LaunchOptions): Promise<ElectronApplication> {
     const { file } = test.info();
@@ -134,11 +137,45 @@ function withoutChromiumsOwn(browser: Browser, switches: string[] = []): Browser
   return browser;
 }
 
+/** What a case gets in place of a browser of its own. Closing it closes what the case opened, and the browser stays. */
+function viewOf(browser: Browser): Browser {
+  const view = Object.create(browser) as Browser;
+  const opened = new Set<BrowserContext>();
+  // `newPage` makes its context through this one too.
+  view.newContext = async (options) => {
+    const context = await browser.newContext(options);
+    opened.add(context);
+    context.on('close', () => opened.delete(context));
+    return context;
+  };
+  view.contexts = () => [...opened];
+  view.close = async (options) => {
+    await Promise.all([...opened].map((context) => context.close(options)));
+  };
+  return view;
+}
+
+const shared = new Map<string, Promise<Browser>>();
+
+/** The browser of this worker that was started with these options. It ends with the worker. */
+async function sharedBrowser(options: LaunchOptionsOfBrowser, start: () => Promise<Browser>): Promise<Browser> {
+  const key = JSON.stringify(options ?? {});
+  const running = await shared.get(key)?.catch(() => null);
+  if (running?.isConnected()) return viewOf(running);
+  const started = start();
+  shared.set(key, started);
+  return viewOf(await started);
+}
+
 // In place, because Playwright's own `browser` and `page` fixtures launch through the same object.
 const launch = chromium.launch.bind(chromium);
 const launchWebKit = webkit.launch.bind(webkit);
+type LaunchOptionsOfBrowser = Parameters<typeof launch>[0];
 chromium.launch = async (options) => {
-  if (process.env.PORT_SPEC_BROWSER !== 'webkit') return watchBrowser(await launch({ ...options, headless: true }));
-  return watchBrowser(withoutChromiumsOwn(await launchWebKit({ ...options, args: [], headless: true }), options?.args));
+  const wanted = { ...options, headless: true };
+  if (process.env.PORT_SPEC_BROWSER !== 'webkit') return sharedBrowser(wanted, async () => watchBrowser(await launch(wanted)));
+  return sharedBrowser(wanted, async () => (
+    watchBrowser(withoutChromiumsOwn(await launchWebKit({ ...wanted, args: [] }), options?.args))
+  ));
 };
 webkit.launch = chromium.launch;

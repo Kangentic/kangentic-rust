@@ -3,11 +3,12 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileOf, helpersOf } from './files.mjs';
 
 /** What the rig puts around the port's page. The original's page brings its own mock, and the rig adds nothing. */
 const PLAYED_WITH = ['playwright-shim.ts', 'serve.mjs', 'page-core.mjs', 'page-editor.mjs', 'page-fill.mjs', 'shapes.mjs', 'table.mjs'];
 
-/** Says whether two runs played the same thing: the built page, and what the rig puts around it. */
+/** Says whether two runs played the same thing: the built page, what the rig puts around it, and what the specs load. */
 export function buildKey(root, folder, isOriginal) {
   const hash = createHash('sha256');
   const files = fs.readdirSync(folder, { withFileTypes: true, recursive: true })
@@ -15,8 +16,14 @@ export function buildKey(root, folder, isOriginal) {
     .map((one) => path.join(one.parentPath, one.name))
     .sort();
   for (const name of isOriginal ? [] : PLAYED_WITH) files.push(path.join(root, 'scripts', 'port-spec', name));
+  files.push(...helpersOf(root, 'ui'));
   for (const file of files) hash.update(path.basename(file)).update(fs.readFileSync(file));
   return hash.digest('hex').slice(0, 16);
+}
+
+/** Says whether a spec is the one that was played. */
+export function textKey(file) {
+  return fs.existsSync(file) ? createHash('sha256').update(fs.readFileSync(file)).digest('hex').slice(0, 16) : null;
 }
 
 /** The build and how it was played: a pass without the app's name, or a step that had 5 seconds, counts only there. */
@@ -70,12 +77,12 @@ export function openResults(output) {
         continue;
       }
       // A file that was played again has a later line.
-      files.set(played.spec, played.cases);
+      files.set(played.spec, played);
     }
   }
 
   function write() {
-    const lines = [...files].map(([spec, cases]) => `${JSON.stringify({ spec, cases })}\n`);
+    const lines = [...files.values()].map((played) => `${JSON.stringify(played)}\n`);
     fs.mkdirSync(output, { recursive: true });
     fs.writeFileSync(casesFile, lines.join(''));
   }
@@ -84,7 +91,9 @@ export function openResults(output) {
   return {
     reload,
     has: (spec) => files.has(spec),
-    casesOf: (spec) => files.get(spec) ?? null,
+    /** True when this very text of a spec was played, and not one from before it was changed. */
+    isPlayed: (root, spec) => files.has(spec) && files.get(spec).text === textKey(path.join(root, fileOf(spec))),
+    casesOf: (spec) => files.get(spec)?.cases ?? null,
     /** Forgets what another build of this tier gave. */
     useBuild(tier, key) {
       const builds = fs.existsSync(buildsFile) ? JSON.parse(fs.readFileSync(buildsFile, 'utf8')) : {};
@@ -109,7 +118,7 @@ export function listCases(root, specs) {
   const output = path.join(root, 'dist', 'port-spec', 'listed');
   fs.mkdirSync(output, { recursive: true });
   const list = path.join(output, `files-${process.pid}.json`);
-  fs.writeFileSync(list, JSON.stringify(specs));
+  fs.writeFileSync(list, JSON.stringify(specs.map(fileOf)));
   const { status, stdout, stderr } = spawnSync(process.execPath, [
     path.join(root, 'node_modules', 'playwright', 'cli.js'), 'test', '--list',
     '--config', path.join(root, 'scripts', 'port-spec', 'playwright.config.ts'),

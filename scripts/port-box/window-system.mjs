@@ -692,7 +692,7 @@ await check('WebKit makes a picture smaller, and says what kind it wrote', async
 });
 
 await check('the page plays a video', async () => {
-  const [, clip] = fs.readFileSync(path.join('tests', 'ui', 'artifact-viewer-page.spec.ts'), 'utf8').match(/^const WEBM_CLIP = '(.+)';$/m);
+  const [, clip] = fs.readFileSync(path.join('tests', 'app', 'screens', 'artifact-viewer-page.spec.ts'), 'utf8').match(/^const WEBM_CLIP = '(.+)';$/m);
   // The clip of that test has three zero bytes too many in an empty part, so all after it is out of place. Chromium finds its way.
   const [broken, whole] = ['AQAAAAAAAFkAAAAA', 'AQAAAAAAAFkA'].map((text) => Buffer.from(text, 'base64'));
   const bytesOf = Buffer.from(clip, 'base64');
