@@ -1,6 +1,6 @@
 [package]
 name = "kangentic-boards-jira"
-description = "Importing issues from Jira, GitLab, Azure DevOps, Bitbucket and Asana"
+description = "Importing issues from Jira"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,47 +8,6 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
-    "src/main/boards/adapters/asana/adapter.ts",
-    "src/main/boards/adapters/asana/client.ts",
-    "src/main/boards/adapters/asana/constants.ts",
-    "src/main/boards/adapters/asana/credential-store.ts",
-    "src/main/boards/adapters/asana/index.ts",
-    "src/main/boards/adapters/asana/ipc-handlers.ts",
-    "src/main/boards/adapters/asana/mapper.ts",
-    "src/main/boards/adapters/asana/url-parser.ts",
-    "src/main/boards/adapters/azure-devops/adapter.ts",
-    "src/main/boards/adapters/azure-devops/client.ts",
-    "src/main/boards/adapters/azure-devops/index.ts",
-    "src/main/boards/adapters/azure-devops/url-parser.ts",
-    "src/main/boards/adapters/azure-devops/wiql.ts",
-    "src/main/boards/adapters/bitbucket/adapter.ts",
-    "src/main/boards/adapters/bitbucket/bitbucket-error.ts",
-    "src/main/boards/adapters/bitbucket/client.ts",
-    "src/main/boards/adapters/bitbucket/constants.ts",
-    "src/main/boards/adapters/bitbucket/credential-store.ts",
-    "src/main/boards/adapters/bitbucket/fresh-credential.ts",
-    "src/main/boards/adapters/bitbucket/index.ts",
-    "src/main/boards/adapters/bitbucket/instance.ts",
-    "src/main/boards/adapters/bitbucket/ipc-handlers.ts",
-    "src/main/boards/adapters/bitbucket/mapper.ts",
-    "src/main/boards/adapters/bitbucket/oauth-tokens.ts",
-    "src/main/boards/adapters/bitbucket/oauth.ts",
-    "src/main/boards/adapters/bitbucket/url-parser.ts",
-    "src/main/boards/adapters/gitlab/adapter.ts",
-    "src/main/boards/adapters/gitlab/client.ts",
-    "src/main/boards/adapters/gitlab/constants.ts",
-    "src/main/boards/adapters/gitlab/credential-scopes.ts",
-    "src/main/boards/adapters/gitlab/credential-store.ts",
-    "src/main/boards/adapters/gitlab/fresh-credential.ts",
-    "src/main/boards/adapters/gitlab/gitlab-error.ts",
-    "src/main/boards/adapters/gitlab/index.ts",
-    "src/main/boards/adapters/gitlab/instance.ts",
-    "src/main/boards/adapters/gitlab/ipc-handlers.ts",
-    "src/main/boards/adapters/gitlab/mapper.ts",
-    "src/main/boards/adapters/gitlab/oauth-tokens.ts",
-    "src/main/boards/adapters/gitlab/oauth.ts",
-    "src/main/boards/adapters/gitlab/status.ts",
-    "src/main/boards/adapters/gitlab/url-parser.ts",
     "src/main/boards/adapters/jira/adapter.ts",
     "src/main/boards/adapters/jira/client.ts",
     "src/main/boards/adapters/jira/constants.ts",
@@ -70,11 +29,8 @@ workspace = true
 [dependencies]
 async-trait = "0.1"
 base64.workspace = true
-getrandom = "0.4"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
-indexmap.workspace = true
 jiff.workspace = true
-kangentic-agent-common = { path = "../../../agent/common" }
 kangentic-analytics = { path = "../../../analytics" }
 kangentic-boards-shared = { path = "../../shared" }
 kangentic-i18n = { path = "../../../../shared/i18n" }
@@ -84,8 +40,6 @@ kangentic-shared-types = { path = "../../../../shared/types" }
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-thiserror.workspace = true
-tokio.workspace = true
 tracing.workspace = true
 url.workspace = true
 

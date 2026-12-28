@@ -8,7 +8,7 @@ use kangentic_agent_launch::issue_links::{
     IssueLinkHost, IssueLinkStage, IssueLinkTitles, IssueRemote, IssueTitleRefresher,
 };
 use kangentic_analytics::analytics::handled_report::{ErrorReports as _, ReportDetails};
-use kangentic_boards_jira::gitlab::GitLabAccounts;
+use kangentic_boards_gitlab::GitLabAccounts;
 use kangentic_boards_registry::board_registry::BoardRegistry;
 use kangentic_boards_shared::error::BoardError;
 use kangentic_boards_shared::shared::adapter::IssueLookupResult;

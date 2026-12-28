@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use kangentic_boards_jira::gitlab::GitLabAccounts;
+use kangentic_boards_gitlab::gitlab_accounts;
 use kangentic_git_core::Git;
 use kangentic_port_fixtures::load;
 
@@ -12,9 +12,7 @@ use crate::test_support::play::{World, replay};
 
 pub(crate) async fn connector(world: Arc<World>, git: Git) -> GitLabConnector {
     GitLabConnector::new(GitLabConnectorParts {
-        accounts: world
-            .signed_in("gitlab-credentials.json", GitLabAccounts::new)
-            .await,
+        accounts: world.signed_in("gitlab-credentials.json", gitlab_accounts).await,
         git,
         remotes: world.clone(),
         clock: world.clone(),

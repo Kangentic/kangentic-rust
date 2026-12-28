@@ -4842,7 +4842,11 @@ dependencies = [
  "kangentic-artifact-viewer",
  "kangentic-artifacts",
  "kangentic-automations",
+ "kangentic-boards-asana",
+ "kangentic-boards-azure-devops",
+ "kangentic-boards-bitbucket",
  "kangentic-boards-github-issues",
+ "kangentic-boards-gitlab",
  "kangentic-boards-import-script",
  "kangentic-boards-jira",
  "kangentic-boards-linear",
@@ -5081,11 +5085,95 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-boards-asana"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "jiff",
+ "kangentic-boards-shared",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "regex",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "kangentic-boards-azure-devops"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "indexmap",
+ "jiff",
+ "kangentic-boards-shared",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "regex",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "kangentic-boards-bitbucket"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "indexmap",
+ "jiff",
+ "kangentic-boards-shared",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "regex",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "kangentic-boards-github-issues"
 version = "0.74.0"
 dependencies = [
  "async-trait",
  "fancy-regex 0.22.0",
+ "indexmap",
+ "jiff",
+ "kangentic-boards-shared",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "regex",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "url",
+]
+
+[[package]]
+name = "kangentic-boards-gitlab"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "getrandom 0.4.4",
  "indexmap",
  "jiff",
  "kangentic-boards-shared",
@@ -5124,10 +5212,7 @@ dependencies = [
  "async-trait",
  "base64 0.23.1",
  "futures-util",
- "getrandom 0.4.4",
- "indexmap",
  "jiff",
- "kangentic-agent-common",
  "kangentic-analytics",
  "kangentic-boards-shared",
  "kangentic-i18n",
@@ -5138,7 +5223,6 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
- "thiserror 2.0.24",
  "tokio",
  "tracing",
  "url",
@@ -5225,6 +5309,7 @@ dependencies = [
  "hyper-util",
  "indexmap",
  "jiff",
+ "kangentic-agent-common",
  "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
@@ -5782,6 +5867,9 @@ dependencies = [
  "kangentic-artifact-viewer",
  "kangentic-artifacts",
  "kangentic-automations",
+ "kangentic-boards-asana",
+ "kangentic-boards-bitbucket",
+ "kangentic-boards-gitlab",
  "kangentic-boards-jira",
  "kangentic-boards-linear",
  "kangentic-boards-registry",
@@ -6180,8 +6268,10 @@ dependencies = [
  "kangentic-analytics",
  "kangentic-artifacts",
  "kangentic-automations",
+ "kangentic-boards-azure-devops",
+ "kangentic-boards-bitbucket",
  "kangentic-boards-github-issues",
- "kangentic-boards-jira",
+ "kangentic-boards-gitlab",
  "kangentic-boards-shared",
  "kangentic-database",
  "kangentic-db-repositories",
@@ -6707,7 +6797,8 @@ dependencies = [
  "kangentic-analytics",
  "kangentic-artifacts",
  "kangentic-automations",
- "kangentic-boards-jira",
+ "kangentic-boards-bitbucket",
+ "kangentic-boards-gitlab",
  "kangentic-boards-registry",
  "kangentic-browser-pane",
  "kangentic-browser-sessions",

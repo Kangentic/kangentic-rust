@@ -4,7 +4,9 @@ use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_boards_jira::gitlab::{GitLabClient, GitLabCredential, http_error_of};
+use kangentic_boards_gitlab::{
+    GitLabClient, GitLabCredential, connected_hosts, http_error_of, with_known_scopes,
+};
 use kangentic_boards_shared::error::BoardError;
 use kangentic_boards_shared::shared::unclassified_defect::{
     PrReadProvider, PrReadRun, report_unclassified_defect,
@@ -357,7 +359,7 @@ impl GitLabConnector {
     }
 
     fn first_remote(&self, remote_urls: &[String]) -> Option<GitLabRemote> {
-        GitLabRemote::first_of(remote_urls, &self.site.parts.accounts.connected_hosts())
+        GitLabRemote::first_of(remote_urls, &connected_hosts(&self.site.parts.accounts))
     }
 
     /// `remoteFor`
@@ -625,7 +627,7 @@ impl GitLabConnector {
             // It is saved with the sign-in, so the next look knows. Nobody waits for it.
             let (accounts, reports) = (site.parts.accounts.clone(), Arc::clone(&site.parts.reports));
             tokio::spawn(async move {
-                if let Err(error) = accounts.with_known_scopes(credential).await {
+                if let Err(error) = with_known_scopes(&accounts, credential).await {
                     let (provider, run) = (PrReadProvider::Gitlab, PrReadRun::default());
                     report_unclassified_defect(&*reports, &error, provider, "mr_scopes", None, run);
                 }
@@ -717,18 +719,18 @@ impl PrConnector for GitLabConnector {
 
     fn pull_request_repository(&self, url: &str) -> Option<Option<String>> {
         let accounts = &self.site.parts.accounts;
-        let parsed = GitLabRemote::of_merge_request(url, &accounts.connected_hosts());
+        let parsed = GitLabRemote::of_merge_request(url, &connected_hosts(accounts));
         Some(parsed.map(|(remote, _)| remote.key(accounts.connected_sites())))
     }
 
     fn remote_repository(&self, remote_url: &str) -> Option<Option<String>> {
         let accounts = &self.site.parts.accounts;
-        let remote = GitLabRemote::parse(remote_url, &accounts.connected_hosts());
+        let remote = GitLabRemote::parse(remote_url, &connected_hosts(accounts));
         Some(remote.map(|remote| remote.key(accounts.connected_sites())))
     }
 
     fn head_repository_url(&self, origin_url: &str, repository: &str) -> Option<String> {
-        let hosts = self.site.parts.accounts.connected_hosts();
+        let hosts = connected_hosts(&self.site.parts.accounts);
         let remote = GitLabRemote::parse(origin_url, &hosts)?;
         remote_url_with_repository(origin_url, remote.path.split('/').count(), repository)
     }
@@ -740,7 +742,7 @@ impl PrConnector for GitLabConnector {
         options: PrResolveOptions,
     ) -> Supported<'call, Option<ResolvedPr>> {
         Some(Box::pin(async move {
-            let hosts = self.site.parts.accounts.connected_hosts();
+            let hosts = connected_hosts(&self.site.parts.accounts);
             let Some((remote, iid)) = GitLabRemote::of_merge_request(url, &hosts) else {
                 return Ok(None);
             };

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_boards_jira::azure_devops::{AzureDevOpsClient, AzureParts};
+use kangentic_boards_azure_devops::{AzureDevOpsClient, AzureParts};
 use kangentic_git_core::Git;
 
 use super::{AzureDevOpsConnector, AzureDevOpsConnectorParts};

@@ -162,6 +162,10 @@ kangentic-boards-linear = { path = "../main/boards/adapters/linear" }
 kangentic-boards-obsidian = { path = "../main/boards/adapters/obsidian" }
 kangentic-boards-registry = { path = "../main/boards/registry" }
 kangentic-boards-trello = { path = "../main/boards/adapters/trello" }
+kangentic-boards-asana = { path = "../main/boards/adapters/asana" }
+kangentic-boards-azure-devops = { path = "../main/boards/adapters/azure-devops" }
+kangentic-boards-bitbucket = { path = "../main/boards/adapters/bitbucket" }
+kangentic-boards-gitlab = { path = "../main/boards/adapters/gitlab" }
 kangentic-monitor = { path = "../main/monitor" }
 kangentic-browser-cdp = { path = "../main/browser/cdp" }
 kangentic-browser-pane = { path = "../main/browser/pane" }

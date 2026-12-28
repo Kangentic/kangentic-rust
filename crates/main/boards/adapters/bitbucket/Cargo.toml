@@ -1,0 +1,46 @@
+[package]
+name = "kangentic-boards-bitbucket"
+description = "Importing pull requests from Bitbucket, and asking it about them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/boards/adapters/bitbucket/adapter.ts",
+    "src/main/boards/adapters/bitbucket/bitbucket-error.ts",
+    "src/main/boards/adapters/bitbucket/client.ts",
+    "src/main/boards/adapters/bitbucket/constants.ts",
+    "src/main/boards/adapters/bitbucket/credential-store.ts",
+    "src/main/boards/adapters/bitbucket/fresh-credential.ts",
+    "src/main/boards/adapters/bitbucket/index.ts",
+    "src/main/boards/adapters/bitbucket/instance.ts",
+    "src/main/boards/adapters/bitbucket/ipc-handlers.ts",
+    "src/main/boards/adapters/bitbucket/mapper.ts",
+    "src/main/boards/adapters/bitbucket/oauth-tokens.ts",
+    "src/main/boards/adapters/bitbucket/oauth.ts",
+    "src/main/boards/adapters/bitbucket/url-parser.ts",
+]
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait = "0.1"
+base64.workspace = true
+indexmap.workspace = true
+kangentic-boards-shared = { path = "../../shared" }
+kangentic-i18n = { path = "../../../../shared/i18n" }
+kangentic-shared-domain = { path = "../../../../shared/domain" }
+kangentic-shared-types = { path = "../../../../shared/types" }
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+jiff.workspace = true
+kangentic-port-fixtures.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

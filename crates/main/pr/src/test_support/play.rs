@@ -13,12 +13,12 @@ use base64::engine::general_purpose::STANDARD;
 use futures_util::future::{BoxFuture, join_all};
 use jiff::tz::TimeZone;
 use kangentic_agent_common::clock::Clock;
-use kangentic_boards_jira::{SiteAccount, SiteAccounts};
 use kangentic_boards_shared::error::{BoardError, CommandCode, CommandFailure, NetworkFailure};
 use kangentic_boards_shared::outside::{
     self, CommandOutput, CommandRequest, Commands, DecryptedText, Http, HttpMethod, HttpRequest,
     HttpResponse, SecretFiles, SecretStore,
 };
+use kangentic_boards_shared::services::site_accounts::{SiteAccount, SiteAccounts};
 use kangentic_boards_shared::shared::reports::{HandledReport, ReportLevel, Reporter};
 use kangentic_boards_shared::shared::secrets::SecretVault;
 use kangentic_boards_shared::shared::service_parts::ServiceParts;

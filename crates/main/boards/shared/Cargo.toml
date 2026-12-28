@@ -46,6 +46,7 @@ hyper = { version = "1", features = ["http1", "server"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 indexmap.workspace = true
 jiff.workspace = true
+kangentic-agent-common = { path = "../../agent/common" }
 kangentic-i18n = { path = "../../../shared/i18n" }
 kangentic-shared-content = { path = "../../../shared/content" }
 kangentic-shared-domain = { path = "../../../shared/domain" }

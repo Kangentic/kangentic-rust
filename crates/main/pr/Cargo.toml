@@ -59,8 +59,10 @@ kangentic-analytics = { path = "../analytics" }
 kangentic-artifacts = { path = "../artifacts" }
 kangentic-automations = { path = "../automations" }
 kangentic-boards-shared = { path = "../boards/shared" }
-kangentic-boards-jira = { path = "../boards/adapters/jira" }
 kangentic-boards-github-issues = { path = "../boards/adapters/github-issues" }
+kangentic-boards-azure-devops = { path = "../boards/adapters/azure-devops" }
+kangentic-boards-bitbucket = { path = "../boards/adapters/bitbucket" }
+kangentic-boards-gitlab = { path = "../boards/adapters/gitlab" }
 kangentic-database = { path = "../db/database" }
 kangentic-db-repositories = { path = "../db/repositories" }
 kangentic-diagnostics = { path = "../diagnostics" }

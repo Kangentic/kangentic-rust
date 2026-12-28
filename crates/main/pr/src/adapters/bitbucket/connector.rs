@@ -5,7 +5,7 @@ use std::sync::{Arc, LazyLock};
 use indexmap::IndexMap;
 use jiff::Timestamp;
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_boards_jira::bitbucket::{BitbucketClient, BitbucketCredential, http_error_of};
+use kangentic_boards_bitbucket::{BitbucketClient, BitbucketCredential, connected_by_host, http_error_of};
 use kangentic_boards_shared::error::{BoardError, DefectKind};
 use kangentic_boards_shared::shared::unclassified_defect::PrReadProvider;
 use kangentic_shared_domain::js;
@@ -447,7 +447,7 @@ impl BitbucketConnector {
     }
 
     fn sites(&self) -> IndexMap<String, String> {
-        self.site.parts.accounts.connected_by_host()
+        connected_by_host(&self.site.parts.accounts)
     }
 
     /// `remoteFor`

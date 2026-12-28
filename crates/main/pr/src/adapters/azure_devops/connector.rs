@@ -7,7 +7,7 @@ use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use kangentic_agent_common::files::Files;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_common::shared::temp_text_file::with_temp_text_file;
-use kangentic_boards_jira::azure_devops::{
+use kangentic_boards_azure_devops::{
     AzureCreateError, AzureDevOpsClient, AzurePolicyEvaluation, AzurePrItem,
 };
 use kangentic_shared_domain::js;

@@ -4,7 +4,7 @@ use std::sync::LazyLock;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_boards_jira::bitbucket::{BitbucketSource, project_key_of};
+use kangentic_boards_bitbucket::{BitbucketSource, project_key_of};
 use kangentic_shared_domain::js;
 use kangentic_shared_types::Number;
 

@@ -8,7 +8,7 @@ use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_artifacts::service::LocalArtifacts;
-use kangentic_boards_jira::gitlab::GitLabAccounts;
+use kangentic_boards_gitlab::GitLabAccounts;
 use kangentic_boards_registry::board_registry::BoardRegistry;
 use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;

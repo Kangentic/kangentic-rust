@@ -11,8 +11,10 @@ pub mod js;
 pub mod js_date;
 pub mod keyring_secret_store;
 pub mod outside;
+pub mod programs;
 #[cfg(test)]
 mod seal;
+pub mod services;
 pub mod shared;
 #[cfg(test)]
 #[expect(dead_code, reason = "other crates use more of it")]

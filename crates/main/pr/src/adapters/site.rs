@@ -7,8 +7,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use futures_util::FutureExt as _;
 use futures_util::future::{BoxFuture, Shared};
 use kangentic_agent_common::clock::Clock;
-use kangentic_boards_jira::{SiteAccount, SiteAccounts, credential_for_url, host_name_of};
 use kangentic_boards_shared::error::{BoardError, ServiceError};
+use kangentic_boards_shared::services::site_accounts::{
+    SiteAccount, SiteAccounts, credential_for_url, host_name_of,
+};
 use kangentic_boards_shared::shared::network_error::network_code;
 use kangentic_boards_shared::shared::unclassified_defect::{
     DefectReports, PrLookupCaller, PrReadProvider, PrReadRun, report_unclassified_defect,

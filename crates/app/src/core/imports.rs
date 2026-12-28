@@ -5,12 +5,11 @@
 
 use std::sync::Arc;
 
-use kangentic_boards_jira::asana::{AsanaAdapter, AsanaClient, AsanaConnection};
-use kangentic_boards_jira::azure_devops::AzureDevOpsAdapter;
-use kangentic_boards_jira::bitbucket::{BitbucketAdapter, BitbucketConnection};
-use kangentic_boards_jira::gitlab::{GitLabAdapter, GitLabConnection};
-use kangentic_boards_jira::jira::{JiraAccounts, JiraAdapter, JiraConnection};
-use kangentic_boards_jira::{asana, azure_devops, bitbucket, gitlab, jira};
+use kangentic_boards_asana::{AsanaAdapter, AsanaClient, AsanaConnection};
+use kangentic_boards_azure_devops::AzureDevOpsAdapter;
+use kangentic_boards_bitbucket::{BitbucketAdapter, BitbucketConnection};
+use kangentic_boards_gitlab::{GitLabAdapter, GitLabConnection};
+use kangentic_boards_jira::{JiraAccounts, JiraAdapter, JiraConnection};
 use kangentic_boards_linear::{LinearClient, LinearConnection};
 use kangentic_boards_registry::board_registry::BoardRegistry;
 use kangentic_boards_registry::boards::{OtherBoards, OwnBoards, board_registry, own_url_parsers};
@@ -85,11 +84,14 @@ impl Imports {
         let boards = board_registry(own, other, Box::new(|_| {}))?;
         let mut parsers = own_url_parsers();
         for (source, parser) in [
-            (ExternalSource::AzureDevops, azure_devops::URL_PARSER),
-            (ExternalSource::Asana, asana::URL_PARSER),
-            (ExternalSource::Jira, jira::URL_PARSER),
-            (ExternalSource::Gitlab, gitlab::URL_PARSER),
-            (ExternalSource::Bitbucket, bitbucket::URL_PARSER),
+            (
+                ExternalSource::AzureDevops,
+                kangentic_boards_azure_devops::URL_PARSER,
+            ),
+            (ExternalSource::Asana, kangentic_boards_asana::URL_PARSER),
+            (ExternalSource::Jira, kangentic_boards_jira::URL_PARSER),
+            (ExternalSource::Gitlab, kangentic_boards_gitlab::URL_PARSER),
+            (ExternalSource::Bitbucket, kangentic_boards_bitbucket::URL_PARSER),
         ] {
             parsers.register(source, parser);
         }

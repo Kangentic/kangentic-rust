@@ -26,12 +26,12 @@ use kangentic_analytics::analytics::usage::{
 use kangentic_analytics::outside as analytics;
 use kangentic_automations::changes_comments::ChangesComments;
 use kangentic_automations::{AutomationAgent, BackgroundCalls};
+use kangentic_boards_azure_devops::{AzureDevOpsClient, AzureParts};
+use kangentic_boards_bitbucket::{BitbucketAccounts, bitbucket_accounts};
 use kangentic_boards_github_issues::{GitHubClient, GitHubParts};
-use kangentic_boards_jira::Programs;
-use kangentic_boards_jira::azure_devops::{AzureDevOpsClient, AzureParts};
-use kangentic_boards_jira::bitbucket::BitbucketAccounts;
-use kangentic_boards_jira::gitlab::GitLabAccounts;
+use kangentic_boards_gitlab::{GitLabAccounts, gitlab_accounts};
 use kangentic_boards_shared::outside::{self as boards, SystemHttp};
+use kangentic_boards_shared::programs::Programs;
 use kangentic_boards_shared::shared::secrets::SecretVault;
 use kangentic_boards_shared::shared::service_parts::ServiceParts;
 use kangentic_config::outside::OpenReads;
@@ -247,7 +247,7 @@ impl GitSide {
             files: secret_files,
             config_folder: data_folder.to_owned(),
         };
-        let (gitlab, bitbucket) = (GitLabAccounts::new(&services), BitbucketAccounts::new(&services));
+        let (gitlab, bitbucket) = (gitlab_accounts(&services), bitbucket_accounts(&services));
         let commands = Arc::new(Programs::new(Arc::clone(&off_main), look_up));
         let reports = Arc::new(PrReporter::new(Arc::new(Log)));
         let remotes = Arc::new(worktrees.clone());
