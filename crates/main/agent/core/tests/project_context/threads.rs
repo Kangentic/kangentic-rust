@@ -34,6 +34,10 @@ struct Echo {
 
 /// The command that never answers here.
 const HANGS: &str = "list_tasks";
+/// The one that holds the thread for 15 ms.
+const HOLDS: &str = "board_summary";
+/// The one that breaks.
+const PANICS: &str = "list_columns";
 
 fn told(data: Value) -> LocalBoxFuture<'static, Result<CommandResponse, ToolError>> {
     let thread = format!("{:?}", std::thread::current().id());
@@ -60,6 +64,10 @@ impl ToolCommands for Echo {
         if command == HANGS {
             return Box::pin(std::future::pending());
         }
+        if command == HOLDS {
+            std::thread::sleep(Duration::from_millis(15));
+        }
+        assert_ne!(command, PANICS);
         told(json!([
             project.project_path(),
             command,
@@ -227,6 +235,49 @@ async fn a_command_goes_on_when_nobody_waits_for_it() {
     let (stop, app) = serve_on_a_thread(work, &commands);
     in_time(call_tool(&*context, "move_task")).await.unwrap();
     assert_eq!(commands.started.load(Ordering::SeqCst), 2);
+    stop.send(()).unwrap();
+    app.join().unwrap();
+}
+
+/// All of them wait when the app begins to serve, and so does what the page asks.
+#[tokio::test]
+async fn many_commands_let_other_work_of_the_thread_go_in_between() {
+    let Setup {
+        context,
+        commands,
+        work,
+        ..
+    } = setup();
+    let answers: Vec<_> = (0..6).map(|_| call_tool(&*context, HOLDS)).collect();
+    let app = ContextApp {
+        commands: Rc::new(commands.clone()),
+        ..World::new(&json!({}), Log::default()).app()
+    };
+    let started = commands.started;
+    LocalSet::new()
+        .run_until(async {
+            tokio::task::spawn_local(work.serve(app));
+            let message = tokio::task::spawn_local(async move { started.load(Ordering::SeqCst) });
+            assert!(message.await.unwrap() <= 2);
+            for answer in answers {
+                in_time(answer).await.unwrap();
+            }
+        })
+        .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_command_that_breaks_takes_no_other_with_it() {
+    let Setup {
+        context,
+        commands,
+        work,
+        ..
+    } = setup();
+    let [broken, after] = [PANICS, "create_task"].map(|name| call_tool(&*context, name));
+    let (stop, app) = serve_on_a_thread(work, &commands);
+    assert!(in_time(broken).await.is_err());
+    in_time(after).await.unwrap();
     stop.send(()).unwrap();
     app.join().unwrap();
 }
