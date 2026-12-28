@@ -232,11 +232,15 @@ async fn a_project_whose_database_does_not_open_is_the_open_one_all_the_same() {
     let desktop = start();
     let other = desktop.other_project().await;
     let databases = desktop.guard.data_dir().join("projects");
-    std::fs::write(
-        databases.join(format!("{}.db", other.id)),
-        "no database ".repeat(400),
-    )
-    .unwrap();
+    let (id, file) = (other.id.clone(), databases.join(format!("{}.db", other.id)));
+    // A service that goes through all projects can have opened it by now, and what is open still answers.
+    let break_it = move |desk: &Desk| {
+        drop(desk.project(Some(&id))?);
+        desk.databases.close_project(&id);
+        std::fs::write(file, "no database ".repeat(400)).unwrap();
+        Ok(())
+    };
+    desktop.desk.ask(break_it).await.unwrap();
     desktop
         .send::<project_messages::Open>(json!({ "id": other.id }))
         .await
