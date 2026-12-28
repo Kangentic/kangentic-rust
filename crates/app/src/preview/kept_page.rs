@@ -34,6 +34,10 @@ const OF_A_CRATE: [&str; 3] = ["Cargo.toml", "Dioxus.toml", "build.rs"];
 /// Written after most saves, by Tailwind.
 pub const MADE_BY_A_TOOL: &str = "crates/renderer/kit/styles/built.css";
 
+/// What a build writes itself, although the compiler lists it as a source: texts made from the catalogs, a page for a program
+/// without one, and the permissions of Tauri. In a new worktree all of it is newer than the build. What it is made from counts.
+const WRITTEN_BY_A_BUILD: [&str; 3] = ["target", "crates/app/screens", "crates/app/permissions"];
+
 /// What decides over the whole build, from the top of the checkout. One that is missing counts as that.
 const OF_ALL: [&str; 5] = [
     "Cargo.toml",
@@ -67,6 +71,17 @@ impl MadeFrom {
                 add_all_in(checkout, &checkout.join(&folder).join(assets), &mut names);
             }
         }
+        names.retain(|name| {
+            !WRITTEN_BY_A_BUILD
+                .iter()
+                .any(|made| Path::new(name).starts_with(made))
+        });
+        // A build script names a whole folder, such as that of the catalogs. Its name stays, so a file that is new in it is seen.
+        let is_folder =
+            |name: &&String| Path::new(name).extension().is_none() && checkout.join(name).is_dir();
+        for folder in names.iter().filter(is_folder).cloned().collect::<Vec<_>>() {
+            add_all_in(checkout, &checkout.join(folder), &mut names);
+        }
         // Tailwind makes it from the others.
         names.remove(MADE_BY_A_TOOL);
         Self {
@@ -88,8 +103,11 @@ impl MadeFrom {
     /// Whether one of them was saved at or after this moment, so a build that began then may have read either.
     pub fn changed_since(&self, checkout: &Path, moment: SystemTime) -> bool {
         self.files.keys().any(|name| {
-            let saved = fs::metadata(checkout.join(name)).and_then(|about| about.modified());
-            saved.is_ok_and(|saved| saved >= moment)
+            // The time of a folder says nothing about the files in it, which are in the list too.
+            let about = fs::metadata(checkout.join(name))
+                .ok()
+                .filter(fs::Metadata::is_file);
+            about.is_some_and(|about| about.modified().is_ok_and(|saved| saved >= moment))
         })
     }
 
@@ -590,6 +608,49 @@ mod tests {
             "the page"
         );
         assert_ne!(checkout.keep().id, kept.id);
+    }
+
+    /// Else a new worktree keeps nothing of its first build, and finds nothing of another one right.
+    #[test]
+    fn what_the_build_writes_itself_is_no_source() {
+        let checkout = Checkout::new();
+        let written = [
+            "target/debug/build/texts-0a1b/out/catalog.rs",
+            "crates/app/screens/index.html",
+            "crates/app/permissions/made/one.toml",
+        ];
+        for name in written {
+            checkout.write(name, "made");
+        }
+        let mut sources = checkout.sources();
+        sources.extend(written.map(|name| checkout.at(name)));
+        sources.push(checkout.at("crates/app/permissions"));
+        let made_from = MadeFrom::read(&mut Contents::of(checkout.0.path()), &sources, TOOLS);
+        let without = MadeFrom::read(
+            &mut Contents::of(checkout.0.path()),
+            &checkout.sources(),
+            TOOLS,
+        );
+        assert_eq!(made_from, without);
+    }
+
+    #[test]
+    fn a_folder_that_is_a_source_counts_with_every_file_in_it() {
+        let checkout = Checkout::new();
+        checkout.write("src/locales/de/board.po", "eins");
+        let mut sources = checkout.sources();
+        sources.push(checkout.at("src/locales"));
+        let made_from = MadeFrom::read(&mut Contents::of(checkout.0.path()), &sources, TOOLS);
+        let differs =
+            || made_from.others(&made_from.now(&mut Contents::of(checkout.0.path()), TOOLS));
+        assert!(differs().is_empty());
+        let minute = Duration::from_secs(60);
+        assert!(made_from.changed_since(checkout.0.path(), SystemTime::now() - minute));
+        checkout.write("src/locales/de/board.po", "zwei");
+        assert_eq!(differs(), ["src/locales/de/board.po"]);
+        checkout.write("src/locales/de/board.po", "eins");
+        checkout.write("src/locales/fr/board.po", "un");
+        assert_eq!(differs(), ["src/locales/fr/board.po"]);
     }
 
     #[test]

@@ -341,10 +341,12 @@ impl Screen {
         }
     }
 
-    /// The program is built, or is about to be. `shows_in_page` when that is where one sees all that it is built for.
+    /// The program is built, or is about to be. `shows_in_page` when that is where one sees all that it is built for. What it was
+    /// due for before, and no core has yet, comes with this build too.
     pub fn program_builds(&mut self, why: &str, shows_in_page: bool) {
         let work = Work::now(format!("the program, because {why}"));
-        self.program = if shows_in_page {
+        let has_all_before = matches!(self.program, Program::Shown | Program::BuildingBehind(_));
+        self.program = if shows_in_page && has_all_before {
             Program::BuildingBehind(work)
         } else {
             Program::Building(work)
@@ -502,6 +504,32 @@ mod tests {
         screen.program_failed("error: no".to_owned());
         screen.program_is_due("quit.rs");
         assert!(builds(&screen), "the repair is still to be built");
+    }
+
+    /// The other way round: an edit of a screen does not make the edit of the core before it look done.
+    #[test]
+    fn a_save_of_a_screen_hides_no_core_that_is_still_to_come() {
+        let after_a_screen = |screen: &mut Screen| {
+            screen.program_builds("badge.rs was saved", true);
+            assert!(builds(screen), "{:?}", screen.state());
+            screen.core_starts();
+            assert!(builds(screen), "{:?}", screen.state());
+            screen.program_shown();
+            assert_eq!(screen.state(), State::UpToDate);
+        };
+        let mut screen = Screen::new(true);
+        screen.program_builds("quit.rs was saved", false);
+        after_a_screen(&mut screen);
+        screen.program_builds("quit.rs was saved", false);
+        screen.core_starts();
+        after_a_screen(&mut screen);
+        screen.program_failed("error: no".to_owned());
+        after_a_screen(&mut screen);
+        screen.program_builds("badge.rs was saved", true);
+        assert!(
+            matches!(screen.state(), State::OnScreen { .. }),
+            "alone it is on the screen"
+        );
     }
 
     #[test]
