@@ -8,6 +8,7 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+  "src/main/workflows/engine/workflow-engine-core.ts",
   "src/main/workflows/workflow-agent-effort.ts",
   "src/main/workflows/workflow-agent-prompt.ts",
   "src/main/workflows/workflow-agent-record.ts",
@@ -48,8 +49,9 @@ sources = [
   "src/main/workflows/workflow-wait.ts",
   "src/main/workflows/workflow-wake.ts",
 ]
-# The shapes that the engine core plans with (CorePlace, CoreTask, CoreLink, CoreWorkflow and CoreIntent) are here and
-# in kangentic-remote-hosts, which owns the core. The app turns one into the other (workflow_plan.rs of its core).
+# The shapes that the engine core plans with (CorePlace, CoreTask, CoreLink, CoreWorkflow and CoreIntent) are here twice:
+# in engine_app and in workflow_engine_core, which was written in another crate at the same time. The app turns one into
+# the other (workflow_plan.rs of its core).
 open = []
 
 [lints]

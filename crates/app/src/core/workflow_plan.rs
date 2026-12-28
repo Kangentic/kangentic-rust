@@ -1,10 +1,10 @@
-//! The engine's plan of one pass, between the two crates that each have its plain data: `kangentic-workflows` reads
-//! the workflows, and `kangentic-remote-hosts` decides.
+//! The engine's plan of one pass, between the two modules that each have its plain data: `engine_app` reads the
+//! workflows, and `workflow_engine_core` decides.
 
 use std::cell::RefCell;
 use std::collections::HashSet;
 
-use kangentic_remote_hosts::workflow_engine_core as rules;
+use kangentic_workflows::workflow_engine_core as rules;
 use kangentic_shared_types::WorkflowReopenedTask;
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::engine_app::{

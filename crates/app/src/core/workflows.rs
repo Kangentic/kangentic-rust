@@ -40,7 +40,7 @@ use kangentic_ipc_session_handlers::workflows::{
 use kangentic_protocol::events::event::BoardChange;
 use kangentic_pty_sessions::events::{EventKind, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
-use kangentic_remote_hosts::workflow_engine_core::would_create_cycle;
+use kangentic_workflows::workflow_engine_core::would_create_cycle;
 use kangentic_shared_types::{
     BoardProfile, LaunchStartPath, OrUnknown, SessionTarget, Swimlane, Task, WorkflowCompletedEvent,
     WorkflowReopenNoticeEvent, WorkflowStalledEvent, WorkflowStepPlan, ipc,

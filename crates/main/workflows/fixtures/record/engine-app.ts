@@ -56,7 +56,9 @@ export const engineStubs: Record<string, unknown> = {
     note('peek', projectId);
     return look(read(projectId));
   },
-  planPass: (workflows: Plan[0], freeSlots: number, inFlight: Plan[2], columnRoom: NonNullable<Plan[3]>) => {
+  planPass: (workflows: Plan[0], freeSlots: number, inFlight: Plan[2], columnRoom: Plan[3]) => {
+    // The engine always gives it. Some recordings of the rules alone do not, and nobody watches those.
+    if (columnRoom === undefined) return original.planPass(workflows, freeSlots, inFlight);
     const rooms: unknown[] = [];
     const intents = original.planPass(workflows, freeSlots, inFlight, (projectId, swimlaneId) => {
       const room = columnRoom(projectId, swimlaneId);

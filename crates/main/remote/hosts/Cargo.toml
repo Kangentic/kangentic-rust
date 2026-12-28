@@ -1,6 +1,6 @@
 [package]
 name = "kangentic-remote-hosts"
-description = "Projects, terminals and agents on a remote host over SSH, and the rules that start workflow tasks"
+description = "Projects, terminals and agents on a remote host over SSH"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -39,7 +39,6 @@ sources = [
   "src/main/remote/ssh-host-admin.ts",
   "src/main/remote/ssh-key-prompt.ts",
   "src/main/remote/ssh-setup.ts",
-  "src/main/workflows/engine/workflow-engine-core.ts",
 ]
 open = []
 

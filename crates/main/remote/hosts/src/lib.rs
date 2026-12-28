@@ -1,5 +1,5 @@
 //! Projects and agents on a remote host over SSH: this computer's side, above the link of
-//! `kangentic-remote-link`. And [`workflow_engine_core`], the rules that start a workflow's tasks.
+//! `kangentic-remote-link`.
 //!
 //! Each module is one file of the original's `src/main/remote/`. What reaches outside goes through a trait
 //! or a closure: [`disk::Disk`] for this computer's files, [`report::Reporter`] for error reports.
@@ -50,7 +50,6 @@ pub mod ssh_setup;
 #[cfg(test)]
 mod testing;
 mod timers;
-pub mod workflow_engine_core;
 
 pub use kangentic_remote_link::connection::Clock;
 
