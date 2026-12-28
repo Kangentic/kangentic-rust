@@ -573,6 +573,10 @@ impl DesktopNotices for Desktop {
     }
 }
 
+fn unreadable_keys() -> Failure {
+    "the system cannot read these keys".into()
+}
+
 impl GlobalShortcuts for Desktop {
     /// The app itself holds none. It only tries them.
     fn is_registered(&self, _accelerator: &str) -> bool {
@@ -581,12 +585,30 @@ impl GlobalShortcuts for Desktop {
 
     /// The window's program takes the keys and gives them back at once.
     fn register(&self, accelerator: &str) -> Result<bool, Failure> {
-        Ok(self
-            .link
-            .ask_now(WindowCall::TryKeys(accelerator.to_owned()))?)
+        let mut tried = self.try_each(&[accelerator.to_owned()]);
+        tried.pop().unwrap_or_else(|| Err(unreadable_keys()))
     }
 
     fn unregister(&self, _accelerator: &str) {}
+
+    fn try_each(&self, accelerators: &[String]) -> Vec<Result<bool, Failure>> {
+        let asked = self
+            .link
+            .ask_now::<Vec<Option<bool>>>(WindowCall::TryKeys(accelerators.to_vec()));
+        match asked {
+            Ok(tried) => tried
+                .into_iter()
+                .map(|is_free| is_free.ok_or_else(unreadable_keys))
+                .collect(),
+            Err(error) => {
+                let failure = error.to_string();
+                accelerators
+                    .iter()
+                    .map(|_| Err(failure.clone().into()))
+                    .collect()
+            }
+        }
+    }
 }
 
 impl SystemShell for Desktop {

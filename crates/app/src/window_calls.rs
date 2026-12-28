@@ -545,10 +545,18 @@ fn choose(
     }
 }
 
-/// Takes the keys and gives them back. Whether they were free.
-fn try_keys(keys: &str) -> Result<bool, Error> {
-    let keys: HotKey = keys.parse()?;
+/// Takes each of the keys and gives them back.
+fn try_keys(keys: &[String]) -> Result<Vec<Option<bool>>, Error> {
     let manager = GlobalHotKeyManager::new()?;
+    Ok(keys
+        .iter()
+        .map(|keys| try_key(&manager, keys).ok())
+        .collect())
+}
+
+/// Whether they were free.
+fn try_key(manager: &GlobalHotKeyManager, keys: &str) -> Result<bool, Error> {
+    let keys: HotKey = keys.parse()?;
     match manager.register(keys) {
         Ok(()) => {
             manager.unregister(keys)?;

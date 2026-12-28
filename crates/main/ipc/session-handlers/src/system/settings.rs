@@ -259,6 +259,22 @@ pub trait GlobalShortcuts {
 
     /// `unregister`
     fn unregister(&self, accelerator: &str);
+
+    /// Takes each of the keys and gives them back: whether no other app has them. An app whose window is another
+    /// program asks it once for all of them.
+    fn try_each(&self, accelerators: &[String]) -> Vec<Result<bool, Failure>> {
+        let tried = accelerators.iter().map(|accelerator| {
+            if self.is_registered(accelerator) {
+                return Ok(true);
+            }
+            let is_free = self.register(accelerator)?;
+            if is_free {
+                self.unregister(accelerator);
+            }
+            Ok(is_free)
+        });
+        tried.collect()
+    }
 }
 
 /// The messages about settings.
@@ -493,28 +509,32 @@ impl SettingsMessages {
         Ok(written.into_iter().filter(|written| *written).count())
     }
 
-    fn probe(&self, combo: &str) -> Result<KeyState, Failure> {
-        let Some(accelerator) = combo_to_accelerator(combo).filter(|keys| !keys.is_empty()) else {
-            return Ok(KeyState::Unsupported);
-        };
-        if self.shortcuts.is_registered(&accelerator) {
-            return Ok(KeyState::Available);
-        }
-        if !self.shortcuts.register(&accelerator)? {
-            return Ok(KeyState::Taken);
-        }
-        self.shortcuts.unregister(&accelerator);
-        Ok(KeyState::Available)
-    }
-
     /// `IPC.KEYBINDINGS_PROBE_GLOBAL`: tries each of the keys, to learn whether another app has them.
     #[must_use]
     pub fn probe_global_keys(&self, combos: Vec<String>) -> IndexMap<String, KeyState> {
-        let states = combos.into_iter().map(|combo| {
-            let state = self.probe(&combo).unwrap_or(KeyState::Unsupported);
-            (combo, state)
-        });
-        states.collect()
+        let mut accelerators = Vec::new();
+        let mut states: IndexMap<String, KeyState> = IndexMap::new();
+        let mut tried = Vec::new();
+        for combo in combos {
+            if let Some(accelerator) = combo_to_accelerator(&combo).filter(|keys| !keys.is_empty())
+            {
+                accelerators.push(accelerator);
+                tried.push(combo.clone());
+            }
+            states.insert(combo, KeyState::Unsupported);
+        }
+        for (combo, is_free) in tried
+            .into_iter()
+            .zip(self.shortcuts.try_each(&accelerators))
+        {
+            let state = match is_free {
+                Ok(true) => KeyState::Available,
+                Ok(false) => KeyState::Taken,
+                Err(_) => KeyState::Unsupported,
+            };
+            states.insert(combo, state);
+        }
+        states
     }
 }
 

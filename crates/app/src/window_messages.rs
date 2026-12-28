@@ -55,8 +55,9 @@ pub enum WindowCall {
     /// Whether the desktop shows a number on the app's icon. Not on Windows.
     SetBadge(u32),
     SetOverlay(Overlay),
-    /// Whether these keys were free. They are given back at once.
-    TryKeys(String),
+    /// For each of these keys whether they were free, and nothing where the system cannot read them. They are given back
+    /// at once.
+    TryKeys(Vec<String>),
     /// What the script gives.
     RunScript {
         page: Option<u32>,
