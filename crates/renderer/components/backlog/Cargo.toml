@@ -54,6 +54,7 @@ futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 js-sys.workspace = true
 kangentic-artifact-viewer.workspace = true
+kangentic-color-picker.workspace = true
 kangentic-core-link.workspace = true
 kangentic-i18n.workspace = true
 kangentic-shared-content.workspace = true

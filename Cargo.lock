@@ -5486,6 +5486,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-color-picker"
+version = "0.74.0"
+dependencies = [
+ "dioxus",
+ "js-sys",
+ "kangentic-page",
+ "kangentic-shared-domain",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "kangentic-config"
 version = "0.74.0"
 dependencies = [
@@ -7085,6 +7097,7 @@ dependencies = [
  "indexmap",
  "js-sys",
  "kangentic-artifact-viewer",
+ "kangentic-color-picker",
  "kangentic-core-link",
  "kangentic-i18n",
  "kangentic-port-fixtures",
@@ -7145,6 +7158,7 @@ dependencies = [
  "futures-util",
  "indexmap",
  "jiff",
+ "kangentic-color-picker",
  "kangentic-i18n",
  "kangentic-port-fixtures",
  "kangentic-shared-content",

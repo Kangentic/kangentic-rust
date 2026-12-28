@@ -32,6 +32,7 @@ workspace = true
 dioxus.workspace = true
 indexmap.workspace = true
 jiff = { workspace = true, features = ["js"] }
+kangentic-color-picker.workspace = true
 kangentic-i18n.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true

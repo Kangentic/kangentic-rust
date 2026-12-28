@@ -1,0 +1,37 @@
+[package]
+name = "kangentic-color-picker"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "A square and a bar to pick a color with"
+
+# No original does this. It stands in for `react-colorful`.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+js-sys.workspace = true
+kangentic-page.workspace = true
+kangentic-shared-domain.workspace = true
+wasm-bindgen.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "Document",
+    "DomRect",
+    "Element",
+    "Event",
+    "HtmlElement",
+    "HtmlHeadElement",
+    "KeyboardEvent",
+    "MouseEvent",
+    "Node",
+    "TouchEvent",
+    "Window",
+]

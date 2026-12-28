@@ -20,7 +20,7 @@ use kangentic_ui_backlog::connect::connect_parts::{
     ConnectOpenLink, ConnectStep, ConnectStepText, ConnectSteps, ConnectWaiting,
 };
 use kangentic_ui_backlog::github_icon::GitHubIcon;
-use kangentic_ui_backlog::hex_color_picker::HexColorPicker;
+use kangentic_color_picker::HexColorPicker;
 use kangentic_ui_backlog::import_submenu::{ImportSubmenuBack, ImportSubmenuHeader};
 use kangentic_ui_backlog::issue_links::issue_kebab_items::IssueKebabItems;
 use kangentic_ui_backlog::issue_links::issues_field::IssuesField;

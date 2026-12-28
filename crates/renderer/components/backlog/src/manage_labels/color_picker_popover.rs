@@ -6,7 +6,7 @@ use kangentic_ui_common::page::{self, ElementRef, use_element_ref};
 use kangentic_ui_kit::Icon;
 use kangentic_ui_kit::icon::PALETTE;
 
-use crate::hex_color_picker::HexColorPicker;
+use kangentic_color_picker::HexColorPicker;
 
 /// The colors the picker offers.
 pub const PRESET_COLORS: [&str; LABEL_PALETTE.len()] = {

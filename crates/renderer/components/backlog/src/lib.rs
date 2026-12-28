@@ -5,7 +5,6 @@
 //!
 //! - [`asking`] asks the core for something that goes on when the screen that asked is gone.
 //! - [`core_shell`] opens a link or a file through the core.
-//! - [`hex_color_picker`] stands in for `react-colorful`.
 //! - [`import_dialog::rows_in_view`] and [`keyed_rows`] say which rows of a long list are drawn.
 //! - [`linear`] is what the crate with the Linear screens hands over.
 //! - `manage_labels::parts` is what the menus for labels and for priorities have in common.
@@ -16,7 +15,7 @@
 //! - [`connect::server_connect`] is what the dialogs for GitLab and for Bitbucket have in common.
 //!
 //! The settings take [`manage_labels::color_picker_popover`], and the dialog for boards
-//! [`hex_color_picker::HexColorPicker`].
+//! [`HexColorPicker`](kangentic_color_picker::HexColorPicker).
 //!
 //! What a task's window takes from here:
 //!
@@ -38,7 +37,6 @@ pub mod connect;
 pub mod core_shell;
 pub mod github_icon;
 pub mod gitlab;
-pub mod hex_color_picker;
 pub mod import_dialog;
 pub mod import_popover;
 pub mod import_providers;
