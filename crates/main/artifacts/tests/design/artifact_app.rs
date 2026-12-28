@@ -13,9 +13,9 @@ use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails
 use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_database::{SystemStamps, project_in_memory};
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
-use kangentic_diagnostics::artifacts::ArtifactError;
-use kangentic_diagnostics::artifacts::domain_report::MessageReports;
-use kangentic_diagnostics::artifacts::outside::{
+use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_artifacts::artifacts::domain_report::MessageReports;
+use kangentic_artifacts::artifacts::outside::{
     Agents, Announcements, ArtifactAgent, DesignerSessions, ProjectDatabases, Projects, Sessions, Settings,
 };
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;

@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
-use kangentic_diagnostics::artifacts::design_agent_usage::DesignAgentUsage;
+use kangentic_artifacts::artifacts::design_agent_usage::DesignAgentUsage;
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
 use kangentic_ipc_handlers::register_all::answers::OpenTaskWindows;
 use kangentic_ipc_handlers::session_metrics::SessionMetrics;

@@ -9,7 +9,7 @@ use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use futures_util::future::join_all;
 use kangentic_browser_cdp::Page;
-use kangentic_diagnostics::picture::RgbaPicture;
+use crate::picture::RgbaPicture;
 use serde_json::{Value, json};
 
 use crate::error::{Result, failed};

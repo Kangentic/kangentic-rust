@@ -3,6 +3,9 @@
 //! [`store::LocalArtifactStore`] keeps the versions, through [`files::ArtifactFs`], which is this computer's disk
 //! or a host's.
 //!
+//! [`artifacts`] keeps the links and pages of a task, and runs the Design agent that draws them. [`picture`] makes a
+//! PNG of an HEIC file or a bitmap.
+//!
 //! Work that has begun is not meant to be dropped halfway, because a save would leave its copy behind. Run it
 //! in a task of its own where the caller can go away.
 
@@ -12,6 +15,7 @@ use crate::error::{Result, failed};
 
 pub mod actions;
 pub mod answer_turns;
+pub mod artifacts;
 pub mod blank_canvas;
 pub mod board_pick;
 pub mod browser;
@@ -38,6 +42,7 @@ pub mod notes_relay;
 pub mod originals;
 pub mod outside;
 pub mod page_copy;
+pub mod picture;
 pub mod picture_size;
 pub mod pictures;
 pub mod publish;

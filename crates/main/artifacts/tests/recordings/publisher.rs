@@ -21,7 +21,7 @@ use kangentic_artifacts::publish::report::{PublishReports, PublishToolOutcome};
 use kangentic_artifacts::publish::wiring::{AppPublishHost, AppPublishParts};
 use kangentic_artifacts::store::{ArtifactFileInput, LocalArtifactStore, SaveVersionInput};
 use kangentic_db_repositories::TaskRepository;
-use kangentic_diagnostics::artifacts::design_agent_prompt::DesignAgentBriefs;
+use kangentic_artifacts::artifacts::design_agent_prompt::DesignAgentBriefs;
 use kangentic_shared_content::artifacts::local_artifacts::publish_button_key;
 use kangentic_shared_types::{
     ArtifactPublishEndedEvent, ArtifactPublishEndedEventOutcome, ArtifactPublishFailure, ArtifactPublishing,

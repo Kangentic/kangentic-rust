@@ -7,7 +7,7 @@ use jiff::Timestamp;
 use kangentic_artifact_viewer::bridge::messages;
 use kangentic_artifacts::board_pick::PickInput;
 use kangentic_artifacts::picture_size::PictureCrop;
-use kangentic_diagnostics::artifacts::design_guide_store::DesignGuideStore;
+use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
 use kangentic_ipc_task_handlers::git_actions::GitActionMessages;
 use kangentic_ipc_task_handlers::git_diff::{GitDiffMessages, PendingChangesQuestion};
 use kangentic_ipc_task_handlers::leftover_processes::LeftoverProcessMessages;

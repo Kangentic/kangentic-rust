@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use jiff::tz::TimeZone;
 use kangentic_agent_common::agent::cli_target::place_of_record;
-use kangentic_diagnostics::artifacts::design_agent_record::{
+use kangentic_artifacts::artifacts::design_agent_record::{
     DesignAgentSessionRecord, design_agent_session_records, find_design_agent_session_record,
 };
 use kangentic_protocol::wire::json_value::parse_json;

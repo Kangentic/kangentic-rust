@@ -18,12 +18,12 @@ use kangentic_artifacts::pictures::{
 };
 use kangentic_artifacts::server::artifact_server_key;
 use kangentic_artifacts::service::TaskArtifactIndex;
-use kangentic_design_serve::{DesignServes, ServedBuild};
-use kangentic_diagnostics::artifacts::design_guide_source::{
+use kangentic_artifacts::artifacts::design_guide_source::{
     DesignGuideSource, DesignGuideSources, TerminalConversations,
 };
-use kangentic_diagnostics::artifacts::design_guide_store::DesignGuideStore;
-use kangentic_diagnostics::picture::RgbaPicture;
+use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
+use kangentic_artifacts::picture::RgbaPicture;
+use kangentic_design_serve::{DesignServes, ServedBuild};
 use kangentic_remote_hosts::disk::Disk;
 use kangentic_shared_types::{DesignGuideChange, LocalArtifact, Task, ValueLocation, ViewerVersionRef};
 

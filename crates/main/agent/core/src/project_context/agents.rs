@@ -10,7 +10,7 @@ use kangentic_agent_commands::CommandError;
 use kangentic_agent_commands::app::{Accounts, AgentHistories, HistoryAgent, StoredConversation};
 use kangentic_agent_common::agent::agent_detector::DetectOptions;
 use kangentic_artifacts::error::ArtifactError;
-use kangentic_diagnostics::artifacts::outside::{Agents, ArtifactAgent};
+use kangentic_artifacts::artifacts::outside::{Agents, ArtifactAgent};
 use kangentic_retrieval_index::remote_targets::RemoteExecutionAgents;
 use kangentic_shared_types::ResolvedExecutionTarget;
 

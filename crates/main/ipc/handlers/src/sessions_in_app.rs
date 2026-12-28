@@ -8,7 +8,7 @@ use std::sync::Arc;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
 use kangentic_activity_tracking::OpenWork;
-use kangentic_diagnostics::artifacts::design_agent_usage::DesignAgentUsage;
+use kangentic_artifacts::artifacts::design_agent_usage::DesignAgentUsage;
 use kangentic_i18n::Locale;
 use kangentic_ipc_helpers::agent_spawn::OpenBoard;
 use kangentic_ipc_helpers::app::AgentSessionReport;

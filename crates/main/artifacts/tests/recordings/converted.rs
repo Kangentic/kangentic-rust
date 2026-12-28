@@ -15,7 +15,7 @@ use kangentic_artifacts::originals::file::{
 };
 use kangentic_artifacts::originals::markdown::markdown_html;
 use kangentic_artifacts::store::{ArtifactFileInput, FileContent};
-use kangentic_diagnostics::picture::{
+use kangentic_artifacts::picture::{
     DecodedPicture, ENCODE_TIMEOUT, PICTURE_THREAD_TIMEOUT, PictureError, PictureJob, PictureThreads,
     PictureWork, Stop,
 };

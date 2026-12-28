@@ -2,7 +2,7 @@
 
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
-use kangentic_diagnostics::artifacts::ArtifactError;
+use kangentic_artifacts::artifacts::ArtifactError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Task, TaskUpdateInput};
 

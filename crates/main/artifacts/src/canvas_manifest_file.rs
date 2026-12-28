@@ -1,6 +1,6 @@
 //! The file in a canvas that lists its boards.
 
-use kangentic_diagnostics::artifacts::outside::WireframeBoard;
+use crate::artifacts::outside::WireframeBoard;
 use kangentic_shared_content::artifacts::canvas_manifest::{
     CANVAS_MANIFEST_FILE, CanvasBoard, CanvasBoardFidelity, CanvasManifest, MAX_BOARD_WIDTH, MIN_BOARD_WIDTH,
     parse_canvas_manifest,

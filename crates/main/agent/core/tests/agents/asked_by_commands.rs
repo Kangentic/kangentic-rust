@@ -10,7 +10,7 @@ use kangentic_agent_core::adapter::Feature;
 use kangentic_agent_core::project_context::{AppAccounts, AppAgents};
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_diagnostics::artifacts::outside::Agents;
+use kangentic_artifacts::artifacts::outside::Agents;
 use kangentic_port_fixtures::load;
 use kangentic_retrieval_index::remote_targets::{
     RemoteExecutionAgents, adopt_remote_targets, collect_remote_targets,

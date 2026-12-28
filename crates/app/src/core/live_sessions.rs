@@ -18,7 +18,7 @@ use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::app::{StoppedTasks, TaskStop};
 use kangentic_config::outside::Later;
-use kangentic_diagnostics::artifacts::{ArtifactError, outside as artifacts};
+use kangentic_artifacts::artifacts::{ArtifactError, outside as artifacts};
 use kangentic_ipc_helpers::app::{ColumnSlots, Failure, QueuedStart, SessionPathContext, Sessions};
 use kangentic_ipc_helpers::command_terminal_leftovers::{LaterReapOutcome, ReapReportHold};
 use kangentic_ipc_helpers::directory_occupant::find_live_session_in_directory;

@@ -8,10 +8,10 @@ use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{
     HeldMessageCaller, SentSessionMessageRepository, SessionRepository, TaskRepository,
 };
-use kangentic_diagnostics::artifacts::design_agent::send::{
+use kangentic_artifacts::artifacts::design_agent::send::{
     DesignAgentDelivery, DesignAgentGateway, DesignSend,
 };
-use kangentic_diagnostics::artifacts::design_roles::{
+use kangentic_artifacts::artifacts::design_roles::{
     DesignRole, DesignSendArrival, DesignSendRefusal, SEND_FOR_EVALUATION_PARAMETER, design_send_reply,
     send_agent_parameter, send_description_lead, send_task_id_parameter,
 };

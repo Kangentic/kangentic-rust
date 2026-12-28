@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use futures_util::future::join_all;
-use kangentic_diagnostics::picture::RgbaPicture;
+use crate::picture::RgbaPicture;
 use serde_json::Value;
 
 use crate::error::{Result, failed};

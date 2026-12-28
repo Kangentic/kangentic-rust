@@ -5,7 +5,7 @@ use std::sync::Arc;
 use kangentic_agent_common::Platform;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
-use kangentic_diagnostics::picture::PictureThreads;
+use crate::picture::PictureThreads;
 
 use super::file::{ConvertedFile, FileAtPath, convert_file_at, convert_file_with_pictures};
 use crate::error::Result;

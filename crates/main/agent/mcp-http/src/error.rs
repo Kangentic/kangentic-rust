@@ -3,7 +3,7 @@
 use kangentic_analytics::analytics::caught::{Caught, Facts};
 use kangentic_database::DatabaseError;
 use kangentic_db_repositories::RepositoryError;
-use kangentic_diagnostics::artifacts::ArtifactError;
+use kangentic_artifacts::artifacts::ArtifactError;
 use kangentic_git_worktrees::search_core::SearchError;
 use kangentic_mcp_server::ToolFailure;
 use kangentic_retrieval_index::calls::CallError;

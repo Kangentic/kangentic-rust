@@ -36,7 +36,7 @@ use kangentic_browser_cdp::DiskShotFiles;
 use kangentic_config::config::BoardConfigManager;
 use kangentic_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
-use kangentic_diagnostics::artifacts::domain_report::ArtifactDomainReports;
+use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::descriptor_table::{DescriptorTable, SystemDescriptors};
 use kangentic_ipc_handlers::backlog::outside::IssueServers as _;

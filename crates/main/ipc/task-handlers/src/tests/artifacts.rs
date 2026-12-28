@@ -28,8 +28,8 @@ use kangentic_artifacts::publish::build::{PublishBuild, UnfinishedPage};
 use kangentic_artifacts::publish::buttons::PublishButtonsShown;
 use kangentic_artifacts::service::RefreshedIndex;
 use kangentic_artifacts::store::{ArtifactFileInput, RetakenOriginal};
-use kangentic_diagnostics::artifacts::outside::{Announcements, ProjectDatabases, Projects};
-use kangentic_diagnostics::picture::RgbaPicture;
+use kangentic_artifacts::artifacts::outside::{Announcements, ProjectDatabases, Projects};
+use kangentic_artifacts::picture::RgbaPicture;
 use kangentic_ipc_helpers::clipboard_image::{Clipboard, ClipboardEntry, Picture};
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_shared_types::{

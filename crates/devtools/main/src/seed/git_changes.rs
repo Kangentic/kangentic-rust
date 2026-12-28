@@ -4,7 +4,7 @@ use std::io;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use kangentic_diagnostics::picture::{RgbaPicture, encode_png};
+use kangentic_artifacts::picture::{RgbaPicture, encode_png};
 use kangentic_shared_types::DevSeedGitChangesResult;
 
 use super::{SeedError, Seeds, refused};

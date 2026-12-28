@@ -13,9 +13,9 @@ use kangentic_artifacts::notes_relay::{
 use kangentic_artifacts::store::{ArtifactFileInput, SaveVersionInput};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
-use kangentic_diagnostics::artifacts::ArtifactError as DesignError;
-use kangentic_diagnostics::artifacts::drawing_folder::drawing_folder_for;
-use kangentic_diagnostics::artifacts::outside::Projects;
+use kangentic_artifacts::artifacts::ArtifactError as DesignError;
+use kangentic_artifacts::artifacts::drawing_folder::drawing_folder_for;
+use kangentic_artifacts::artifacts::outside::Projects;
 use kangentic_shared_types::{Number, Project, Task};
 use serde_json::json;
 use tokio::task::yield_now;

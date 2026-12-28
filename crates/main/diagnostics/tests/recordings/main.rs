@@ -7,21 +7,13 @@
 )]
 
 mod append_queue;
-mod artifact_app;
-mod artifact_links;
-mod artifacts;
 mod crashes;
-mod design_agent_app;
-mod design_agent_facts;
-mod design_agents;
-mod design_guide;
-mod design_send;
 mod facts;
 mod health;
 mod lag;
+mod lines;
 mod logs;
 mod memory;
-mod pictures;
 
 use kangentic_port_fixtures::Case;
 

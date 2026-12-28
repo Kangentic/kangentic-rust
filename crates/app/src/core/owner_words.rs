@@ -1,7 +1,7 @@
 //! Which words of a conversation the owner typed: for a yes to a reset of running tasks, and for a change of the design
 //! guide by a Command Terminal.
 //!
-//! The rules are in `kangentic-agent-launch` and `kangentic-diagnostics`. The agent's own files are read by the search
+//! The rules are in `kangentic-agent-launch` and `kangentic-artifacts`. The agent's own files are read by the search
 //! worker, and what the app typed is known on the desk's thread.
 
 use std::sync::Arc;
@@ -18,10 +18,10 @@ use kangentic_agent_launch::running_work::{
 };
 use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter};
 use kangentic_automations::turn_end::AGENT_REPLY_TIMEOUT_MS;
-use kangentic_diagnostics::artifacts::ArtifactError;
-use kangentic_diagnostics::artifacts::design_guide_source::{DesignGuideSources, TerminalConversations};
-use kangentic_diagnostics::artifacts::design_guide_store::DesignGuideStore;
-use kangentic_diagnostics::artifacts::outside::{DesignAgentHost as _, DesignerSessions as _, Sessions as _};
+use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_artifacts::artifacts::design_guide_source::{DesignGuideSources, TerminalConversations};
+use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
+use kangentic_artifacts::artifacts::outside::{DesignAgentHost as _, DesignerSessions as _, Sessions as _};
 use kangentic_retrieval_index::calls::{CallTimeout, RetrievalRequest, call};
 use kangentic_retrieval_index::remote_targets::{RemoteTargets, collect_remote_targets};
 use kangentic_retrieval_worker::worker::requests::{ReadLatestTurnMessages, ReadOwnerReplies, TrailFacts};

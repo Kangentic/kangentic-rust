@@ -7,7 +7,7 @@ use kangentic_remote_hosts::error::{ErrorKind, HostError};
 use kangentic_remote_link::error::RemoteError;
 use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError, ErrorCode};
 
-pub use kangentic_diagnostics::artifacts::ArtifactError;
+pub use crate::artifacts::ArtifactError;
 
 pub type Result<T, E = ArtifactError> = std::result::Result<T, E>;
 

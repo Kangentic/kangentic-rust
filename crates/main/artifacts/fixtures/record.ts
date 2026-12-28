@@ -22,6 +22,9 @@ import { pages } from './page';
 import { pickCases } from './pick';
 import { publish } from './publish';
 import { serve } from './serve';
+import taskArtifacts from './record-artifacts';
+import designer from './record-designer';
+import bitmaps from './record-pictures';
 import type { HostCommandRequest, HostCommandResult } from '../../../../src/main/remote/protocol/messages';
 
 type Hidden = Record<string, unknown>;
@@ -345,4 +348,4 @@ const recordings = {
   },
 };
 
-export default recordings;
+export default { ...recordings, ...taskArtifacts, ...designer, ...bitmaps };

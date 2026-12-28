@@ -7,7 +7,7 @@ use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_artifacts::canvas_manifest_file::listed_boards;
 use kangentic_artifacts::originals::file::READABLE_COPY_FILE;
 use kangentic_artifacts::store::{Content, LocalArtifactStore};
-use kangentic_diagnostics::artifacts::design_roles::read_routing_line;
+use kangentic_artifacts::artifacts::design_roles::read_routing_line;
 use kangentic_shared_content::artifacts::canvas_manifest::{
     CANVAS_MANIFEST_FILE, CanvasBoard, PAGE_ENTRY_FILE, board_letter,
 };

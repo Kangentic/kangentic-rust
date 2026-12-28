@@ -20,8 +20,8 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::usage::{AnalyticsFeature, UsageAnalytics};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
-use kangentic_diagnostics::artifacts::ArtifactError;
-use kangentic_diagnostics::artifacts::outside::{
+use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_artifacts::artifacts::outside::{
     Announcements, ProjectDatabases, Projects, Sessions, Settings,
 };
 use kangentic_git_core::Git;

@@ -46,7 +46,7 @@ use kangentic_browser_sessions::pane_opener::{PaneCaller, PaneOpener};
 use kangentic_browser_sessions::registry::PaneRegistry;
 use kangentic_browser_sessions::throttle::Throttles;
 use kangentic_browser_sessions::viewport::Viewports;
-use kangentic_diagnostics::artifacts::design_roles::{DesignCaller, DesignRole, design_role_of};
+use kangentic_artifacts::artifacts::design_roles::{DesignCaller, DesignRole, design_role_of};
 use kangentic_mcp_server::{Caller, ToolHost, Tools};
 use kangentic_remote_hosts::host_transfer::ProjectHosts;
 use serde_json::Value;

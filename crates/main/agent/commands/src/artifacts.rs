@@ -12,8 +12,8 @@ use kangentic_artifacts::error::ArtifactError;
 use kangentic_artifacts::service::{ArtifactPlace, TaskDrawings, host_unavailable_refusal};
 use kangentic_artifacts::source_files::{read_host_source, read_local_source};
 use kangentic_artifacts::store::{ArtifactFileInput, Content, LocalArtifactStore};
-use kangentic_diagnostics::artifacts::design_roles::artifact_routing_line;
-use kangentic_diagnostics::artifacts::view_state::save_artifacts_open;
+use kangentic_artifacts::artifacts::design_roles::artifact_routing_line;
+use kangentic_artifacts::artifacts::view_state::save_artifacts_open;
 use kangentic_shared_content::artifacts::local_artifacts::{is_local_artifact_id, latest_version};
 use kangentic_shared_domain::js::{first_units, length, trim};
 use kangentic_shared_types::{

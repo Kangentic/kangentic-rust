@@ -2,9 +2,9 @@
 //! the app.
 
 use kangentic_agent_common::shared::escape_html::escape_html;
-use kangentic_diagnostics::artifacts::design_guide_block::design_guide_block_lines;
-use kangentic_diagnostics::artifacts::design_roles::DESIGN_GUIDE_TOOL;
-use kangentic_diagnostics::artifacts::outside::WireframeBoard;
+use crate::artifacts::design_guide_block::design_guide_block_lines;
+use crate::artifacts::design_roles::DESIGN_GUIDE_TOOL;
+use crate::artifacts::outside::WireframeBoard;
 use kangentic_shared_content::artifacts::canvas_manifest::{MAX_CANVAS_BOARDS, board_letter};
 use kangentic_shared_content::artifacts::local_artifacts::latest_version;
 use kangentic_shared_domain::js::{round, trim};

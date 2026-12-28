@@ -18,7 +18,7 @@ use kangentic_config::databases::{Databases, ProjectAccess};
 use kangentic_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SwimlaneRepository;
-use kangentic_diagnostics::artifacts::outside::Projects;
+use kangentic_artifacts::artifacts::outside::Projects;
 use serde_json::{Map, Value, json};
 use tokio::sync::oneshot;
 use tokio::task::LocalSet;

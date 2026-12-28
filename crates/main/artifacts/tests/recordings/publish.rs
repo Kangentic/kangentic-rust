@@ -20,7 +20,7 @@ use kangentic_artifacts::pictures::{CaptureOrder, ViewerUrl};
 use kangentic_artifacts::publish::build::{PublishBuildInput, PublishBuilder, UnfinishedPage};
 use kangentic_artifacts::publish::publisher::is_published_page_link;
 use kangentic_artifacts::store::LocalArtifactStore;
-use kangentic_diagnostics::picture::RgbaPicture;
+use kangentic_artifacts::picture::RgbaPicture;
 use kangentic_shared_types::{LocalArtifact, Number};
 use serde_json::{Map, Value, json};
 use tokio::time::{Instant, sleep};

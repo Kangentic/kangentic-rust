@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_diagnostics::artifacts::domain_report::ArtifactDomainReports;
+use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
 use kangentic_git_worktrees::project_ownership::{DatabaseFailure, OwnerDatabase, ProjectDatabase};
 use kangentic_ipc_handlers::board::ProfilesOfBoardFiles;
 use kangentic_ipc_helpers::spare_worktrees::SpareHooks;

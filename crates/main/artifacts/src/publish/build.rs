@@ -10,7 +10,7 @@ use kangentic_agent_common::agent::artifact_publishing::{
     ArtifactPublishing, PreviousPublish, PublishCalls, PublishCallsInput, WrittenFile,
 };
 use kangentic_artifact_viewer::board_script::{before_body_end, board_height_reporter};
-use kangentic_diagnostics::artifacts::drawing_folder::{DRAWINGS_FOLDER, PUBLISH_FOLDER_SUFFIX};
+use crate::artifacts::drawing_folder::{DRAWINGS_FOLDER, PUBLISH_FOLDER_SUFFIX};
 use kangentic_shared_content::artifacts::canvas_manifest::{
     CANVAS_MANIFEST_FILE, CanvasBoard, PAGE_ENTRY_FILE, parse_canvas_manifest,
 };

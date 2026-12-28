@@ -50,7 +50,7 @@ use kangentic_agent_mcp_http::reports::ToolCaller;
 use kangentic_agent_mcp_http::search_tools::SearchTools;
 use kangentic_agent_mcp_http::server_instructions::{BrowserInstructions, build_server_instructions};
 use kangentic_agent_mcp_http::steering_tools::SteeringTools;
-use kangentic_diagnostics::artifacts::design_roles::DesignRole;
+use kangentic_artifacts::artifacts::design_roles::DesignRole;
 use kangentic_mcp_server::{Caller, McpServer, NetworkConfig, ToolHost, Tools};
 use kangentic_speed_kit::{Counted, Speed};
 

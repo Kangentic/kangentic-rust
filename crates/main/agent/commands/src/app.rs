@@ -25,7 +25,7 @@ use kangentic_db_repositories::{
     AttachmentFiles, DevPortListeners, DevPortRepository, FailureLog, RepositoryError, TaskRepository,
     WorkflowHomeLinks,
 };
-use kangentic_diagnostics::artifacts::outside::Agents;
+use kangentic_artifacts::artifacts::outside::Agents;
 use kangentic_git_core::GitError;
 use kangentic_git_worktrees::{WorktreeError, Worktrees};
 use kangentic_pr::linking::PrLinkResult;

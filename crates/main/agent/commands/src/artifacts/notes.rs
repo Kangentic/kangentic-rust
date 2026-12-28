@@ -1,7 +1,7 @@
 //! `handleArtifactNotes`: passes the owner's words about a design on to the task's Design agent.
 
 use kangentic_artifacts::notes_relay::{RelayOutcome, RelayedNotes};
-use kangentic_diagnostics::artifacts::design_roles::{DesignRole, DesignSendRefusal, notes_relay_reply};
+use kangentic_artifacts::artifacts::design_roles::{DesignRole, DesignSendRefusal, notes_relay_reply};
 use kangentic_shared_content::artifacts::local_artifacts::latest_version;
 use kangentic_shared_domain::js::{length, trim};
 use kangentic_shared_types::Number;

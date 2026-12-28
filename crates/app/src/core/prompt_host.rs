@@ -7,8 +7,8 @@ use kangentic_agent_launch::prompt::{RemoteAgentPaths, TaskVarsHost, WorkflowLin
 use kangentic_boards_jira::gitlab::GitLabAccounts;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{AttachmentRepository, DevPortRepository, LocalAttachmentFiles};
-use kangentic_diagnostics::artifacts::design_guide_block::design_guide_block;
-use kangentic_diagnostics::artifacts::design_guide_delivery::configured_design_guide;
+use kangentic_artifacts::artifacts::design_guide_block::design_guide_block;
+use kangentic_artifacts::artifacts::design_guide_delivery::configured_design_guide;
 use kangentic_ipc_handlers::git_stats_capture::resolve_default_base_branch;
 use kangentic_pty_host::dev_ports::get_dev_port_for_task;
 use kangentic_remote_hosts::host_paths::AgentPaths;

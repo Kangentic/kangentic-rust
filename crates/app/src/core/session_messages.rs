@@ -15,7 +15,7 @@ use kangentic_automations::stop_script::StopScripts;
 use kangentic_automations::turn_end::TurnEndPasses;
 use kangentic_config::config::apply_runtime_config;
 use kangentic_database::SystemStamps;
-use kangentic_diagnostics::artifacts::detection::ArtifactDetection;
+use kangentic_artifacts::artifacts::detection::ArtifactDetection;
 use kangentic_ipc_handlers::browser_payload::CaptureRules;
 use kangentic_ipc_handlers::register_all::answers::{ClosedProjects, RecordsInApp};
 use kangentic_ipc_handlers::register_all::messages::SessionMessages;

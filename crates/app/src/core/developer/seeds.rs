@@ -26,7 +26,7 @@ use kangentic_devtools_screens::messages::{
     SeedLargeConversation, SeedUsageData, SimulateLowMemory,
 };
 use kangentic_devtools_screens::worker::{self as messages, BuildGraphNow, PurgeCorpora, RecordTurns};
-use kangentic_diagnostics::artifacts::linking::ArtifactLinks;
+use kangentic_artifacts::artifacts::linking::ArtifactLinks;
 use kangentic_diagnostics::host_memory::HostMemory;
 use kangentic_ipc_handlers::app::{Failure, OpenProject as _};
 use kangentic_ipc_handlers::register_all::messages::{Answering, Answers};

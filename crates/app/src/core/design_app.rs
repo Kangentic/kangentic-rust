@@ -1,6 +1,6 @@
 //! What a Design agent asks of the app: its terminal, its command line, its login and the files of its folder.
 //!
-//! The rules are in `kangentic-diagnostics` and run on any thread. The sessions and the starts live on the desk's
+//! The rules are in `kangentic-artifacts` and run on any thread. The sessions and the starts live on the desk's
 //! thread, so a question goes there, to [`OnDesk`], and its answer comes back.
 
 use std::cell::{Cell, RefCell};
@@ -25,8 +25,8 @@ use kangentic_automations::turn_end::{OwnerTurns, TypedMessages};
 use kangentic_browser_sessions::automation_config::resolve_browser_automation_config;
 use kangentic_browser_sessions::design_browser::DesignBrowser;
 use kangentic_browser_sessions::registry::PaneUnregisterReason;
-use kangentic_diagnostics::artifacts::ArtifactError;
-use kangentic_diagnostics::artifacts::outside::{
+use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_artifacts::artifacts::outside::{
     CliQuestion, DesignAccount, DesignAgentHost, DesignerSessions, HostFiles, ResumedOnAccount,
     SessionOutputs, Sessions, SpawnCli, SpawnPlaces, ToolServer, TurnWrite,
 };

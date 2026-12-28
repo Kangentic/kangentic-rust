@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use kangentic_agent_common::Platform;
 use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
-use kangentic_diagnostics::artifacts::drawing_folder::{
+use crate::artifacts::drawing_folder::{
     DRAWINGS_FOLDER, PUBLISH_FOLDER_SUFFIX, agent_run_folder_for,
 };
 use kangentic_remote_hosts::host_paths::AgentPaths;

@@ -8,7 +8,7 @@ use kangentic_agent_launch::issue_links::{IssueLinkHost, ready_issue_link_server
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::OnboardingMilestone;
 use kangentic_automations::held_messages::HeldMessages;
-use kangentic_diagnostics::artifacts::domain_report::ArtifactDomainReports;
+use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::git_queue::GitLockOptions;
 use kangentic_ipc_helpers::agent_spawn::{AgentSpawns, SpawnRequest};

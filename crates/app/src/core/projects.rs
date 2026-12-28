@@ -23,7 +23,7 @@ use kangentic_config::platform::StayAwake;
 use kangentic_database::Stamps as _;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{ProjectGroupRepository, RepositoryError, WorkflowRepository};
-use kangentic_diagnostics::artifacts::design_agent::DesignAgents;
+use kangentic_artifacts::artifacts::design_agent::DesignAgents;
 use kangentic_git_core::error::Cause;
 use kangentic_git_worktrees::git_fetch_scheduler::{AutoFetchApp, GitFetchScheduler};
 use kangentic_i18n::Text;

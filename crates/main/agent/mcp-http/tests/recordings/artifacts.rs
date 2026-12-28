@@ -14,7 +14,7 @@ use kangentic_artifacts::live_page::{FileAnswer, PageFiles};
 use kangentic_artifacts::originals::pane::{CAPTURE_OPENED_PAGE_NOTE, CallerBrowser, PaneAnswer};
 use kangentic_artifacts::page_copy::serialize_kit_script;
 use kangentic_browser_sessions::pane_driver::DriveRefusal;
-use kangentic_diagnostics::artifacts::design_roles::DesignRole;
+use kangentic_artifacts::artifacts::design_roles::DesignRole;
 use kangentic_port_fixtures::{Case, load};
 use kangentic_shared_domain::browser::design_agent_browser_owner;
 use serde_json::{Value, json};

@@ -20,7 +20,7 @@ use kangentic_artifacts::outside::TaskLocks;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_config::config::{BoardFileError, PrunedReferences, Values};
 use kangentic_config::outside::Later;
-use kangentic_diagnostics::artifacts::outside::{Announcements, Projects, Settings};
+use kangentic_artifacts::artifacts::outside::{Announcements, Projects, Settings};
 use kangentic_mobile_bridge_relay::push::notifier::BoardChanged;
 use kangentic_pr::linking::{PrLinkRequest, PrLinkResult};
 use kangentic_remote_hosts::host_transfer::{HostAccess, HostCommandAccess};

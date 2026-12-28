@@ -2,7 +2,7 @@
 
 use kangentic_browser_sessions::registry::BrowserPaneStatus;
 use kangentic_browser_sessions::surface_reach::surface_is_listed_for;
-use kangentic_diagnostics::artifacts::design_roles::{DesignRole, design_instructions_line};
+use kangentic_artifacts::artifacts::design_roles::{DesignRole, design_instructions_line};
 use kangentic_shared_domain::browser::is_design_agent_browser_owner;
 use kangentic_shared_domain::js::length;
 use kangentic_shared_types::ValueLocation;

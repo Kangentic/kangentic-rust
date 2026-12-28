@@ -24,7 +24,7 @@ use kangentic_config::config::{BoardConfigManager, ConfigManager, app_config};
 use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{DevPortListeners, LocalAttachmentFiles, ProjectRepository, RepositoryError};
-use kangentic_diagnostics::artifacts::{ArtifactError, outside as artifacts};
+use kangentic_artifacts::artifacts::{ArtifactError, outside as artifacts};
 use kangentic_ipc_handlers::app::Windows;
 use kangentic_ipc_handlers::ipc_context::{AppWindow, IpcContext};
 use kangentic_ipc_handlers::register_all::messages::caught;

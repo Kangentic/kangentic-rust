@@ -26,10 +26,10 @@ use kangentic_artifacts::service::LocalArtifacts;
 use kangentic_artifacts::store::{ArtifactFileInput, LocalArtifactStore, SaveVersionInput};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{HeldMessageCaller, SentSessionMessageRepository};
-use kangentic_diagnostics::artifacts::design_agent_prompt::{DESIGN_AGENT_REMINDER, DesignAgentBriefs};
-use kangentic_diagnostics::artifacts::design_guide_delivery::DesignGuideDeliveries;
-use kangentic_diagnostics::artifacts::design_note_id::note_id_of;
-use kangentic_diagnostics::artifacts::outside::{BriefAbout, DesignDeliveries, Settings};
+use kangentic_artifacts::artifacts::design_agent_prompt::{DESIGN_AGENT_REMINDER, DesignAgentBriefs};
+use kangentic_artifacts::artifacts::design_guide_delivery::DesignGuideDeliveries;
+use kangentic_artifacts::artifacts::design_note_id::note_id_of;
+use kangentic_artifacts::artifacts::outside::{BriefAbout, DesignDeliveries, Settings};
 use kangentic_remote_hosts::host_transfer::ProjectHosts;
 use kangentic_shared_content::artifacts::canvas_manifest::{CanvasBoard, CanvasManifest};
 use kangentic_shared_content::artifacts::local_artifacts::MAX_MESSAGE_IMAGES;
@@ -1164,7 +1164,7 @@ async fn names_the_design_kit_of_the_project() {
     assert!(kit_line.unwrap().starts_with(line));
 }
 
-/// What the brief of a task's own agent takes from here. Its own path is in the `diagnostics` crate.
+/// What the brief of a task's own agent takes from here. The tests of its own path are in `tests/design`.
 #[tokio::test]
 async fn a_brief_waits_in_the_same_line() {
     let rig = Rig::new();

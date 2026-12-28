@@ -17,16 +17,16 @@ use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_launch::launch::{ConversationResume, CreateSessionRequest, SessionIdRead, ShimLauncher};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
-use kangentic_diagnostics::artifacts::ArtifactError;
-use kangentic_diagnostics::artifacts::design_agent::{
+use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_artifacts::artifacts::design_agent::{
     DesignAgentParts, DesignAgentStarter, DesignAgents, StartWaits,
 };
-use kangentic_diagnostics::artifacts::design_agent_conversation::{DesignAgentConversations, REPORT_SOURCE};
-use kangentic_diagnostics::artifacts::design_agent_prompt::DesignAgentBriefs;
-use kangentic_diagnostics::artifacts::design_agent_resume_report::DesignAgentResumeReports;
-use kangentic_diagnostics::artifacts::design_agent_usage::DesignAgentUsage;
-use kangentic_diagnostics::artifacts::design_guide_delivery::{DesignGuideDeliveries, GuideConversation};
-use kangentic_diagnostics::artifacts::outside::{
+use kangentic_artifacts::artifacts::design_agent_conversation::{DesignAgentConversations, REPORT_SOURCE};
+use kangentic_artifacts::artifacts::design_agent_prompt::DesignAgentBriefs;
+use kangentic_artifacts::artifacts::design_agent_resume_report::DesignAgentResumeReports;
+use kangentic_artifacts::artifacts::design_agent_usage::DesignAgentUsage;
+use kangentic_artifacts::artifacts::design_guide_delivery::{DesignGuideDeliveries, GuideConversation};
+use kangentic_artifacts::artifacts::outside::{
     Agents, ArtifactAgent, CliQuestion, DesignAccount, DesignAdapter, DesignAgentHost, DesignCommand,
     Designers, HostFiles, ResumedOnAccount, ServedBuilds, SessionOutputs, SpawnCli, SpawnPlaces, ToolServer,
     TurnWrite,

@@ -15,7 +15,7 @@ use kangentic_database::Stamps;
 use kangentic_db_repositories::{
     HeldMessageCaller, HeldSessionMessage, SentSessionMessageRepository, SwimlaneRepository, TaskRepository,
 };
-use kangentic_diagnostics::artifacts::design_guide_block::with_one_guide;
+use kangentic_artifacts::artifacts::design_guide_block::with_one_guide;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{Number, SwimlaneRole};

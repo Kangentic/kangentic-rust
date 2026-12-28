@@ -39,7 +39,7 @@ use kangentic_browser_sessions::pane_detach::PaneDetacher;
 use kangentic_browser_sessions::registry::RegisterSurface;
 use kangentic_browser_sessions::throttle::Throttles;
 use kangentic_config::disk::LocalDisk;
-use kangentic_diagnostics::artifacts::design_agent::send::DesignSend;
+use kangentic_artifacts::artifacts::design_agent::send::DesignSend;
 use kangentic_mcp_server::NetworkConfig;
 use kangentic_remote_hosts::host_transfer::ProjectHosts;
 use kangentic_shared_types::{

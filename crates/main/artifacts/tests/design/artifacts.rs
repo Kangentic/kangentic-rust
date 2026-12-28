@@ -4,21 +4,21 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use kangentic_agent_common::Platform;
-use kangentic_diagnostics::artifacts::design_agent_prompt::{
+use kangentic_artifacts::artifacts::design_agent_prompt::{
     DESIGN_AGENT_PROMPT, DESIGN_AGENT_REMINDER, DesignAgentBriefs,
 };
-use kangentic_diagnostics::artifacts::design_agent_resume_report::{
+use kangentic_artifacts::artifacts::design_agent_resume_report::{
     DesignAgentResumeCause, DesignAgentResumeRejected, DesignAgentResumeReports,
 };
-use kangentic_diagnostics::artifacts::design_guide_block::{
+use kangentic_artifacts::artifacts::design_guide_block::{
     GUIDE_REPLACES, design_guide_block, guide_in_text, with_one_guide,
 };
-use kangentic_diagnostics::artifacts::design_guide_store::DesignGuideStore;
-use kangentic_diagnostics::artifacts::design_note_id::note_id_of;
-use kangentic_diagnostics::artifacts::design_roles::{self as roles, DesignRole, DesignSendRefusal};
-use kangentic_diagnostics::artifacts::domain_report::{collapse_tenant_labels, unrecognised_artifact_domain};
-use kangentic_diagnostics::artifacts::drawing_folder::{agent_run_folder_for, drawing_folder_for};
-use kangentic_diagnostics::artifacts::view_state::{close_artifacts_view, save_artifacts_open};
+use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
+use kangentic_artifacts::artifacts::design_note_id::note_id_of;
+use kangentic_artifacts::artifacts::design_roles::{self as roles, DesignRole, DesignSendRefusal};
+use kangentic_artifacts::artifacts::domain_report::{collapse_tenant_labels, unrecognised_artifact_domain};
+use kangentic_artifacts::artifacts::drawing_folder::{agent_run_folder_for, drawing_folder_for};
+use kangentic_artifacts::artifacts::view_state::{close_artifacts_view, save_artifacts_open};
 use kangentic_shared_types::{ArtifactsConfig, DesignGuideChange};
 use serde_json::{Value, json};
 

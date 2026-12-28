@@ -11,7 +11,7 @@ use kangentic_agent_mcp_http::reports::ToolReports;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ErrorReports, ReportDetails};
 use kangentic_artifacts::error::ArtifactError;
-use kangentic_diagnostics::artifacts::outside::Projects;
+use kangentic_artifacts::artifacts::outside::Projects;
 use kangentic_port_fixtures::load;
 use kangentic_retrieval_index::types::Embedder;
 use kangentic_shared_types::{AppConfig, Project};

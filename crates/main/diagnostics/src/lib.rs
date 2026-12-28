@@ -4,8 +4,6 @@
 //!
 //! - [`install`] makes the parts that keep logs, crashes and messages. Start there.
 //! - [`crash_capture`] writes a file for each crash. [`push_callback`] reports a page's listener that failed.
-//! - [`artifacts`] keeps the links and pages of a task, and runs the Design agent that draws them.
-//! - [`picture`] makes a PNG of an HEIC file or a bitmap.
 //! - [`project_log`] says which project the work now running is about, for the log lines it writes.
 //! - [`event_loop_lag`] times the work that holds a loop. [`span_layer`] does it for a trace span.
 //! - [`round_trip_probe`] times a key from the terminals' process to the agent and back.
@@ -24,7 +22,6 @@
 //! `thread-cpu-profile.ts` asks V8 for a profile of the thread, and there is no V8.
 
 pub mod append_queue;
-pub mod artifacts;
 pub mod clock;
 pub mod crash_capture;
 pub mod debug_dump;
@@ -38,7 +35,6 @@ pub mod install;
 pub mod ipc_recorder;
 pub mod linux_gpu_zygote;
 pub mod log_mirror;
-pub mod picture;
 pub mod process_metrics;
 pub mod project_log;
 pub mod push_callback;

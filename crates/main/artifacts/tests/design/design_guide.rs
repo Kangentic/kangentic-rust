@@ -12,12 +12,12 @@ use kangentic_agent_launch::running_work::{
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::DesignGuideDeliveryRepository;
-use kangentic_diagnostics::artifacts::ArtifactError;
-use kangentic_diagnostics::artifacts::design_guide_block::design_guide_block;
-use kangentic_diagnostics::artifacts::design_guide_delivery::{
+use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_artifacts::artifacts::design_guide_block::design_guide_block;
+use kangentic_artifacts::artifacts::design_guide_delivery::{
     DesignGuideDeliveries, GuideConversation, configured_design_guide,
 };
-use kangentic_diagnostics::artifacts::design_guide_source::{
+use kangentic_artifacts::artifacts::design_guide_source::{
     DesignGuideSource, DesignGuideSources, TerminalConversations,
 };
 use kangentic_shared_content::artifacts::design_guide::DEFAULT_DESIGN_GUIDE_RULES;
@@ -53,7 +53,7 @@ impl Rig {
         let (sessions, reports) = (Arc::new(FakeSessions::default()), Arc::new(Reports::default()));
         let asked = sessions.clone();
         let conversation_of = move |session_id: &str| {
-            use kangentic_diagnostics::artifacts::outside::Sessions as _;
+            use kangentic_artifacts::artifacts::outside::Sessions as _;
             let session = asked.get(session_id);
             let session = session.ok_or_else(|| Caught::named("Error", "no adapter"))?;
             Ok(conversation(session.agent_session_id.as_deref(), true))

@@ -62,7 +62,7 @@ use kangentic_automations::turn_app::{
     PromptVariables, TerminalPaste, TurnCompletion, TurnWait, TurnWaits,
 };
 use kangentic_config::outside::Later;
-use kangentic_diagnostics::artifacts::{ArtifactError, outside as artifacts};
+use kangentic_artifacts::artifacts::{ArtifactError, outside as artifacts};
 use kangentic_ipc_handlers::browser::PaneSessions;
 use kangentic_pr::git_actions::action_target::GitActionSessions;
 use kangentic_pty_lifecycle::terminal_submit::CommandVerifier;

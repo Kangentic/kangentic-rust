@@ -3,9 +3,9 @@
 use std::sync::LazyLock;
 
 use kangentic_agent_common::js_regex::JsRegex;
-use kangentic_diagnostics::artifacts::design_guide_source::DesignGuideSource;
-use kangentic_diagnostics::artifacts::design_note_id::note_id_of;
-use kangentic_diagnostics::artifacts::design_roles::{DESIGN_GUIDE_TOOL, DesignRole};
+use kangentic_artifacts::artifacts::design_guide_source::DesignGuideSource;
+use kangentic_artifacts::artifacts::design_note_id::note_id_of;
+use kangentic_artifacts::artifacts::design_roles::{DESIGN_GUIDE_TOOL, DesignRole};
 use kangentic_shared_content::artifacts::design_guide::{
     DEFAULT_DESIGN_GUIDE_RULES, DesignGuideRule, GUIDE_RULE_SEPARATOR,
 };

@@ -1,6 +1,6 @@
 [package]
 name = "kangentic-artifacts"
-description = "The pages agents make: their versions, the local server that shows them, and their pictures"
+description = "The pages agents make: their versions, the local server that shows them, their pictures, and the Design agent"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,6 +8,30 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
+    "src/main/artifacts/artifact-detection.ts",
+    "src/main/artifacts/artifact-domain-report.ts",
+    "src/main/artifacts/artifact-linking.ts",
+    "src/main/artifacts/artifacts-view-state.ts",
+    "src/main/artifacts/design-agent-conversation.ts",
+    "src/main/artifacts/design-agent-prompt.ts",
+    "src/main/artifacts/design-agent-record.ts",
+    "src/main/artifacts/design-agent-resume-report.ts",
+    "src/main/artifacts/design-agent-send.ts",
+    "src/main/artifacts/design-agent-usage.ts",
+    "src/main/artifacts/design-agent.ts",
+    "src/main/artifacts/design-guide-block.ts",
+    "src/main/artifacts/design-guide-delivery.ts",
+    "src/main/artifacts/design-guide-source.ts",
+    "src/main/artifacts/design-guide-store.ts",
+    "src/main/artifacts/design-note-id.ts",
+    "src/main/artifacts/design-roles.ts",
+    "src/main/artifacts/drawing-folder.ts",
+    "src/main/artifacts/first-design-agent.ts",
+    "src/main/artifacts/local/picture/picture-decode.ts",
+    "src/main/artifacts/local/picture/picture-formats.ts",
+    "src/main/artifacts/local/picture/picture-thread-client.ts",
+    "src/main/artifacts/local/picture/picture-thread-entry.ts",
+    "src/main/artifacts/local/picture/picture-thread-protocol.ts",
     "src/main/artifacts/local/artifact-actions.ts",
     "src/main/artifacts/local/artifact-answer-turns-wiring.ts",
     "src/main/artifacts/local/artifact-answer-turns.ts",
@@ -58,7 +82,9 @@ sources = [
     "src/main/artifacts/local/shown-picture.ts",
     "src/main/artifacts/local/stacked-page.ts",
 ]
-open = []
+open = [
+    { name = "libheif.HeifDecoder", from = "src/main/artifacts/local/picture/picture-decode.ts" },
+]
 
 [lints]
 workspace = true
@@ -90,6 +116,7 @@ kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-design-serve = { path = "../design-serve" }
 kangentic-git-core = { path = "../git/core" }
 kangentic-i18n = { path = "../../shared/i18n" }
+kangentic-mobile-bridge-relay = { path = "../mobile-bridge/relay" }
 kangentic-protocol = { path = "../../protocol" }
 kangentic-remote-hosts = { path = "../remote/hosts" }
 kangentic-remote-link = { path = "../remote/link" }
@@ -107,14 +134,17 @@ tokio.workspace = true
 tokio-util = "0.7"
 tracing.workspace = true
 url.workspace = true
+uuid.workspace = true
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }
 
 [dev-dependencies]
 kangentic-browser-pane = { path = "../browser/pane" }
 kangentic-port-fixtures.workspace = true
 kangentic-run-guard.workspace = true
+miniz_oxide = { version = "0.9", features = ["with-alloc"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
 
 [target.'cfg(windows)'.dev-dependencies]
 junction = "1"

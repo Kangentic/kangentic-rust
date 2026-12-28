@@ -6,7 +6,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use kangentic_diagnostics::picture::{
+use kangentic_artifacts::picture::{
     BitmapOrder, BitmapShape, DecodedPicture, HeifDecoder, HeifImage, PictureError, PictureJob,
     PictureLimits, PictureThreadError, PictureThreads, PictureWork, PictureWorker, RgbaPicture, Stop,
     bitmap_picture, decode_heic, encode_png, fitted_size, is_heic, picture_to_png, png_that_fits, scale_down,

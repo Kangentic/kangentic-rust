@@ -35,13 +35,13 @@ use kangentic_artifacts::server::ArtifactServers;
 use kangentic_artifacts::server::site::ViewerFolder;
 use kangentic_artifacts::service::LocalArtifacts;
 use kangentic_automations::held_messages::{HeldMessages, HoldOutcome, HoldTaskMessage};
-use kangentic_diagnostics::artifacts::design_agent::send::DesignAgentGateway;
-use kangentic_diagnostics::artifacts::design_agent_prompt::DesignAgentBriefs;
-use kangentic_diagnostics::artifacts::design_guide_delivery::{DesignGuideDeliveries, GuideConversation};
-use kangentic_diagnostics::artifacts::design_guide_store::DesignGuideStore;
-use kangentic_diagnostics::artifacts::domain_report::ArtifactDomainReports;
-use kangentic_diagnostics::artifacts::linking::{ArtifactLinks, ArtifactLinksParts};
-use kangentic_diagnostics::picture::{
+use kangentic_artifacts::artifacts::design_agent::send::DesignAgentGateway;
+use kangentic_artifacts::artifacts::design_agent_prompt::DesignAgentBriefs;
+use kangentic_artifacts::artifacts::design_guide_delivery::{DesignGuideDeliveries, GuideConversation};
+use kangentic_artifacts::artifacts::design_guide_store::DesignGuideStore;
+use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
+use kangentic_artifacts::artifacts::linking::{ArtifactLinks, ArtifactLinksParts};
+use kangentic_artifacts::picture::{
     ENCODE_TIMEOUT, HeifDecoder, HeifImage, PICTURE_THREAD_TIMEOUT, PictureThreads, PictureWorker,
 };
 use kangentic_git_worktrees::disk::DiskError;

@@ -71,11 +71,11 @@ kangentic-activity-tracking = { path = "../activity-engine/tracking" }
 kangentic-agent-common = { path = "../agent/common" }
 kangentic-agent-launch = { path = "../agent/launch" }
 kangentic-analytics = { path = "../analytics" }
+kangentic-artifacts = { path = "../artifacts" }
 kangentic-config = { path = "../config" }
 kangentic-browser-sessions = { path = "../browser/sessions" }
 kangentic-database = { path = "../db/database" }
 kangentic-db-repositories = { path = "../db/repositories" }
-kangentic-diagnostics = { path = "../diagnostics" }
 kangentic-git-core = { path = "../git/core" }
 kangentic-i18n = { path = "../../shared/i18n" }
 kangentic-pty-lifecycle = { path = "../pty/lifecycle" }

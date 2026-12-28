@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kangentic_analytics::analytics::run_state::Tags;
+use kangentic_diagnostics::crash_capture::PICTURE_THREAD_NAME;
 use tokio::sync::{Mutex, oneshot};
 
 use super::decode::{
@@ -15,9 +16,6 @@ use super::decode::{
 pub const PICTURE_THREAD_TIMEOUT: Duration = Duration::from_secs(120);
 /// How long a bitmap can take. The caller has another way to a PNG, so it does not wait long.
 pub const ENCODE_TIMEOUT: Duration = Duration::from_secs(5);
-
-/// The name of each thread. A panic on one is no crash of the app.
-pub(crate) const PICTURE_THREAD_NAME: &str = "artifact-picture";
 
 /// What a thread is asked for.
 #[derive(Debug, Clone, PartialEq, Eq)]

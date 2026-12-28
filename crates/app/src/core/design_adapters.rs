@@ -12,8 +12,8 @@ use kangentic_agent_core::adapter::{self, AgentAdapter, Feature};
 use kangentic_agent_core::agent_list::workflow_agent_facts;
 use kangentic_agent_core::project_context::AppAgents;
 use kangentic_agent_launch::launch::{ConversationResume, CreateSessionRequest, FreshLaunch, SessionIdRead};
-use kangentic_diagnostics::artifacts::ArtifactError;
-use kangentic_diagnostics::artifacts::outside::{
+use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_artifacts::artifacts::outside::{
     Agents, ArtifactAgent, DesignAccount, DesignAdapter, DesignCommand, Designers,
 };
 use kangentic_shared_types::{

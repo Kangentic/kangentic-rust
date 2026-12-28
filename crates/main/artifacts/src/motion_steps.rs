@@ -1,6 +1,6 @@
 //! A motion check: what is done on a board, and when it is pictured on the way.
 
-use kangentic_diagnostics::picture::RgbaPicture;
+use crate::picture::RgbaPicture;
 use kangentic_shared_domain::js::{length, trim};
 use kangentic_shared_types::Number;
 use serde::{Deserialize, Serialize};

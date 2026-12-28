@@ -10,7 +10,7 @@ use kangentic_agent_common::agent::cli_target::parse_stored_cli_target;
 use kangentic_agent_core::transcripts::{
     MessageTrailHost, MessageTrailTracker, ReadFacts, SessionFacts, TrailRead, TrailSession,
 };
-use kangentic_diagnostics::artifacts::detection::ArtifactDetection;
+use kangentic_artifacts::artifacts::detection::ArtifactDetection;
 use kangentic_ipc_helpers::task_report::ConversationFacts;
 use kangentic_retrieval_index::calls::{CallError, CallTimeout, RetrievalCalls, RetrievalRequest, call};
 use kangentic_retrieval_index::remote_targets::{

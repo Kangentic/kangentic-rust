@@ -1,9 +1,8 @@
 //! The start and the end of a Design agent. The cases are the ones of `design-agent.test.ts`.
 
-use std::fmt::Debug;
 use std::slice::from_ref;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use indexmap::IndexMap;
@@ -13,44 +12,23 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ReportDetails, ReportLevel};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::DesignAgentUsageRepository;
-use kangentic_diagnostics::artifacts::design_agent::{CLOSED_CHECK, DesignAgentStarter};
-use kangentic_diagnostics::artifacts::design_agent_prompt::{DESIGN_AGENT_PROMPT, DESIGN_AGENT_REMINDER};
-use kangentic_diagnostics::artifacts::outside::{CommandConversation, DesignAccount, TurnWrite};
+use kangentic_artifacts::artifacts::design_agent::{CLOSED_CHECK, DesignAgentStarter};
+use kangentic_artifacts::artifacts::design_agent_prompt::{DESIGN_AGENT_PROMPT, DESIGN_AGENT_REMINDER};
+use kangentic_artifacts::artifacts::outside::{CommandConversation, DesignAccount, TurnWrite};
 use kangentic_shared_types::{
     ActivityState, AgentAccountKind, ProjectRemote, SessionIdCreationOutcome, SessionStatus, SessionUsage,
     StoredCliTarget,
 };
 use serde_json::{Value, json};
-use tracing_subscriber::layer::{Context, Layer, SubscriberExt as _};
+use tracing_subscriber::layer::SubscriberExt as _;
 
 use crate::artifact_app::{FakeSessions, PROJECT};
 use crate::design_agent_app::{ROOT, Rig, SESSIONS, gate, refusal, settle, until};
+use crate::lines::Lines;
 
 const MOVED_ON: &str = "The task moved on before its Design agent started.";
 const EXITED: &str = "The Design agent exited as it started.";
 const WAITING: &str = "The Design agent is waiting for an answer in its terminal.";
-
-/// The lines a test logged.
-#[derive(Clone, Default)]
-pub struct Lines(Arc<Mutex<Vec<String>>>);
-
-impl Lines {
-    pub fn take(&self, holding: &str) -> Vec<String> {
-        let lines = std::mem::take(&mut *self.0.lock().unwrap());
-        lines.into_iter().filter(|line| line.contains(holding)).collect()
-    }
-}
-
-impl<S: tracing::Subscriber> Layer<S> for Lines {
-    fn on_event(&self, event: &tracing::Event<'_>, _: Context<'_, S>) {
-        let mut visit = |field: &tracing::field::Field, value: &dyn Debug| {
-            if field.name() == "message" {
-                self.0.lock().unwrap().push(format!("{value:?}"));
-            }
-        };
-        event.record(&mut visit);
-    }
-}
 
 #[tokio::test]
 async fn starts_nothing_when_no_design_agent_is_set() {

@@ -25,7 +25,7 @@ use kangentic_artifacts::pictures::{
     ArtifactPictures, CaptureOrder, DrawError, DrawnPicture, KeptStills, LabeledFrame, NotDrawn, PictureFor,
     PicturePngs, PicturePurpose, Taken, ViewerUrl, drawn_version, frame_name, motion_strip, shown_picture,
 };
-use kangentic_diagnostics::picture::{
+use kangentic_artifacts::picture::{
     DecodedPicture, ENCODE_TIMEOUT, PICTURE_THREAD_TIMEOUT, PictureError, PictureJob, PictureThreads,
     PictureWork, RgbaPicture, Stop, encode_png,
 };

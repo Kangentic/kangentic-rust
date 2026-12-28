@@ -16,7 +16,7 @@ use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{RepositoryError, SwimlaneRepository, TaskRepository};
-use kangentic_diagnostics::artifacts::outside::Projects;
+use kangentic_artifacts::artifacts::outside::Projects;
 use kangentic_remote_hosts::host_paths::AgentPaths;
 use kangentic_shared_types::{Project, Swimlane, Task};
 use rusqlite::Connection;

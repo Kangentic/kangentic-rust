@@ -7,13 +7,13 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use futures_util::future::BoxFuture;
 use kangentic_analytics::analytics::caught::Caught;
-use kangentic_diagnostics::artifacts::ArtifactError;
-use kangentic_diagnostics::artifacts::design_agent::send::{
+use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_artifacts::artifacts::design_agent::send::{
     DesignAgentDelivery, DesignAgentGateway, DesignSend,
 };
-use kangentic_diagnostics::artifacts::design_agent_prompt::{DESIGN_AGENT_PROMPT, DESIGN_AGENT_REMINDER};
-use kangentic_diagnostics::artifacts::design_roles::DesignSendRefusal;
-use kangentic_diagnostics::artifacts::outside::{BriefAbout, DesignDeliveries, WireframeBoard};
+use kangentic_artifacts::artifacts::design_agent_prompt::{DESIGN_AGENT_PROMPT, DESIGN_AGENT_REMINDER};
+use kangentic_artifacts::artifacts::design_roles::DesignSendRefusal;
+use kangentic_artifacts::artifacts::outside::{BriefAbout, DesignDeliveries, WireframeBoard};
 use kangentic_shared_types::Project;
 use tokio::sync::oneshot;
 

@@ -31,9 +31,9 @@ use kangentic_artifacts::service::{LocalArtifacts, TaskArtifactIndex};
 use kangentic_artifacts::store::ArtifactFileInput;
 use kangentic_db_repositories::TaskRepository;
 use kangentic_design_serve::{ServeFailure, ServeState, ServedBuild};
-use kangentic_diagnostics::artifacts::design_guide_source::DesignGuideSource;
-use kangentic_diagnostics::artifacts::design_roles::DesignRole;
-use kangentic_diagnostics::picture::{
+use kangentic_artifacts::artifacts::design_guide_source::DesignGuideSource;
+use kangentic_artifacts::artifacts::design_roles::DesignRole;
+use kangentic_artifacts::picture::{
     DecodedPicture, PictureError, PictureJob, PictureThreads, PictureWork, RgbaPicture, Stop,
 };
 use kangentic_protocol::crypto::random::{RandomError, RandomSource};

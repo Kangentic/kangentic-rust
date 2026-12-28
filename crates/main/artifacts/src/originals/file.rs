@@ -2,7 +2,7 @@
 
 use async_trait::async_trait;
 use kangentic_agent_common::Platform;
-use kangentic_diagnostics::picture::{MAX_PICTURE_FILE_BYTES, PictureThreadError, PictureThreads, is_heic};
+use crate::picture::{MAX_PICTURE_FILE_BYTES, PictureThreadError, PictureThreads, is_heic};
 use kangentic_shared_content::artifacts::canvas_manifest::{
     CANVAS_MANIFEST_FILE, PAGE_ENTRY_FILE, is_safe_relative_file,
 };

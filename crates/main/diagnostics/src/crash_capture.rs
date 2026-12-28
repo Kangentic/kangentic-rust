@@ -26,9 +26,11 @@ use crate::gpu_health::{FeatureStatus, GpuHealth, is_gpu_fault};
 use crate::host_memory::HostMemory;
 use crate::linux_gpu_zygote::LinuxGpuZygoteProbe;
 use crate::log_mirror::resolve_log_directory;
-use crate::picture::PICTURE_THREAD_NAME;
 use crate::push_callback::PushCallbackReports;
 use crate::stream_error::is_benign_stream_write_error;
+
+/// The name of each thread that works on a picture. A panic on one is no crash of the app.
+pub const PICTURE_THREAD_NAME: &str = "artifact-picture";
 
 /// What a failure of the main process was.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -1,7 +1,7 @@
 //! What was said in a session: `handleGetTranscript` of `inspect-commands.ts`.
 
 use kangentic_db_repositories::TranscriptRepository;
-use kangentic_diagnostics::artifacts::design_agent_record::{
+use kangentic_artifacts::artifacts::design_agent_record::{
     DesignAgentSessionRecord, design_agent_session_records, find_design_agent_session_record,
 };
 use kangentic_retrieval_index::remote_targets::collect_remote_targets;

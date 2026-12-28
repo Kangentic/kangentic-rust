@@ -20,7 +20,7 @@ use kangentic_agent_core::project_context::AppAgents;
 use kangentic_analytics::analytics::usage::AnalyticsFeature;
 use kangentic_automations::stop_script::StopScripts;
 use kangentic_automations::turn_end::TurnEndPasses;
-use kangentic_diagnostics::artifacts::detection::{ArtifactDetection, PublishedArtifactLinks};
+use kangentic_artifacts::artifacts::detection::{ArtifactDetection, PublishedArtifactLinks};
 use kangentic_ipc_helpers::app::ColumnSlots;
 use kangentic_ipc_helpers::project_create::AppUsageCounts;
 use kangentic_ipc_helpers::queue_snapshot::read_queue_snapshot;

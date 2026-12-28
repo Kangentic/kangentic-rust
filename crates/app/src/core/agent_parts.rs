@@ -14,7 +14,7 @@ use kangentic_automations::turn_app::{
 };
 use kangentic_boards_shared::monitor::MonitorSessions;
 use kangentic_config::config::RuntimeSettings;
-use kangentic_diagnostics::artifacts::outside as artifacts;
+use kangentic_artifacts::artifacts::outside as artifacts;
 use kangentic_ipc_handlers::app::RestartedSessions;
 use kangentic_ipc_handlers::auto_spawn_reconcile::{TaskStarts, TypedMessages};
 use kangentic_ipc_handlers::board::{AutomationReruns, PlanApprovals};

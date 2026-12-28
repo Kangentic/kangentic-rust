@@ -14,7 +14,7 @@ use kangentic_artifacts::error::ArtifactError;
 use kangentic_artifacts::outside::TaskLocks;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_config::config::{BoardFileError, PriorityLevelLookup, PrunedReferences, Values};
-use kangentic_diagnostics::artifacts::outside::{Announcements, Projects, Settings};
+use kangentic_artifacts::artifacts::outside::{Announcements, Projects, Settings};
 use kangentic_ipc_helpers::task_delete::TaskArtifacts;
 use kangentic_pr::linking::{PrLinkRequest, PrLinkResult};
 use kangentic_remote_hosts::host_transfer::HostAccessLookup;

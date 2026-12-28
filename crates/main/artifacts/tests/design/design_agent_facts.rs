@@ -17,13 +17,13 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::ChokepointReporter;
 use kangentic_database::{SystemStamps, project_in_memory};
 use kangentic_db_repositories::DesignAgentUsageRepository;
-use kangentic_diagnostics::artifacts::design_agent_conversation::{
+use kangentic_artifacts::artifacts::design_agent_conversation::{
     DesignAgentConversation, DesignAgentConversations, REPORT_SOURCE,
 };
-use kangentic_diagnostics::artifacts::design_agent_record::{
+use kangentic_artifacts::artifacts::design_agent_record::{
     design_agent_session_records, find_design_agent_session_record,
 };
-use kangentic_diagnostics::artifacts::design_agent_usage::DesignAgentUsage;
+use kangentic_artifacts::artifacts::design_agent_usage::DesignAgentUsage;
 use kangentic_shared_types::{Number, Session, SessionUsage};
 use serde_json::json;
 

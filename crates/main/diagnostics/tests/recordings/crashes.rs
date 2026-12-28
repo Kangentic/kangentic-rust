@@ -379,7 +379,7 @@ fn a_listeners_report_sends_no_free_text() {
     assert_eq!(sent_to(&reports)[1]["tags"]["method"], "unknown");
 }
 
-/// The name [`PictureThreads`](kangentic_diagnostics::picture::PictureThreads) gives its threads.
+/// The name `PictureThreads` of kangentic-artifacts gives its threads.
 const PICTURE_THREAD: &str = "artifact-picture";
 
 /// The hook is the whole process's, so the panics of the tests on other threads go to the hook before it.

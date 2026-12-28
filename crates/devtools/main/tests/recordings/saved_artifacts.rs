@@ -30,7 +30,7 @@ use kangentic_artifacts::server::site::ViewerFolder;
 use kangentic_artifacts::service::LocalArtifacts;
 use kangentic_devtools::artifact_picture::{SavedArtifactBoards, respond_artifact_picture};
 use kangentic_devtools::seed::artifacts::ArtifactSeeds;
-use kangentic_diagnostics::picture::{
+use kangentic_artifacts::picture::{
     ENCODE_TIMEOUT, HeifDecoder, HeifImage, PICTURE_THREAD_TIMEOUT, PictureThreads, PictureWorker,
     RgbaPicture,
 };

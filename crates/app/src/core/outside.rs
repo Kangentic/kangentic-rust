@@ -17,7 +17,7 @@ use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_config::config::FileWatching;
 use kangentic_config::outside::{ErrorReports, HandledReport, ReportLevel, ReportTags};
 use kangentic_db_repositories::{FailureLog, ProjectRoots, SoftAccess};
-use kangentic_diagnostics::artifacts::domain_report::MessageReports;
+use kangentic_artifacts::artifacts::domain_report::MessageReports;
 use kangentic_ipc_handlers::main_thread::MainThread as DeskThread;
 use kangentic_ipc_helpers::spawn_failure::{LaunchReports, PreflightFailure};
 use kangentic_pty_lifecycle::main_thread::MainThread;

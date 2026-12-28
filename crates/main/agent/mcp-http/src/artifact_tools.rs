@@ -8,7 +8,7 @@ use kangentic_artifacts::design_kit::FRAGMENT_NAME;
 use kangentic_artifacts::motion_steps::{MAX_STEP_PICTURES, MAX_STEP_WAIT_MS, MAX_STEPS, MAX_TOTAL_WAIT_MS};
 use kangentic_artifacts::originals::pane::{CallerBrowser, kit_from_pane, original_from_pane};
 use kangentic_artifacts::page_copy::MAX_KIT_FRAGMENTS;
-use kangentic_diagnostics::artifacts::design_roles::{
+use kangentic_artifacts::artifacts::design_roles::{
     ArtifactToolTexts, DesignRole, NOTES_FOR_EVALUATION_PARAMETER, artifact_tool_texts,
     design_guide_description, notes_description,
 };

@@ -17,7 +17,7 @@ use kangentic_analytics::analytics::run_state::Tags;
 use kangentic_config::config::{BoardConfigManager, ConfigManager};
 use kangentic_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
-use kangentic_diagnostics::artifacts::design_agent_usage::DesignAgentUsage;
+use kangentic_artifacts::artifacts::design_agent_usage::DesignAgentUsage;
 use kangentic_git_worktrees::spare_worktree::SpareWorktreePool;
 use kangentic_ipc_handlers::session_metrics::SessionMetrics;
 use kangentic_ipc_helpers::app::OpenProject as _;

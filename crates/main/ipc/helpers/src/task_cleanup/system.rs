@@ -14,7 +14,7 @@ use kangentic_automations::AbortSignal;
 use kangentic_automations::stop_script::{StopScripts, TerminalStopTask};
 use kangentic_browser_sessions::annotation_drafts::AnnotationDrafts;
 use kangentic_devtools::preview::stop::PreviewStops;
-use kangentic_diagnostics::artifacts::design_agent::DesignAgents;
+use kangentic_artifacts::artifacts::design_agent::DesignAgents;
 use kangentic_git_core::worktree_head::WorktreeHead;
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::git_queue::GitQueuePriority;

@@ -24,8 +24,8 @@ use kangentic_analytics::outside::{self as analytics_outside, SystemFiles};
 use kangentic_boards_shared::error::{BoardError, DefectKind};
 use kangentic_database::{SystemStamps, project_in_memory};
 use kangentic_db_repositories::TaskRepository;
-use kangentic_diagnostics::artifacts::ArtifactError;
-use kangentic_diagnostics::artifacts::outside::{
+use kangentic_artifacts::artifacts::ArtifactError;
+use kangentic_artifacts::artifacts::outside::{
     Announcements, ProjectDatabases, Projects, Sessions, Settings,
 };
 use kangentic_diagnostics::project_log::current_project_log;

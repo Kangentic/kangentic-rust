@@ -19,7 +19,7 @@ use kangentic_artifacts::outside::ProjectArtifactIndex;
 use kangentic_automations::turn_app::TaskAgentState;
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{AttachmentFiles, FailureLog};
-use kangentic_diagnostics::artifacts::outside::ProjectDatabases;
+use kangentic_artifacts::artifacts::outside::ProjectDatabases;
 use kangentic_pty_host::dev_ports::{DevPortLedger, PortProbe};
 use kangentic_shared_types::{
     AutomationRunAgainResult, GitTaskChangesResult, Swimlane, SwimlaneRole, Task, TaskMoveInput, TaskReport,

@@ -8,7 +8,7 @@ use kangentic_browser_cdp::NO_NETWORK_CONDITIONS;
 use kangentic_browser_sessions::guest_stores::ViewportSize;
 use kangentic_browser_sessions::guests::{Guest, GuestPage};
 use kangentic_browser_sessions::lanes::{self, ArtifactStill, LaneManager, OneShotError};
-use kangentic_diagnostics::picture::RgbaPicture;
+use crate::picture::RgbaPicture;
 
 use crate::error::{ArtifactError, Result, failed};
 use crate::live_page::{

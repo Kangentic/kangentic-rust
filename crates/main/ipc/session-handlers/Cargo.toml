@@ -37,6 +37,7 @@ kangentic-agent-core = { path = "../../agent/core" }
 kangentic-agent-launch = { path = "../../agent/launch" }
 kangentic-agent-antigravity = { path = "../../agent/adapters/antigravity" }
 kangentic-analytics = { path = "../../analytics" }
+kangentic-artifacts = { path = "../../artifacts" }
 kangentic-config = { path = "../../config" }
 kangentic-ipc-task-handlers = { path = "../task-handlers" }
 kangentic-ipc-helpers = { path = "../helpers" }

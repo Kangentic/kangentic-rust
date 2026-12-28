@@ -5,7 +5,7 @@ use kangentic_artifacts::messages::{
     build_notes_message, build_publish_message, format_note, wireframe_line,
 };
 use kangentic_artifacts::note_input::checked_notes;
-use kangentic_diagnostics::artifacts::outside::WireframeBoard;
+use kangentic_artifacts::artifacts::outside::WireframeBoard;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{ArtifactNoteInput, LocalArtifact, ViewerVersionRef};
 use serde_json::Value;

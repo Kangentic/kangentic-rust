@@ -19,7 +19,7 @@ use kangentic_artifacts::pictures::{
 use kangentic_artifacts::store::{
     ArtifactFileInput, Content, FileContent, LocalArtifactStore, check_version_files,
 };
-use kangentic_diagnostics::artifacts::design_roles::routes_designs;
+use kangentic_artifacts::artifacts::design_roles::routes_designs;
 use kangentic_remote_hosts::disk::Disk;
 use kangentic_remote_hosts::host_transfer::{HostAccess, HostFileRead, read_host_bytes};
 use kangentic_shared_content::artifacts::canvas_manifest::{

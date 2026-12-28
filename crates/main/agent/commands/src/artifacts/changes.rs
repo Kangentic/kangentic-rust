@@ -2,7 +2,7 @@
 
 use futures_util::future::join;
 use kangentic_artifacts::actions::{ArtifactRemoval, ArtifactRemoved, ArtifactScope};
-use kangentic_diagnostics::artifacts::view_state::save_artifacts_open;
+use kangentic_artifacts::artifacts::view_state::save_artifacts_open;
 use kangentic_shared_content::artifacts::local_artifacts::clean_artifact_name;
 use kangentic_shared_types::{
     LocalArtifactsChangedEvent, LocalArtifactsChangedEventShows, Number, OrUnknown, SwimlaneRole,

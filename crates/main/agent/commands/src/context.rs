@@ -9,7 +9,7 @@ use kangentic_db_repositories::{
     AttachmentRepository, AutomationRepository, BacklogAttachmentRepository, BacklogRepository,
     SessionRepository, SwimlaneRepository, TaskRepository,
 };
-use kangentic_diagnostics::artifacts::design_roles::DesignRole;
+use kangentic_artifacts::artifacts::design_roles::DesignRole;
 use kangentic_workflows::app::Database;
 use rusqlite::Connection;
 

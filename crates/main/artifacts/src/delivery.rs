@@ -15,10 +15,10 @@ use kangentic_analytics::analytics::handled_report::{ChokepointDetails, Chokepoi
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SentSessionMessageRepository;
 use kangentic_design_serve::join_design_lines;
-use kangentic_diagnostics::artifacts::design_agent_prompt::DesignAgentBriefs;
-use kangentic_diagnostics::artifacts::design_guide_delivery::{DesignGuideDeliveries, GuideConversation};
-use kangentic_diagnostics::artifacts::design_note_id::note_id_of;
-use kangentic_diagnostics::artifacts::outside::{
+use crate::artifacts::design_agent_prompt::DesignAgentBriefs;
+use crate::artifacts::design_guide_delivery::{DesignGuideDeliveries, GuideConversation};
+use crate::artifacts::design_note_id::note_id_of;
+use crate::artifacts::outside::{
     BriefAbout, DesignDeliveries, ProjectDatabases, Sessions, Settings, WireframeBoard,
 };
 use kangentic_shared_content::artifacts::canvas_manifest::CANVAS_MANIFEST_FILE;

@@ -6,7 +6,7 @@ use futures_util::future::BoxFuture;
 use kangentic_artifacts::originals::brought::OriginalInput;
 use kangentic_artifacts::originals::pane::PaneKit;
 use kangentic_db_repositories::RepositoryError;
-use kangentic_diagnostics::artifacts::design_roles::DesignRole;
+use kangentic_artifacts::artifacts::design_roles::DesignRole;
 use kangentic_remote_hosts::host_paths::AgentPaths;
 use kangentic_shared_types::{Swimlane, Task};
 use rusqlite::Connection;

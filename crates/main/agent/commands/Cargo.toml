@@ -64,7 +64,6 @@ kangentic-artifacts = { path = "../../artifacts" }
 kangentic-automations = { path = "../../automations" }
 kangentic-database = { path = "../../db/database" }
 kangentic-db-repositories = { path = "../../db/repositories" }
-kangentic-diagnostics = { path = "../../diagnostics" }
 kangentic-design-serve = { path = "../../design-serve" }
 kangentic-git-core = { path = "../../git/core" }
 kangentic-git-worktrees = { path = "../../git/worktrees" }

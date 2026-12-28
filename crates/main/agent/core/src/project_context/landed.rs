@@ -18,7 +18,7 @@ use kangentic_automations::turn_end::{MovesFromRows, OwnerTurns};
 use kangentic_config::config::{BoardConfigManager, BoardFile, BoardFileError, ConfigManager, Values};
 use kangentic_database::Stamps;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
-use kangentic_diagnostics::artifacts::domain_report::ArtifactDomainReports;
+use kangentic_artifacts::artifacts::domain_report::ArtifactDomainReports;
 use kangentic_i18n::Locale;
 use kangentic_pr::linking::{PrLinkRequest, PrLinkResult, PrLinks};
 use kangentic_pr::registry::PullRequestRegistry;

@@ -56,6 +56,7 @@ indexmap.workspace = true
 jiff.workspace = true
 kangentic-agent-common = { path = "../agent/common" }
 kangentic-analytics = { path = "../analytics" }
+kangentic-artifacts = { path = "../artifacts" }
 kangentic-automations = { path = "../automations" }
 kangentic-boards-shared = { path = "../boards/shared" }
 kangentic-boards-jira = { path = "../boards/adapters/jira" }

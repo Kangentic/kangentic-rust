@@ -2,7 +2,7 @@
 
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{RepositoryError, TaskRepository};
-use kangentic_diagnostics::artifacts::ArtifactError;
+use kangentic_artifacts::artifacts::ArtifactError;
 use kangentic_shared_types::{Number, Task};
 
 use super::{LookFailure, PrLinkRequest, PrLinks, filled};

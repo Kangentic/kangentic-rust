@@ -7,7 +7,7 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter, ErrorReports};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
-use kangentic_diagnostics::artifacts::ArtifactError;
+use kangentic_artifacts::artifacts::ArtifactError;
 use kangentic_diagnostics::project_log::carry_project_log;
 use kangentic_git_core::GitError;
 use kangentic_git_core::base_ref::is_option_shaped_ref;
