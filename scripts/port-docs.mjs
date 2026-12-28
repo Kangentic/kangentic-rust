@@ -43,6 +43,7 @@ export const LEFT_SECTIONS = {
 /** Files of the Electron folders a page may name, each with its reason. */
 const ELECTRON_FILES = {
   'src/locales/': 'the Rust app is built from these texts',
+  'src/main/agent/adapters/opencode/plugin/': 'OpenCode loads these plugins as JavaScript, so the Rust app ships them as they are',
   'demo/README.md': 'the web demo has a page of its own',
   'tests/unit/cursor-rules.test.ts': 'it tests a script that has nothing to do with the app',
 };
