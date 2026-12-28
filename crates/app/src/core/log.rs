@@ -36,6 +36,7 @@ use tracing_subscriber::layer::{Context, SubscriberExt as _};
 use super::app_program::{GPU_HEALTH_FILE, facts};
 use super::desk::Desk;
 use super::git::NoUsage;
+use super::may_start::MayStart;
 use super::outside::Log;
 use super::paths::plain;
 use super::shared::{OnTheDesk, OpenNow};
@@ -97,7 +98,7 @@ impl Records {
             }
         };
         // The test container keeps every line, because its folder is gone after the run.
-        let keeps_all = TestBox::here().is_ok();
+        let keeps_all = TestBox::here().is_ok() && MayStart::of_core(guard).is_some();
         let persists = flag(DeveloperFlagKey::PersistConsoleLogs);
         let shown = Arc::clone(&made);
         let clock = Arc::new(SystemMeasuringClock::default());

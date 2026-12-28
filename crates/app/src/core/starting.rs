@@ -157,7 +157,7 @@ impl Starting {
         let texts = texts_of(data_folder);
         std::fs::create_dir_all(&texts)?;
         let temp_directory = texts.display().to_string();
-        let may_start = MayStart::here(guard).ok();
+        let may_start = MayStart::of_core(guard);
         if let Some(MayStart::InTestBox(_)) = may_start {
             let environment: ReadEnvironment = Arc::new(process_environment);
             let look_up = look_up_on_path(Arc::new(SystemFiles), Arc::clone(&environment), platform);
