@@ -27,6 +27,9 @@ use crate::draw::scene::Setting;
 use crate::model::Dirty;
 use crate::model::color_code::ColorRequest;
 
+/// How long the cursor stands still before the text box comes after it, in milliseconds.
+const REST: i32 = 100;
+
 impl Inner {
     pub(super) fn ask_frame(&self) {
         if self.is_closed.get() || self.asked_frame.get().is_some() {
@@ -63,9 +66,7 @@ impl Inner {
         if let Some(rows) = rows {
             self.draw(rows);
         }
-        if self.moves_text_box.take() {
-            self.place_text_box();
-        }
+        self.follow_with_text_box();
         self.place_composition();
     }
 
@@ -468,6 +469,25 @@ impl Inner {
             cells * width,
             height,
         ))
+    }
+
+    /// Moves the hidden text box to the cursor once that stands still. The original moves it in each frame. Each move of
+    /// a box with the keyboard has the browser build all layers of the page again, 2 ms in every frame of a busy
+    /// terminal. Only an input method asks where the box is, and [`Self::place_text_box`] runs before one starts.
+    fn follow_with_text_box(&self) {
+        if self.moves_text_box.get() && self.rests_at.get().is_none() {
+            self.rests_at.set(Some(self.cursor()));
+            self.start(Clock::Rest, REST, false);
+        }
+    }
+
+    /// The cursor had its time to stand still.
+    pub(super) fn end_rest(&self) {
+        let did_rest = self.rests_at.take() == Some(self.cursor());
+        if did_rest && self.moves_text_box.take() {
+            self.place_text_box();
+        }
+        self.follow_with_text_box();
     }
 
     /// Keeps the hidden text box at the cursor, so an input method opens its window there.

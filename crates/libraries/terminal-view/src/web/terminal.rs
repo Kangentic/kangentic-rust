@@ -189,6 +189,8 @@ pub(super) enum Clock {
     Idle,
     /// Input methods do not say when they are done, so the text is placed once more.
     Compose,
+    /// Until the text box goes to the cursor.
+    Rest,
     Restore,
 }
 
@@ -251,6 +253,8 @@ pub(super) struct Inner {
     pub draws_cursor: Cell<bool>,
     pub glides: Cell<bool>,
     pub moves_text_box: Cell<bool>,
+    /// Where the cursor was when [`Clock::Rest`] started, while that runs.
+    pub rests_at: Cell<Option<(i32, i32)>>,
     pub on_frame: OnceCell<Closure<dyn FnMut()>>,
     pub listeners: RefCell<Vec<Listener>>,
     /// While a mouse button is held, also outside the terminal.
@@ -356,6 +360,7 @@ impl Terminal {
             draws_cursor: Cell::new(false),
             glides: Cell::new(false),
             moves_text_box: Cell::new(true),
+            rests_at: Cell::new(None),
             on_frame: OnceCell::new(),
             listeners: RefCell::default(),
             drag_listeners: RefCell::default(),
@@ -909,6 +914,7 @@ impl Inner {
                 self.draw_cursor();
             }
             Clock::Compose => self.place_composition(),
+            Clock::Rest => self.end_rest(),
             Clock::Restore => self.lose_webgl(),
         }
     }
