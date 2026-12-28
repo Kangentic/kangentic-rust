@@ -15,6 +15,7 @@ pub mod latest_only_runner;
 pub mod page_cover;
 mod page_parts;
 pub mod page_place;
+pub mod page_watch;
 pub mod pane;
 pub mod pane_keyboard;
 mod pane_view;

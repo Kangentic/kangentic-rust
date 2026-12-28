@@ -19,11 +19,10 @@ use web_sys::{
 
 use crate::app::BrowserApp;
 use crate::page_cover::{Cover, CoverPlaces, CoverState, cover};
+use crate::page_watch::{Change, Watch};
 use crate::pane::in_page;
 use crate::webview_types::{PageTint, PanePlace, Rect, Webview};
 
-/// How long the places are looked at after something changed. What opens and closes moves for about this long.
-const LOOK_MS: f64 = 300.0;
 /// How long a pane has to stand still before its window comes back.
 const SETTLE_MS: f64 = 150.0;
 /// The pause between two pictures in Mark mode. The page scrolls and draws its outline there.
@@ -67,7 +66,8 @@ struct Parts {
     last_place: RefCell<Option<PanePlace>>,
     last_moved: Cell<Option<f64>>,
     last_corner: Cell<Option<Rect>>,
-    looks_until: Cell<f64>,
+    watch: Cell<Watch>,
+    last_places: RefCell<Option<CoverPlaces>>,
     frame: RefCell<Option<Frame>>,
     is_waiting: Cell<bool>,
     is_over: Cell<bool>,
@@ -167,11 +167,19 @@ fn covers_over(container: &WebElement, area: &Rect) -> Vec<Rect> {
     covers.iter().map(rect_of).collect()
 }
 
-/// Whether what changed can move or cover a pane. A terminal writes all the time, and covers nothing.
-fn counts(changed: &Node) -> bool {
+/// What a change of this node can do to the pane. A terminal writes all the time, and covers nothing.
+fn change_of(changed: &Node, container: Option<&WebElement>, has_come: bool) -> Option<Change> {
     let element = changed.dyn_ref::<WebElement>().cloned();
     let element = element.or_else(|| changed.parent_element());
-    element.is_none_or(|element| !matches!(element.closest(".xterm"), Ok(Some(_))))
+    if element.is_some_and(|element| matches!(element.closest(".xterm"), Ok(Some(_)))) {
+        return None;
+    }
+    let is_around = container.is_none_or(|container| changed.contains(Some(container)));
+    Some(match (is_around, has_come) {
+        (true, _) => Change::Around,
+        (false, true) => Change::Came,
+        (false, false) => Change::Beside,
+    })
 }
 
 impl PagePlace {
@@ -190,7 +198,8 @@ impl PagePlace {
             last_place: RefCell::default(),
             last_moved: Cell::default(),
             last_corner: Cell::default(),
-            looks_until: Cell::default(),
+            watch: Cell::default(),
+            last_places: RefCell::default(),
             frame: RefCell::default(),
             is_waiting: Cell::default(),
             is_over: Cell::default(),
@@ -199,8 +208,15 @@ impl PagePlace {
 
     /// Looks at the places in the next frames.
     fn look_soon(&self) {
-        self.0.looks_until.set(page::now() + LOOK_MS);
-        self.wait_for_frame();
+        self.look_after(Change::Around);
+    }
+
+    fn look_after(&self, change: Change) {
+        let mut watch = self.0.watch.get();
+        if watch.note(change, page::now()) {
+            self.wait_for_frame();
+        }
+        self.0.watch.set(watch);
     }
 
     fn wait_for_frame(&self) {
@@ -297,7 +313,13 @@ impl PagePlace {
                 }
             }
         }
-        if is_moving || page::now() < self.0.looks_until.get() {
+        let is_unseen = places.page.is_none();
+        let has_moved = self.0.last_places.borrow().as_ref() != Some(&places);
+        self.0.last_places.replace(Some(places));
+        let mut watch = self.0.watch.get();
+        let is_watching = watch.looked(has_moved, is_unseen, page::now());
+        self.0.watch.set(watch);
+        if is_moving || is_watching {
             self.wait_for_frame();
         }
     }
@@ -373,12 +395,18 @@ impl PagePlace {
     fn follow(&self) -> Subscription {
         let place = self.clone();
         let changed = Closure::<dyn FnMut(js_sys::Array)>::new(move |records: js_sys::Array| {
-            let mut targets = records.iter().filter_map(|record| {
-                let record: MutationRecord = record.dyn_into().ok()?;
-                record.target()
-            });
-            if targets.any(|target| counts(&target)) {
-                place.look_soon();
+            let container = in_page(&place.0.page.container);
+            for record in records.iter() {
+                let Ok(record) = record.dyn_into::<MutationRecord>() else {
+                    continue;
+                };
+                let has_come = record.type_() == "childList";
+                let change = record
+                    .target()
+                    .and_then(|target| change_of(&target, container.as_ref(), has_come));
+                if let Some(change) = change {
+                    place.look_after(change);
+                }
             }
         });
         let observer = MutationObserver::new(changed.as_ref().unchecked_ref()).ok();
@@ -396,11 +424,23 @@ impl PagePlace {
         }
         let mut listeners = Vec::new();
         if let Some(window) = page::window() {
-            for name in ["resize", "scroll", "transitionend", "animationend"] {
+            // A transition that waits before it begins says so when it does.
+            for name in [
+                "resize",
+                "scroll",
+                "transitionstart",
+                "transitionend",
+                "animationend",
+            ] {
                 let place = self.clone();
                 listeners.push(Listener::capture(&window, name, move |event| {
-                    if target_node(&event).is_none_or(|target| counts(&target)) {
+                    let Some(target) = target_node(&event) else {
                         place.look_soon();
+                        return;
+                    };
+                    let container = in_page(&place.0.page.container);
+                    if let Some(change) = change_of(&target, container.as_ref(), false) {
+                        place.look_after(change);
                     }
                 }));
             }
