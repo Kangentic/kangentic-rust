@@ -22,8 +22,8 @@ const OF_ALL: [&str; 2] = ["Cargo.toml", "Cargo.lock"];
 
 /// Folders of a crate that no program and no page is built from.
 const NOT_WATCHED: [&str; 5] = ["fixtures", "tests", "examples", "benches", "target"];
-/// Holds a whole page.
-const BUILT_PAGE: &str = "crates/app/screens";
+/// Holds a whole page, which a preview never shows. `build.rs` writes one when there is none.
+pub const BUILT_PAGE: &str = "crates/app/screens";
 
 pub struct Saves {
     checkout: PathBuf,

@@ -11,7 +11,8 @@ use std::time::SystemTime;
 use kangentic_run_guard::RunGuard;
 
 use super::core_updates::named_in;
-use super::kept_page::{Contents, Found, MadeFrom, Part, parts_of, put};
+use super::kept_page::{Contents, Found, MadeFrom, Part, name_in, parts_of, put};
+use super::saves::BUILT_PAGE;
 use super::shelf::Shelf;
 use crate::core::build_of;
 use crate::error::AppError;
@@ -70,6 +71,7 @@ pub fn keep_built(
     let mut sources: Vec<PathBuf> = programs
         .iter()
         .flat_map(|program| named_in(&program.with_extension("d")))
+        .filter(|source| !is_page_inside(checkout, source))
         .collect();
     if sources.is_empty() {
         return Ok(false);
@@ -117,6 +119,11 @@ pub fn keep_built(
         shelf.forget(&build);
     }
     Ok(is_whole)
+}
+
+/// The first build of a worktree writes it itself, so it would count as saved during that build.
+fn is_page_inside(checkout: &Path, source: &Path) -> bool {
+    name_in(checkout, source).is_some_and(|name| Path::new(&name).starts_with(BUILT_PAGE))
 }
 
 fn sources_of_viewer(app: &Path) -> Vec<PathBuf> {
@@ -182,6 +189,23 @@ mod tests {
         assert!(!are_older(&files, saved - second));
         fs::remove_file(&files[0]).unwrap();
         assert!(!are_older(&files, saved + second));
+    }
+
+    /// Else the first program of a worktree is never kept.
+    #[test]
+    fn the_page_that_the_build_writes_is_no_source() {
+        let checkout = Path::new("work");
+        let is_inside = |name: &str| is_page_inside(checkout, &checkout.join(name));
+        assert!(is_inside("crates/app/screens/index.html"));
+        assert!(is_inside("crates/app/screens"));
+        assert!(!is_inside("crates/app/src/main.rs"));
+        assert!(!is_inside(
+            "crates/renderer/components/board/screens/index.html"
+        ));
+        assert!(!is_page_inside(
+            checkout,
+            Path::new("elsewhere/crates/app/screens/index.html")
+        ));
     }
 
     #[test]
