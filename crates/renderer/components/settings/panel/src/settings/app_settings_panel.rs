@@ -211,7 +211,7 @@ impl SettingWrites {
                 OverrideEdit::Patch(update.patch),
                 update.project_path.as_deref(),
             ),
-            SettingScope::Global => configs.update_config(update.patch),
+            SettingScope::Global => configs.update_setting(update.patch),
         };
         self.watch(write, key);
     }

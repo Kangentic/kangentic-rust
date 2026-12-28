@@ -36,6 +36,7 @@ pub mod project_cache;
 pub mod projects;
 pub mod session_lifecycle_hooks;
 pub mod sessions;
+mod setting_ahead;
 pub mod ssh;
 pub mod toasts;
 pub mod updater;

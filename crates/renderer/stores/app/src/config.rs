@@ -19,6 +19,7 @@ use serde_json::{Map, Value, json};
 
 use crate::handle::{Latest, after_this_moment, handle, state};
 use crate::project_cache::ProjectCache;
+use crate::setting_ahead::once_saved;
 use crate::window::{Answer, Window};
 use crate::{Running, Shared, Subscription};
 
@@ -118,6 +119,14 @@ impl ConfigState {
         self.config_loaded = true;
     }
 
+    /// Shows a change that is not saved yet.
+    fn show_ahead(&mut self, patch: &ConfigPatch) {
+        if let Some((own, in_project)) = once_saved(&self.global_config, &self.config, patch) {
+            self.global_config = own.into();
+            self.config = in_project.into();
+        }
+    }
+
     /// Changes both copies of the settings before the main process has saved it.
     fn change_both(&mut self, change: impl Fn(&mut AppConfig)) {
         self.config.change(&change);
@@ -197,6 +206,9 @@ type Write = SharedWork<LocalBoxFuture<'static, Result<ConfigSetResult, CaughtEr
 struct Memory {
     projects: ProjectCache,
     override_reads: Latest,
+    /// The changes that show already and are not saved yet, each with its number.
+    ahead: RefCell<Vec<(u64, ConfigPatch)>>,
+    last_ahead: Latest,
     last_override_write: RefCell<Option<Write>>,
     rescan: std::cell::Cell<Rescan>,
 }
@@ -231,12 +243,30 @@ impl Configs {
         &self.0.memory.projects
     }
 
-    /// Reads both copies of the settings and takes them in.
+    /// Reads both copies of the settings and takes them in. A change on its way to the file goes on showing.
     async fn refresh(&self, change: impl FnOnce(&mut ConfigState)) -> Result<(), CaughtError> {
+        self.refresh_after(None, change).await
+    }
+
+    /// The same after the change `ended`, which what is read now has, or never will.
+    async fn refresh_after(
+        &self,
+        ended: Option<u64>,
+        change: impl FnOnce(&mut ConfigState),
+    ) -> Result<(), CaughtError> {
         let (config, global) = (self.window().config(), self.window().global_config());
-        let fetched = futures_util::future::try_join(config, global).await?;
+        let fetched = futures_util::future::try_join(config, global).await;
+        let ahead = {
+            let mut ahead = self.0.memory.ahead.borrow_mut();
+            ahead.retain(|(number, _)| Some(*number) != ended);
+            ahead.clone()
+        };
+        let fetched = fetched?;
         self.set(|state| {
             state.receive(fetched);
+            for (_, patch) in &ahead {
+                state.show_ahead(patch);
+            }
             change(state);
         });
         Ok(())
@@ -254,10 +284,40 @@ impl Configs {
         &self,
         patch: ConfigPatch,
     ) -> Running<Result<ConfigSetResult, CaughtError>> {
+        self.save(patch, None)
+    }
+
+    /// [`Self::update_config`] for a setting that somebody changed. It shows at once, and no longer when it was not
+    /// saved. The original shows it when the file is written and read again.
+    pub fn update_setting(
+        &self,
+        patch: ConfigPatch,
+    ) -> Running<Result<ConfigSetResult, CaughtError>> {
+        let number = self.0.memory.last_ahead.next();
+        self.0
+            .memory
+            .ahead
+            .borrow_mut()
+            .push((number, patch.clone()));
+        self.set(|state| state.show_ahead(&patch));
+        self.save(patch, Some(number))
+    }
+
+    fn save(
+        &self,
+        patch: ConfigPatch,
+        ahead: Option<u64>,
+    ) -> Running<Result<ConfigSetResult, CaughtError>> {
         let this = self.clone();
         self.start(async move {
-            let result = this.window().set_config(&patch).await?;
-            this.refresh(|_| {}).await?;
+            let saved = this.window().set_config(&patch).await;
+            if saved.is_ok() || ahead.is_some() {
+                let read = this.refresh_after(ahead, |_| {}).await;
+                if saved.is_ok() {
+                    read?;
+                }
+            }
+            let result = saved?;
             this.project_cache().invalidate_all();
             if is_set(&patch, "agent") || is_set(&patch, "discoveredModelsByAgent") {
                 drop(this.load_agent_list(None));

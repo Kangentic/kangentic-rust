@@ -279,6 +279,58 @@ fn a_value_of_the_wrong_kind_does_not_hold_up_the_others() {
     assert_eq!(shown["animationsEnabled"], defaults["animationsEnabled"]);
 }
 
+/// The original shows a setting once it is saved, so this has no recording.
+#[test]
+fn a_setting_shows_at_once_and_goes_back_when_it_was_not_saved() {
+    let window = Rc::new(FakeWindow::new(Value::Null));
+    let config = Stage::new(&window, &json!({})).config;
+    let file = |change: Value| {
+        let mut file = json!(AppConfig::default());
+        let members = change.as_object().unwrap().clone();
+        file.as_object_mut().unwrap().extend(members);
+        file
+    };
+    let answer = |change: Value| {
+        window.run();
+        for name in ["config.get", "config.getGlobal"] {
+            window.settle_call(name, 0, Ok(file(change.clone())));
+        }
+        window.run();
+    };
+    let shows = |motion: bool, rail: bool| {
+        let state = config.get();
+        for shown in [&state.config, &state.global_config] {
+            assert_eq!(
+                (shown.animations_enabled, shown.status_bar_visible),
+                (motion, rail)
+            );
+        }
+    };
+    let ask = |change: Value| drop(config.update_setting(read(change)));
+
+    shows(true, true);
+    ask(json!({ "animationsEnabled": false }));
+    ask(json!({ "statusBarVisible": false }));
+    shows(false, false);
+    window.run();
+
+    // The answer to the first is from before the second was saved.
+    window.settle_call("config.set", 0, Ok(json!({ "persisted": true })));
+    answer(json!({ "animationsEnabled": false }));
+    shows(false, false);
+
+    window.settle_call("config.set", 0, Err("the disk is full".to_owned()));
+    answer(json!({ "animationsEnabled": false }));
+    shows(false, true);
+
+    ask(json!({ "animationsEnabled": true }));
+    shows(true, true);
+    window.run();
+    window.settle_call("config.set", 0, Ok(json!({ "persisted": false })));
+    answer(json!({ "animationsEnabled": false }));
+    shows(false, true);
+}
+
 impl FakeWindow {
     fn note(&self, entry: Value) {
         self.log.borrow_mut().push(entry);
