@@ -16,6 +16,7 @@ use std::time::SystemTime;
 use serde::Deserialize;
 
 use super::Repeat;
+use super::unseen::Unseen;
 use crate::held_file::HeldFile;
 use crate::left_out;
 
@@ -171,6 +172,14 @@ fn with_all_that_use_it(asked: Library, mut others: Vec<Library>) -> Vec<Library
 /// Compiles the asked crate and what uses it, and answers the exit code of the asked one.
 pub fn run(asked: Library, live_folder: &Path, real: &Path) -> Option<i32> {
     let started = SystemTime::now();
+    if let Some(unseen) = Unseen::edit_of(&asked.repeat) {
+        let code = compile_library(&asked, real, &|| {});
+        // With another save meanwhile it is not known what others see of that one.
+        let is_whole = || asked.repeat.inputs_before(started).is_some();
+        if code != Some(0) || (is_whole() && unseen.put_back(&asked.repeat).is_ok()) {
+            return code;
+        }
+    }
     let folder = left_out::kept_folder(live_folder);
     let others = folder.map(|folder| kept_in(&folder)).unwrap_or_default();
     let compiles = with_all_that_use_it(asked, others);

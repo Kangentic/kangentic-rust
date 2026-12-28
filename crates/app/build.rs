@@ -1,6 +1,8 @@
 //! Makes sure there are screens to put in the window, and prepares Tauri's part.
 
+use std::fs::{File, OpenOptions};
 use std::path::Path;
+use std::time::{Duration, SystemTime};
 use std::{env, fs, io};
 
 /// What a window without screens shows. A clean checkout has to compile before any screen is built.
@@ -35,6 +37,25 @@ const MANIFEST: &str = r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1" man
 </assembly>
 "#;
 
+/// No system takes the very first moment for a time that was set.
+const DAY: u64 = 24 * 60 * 60;
+
+/// Windows opens a folder only when it is asked for one.
+fn open_for_its_time(path: &Path) -> io::Result<File> {
+    let mut options = OpenOptions::new();
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        options.access_mode(FILE_WRITE_ATTRIBUTES);
+        options.custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+    }
+    #[cfg(not(windows))]
+    options.read(true);
+    options.open(path)
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("cargo::rerun-if-changed=build.rs");
     // The page has no Tauri in it.
@@ -48,7 +69,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Some(screens) = page.parent() {
             fs::create_dir_all(screens)?;
         }
-        fs::write(page, NO_SCREENS)?;
+        fs::write(&page, NO_SCREENS)?;
+        // Cargo takes what is newer than this script's start for a change, and compiled the whole app a second time.
+        for made in [Some(&*page), page.parent()].into_iter().flatten() {
+            open_for_its_time(made)?
+                .set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(DAY))?;
+        }
     }
     let of_page = Path::new(&folder)
         .join("screens")

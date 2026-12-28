@@ -96,6 +96,8 @@ mod only_window;
 #[cfg(not(target_family = "wasm"))]
 mod package;
 #[cfg(not(target_family = "wasm"))]
+mod page_linker;
+#[cfg(not(target_family = "wasm"))]
 mod page_step;
 #[cfg(not(target_family = "wasm"))]
 mod pages;
@@ -137,6 +139,9 @@ fn main() -> std::process::ExitCode {
     // Under the name of a tool it opens nothing of the app, so there is nothing to guard.
     if compiler::is_called_as_compiler() {
         return compiler::run();
+    }
+    if page_linker::is_called_as_linker() {
+        return page_linker::link_page();
     }
     if page_step::is_called() {
         return page_step::run();

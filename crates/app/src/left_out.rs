@@ -166,7 +166,7 @@ fn write_empty_crates(
     let outputs = live_folder.join("left-out");
     fs::create_dir_all(&outputs)?;
     let source = outputs.join("empty.rs");
-    fs::write(&source, "#![no_std]\n")?;
+    write_if_other(&source, "#![no_std]\n")?;
     for name in names.split(',').filter(|name| !name.is_empty()) {
         let file = folder.join(file_of(name));
         // A crate that joined the page since the start has its own arguments by now.
@@ -190,9 +190,17 @@ fn write_empty_crates(
             outputs,
         ]);
         let text = json!({ "args": arguments, "envs": environment }).to_string();
-        fs::write(file, text)?;
+        write_if_other(&file, &text)?;
     }
     Ok(())
+}
+
+/// A file with a new time counts as changed, and this is called for each patch too. Then every empty crate would be compiled again.
+fn write_if_other(file: &Path, text: &str) -> io::Result<()> {
+    if fs::read(file).is_ok_and(|before| before == text.as_bytes()) {
+        return Ok(());
+    }
+    fs::write(file, text)
 }
 
 #[cfg(test)]
@@ -210,6 +218,22 @@ mod tests {
         let workspace: Workspace = serde_json::from_str(metadata).unwrap();
         let tree = "kangentic-app v0.74.0 (C:\\repo\\crates\\app)\nkangentic-ui-kit v0.74.0 (C:\\repo\\crates\\renderer\\kit) (*)\nserde v1.0.0\n";
         assert_eq!(unused(&workspace, tree), "kangentic_ui_board,kangentic_ui");
+    }
+
+    #[test]
+    fn a_patch_leaves_the_empty_crates_as_they_are() {
+        let folder = tempfile::tempdir().unwrap();
+        let source = folder.path().join("left-out").join("empty.rs");
+        let write = || write_empty_crates(folder.path(), "one", &[], folder.path()).unwrap();
+        write();
+        let long_ago = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(9);
+        let file = fs::File::options().write(true).open(&source).unwrap();
+        file.set_modified(long_ago).unwrap();
+        write();
+        assert_eq!(fs::metadata(&source).unwrap().modified().unwrap(), long_ago);
+        fs::write(&source, "something else").unwrap();
+        write();
+        assert_eq!(fs::read_to_string(&source).unwrap(), "#![no_std]\n");
     }
 
     #[test]

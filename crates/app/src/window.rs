@@ -798,8 +798,22 @@ fn show(
         preview::show_minimized(&window);
     }
     if is_preview {
-        let of_core = Arc::clone(pages);
-        preview::hear_the_supervisor(&window, move || of_core.main.core.renew());
+        let (of_core, of_restart) = (Arc::clone(pages), Arc::clone(pages));
+        let core = preview::OfTheCore {
+            renew: Box::new(move || of_core.main.core.renew()),
+            restart: Box::new(move || {
+                let asked = of_restart
+                    .main
+                    .core
+                    .request(ipc::APP_RESTART.to_owned(), "{}".to_owned());
+                of_restart.main.runtime.spawn(async move {
+                    if let Err(error) = asked.await {
+                        eprintln!("kangentic-app: the app does not restart: {}", error.message);
+                    }
+                });
+            }),
+        };
+        preview::hear_the_supervisor(&window, core);
     }
     let (others, handle) = (Arc::clone(pages), app.handle().clone());
     window.on_window_event(move |event| {

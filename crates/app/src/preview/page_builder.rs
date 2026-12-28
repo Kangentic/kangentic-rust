@@ -1,0 +1,342 @@
+//! The page of a preview: which one its window shows, and `dx`, which builds the next one behind it.
+//!
+//! The window never waits for `dx`. It gets the page that an earlier preview kept, at once, whether that is the newest or not.
+//! `dx` starts beside it. Once it has built the page, the window either shows that very page and goes on, or loads the new one.
+
+use std::fs::{self, File};
+use std::net::{Ipv4Addr, SocketAddr, TcpListener};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, channel};
+use std::thread::{self, JoinHandle};
+use std::time::{Duration, Instant, SystemTime};
+
+use super::children::Builder;
+use super::core_updates::named_in;
+use super::front::{Front, Heard, Page};
+use super::kept_page::{Contents, MadeFrom, built_page, is_code, parts_of};
+use super::shelf::Shelf;
+use super::state::{Screen, words_of_compiler};
+use crate::error::AppError;
+use crate::live::{Styles, Tools, page_server, tools_of_page};
+use crate::page_step::{self, KeptFor};
+
+/// How long a server of the page that did not start is left alone. Whoever broke it is about to mend it.
+const SERVER_AGAIN: Duration = Duration::from_secs(15);
+
+/// In the live folder, the page of this worktree.
+pub const KEPT: &str = "kept";
+
+/// What it takes to start `dx`, for a thread of its own.
+struct How {
+    checkout: PathBuf,
+    /// What the builds of the page keep from one preview to the next.
+    folder: PathBuf,
+    tools: Tools,
+    /// The tools and what they are told, as the key of a page names them.
+    words: String,
+    log: PathBuf,
+}
+
+impl How {
+    fn say_to(&self) -> std::io::Result<File> {
+        File::options().append(true).create(true).open(&self.log)
+    }
+
+    fn start(&self) -> Result<Running, AppError> {
+        let failed = |what: &'static str| AppError::io(format!("{what} did not start"));
+        let log = self
+            .say_to()
+            .map_err(AppError::io("cannot write the log of the preview"))?;
+        // Before the server, so the page has its styles.
+        let styles = self.tools.tailwind(&self.checkout, Styles::Once);
+        finish_quietly(Builder::start(styles, &log).map_err(failed("tailwindcss"))?)?;
+        // Held until `dx` takes it, so no other program gets it in between.
+        let reserved = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .map_err(AppError::io("cannot find a free port"))?;
+        let address = reserved
+            .local_addr()
+            .map_err(AppError::io("cannot find a free port"))?;
+        let since = SystemTime::now();
+        let mut server = page_server(
+            &self.tools,
+            &self.checkout,
+            &self.folder,
+            &self.log,
+            address.port(),
+            None,
+        )?;
+        let kept_for = KeptFor {
+            kept: self.folder.join(KEPT),
+            checkout: self.checkout.clone(),
+            tools: self.words.clone(),
+            since,
+        };
+        server.command.env(page_step::KEPT, kept_for.text());
+        drop(reserved);
+        let builder = Builder::start(server.command, &log).map_err(failed("dx"))?;
+        let styles = self.tools.tailwind(&self.checkout, Styles::Always);
+        Ok(Running {
+            builder,
+            _styles: Builder::start(styles, &log).map_err(failed("tailwindcss"))?,
+            address,
+            public: server.public,
+            sources: server.sources,
+            since,
+        })
+    }
+}
+
+/// The programs that build the page while somebody edits it.
+struct Running {
+    builder: Builder,
+    _styles: Builder,
+    address: SocketAddr,
+    /// Where `dx` puts the finished page.
+    public: PathBuf,
+    /// Where Cargo lists what it read for the page.
+    sources: PathBuf,
+    since: SystemTime,
+}
+
+pub struct PageBuilder {
+    how: Arc<How>,
+    front: Front,
+    heard: Receiver<Heard>,
+    shelf: Shelf,
+    starting: Option<JoinHandle<Result<Running, AppError>>>,
+    running: Option<Running>,
+    again: Option<Instant>,
+    /// What the page that is shown was made from.
+    made_from: Option<MadeFrom>,
+    /// What differs, while the window shows no page yet or one of an earlier build.
+    why_earlier: Option<String>,
+    takes_updates: bool,
+    /// How long the log was when the last build began. What the compiler says comes after it.
+    said_before: u64,
+}
+
+impl PageBuilder {
+    /// Shows the page that was kept, when there is one. `folder` is what the builds of the page keep from one preview to the next.
+    pub fn open(
+        listener: TcpListener,
+        checkout: &Path,
+        (folder, shelf): (&Path, Shelf),
+        tools: Tools,
+        log: &Path,
+    ) -> Result<Self, AppError> {
+        let words = tools_of_page(checkout)?;
+        let (tell, heard) = channel();
+        let front = Front::start(listener, tell).map_err(AppError::io("cannot serve the page"))?;
+        let found = shelf.best(checkout, &words);
+        let why_earlier = match &found {
+            None => Some("no page was kept".to_owned()),
+            Some(found) => found
+                .differs
+                .first()
+                .map(|name| format!("{name} differs in it")),
+        };
+        let made_from = found.map(|found| {
+            front.show(Page {
+                id: found.id,
+                folder: found.folder,
+            });
+            found.made_from
+        });
+        Ok(Self {
+            how: Arc::new(How {
+                checkout: checkout.to_owned(),
+                folder: folder.to_owned(),
+                tools,
+                words,
+                log: log.to_owned(),
+            }),
+            front,
+            heard,
+            shelf,
+            starting: None,
+            running: None,
+            again: None,
+            made_from,
+            why_earlier,
+            takes_updates: false,
+            said_before: 0,
+        })
+    }
+
+    /// Whether `dx` has built its first page. Before that it answers no save.
+    pub fn takes_updates(&self) -> bool {
+        self.takes_updates
+    }
+
+    pub fn has_page(&self) -> bool {
+        self.front.shows().is_some()
+    }
+
+    /// Whether a window runs the page that is served now.
+    pub fn is_on_screen(&self) -> bool {
+        self.front.is_on_screen()
+    }
+
+    /// `None` when the page is that of the last save.
+    pub fn why_earlier(&self) -> Option<&str> {
+        self.why_earlier.as_deref()
+    }
+
+    /// Starts `dx`, in place of the one that runs. The window stays as it is.
+    pub fn start(&mut self) {
+        self.takes_updates = false;
+        self.front.leave();
+        self.running = None;
+        self.again = None;
+        self.said_before = self.log_length();
+        let how = Arc::clone(&self.how);
+        self.starting = Some(thread::spawn(move || how.start()));
+    }
+
+    /// Whether a change of this file, by its path in the checkout, can change the page. `None` for one that needs `dx` to
+    /// start again: it reads what a crate depends on only then.
+    pub fn concerns(&self, name: &str, in_program: bool) -> Option<bool> {
+        let Some(made_from) = &self.made_from else {
+            return Some(false);
+        };
+        let is_known = made_from.has(name);
+        if name.ends_with("Cargo.toml") || name == "Cargo.lock" || name.ends_with("Dioxus.toml") {
+            return if is_known { None } else { Some(false) };
+        }
+        // A module that is new. When the page has nothing from it, the builder says nothing either.
+        let is_new = || {
+            let lib = name
+                .split('/')
+                .take(2)
+                .chain(["src", "lib.rs"])
+                .collect::<Vec<_>>()
+                .join("/");
+            name.ends_with(".rs") && made_from.has(&lib)
+        };
+        Some(is_known || (!in_program && is_new()))
+    }
+
+    /// Goes on with what has come about, and says it to the `screen`. Called again and again.
+    pub fn look(&mut self, screen: &mut Screen, say: &dyn Fn(&str)) {
+        if self.starting.as_ref().is_some_and(JoinHandle::is_finished)
+            && let Some(started) = self.starting.take()
+        {
+            match started.join() {
+                Ok(Ok(running)) => {
+                    self.front.follow(running.address);
+                    self.running = Some(running);
+                }
+                Ok(Err(error)) => self.failed(&error.to_string(), screen, say),
+                Err(_) => self.failed("the start of the page's server did not end", screen, say),
+            }
+        }
+        if self
+            .running
+            .as_mut()
+            .is_some_and(|running| !running.builder.runs())
+        {
+            self.running = None;
+            self.front.leave();
+            self.failed("dx has ended", screen, say);
+        }
+        if self.again.is_some_and(|again| again <= Instant::now()) {
+            say("Starting the page's server again.");
+            self.start();
+        }
+        while let Ok(heard) = self.heard.try_recv() {
+            match heard {
+                Heard::Building => self.said_before = self.log_length(),
+                Heard::Built => self.take_built(say),
+                _ => {}
+            }
+            let (log, from) = (&self.how.log, self.said_before);
+            screen.heard(&heard, Instant::now(), || words_since(log, from));
+        }
+    }
+
+    fn failed(&mut self, why: &str, screen: &mut Screen, say: &dyn Fn(&str)) {
+        say(&format!("{why}. The window waits, and it is tried again."));
+        self.again = Some(Instant::now() + SERVER_AGAIN);
+        let words = words_since(&self.how.log, self.said_before);
+        screen.page_failed(format!("{why}.\n{words}"));
+    }
+
+    /// `dx` has a whole page. The window goes on with its own when that is the same.
+    fn take_built(&mut self, say: &dyn Fn(&str)) {
+        let Some(running) = &self.running else {
+            return;
+        };
+        let (address, since) = (running.address, running.since);
+        let built = match built_page(&running.public) {
+            Ok(built) => built,
+            Err(error) => {
+                say(&format!("cannot read the page that dx built: {error}"));
+                return;
+            }
+        };
+        let id = built.id.clone();
+        let sources: Vec<PathBuf> = named_in(&running.sources).collect();
+        let made_from = MadeFrom::read(
+            &mut Contents::of(&self.how.checkout),
+            &sources,
+            &self.how.words,
+        );
+        let is_shown = self.front.shows().is_some_and(|shown| shown.id == id);
+        // Without the list of the compiler nobody could tell later whether it is an old one.
+        let is_whole = !sources.is_empty() && !made_from.changed_since(&self.how.checkout, since);
+        // From the folder of `dx`, because the patches and the new styles come there.
+        if is_shown {
+            say("The page of the window is the newest one, and takes live updates now.");
+        } else if self.has_page() {
+            say("The new page is built, and the window loads it.");
+        } else {
+            say("The page is built.");
+        }
+        self.front.show(built.clone());
+        self.front.join(address, id);
+        // The one that was shown already came from there.
+        if is_whole && !is_shown {
+            let kept = parts_of(&built.folder, is_code)
+                .and_then(|parts| self.shelf.keep(&built.id, &parts, &made_from));
+            if let Err(error) = kept {
+                say(&format!(
+                    "the next preview has to wait for its page, because this one was not kept: {error}"
+                ));
+            }
+        }
+        self.made_from = Some(made_from);
+        self.why_earlier = None;
+        self.takes_updates = true;
+    }
+
+    fn log_length(&self) -> u64 {
+        fs::metadata(&self.how.log).map_or(0, |about| about.len())
+    }
+}
+
+fn finish_quietly(mut styles: Builder) -> Result<(), AppError> {
+    loop {
+        match styles
+            .ended()
+            .map_err(AppError::io("cannot wait for tailwindcss"))?
+        {
+            Some(ended) if ended.success() => return Ok(()),
+            Some(_) => {
+                return Err(AppError::ToolFailed {
+                    program: "tailwindcss",
+                });
+            }
+            None => thread::sleep(Duration::from_millis(20)),
+        }
+    }
+}
+
+/// What was written to the log from there on.
+pub fn words_since(log: &Path, from: u64) -> String {
+    let text = fs::read(log).unwrap_or_default();
+    let from = usize::try_from(from).unwrap_or(usize::MAX).min(text.len());
+    words_of_compiler(&String::from_utf8_lossy(
+        text.get(from..).unwrap_or_default(),
+    ))
+}

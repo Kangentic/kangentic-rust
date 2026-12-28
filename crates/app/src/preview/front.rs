@@ -1,0 +1,738 @@
+//! The server that the window of a preview takes its page from. It stands in front of `dx`, which takes minutes to its first
+//! page and builds all of it again at every start.
+//!
+//! - It serves a page from a folder: the one an earlier preview kept, or the one `dx` has just built.
+//! - It has the page's socket for live updates from the first moment. A page loads itself again whenever that socket comes
+//!   back, so it is never dropped, whatever happens to `dx` behind it.
+//! - It lets a page speak with `dx` only when that has built the very same page. `dx` 0.7.10 never asks which page it
+//!   patches, and a patch for another one breaks it. A page that is not the newest any more is told to load again.
+//!
+//! What `dx` says goes to the supervisor too, so it knows what is on the screen.
+
+use std::collections::HashMap;
+use std::io;
+use std::net::{SocketAddr, TcpListener};
+use std::path::{Component, Path, PathBuf};
+use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use futures_util::{SinkExt, StreamExt};
+use http_body_util::combinators::BoxBody;
+use http_body_util::{BodyExt, Full, StreamBody};
+use hyper::body::{Bytes, Frame, Incoming};
+use hyper::header::{
+    ACCEPT, CACHE_CONTROL, CONNECTION, CONTENT_LENGTH, CONTENT_TYPE, COOKIE, HeaderMap,
+    SEC_WEBSOCKET_ACCEPT, SEC_WEBSOCKET_KEY, SET_COOKIE, UPGRADE,
+};
+use hyper::service::service_fn;
+use hyper::{Method, Request, Response, StatusCode};
+use hyper_util::rt::TokioIo;
+use serde::Deserialize;
+use serde::de::IgnoredAny;
+use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::net::TcpStream;
+use tokio::sync::watch;
+use tokio_tungstenite::WebSocketStream;
+use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::handshake::derive_accept_key;
+use tokio_tungstenite::tungstenite::protocol::{Role, WebSocketConfig};
+use tokio_util::io::ReaderStream;
+
+/// Where a page of `dioxus` looks for live updates.
+const UPDATES: &str = "/_dioxus";
+/// Where the page says that a patch is in (`screen/developer.rs`).
+pub const SHOWN: &str = "/_kangentic/shown";
+
+/// Which page a window has loaded. Every window gets it with the page itself.
+const COOKIE_NAME: &str = "kangentic-page";
+
+/// `DevserverMsg::FullReloadCommand`, as `dx` writes it.
+const LOAD_AGAIN: &str = "\"FullReloadCommand\"";
+/// `DevserverMsg::Shutdown`. The page would only write an error about it.
+const SHUTDOWN: &str = "\"Shutdown\"";
+
+const TRY_AGAIN: Duration = Duration::from_millis(100);
+
+/// A whole page, ready to be served.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Page {
+    /// The same for the same bytes, and for no others.
+    pub id: String,
+    pub folder: PathBuf,
+}
+
+/// What the builder of the page says.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Heard {
+    /// The page is being built, or a patch for it.
+    Building,
+    /// The whole page is there. It can be another one than the last. A patch does not say this.
+    Built,
+    Failed,
+    /// Markup or styles are on their way to the page, which shows them at once.
+    Markup,
+    /// New code is on its way to the page, which says when it has it.
+    Patch,
+    /// The page runs the new code.
+    Shown,
+}
+
+/// `dx`, once it has built `page`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Builder {
+    address: SocketAddr,
+    page: String,
+}
+
+struct Shared {
+    page: watch::Sender<Option<Page>>,
+    builder: watch::Sender<Option<Builder>>,
+    tell: Sender<Heard>,
+    /// How many windows run each page.
+    windows: Mutex<HashMap<String, usize>>,
+}
+
+impl Shared {
+    /// A number in it is never half written.
+    fn windows(&self) -> MutexGuard<'_, HashMap<String, usize>> {
+        self.windows.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Fails once the supervisor is on its way out, and then nobody has to know.
+    fn tell(&self, heard: Heard) {
+        drop(self.tell.send(heard));
+    }
+}
+
+pub struct Front {
+    shared: Arc<Shared>,
+    /// Hears the builder that runs now.
+    follows: Option<tauri::async_runtime::JoinHandle<()>>,
+}
+
+impl Front {
+    /// Serves on a port that is held already, so no other preview gets it in between.
+    pub fn start(listener: TcpListener, tell: Sender<Heard>) -> io::Result<Self> {
+        listener.set_nonblocking(true)?;
+        let shared = Arc::new(Shared {
+            page: watch::Sender::new(None),
+            builder: watch::Sender::new(None),
+            tell,
+            windows: Mutex::default(),
+        });
+        let serving = Arc::clone(&shared);
+        tauri::async_runtime::spawn(async move {
+            if let Ok(listener) = tokio::net::TcpListener::from_std(listener) {
+                serve(listener, serving).await;
+            }
+        });
+        Ok(Self {
+            shared,
+            follows: None,
+        })
+    }
+
+    /// Serves this page from now on. A window with another one loads again.
+    pub fn show(&self, page: Page) {
+        self.shared.page.send_replace(Some(page));
+    }
+
+    pub fn shows(&self) -> Option<Page> {
+        self.shared.page.borrow().clone()
+    }
+
+    /// Whether some window runs the page that is served now.
+    pub fn is_on_screen(&self) -> bool {
+        let newest = self
+            .shared
+            .page
+            .borrow()
+            .as_ref()
+            .map(|page| page.id.clone());
+        newest.is_some_and(|newest| {
+            self.shared
+                .windows()
+                .get(&newest)
+                .is_some_and(|open| *open > 0)
+        })
+    }
+
+    /// Hears a builder that has just been started, in place of the one before it.
+    pub fn follow(&mut self, address: SocketAddr) {
+        self.leave();
+        let shared = Arc::clone(&self.shared);
+        self.follows = Some(tauri::async_runtime::spawn(async move {
+            hear(&shared, address).await;
+        }));
+    }
+
+    /// The builder has this page, so it can patch the windows that show it.
+    pub fn join(&self, address: SocketAddr, page: String) {
+        self.shared
+            .builder
+            .send_replace(Some(Builder { address, page }));
+    }
+
+    /// The builder ends. The windows stay as they are.
+    pub fn leave(&mut self) {
+        self.shared.builder.send_replace(None);
+        if let Some(follows) = self.follows.take() {
+            follows.abort();
+        }
+    }
+}
+
+impl Drop for Front {
+    fn drop(&mut self) {
+        self.leave();
+    }
+}
+
+async fn serve(listener: tokio::net::TcpListener, shared: Arc<Shared>) {
+    loop {
+        let Ok((stream, _)) = listener.accept().await else {
+            // Too many files are open, which passes.
+            tokio::time::sleep(TRY_AGAIN).await;
+            continue;
+        };
+        let _ = stream.set_nodelay(true);
+        let shared = Arc::clone(&shared);
+        tauri::async_runtime::spawn(async move {
+            let answer = service_fn(move |request| answer(request, Arc::clone(&shared)));
+            // Fails when a window closes in the middle of an answer.
+            let _ = hyper::server::conn::http1::Builder::new()
+                .serve_connection(TokioIo::new(stream), answer)
+                .with_upgrades()
+                .await;
+        });
+    }
+}
+
+type Body = BoxBody<Bytes, io::Error>;
+
+async fn answer(
+    mut request: Request<Incoming>,
+    shared: Arc<Shared>,
+) -> Result<Response<Body>, hyper::http::Error> {
+    let path = request.uri().path().to_owned();
+    if path == SHOWN && request.method() == Method::POST {
+        shared.tell(Heard::Shown);
+        return empty(StatusCode::NO_CONTENT);
+    }
+    if path.trim_end_matches('/') == UPDATES {
+        let Some(key) = request.headers().get(SEC_WEBSOCKET_KEY) else {
+            return empty(StatusCode::BAD_REQUEST);
+        };
+        let accept = derive_accept_key(key.as_bytes());
+        let has = page_of_window(request.headers());
+        let upgraded = hyper::upgrade::on(&mut request);
+        tauri::async_runtime::spawn(async move {
+            if let Ok(upgraded) = upgraded.await {
+                let socket = TokioIo::new(upgraded);
+                let socket =
+                    WebSocketStream::from_raw_socket(socket, Role::Server, Some(any_size())).await;
+                keep_up_to_date(socket, has, &shared).await;
+            }
+        });
+        return Response::builder()
+            .status(StatusCode::SWITCHING_PROTOCOLS)
+            .header(CONNECTION, "Upgrade")
+            .header(UPGRADE, "websocket")
+            .header(SEC_WEBSOCKET_ACCEPT, accept)
+            .body(nothing());
+    }
+    let page = shared.page.borrow().clone();
+    let Some(page) = page else {
+        return empty(StatusCode::SERVICE_UNAVAILABLE);
+    };
+    let wants_page = request.headers().get(ACCEPT).is_some_and(|accepted| {
+        accepted
+            .to_str()
+            .is_ok_and(|accepted| accepted.contains("text/html"))
+    });
+    file_answer(&page, &path, wants_page).await
+}
+
+/// A file of the page. An address of a screen has none, and gets the page itself.
+async fn file_answer(
+    page: &Page,
+    path: &str,
+    wants_page: bool,
+) -> Result<Response<Body>, hyper::http::Error> {
+    const START: &str = "index.html";
+    let Some(name) = inside(path) else {
+        return empty(StatusCode::NOT_FOUND);
+    };
+    let name = if name.as_os_str().is_empty() {
+        PathBuf::from(START)
+    } else {
+        name
+    };
+    let opened = match tokio::fs::File::open(page.folder.join(&name)).await {
+        Ok(file) => Some((file, name)),
+        Err(_) if wants_page => {
+            let start = tokio::fs::File::open(page.folder.join(START)).await;
+            start.ok().map(|file| (file, PathBuf::from(START)))
+        }
+        Err(_) => None,
+    };
+    let Some((file, name)) = opened else {
+        return empty(StatusCode::NOT_FOUND);
+    };
+    let Ok(about) = file.metadata().await else {
+        return empty(StatusCode::NOT_FOUND);
+    };
+    if !about.is_file() {
+        return empty(StatusCode::NOT_FOUND);
+    }
+    let mut response = Response::builder()
+        .header(CONTENT_TYPE, content_type(&name))
+        .header(CONTENT_LENGTH, about.len())
+        // The next page has the same names.
+        .header(CACHE_CONTROL, "no-cache");
+    if name == Path::new(START) {
+        response = response.header(
+            SET_COOKIE,
+            format!(
+                "{COOKIE_NAME}={}; Path=/; HttpOnly; SameSite=Strict",
+                page.id
+            ),
+        );
+    }
+    let parts = ReaderStream::with_capacity(file, 256 * 1024).map(|part| part.map(Frame::data));
+    response.body(BodyExt::boxed(StreamBody::new(parts)))
+}
+
+/// The path of a file below the folder. `None` for one that would leave it.
+fn inside(path: &str) -> Option<PathBuf> {
+    let path = PathBuf::from(path.trim_start_matches('/'));
+    path.components()
+        .all(|part| matches!(part, Component::Normal(_)))
+        .then_some(path)
+}
+
+fn content_type(name: &Path) -> &'static str {
+    match name
+        .extension()
+        .and_then(|end| end.to_str())
+        .unwrap_or_default()
+    {
+        "html" => "text/html; charset=utf-8",
+        "js" | "mjs" => "text/javascript; charset=utf-8",
+        "css" => "text/css; charset=utf-8",
+        "json" | "map" => "application/json",
+        // Without it the browser compiles only after the last byte.
+        "wasm" => "application/wasm",
+        "svg" => "image/svg+xml",
+        "png" => "image/png",
+        "webp" => "image/webp",
+        "ico" => "image/x-icon",
+        "woff2" => "font/woff2",
+        "ttf" => "font/ttf",
+        _ => "application/octet-stream",
+    }
+}
+
+fn empty(status: StatusCode) -> Result<Response<Body>, hyper::http::Error> {
+    Response::builder().status(status).body(nothing())
+}
+
+fn nothing() -> Body {
+    Full::default().map_err(|never| match never {}).boxed()
+}
+
+fn page_of_window(headers: &HeaderMap) -> Option<String> {
+    let cookies = headers
+        .get_all(COOKIE)
+        .iter()
+        .filter_map(|all| all.to_str().ok());
+    let mut each = cookies.flat_map(|all| all.split(';'));
+    each.find_map(|cookie| {
+        let (name, value) = cookie.trim().split_once('=')?;
+        (name == COOKIE_NAME).then(|| value.to_owned())
+    })
+}
+
+/// The table of a patch names every function of the page.
+fn any_size() -> WebSocketConfig {
+    WebSocketConfig::default()
+        .max_message_size(None)
+        .max_frame_size(None)
+}
+
+async fn socket_of(address: SocketAddr) -> Option<WebSocketStream<TcpStream>> {
+    let stream = TcpStream::connect(address).await.ok()?;
+    let address = format!("ws://{address}{UPDATES}");
+    let opened =
+        tokio_tungstenite::client_async_with_config(address, stream, Some(any_size())).await;
+    opened.ok().map(|(socket, _)| socket)
+}
+
+/// Counts a window for as long as it runs this page.
+struct Runs<'a>(&'a Shared, String);
+
+impl<'a> Runs<'a> {
+    fn new(shared: &'a Shared, page: String) -> Self {
+        *shared.windows().entry(page.clone()).or_default() += 1;
+        Self(shared, page)
+    }
+}
+
+impl Drop for Runs<'_> {
+    fn drop(&mut self) {
+        if let Some(open) = self.0.windows().get_mut(&self.1) {
+            *open = open.saturating_sub(1);
+        }
+    }
+}
+
+/// The socket of one window, until the window closes or has to load again.
+async fn keep_up_to_date<S>(mut window: WebSocketStream<S>, has: Option<String>, shared: &Shared)
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    let _runs = has.clone().map(|page| Runs::new(shared, page));
+    let (mut pages, mut builders) = (shared.page.subscribe(), shared.builder.subscribe());
+    loop {
+        let newest = pages
+            .borrow_and_update()
+            .as_ref()
+            .map(|page| page.id.clone());
+        if newest != has {
+            // The window ends this socket when it does.
+            let _ = window.send(Message::text(LOAD_AGAIN)).await;
+            while let Some(Ok(_)) = window.next().await {}
+            return;
+        }
+        let builder = builders.borrow_and_update().clone();
+        let mut behind = match builder.filter(|builder| Some(&builder.page) == has.as_ref()) {
+            Some(builder) => socket_of(builder.address).await,
+            None => None,
+        };
+        let is_missing = behind.is_none()
+            && builders.borrow().as_ref().map(|builder| &builder.page) == has.as_ref();
+        loop {
+            tokio::select! {
+                said = window.next() => match said {
+                    Some(Ok(message)) if !message.is_close() => {
+                        // What the page writes to its console, for the log of `dx`.
+                        if let Some(socket) = &mut behind
+                            && socket.send(message).await.is_err()
+                        {
+                            break;
+                        }
+                    }
+                    _ => return,
+                },
+                said = of(&mut behind) => match said {
+                    Some(Ok(Message::Text(text))) => {
+                        let is_for_the_front = [LOAD_AGAIN, SHUTDOWN].contains(&text.as_str());
+                        if !is_for_the_front && window.send(Message::Text(text)).await.is_err() {
+                            return;
+                        }
+                    }
+                    Some(Ok(_)) => {}
+                    // It ended. The next one has another address, or it is tried again.
+                    _ => {
+                        tokio::time::sleep(TRY_AGAIN).await;
+                        break;
+                    }
+                },
+                changed = pages.changed() => if changed.is_err() { return } else { break },
+                changed = builders.changed() => if changed.is_err() { return } else { break },
+                () = tokio::time::sleep(TRY_AGAIN), if is_missing => break,
+            }
+        }
+    }
+}
+
+/// Waits for ever where there is no socket.
+async fn of(
+    socket: &mut Option<WebSocketStream<TcpStream>>,
+) -> Option<Result<Message, tokio_tungstenite::tungstenite::Error>> {
+    match socket {
+        Some(socket) => socket.next().await,
+        None => std::future::pending().await,
+    }
+}
+
+/// Tells the supervisor what `dx` says to every page, for as long as this is followed. It listens before its first build.
+async fn hear(shared: &Shared, address: SocketAddr) {
+    loop {
+        if let Some(mut socket) = socket_of(address).await {
+            while let Some(Ok(message)) = socket.next().await {
+                if let Message::Text(text) = message
+                    && let Some(heard) = of_update(&text)
+                {
+                    shared.tell(heard);
+                }
+            }
+        }
+        tokio::time::sleep(TRY_AGAIN).await;
+    }
+}
+
+/// The parts of `DevserverMsg` that say what changes on the screen.
+#[derive(Deserialize)]
+enum Update {
+    HotReload(Changes),
+    HotPatchStart,
+    FullReloadStart,
+    FullReloadFailed,
+    FullReloadCommand,
+    Shutdown,
+}
+
+#[derive(Deserialize)]
+struct Changes {
+    /// Hundreds of thousands of numbers that only the page needs.
+    jump_table: Option<IgnoredAny>,
+}
+
+fn of_update(said: &str) -> Option<Heard> {
+    match serde_json::from_str(said).ok()? {
+        Update::HotReload(changes) if changes.jump_table.is_some() => Some(Heard::Patch),
+        Update::HotReload(_) => Some(Heard::Markup),
+        Update::HotPatchStart | Update::FullReloadStart => Some(Heard::Building),
+        Update::FullReloadFailed => Some(Heard::Failed),
+        Update::FullReloadCommand => Some(Heard::Built),
+        Update::Shutdown => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::net::Ipv4Addr;
+    use std::sync::mpsc::{Receiver, channel};
+
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    use super::*;
+
+    const PATIENCE: Duration = Duration::from_secs(10);
+
+    fn here() -> TcpListener {
+        TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap()
+    }
+
+    fn page(folder: &Path, id: &str) -> Page {
+        let folder = folder.join(id);
+        fs::create_dir_all(folder.join("wasm")).unwrap();
+        fs::write(folder.join("index.html"), format!("page {id}")).unwrap();
+        fs::write(folder.join("wasm").join("app.wasm"), id).unwrap();
+        Page {
+            id: id.to_owned(),
+            folder,
+        }
+    }
+
+    async fn get(address: SocketAddr, path: &str, accept: &str) -> String {
+        let mut stream = TcpStream::connect(address).await.unwrap();
+        let asked = format!(
+            "GET {path} HTTP/1.1\r\nHost: here\r\nAccept: {accept}\r\nConnection: close\r\n\r\n"
+        );
+        stream.write_all(asked.as_bytes()).await.unwrap();
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).await.unwrap();
+        answer
+    }
+
+    /// A window that has loaded this page.
+    async fn window(address: SocketAddr, id: &str) -> WebSocketStream<TcpStream> {
+        let stream = TcpStream::connect(address).await.unwrap();
+        let request = Request::builder()
+            .uri(format!("ws://{address}{UPDATES}?build_id=0"))
+            .header("Host", address.to_string())
+            .header(CONNECTION, "Upgrade")
+            .header(UPGRADE, "websocket")
+            .header("Sec-WebSocket-Version", "13")
+            .header(SEC_WEBSOCKET_KEY, "dGhlIHNhbXBsZSBub25jZQ==")
+            .header(COOKIE, format!("other=1; {COOKIE_NAME}={id}"))
+            .body(())
+            .unwrap();
+        tokio_tungstenite::client_async(request, stream)
+            .await
+            .unwrap()
+            .0
+    }
+
+    async fn next(window: &mut WebSocketStream<TcpStream>) -> Option<String> {
+        let said = tokio::time::timeout(PATIENCE, window.next())
+            .await
+            .expect("it said nothing");
+        said.and_then(Result::ok)
+            .map(|message| message.to_text().unwrap().to_owned())
+    }
+
+    async fn says_nothing(window: &mut WebSocketStream<TcpStream>) {
+        let said = tokio::time::timeout(Duration::from_millis(300), window.next()).await;
+        assert!(said.is_err(), "{said:?}");
+    }
+
+    /// Stands in for `dx`: whoever connects for updates hears `first`, and then what the test sends.
+    fn dx(first: &'static str) -> (SocketAddr, watch::Sender<String>) {
+        let listener = here();
+        let address = listener.local_addr().unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let (say, said) = watch::channel(String::new());
+        tauri::async_runtime::spawn(async move {
+            let listener = tokio::net::TcpListener::from_std(listener).unwrap();
+            while let Ok((stream, _)) = listener.accept().await {
+                let mut said = said.clone();
+                tauri::async_runtime::spawn(async move {
+                    let Ok(mut socket) = tokio_tungstenite::accept_async(stream).await else {
+                        return;
+                    };
+                    let _ = socket.send(Message::text(first)).await;
+                    while said.changed().await.is_ok() {
+                        let text = said.borrow().clone();
+                        if socket.send(Message::text(text)).await.is_err() {
+                            return;
+                        }
+                    }
+                });
+            }
+        });
+        (address, say)
+    }
+
+    fn started() -> (Front, SocketAddr, Receiver<Heard>) {
+        let listener = here();
+        let address = listener.local_addr().unwrap();
+        let (tell, heard) = channel();
+        (Front::start(listener, tell).unwrap(), address, heard)
+    }
+
+    fn play_out(test: impl Future<Output = ()>) {
+        tauri::async_runtime::block_on(test);
+    }
+
+    #[test]
+    fn serves_the_page_and_nothing_beside_it() {
+        play_out(async {
+            let folder = tempfile::tempdir().unwrap();
+            fs::write(folder.path().join("secret"), "secret").unwrap();
+            let (front, address, _heard) = started();
+            assert!(get(address, "/", "*/*").await.starts_with("HTTP/1.1 503"));
+            front.show(page(folder.path(), "one"));
+            let start = get(address, "/", "text/html").await;
+            assert!(
+                start.ends_with("page one") && start.contains("kangentic-page=one;"),
+                "{start}"
+            );
+            let code = get(address, "/wasm/app.wasm?x=1", "*/*").await;
+            assert!(
+                code.ends_with("\r\none") && code.contains("application/wasm"),
+                "{code}"
+            );
+            assert!(
+                !code.contains("set-cookie"),
+                "only the page itself says which one it is"
+            );
+            assert!(
+                get(address, "/a/screen", "text/html")
+                    .await
+                    .ends_with("page one")
+            );
+            for path in ["/gone.js", "/../secret", "/wasm/../../secret", "/wasm"] {
+                assert!(
+                    get(address, path, "*/*").await.starts_with("HTTP/1.1 404"),
+                    "{path}"
+                );
+            }
+        });
+    }
+
+    #[test]
+    fn a_window_is_patched_only_by_a_builder_of_its_own_page() {
+        play_out(async {
+            let folder = tempfile::tempdir().unwrap();
+            let (mut front, address, _heard) = started();
+            front.show(page(folder.path(), "one"));
+            let mut window = window(address, "one").await;
+            says_nothing(&mut window).await;
+            let (other, _say) = dx("\"HotPatchStart\"");
+            front.join(other, "two".to_owned());
+            says_nothing(&mut window).await;
+            let (own, say) = dx("\"HotPatchStart\"");
+            front.join(own, "one".to_owned());
+            assert_eq!(
+                next(&mut window).await.as_deref(),
+                Some("\"HotPatchStart\"")
+            );
+            // These two are for the front, which knows better.
+            say.send_replace(LOAD_AGAIN.to_owned());
+            says_nothing(&mut window).await;
+            say.send_replace("\"patch\"".to_owned());
+            assert_eq!(next(&mut window).await.as_deref(), Some("\"patch\""));
+            // Another builder, as after a change of a `Cargo.toml`. The window keeps its socket.
+            front.leave();
+            says_nothing(&mut window).await;
+            let (again, _say) = dx("\"again\"");
+            front.join(again, "one".to_owned());
+            assert_eq!(next(&mut window).await.as_deref(), Some("\"again\""));
+        });
+    }
+
+    #[test]
+    fn a_window_with_an_earlier_page_loads_again() {
+        play_out(async {
+            let folder = tempfile::tempdir().unwrap();
+            let (front, address, _heard) = started();
+            front.show(page(folder.path(), "one"));
+            let mut open = window(address, "one").await;
+            says_nothing(&mut open).await;
+            front.show(page(folder.path(), "two"));
+            assert_eq!(next(&mut open).await.as_deref(), Some(LOAD_AGAIN));
+            assert!(!front.is_on_screen());
+            // It had loaded the page before the new one came, and connects only now.
+            let mut late = window(address, "one").await;
+            assert_eq!(next(&mut late).await.as_deref(), Some(LOAD_AGAIN));
+            let mut new = window(address, "two").await;
+            says_nothing(&mut new).await;
+            assert!(front.is_on_screen());
+            drop(new);
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            assert!(!front.is_on_screen(), "the window is closed");
+        });
+    }
+
+    #[test]
+    fn the_supervisor_hears_the_builder_and_the_page() {
+        play_out(async {
+            let (mut front, address, heard) = started();
+            let (builder, say) = dx("\"HotPatchStart\"");
+            front.follow(builder);
+            let next = || heard.recv_timeout(PATIENCE).unwrap();
+            assert_eq!(next(), Heard::Building);
+            say.send_replace(
+                r#"{"HotReload":{"templates":[],"assets":[],"jump_table":null}}"#.to_owned(),
+            );
+            assert_eq!(next(), Heard::Markup);
+            say.send_replace(
+                r#"{"HotReload":{"templates":[],"assets":[],"jump_table":{"map":{}}}}"#.to_owned(),
+            );
+            assert_eq!(next(), Heard::Patch);
+            let mut stream = TcpStream::connect(address).await.unwrap();
+            let asked = format!("POST {SHOWN} HTTP/1.1\r\nHost: here\r\nContent-Length: 0\r\n\r\n");
+            stream.write_all(asked.as_bytes()).await.unwrap();
+            assert_eq!(next(), Heard::Shown);
+        });
+    }
+
+    /// As `dx` 0.7.10 writes them.
+    #[test]
+    fn knows_the_words_of_dx() {
+        for (said, meaning) in [
+            ("\"FullReloadStart\"", Some(Heard::Building)),
+            ("\"FullReloadFailed\"", Some(Heard::Failed)),
+            (LOAD_AGAIN, Some(Heard::Built)),
+            (SHUTDOWN, None),
+            ("something else", None),
+        ] {
+            assert_eq!(of_update(said), meaning, "{said}");
+        }
+    }
+}

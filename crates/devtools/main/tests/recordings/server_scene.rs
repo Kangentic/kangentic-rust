@@ -828,5 +828,6 @@ fn parts(files: &Arc<MemoryFiles>, clock: Virtual, queue: &AppendQueue) -> Inspe
         clock: Arc::new(clock),
         platform: Platform::Linux,
         profile_directory,
+        page_behind: Arc::new(|| None),
     }
 }

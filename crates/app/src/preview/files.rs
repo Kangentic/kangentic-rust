@@ -24,6 +24,9 @@ pub struct ExitRecord {
     pub exit_code: i32,
 }
 
+/// The second line of a question that wants more than an answer.
+const RESTART: &str = "restart";
+
 /// Those of the preview on one port.
 #[derive(Debug, Clone)]
 pub struct Files {
@@ -69,6 +72,33 @@ impl Files {
     /// The app asks to be started again.
     pub fn restart(&self) -> PathBuf {
         self.inside.join(format!("dev-{}.restart", self.port))
+    }
+
+    /// How far the preview is with what was saved (`state.rs`).
+    pub fn state(&self) -> PathBuf {
+        self.here("state")
+    }
+
+    fn question(&self) -> PathBuf {
+        self.here("ask")
+    }
+
+    /// Asks the supervisor for its state, or for a restart too. The state names this question once it is answered.
+    pub fn ask(&self, id: &str, wants_restart: bool) -> io::Result<()> {
+        let part = self.here(&format!("ask-{id}"));
+        fs::write(
+            &part,
+            format!("{id}\n{}", if wants_restart { RESTART } else { "" }),
+        )?;
+        fs::rename(&part, self.question()).inspect_err(|_| forget(&part))
+    }
+
+    /// The question, and whether it asks for a restart. Once.
+    pub fn take_question(&self) -> Option<(String, bool)> {
+        let text = fs::read_to_string(self.question()).ok()?;
+        forget(&self.question());
+        let mut lines = text.lines();
+        Some((lines.next()?.to_owned(), lines.next() == Some(RESTART)))
     }
 
     fn there(&self, ending: &str) -> PathBuf {
@@ -161,10 +191,28 @@ impl Files {
 
     /// What a preview that ended badly on this port left behind. Its number may be another program's by now.
     pub fn clear_stale(&self) {
-        for file in [self.pid(), self.stop(), self.stopping(), self.restart()] {
-            forget(&file);
-        }
+        let own = [
+            self.pid(),
+            self.stop(),
+            self.stopping(),
+            self.restart(),
+            self.state(),
+            self.question(),
+        ];
+        own.iter().for_each(|file| forget(file));
     }
+}
+
+/// The state of the preview whose app asks for a restart through this file.
+#[cfg(any(test, feature = "devtools"))]
+pub fn state_beside(restart_file: &str) -> Option<PathBuf> {
+    let file = Path::new(restart_file);
+    let port = file
+        .file_name()?
+        .to_str()?
+        .strip_prefix("dev-")?
+        .strip_suffix(".restart")?;
+    Some(file.with_file_name(format!("preview-{port}.state")))
 }
 
 /// One start at a time picks a port. Held until the preview holds the port that was picked.
@@ -370,12 +418,37 @@ mod tests {
         let worktree = tempfile::tempdir().unwrap();
         let files = Files::with_temp(worktree.path(), 5174, worktree.path());
         files.make_folders().unwrap();
-        for file in [files.pid(), files.stop(), files.stopping(), files.restart()] {
+        for file in [
+            files.pid(),
+            files.stop(),
+            files.stopping(),
+            files.restart(),
+            files.state(),
+        ] {
             fs::write(file, "1").unwrap();
         }
+        files.ask("1", false).unwrap();
         fs::write(inside(worktree.path()).join("config.json"), "{}").unwrap();
         files.clear_stale();
         let left = fs::read_dir(inside(worktree.path())).unwrap().count();
         assert_eq!(left, 1, "only its own files go");
+    }
+
+    #[test]
+    fn a_question_is_taken_once_and_says_what_it_wants() {
+        let worktree = tempfile::tempdir().unwrap();
+        let files = Files::with_temp(worktree.path(), 5174, worktree.path());
+        files.make_folders().unwrap();
+        assert_eq!(
+            state_beside(&files.restart().to_string_lossy()),
+            Some(files.state())
+        );
+        assert_eq!(state_beside("another.file"), None);
+        assert_eq!(files.take_question(), None);
+        for wants_restart in [true, false] {
+            files.ask("7", wants_restart).unwrap();
+            assert_eq!(files.take_question(), Some(("7".to_owned(), wants_restart)));
+            assert_eq!(files.take_question(), None);
+        }
     }
 }

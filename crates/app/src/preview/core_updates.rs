@@ -8,30 +8,24 @@
 
 use std::collections::HashSet;
 use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, channel};
-use std::time::{Duration, Instant};
-
-use notify::{Config, Event, EventKindMask, RecommendedWatcher, RecursiveMode, Watcher};
 
 use super::children::Builder;
-use crate::core::build_of;
+use crate::core::{build_of, plain_path};
 use crate::error::AppError;
 use crate::live::beside;
 use crate::place::comparable;
 
-/// An editor writes a file in more than one step, and an agent writes more than one file.
-const SETTLES: Duration = Duration::from_millis(300);
-
-/// What a look at the sources found.
+/// What a look at the program found.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Found {
     Nothing,
-    /// This file was saved, so the program is built.
-    Building(PathBuf),
+    /// The program is built, and this is why.
+    Building(String),
     /// The compiler has said why, and the last program stays.
     Failed,
+    /// It is built, and is the one that is shown already.
+    Same,
     /// The build has another program than the one that is shown.
     NewProgram,
 }
@@ -43,63 +37,71 @@ pub struct CoreUpdates {
     sources: HashSet<PathBuf>,
     /// The list is of the last build that worked. After one that did not, a file that it does not name can be what was missing.
     has_failed: bool,
-    crates: PathBuf,
-    /// `None` when the system could not say what was saved.
-    saved: Receiver<Option<PathBuf>>,
-    /// Tells `saved` for as long as it lives.
-    _watcher: RecommendedWatcher,
-    /// What was saved last, and when to build.
-    due: Option<(PathBuf, Instant)>,
+    /// Why it has to be built.
+    due: Option<String>,
     build: Option<Builder>,
 }
 
 impl CoreUpdates {
-    /// `program` is the one that Cargo writes, and the core runs from a copy of it.
-    pub fn watch(checkout: &Path, program: PathBuf) -> io::Result<Self> {
-        let (tell, saved) = channel();
-        let heard = move |event: notify::Result<Event>| {
-            // Fails once the other end is gone, and then nobody has to know.
-            let tell = |path| drop(tell.send(path));
-            match event {
-                Ok(event) if !event.need_rescan() => {
-                    event.paths.into_iter().map(Some).for_each(tell)
-                }
-                _ => tell(None),
-            }
-        };
-        // Cargo reads the sources, and that is no change.
-        let config = Config::default().with_event_kinds(EventKindMask::CORE);
-        let mut watcher = RecommendedWatcher::new(heard, config).map_err(io::Error::other)?;
-        let crates = checkout.join("crates");
-        watcher
-            .watch(&crates, RecursiveMode::Recursive)
-            .map_err(io::Error::other)?;
-        Ok(Self {
-            // While somebody else's build writes it, there is none.
-            shown: build_of(&program).unwrap_or_default(),
-            sources: sources_of_all(&program),
+    /// `program` is the one that Cargo writes, and `shown` the build that the core runs. Where Cargo has written none yet,
+    /// `sources` says what it is made from.
+    pub fn new(program: PathBuf, shown: String, sources: Vec<PathBuf>) -> Self {
+        let mut listed = sources_of_all(&program);
+        listed.extend(sources.iter().map(|source| comparable(source)));
+        Self {
+            shown,
+            sources: listed,
             has_failed: false,
-            crates,
             program,
-            saved,
-            _watcher: watcher,
             due: None,
             build: None,
-        })
+        }
     }
 
-    /// Returns at once. Called again and again while the window is open.
+    /// Whether the program can be another one after this file was saved. The next look builds it then.
+    pub fn saved(&mut self, path: &Path, name: &str) -> bool {
+        let is_new_source = || name.ends_with(".rs") || name.ends_with("Cargo.toml");
+        let is_of_all = ["Cargo.toml", "Cargo.lock"].contains(&name);
+        let concerns =
+            is_of_all || self.sources.contains(&comparable(path)) || self.is_manifest(path, name);
+        if concerns || (self.has_failed && is_new_source()) {
+            self.due = Some(format!("{name} was saved"));
+        }
+        concerns
+    }
+
+    /// Cargo names no manifest in its list.
+    fn is_manifest(&self, path: &Path, name: &str) -> bool {
+        name.ends_with("Cargo.toml")
+            && path.parent().is_some_and(|folder| {
+                let folder = comparable(folder);
+                self.sources
+                    .iter()
+                    .any(|source| source.starts_with(&folder))
+            })
+    }
+
+    /// The next look builds it, whether something was saved or not.
+    pub fn build_because(&mut self, why: String) {
+        self.due = Some(why);
+    }
+
+    /// Something was saved that no build has yet.
+    pub fn is_due(&self) -> bool {
+        self.due.is_some()
+    }
+
+    /// A build runs, or is about to.
+    pub fn is_at_work(&self) -> bool {
+        self.build.is_some() || self.due.is_some()
+    }
+
+    /// Returns at once. Called again and again while the window is open. Without `may_start` what is due stays due.
     pub fn look(
         &mut self,
+        may_start: bool,
         start: impl FnOnce() -> Result<Builder, AppError>,
     ) -> Result<Found, AppError> {
-        let saved = self.saved.try_iter().filter_map(|path| match path {
-            Some(path) => Some(comparable(&path)).filter(|path| self.concerns(path)),
-            None => Some(self.crates.clone()),
-        });
-        if let Some(path) = saved.last() {
-            self.due = Some((path, Instant::now() + SETTLES));
-        }
         if let Some(build) = &mut self.build {
             let ended = build
                 .ended()
@@ -110,30 +112,17 @@ impl CoreUpdates {
             self.build = None;
             return Ok(self.built(ended?.is_some_and(|ended| ended.success())));
         }
-        if let Some((path, _)) = self.due.take_if(|(_, when)| *when <= Instant::now()) {
+        if may_start && let Some(why) = self.due.take() {
             self.has_failed = true;
             self.build = Some(start()?);
-            return Ok(Found::Building(path));
+            return Ok(Found::Building(why));
         }
         Ok(Found::Nothing)
     }
 
-    /// Whether the program can be another one after this was saved.
-    fn concerns(&self, path: &Path) -> bool {
-        let is_new_source = || {
-            path.extension().is_some_and(|end| end == "rs")
-                || path
-                    .file_name()
-                    .is_some_and(|name| name.eq_ignore_ascii_case("Cargo.toml"))
-        };
-        self.sources.contains(path) || (self.has_failed && is_new_source())
-    }
-
-    /// The program that Cargo has written last is the one that opens now.
-    pub fn is_shown(&mut self) {
-        self.has_failed = false;
-        self.sources = sources_of_all(&self.program);
-        self.shown = build_of(&self.program).unwrap_or_default();
+    /// The window opens with this build. Cargo can have written another one since, or none yet.
+    pub fn is_shown(&mut self, build: String) {
+        self.shown = build;
     }
 
     fn built(&mut self, succeeded: bool) -> Found {
@@ -142,17 +131,17 @@ impl CoreUpdates {
             return Found::Failed;
         }
         self.sources = sources_of_all(&self.program);
-        // While somebody else's build writes the program, there is none.
-        let newest = build_of(&self.program)
-            .ok()
-            .filter(|newest| *newest != self.shown);
-        match newest {
-            // With one more build to come, that one is shown.
-            Some(newest) if self.due.is_none() => {
+        if self.due.is_some() {
+            // One more build is to come, and that one is shown.
+            return Found::Nothing;
+        }
+        match build_of(&self.program) {
+            Ok(newest) if newest != self.shown => {
                 self.shown = newest;
                 Found::NewProgram
             }
-            _ => Found::Nothing,
+            // While somebody else's build writes the program, there is none.
+            _ => Found::Same,
         }
     }
 }
@@ -166,15 +155,20 @@ fn sources_of_all(app: &Path) -> HashSet<PathBuf> {
 /// All that Cargo read to build the program, in every crate, as it wrote it down for `make`. A file that only the page has
 /// is not among them.
 fn sources_of(program: &Path) -> HashSet<PathBuf> {
-    let list = fs::read_to_string(program.with_extension("d")).unwrap_or_default();
-    let sources = list.split_once(": ").map_or("", |(_, sources)| sources);
-    sources_in(sources)
-        .map(|source| comparable(Path::new(&source)))
+    named_in(&program.with_extension("d"))
+        .map(|source| comparable(&source))
         .collect()
 }
 
+/// The files that such a list names, as Cargo wrote them.
+pub fn named_in(list: &Path) -> impl Iterator<Item = PathBuf> + use<> {
+    let list = fs::read_to_string(list).unwrap_or_default();
+    let sources = list.split_once(": ").map_or("", |(_, sources)| sources);
+    sources_in(sources).map(|source| plain_path(Path::new(&source)))
+}
+
 /// A space in a name has a backslash before it.
-fn sources_in(list: &str) -> impl Iterator<Item = String> {
+fn sources_in(list: &str) -> impl Iterator<Item = String> + use<> {
     let list = list.replace("\\ ", "\0");
     let names: Vec<String> = list
         .split_whitespace()
@@ -210,69 +204,78 @@ mod tests {
         assert!(sources.contains(&comparable(Path::new(two))));
     }
 
-    /// Asks until it is another answer than nothing.
-    fn next(updates: &mut CoreUpdates) -> Result<Found, AppError> {
-        let end = Instant::now() + Duration::from_secs(10);
-        loop {
-            let found = updates.look(|| Err(AppError::ToolFailed { program: "cargo" }))?;
-            if found != Found::Nothing || Instant::now() > end {
-                return Ok(found);
-            }
-            std::thread::sleep(Duration::from_millis(20));
-        }
-    }
-
     #[test]
     fn a_saved_source_builds_and_only_that_build_brings_a_new_program() {
         let checkout = tempfile::tempdir().unwrap();
-        // The system may name the folder by a short name, and Cargo writes the long one.
-        let checkout = crate::core::plain_path(&checkout.path().canonicalize().unwrap());
-        let source = checkout.join("crates").join("one").join("lib.rs");
+        let checkout = checkout.path();
+        let source = checkout
+            .join("crates")
+            .join("one")
+            .join("src")
+            .join("lib.rs");
         fs::create_dir_all(source.parent().unwrap()).unwrap();
         fs::write(&source, "").unwrap();
         let program = checkout.join("app");
         fs::write(&program, "first").unwrap();
-        let list = format!("{}: {}\n", program.display(), source.display()).replace("\\ ", "\\\\ ");
-        fs::write(program.with_extension("d"), list).unwrap();
+        let list = |of: &Path, source: &Path| {
+            let text = format!("{}: {}\n", of.display(), source.display()).replace("\\ ", "\\\\ ");
+            fs::write(of.with_extension("d"), text).unwrap();
+        };
+        list(&program, &source);
 
-        let mut updates = CoreUpdates::watch(&checkout, program.clone()).unwrap();
-        fs::write(source.with_file_name("page.rs"), "of the page").unwrap();
+        let first = build_of(&program).unwrap();
+        let mut updates = CoreUpdates::new(program.clone(), first.clone(), Vec::new());
+        let of_another =
+            CoreUpdates::new(checkout.join("not-built-yet"), first, vec![source.clone()])
+                .saved(&source, "lib.rs");
+        assert!(of_another, "what the kept program was made from counts too");
+        let refuses = || Err(AppError::ToolFailed { program: "cargo" });
         fs::write(&program, "of another command").unwrap();
-        std::thread::sleep(SETTLES * 3);
-        let nothing = updates.look(|| Err(AppError::NoCheckout)).unwrap();
-        assert_eq!(
-            nothing,
-            Found::Nothing,
-            "neither is a change of the program"
-        );
-
-        fs::write(&source, "changed").unwrap();
-        assert!(next(&mut updates).is_err(), "it asked for a build");
+        assert!(!updates.saved(&source.with_file_name("page.rs"), "crates/one/src/page.rs"));
+        assert!(!updates.saved(
+            &checkout.join("crates/two/Cargo.toml"),
+            "crates/two/Cargo.toml"
+        ));
+        assert_eq!(updates.look(true, refuses).unwrap(), Found::Nothing);
+        for (path, name) in [
+            (source.clone(), "crates/one/src/lib.rs"),
+            (
+                checkout.join("crates/one/Cargo.toml"),
+                "crates/one/Cargo.toml",
+            ),
+            (checkout.join("Cargo.lock"), "Cargo.lock"),
+        ] {
+            assert!(updates.saved(&path, name) && updates.is_at_work(), "{name}");
+            assert_eq!(
+                updates.look(false, refuses).unwrap(),
+                Found::Nothing,
+                "the page comes first"
+            );
+            assert!(updates.is_due());
+            assert!(updates.look(true, refuses).is_err(), "it asked for a build");
+        }
         assert_eq!(updates.built(false), Found::Failed);
         // The one that the failed build was missing, which no list names yet.
-        fs::write(source.with_file_name("missing.rs"), "").unwrap();
-        assert!(next(&mut updates).is_err(), "it asked for a build again");
+        assert!(!updates.saved(
+            &source.with_file_name("missing.rs"),
+            "crates/one/src/missing.rs"
+        ));
+        assert!(
+            updates.look(true, refuses).is_err(),
+            "it asked for a build again"
+        );
         fs::write(&program, "of its own build").unwrap();
         assert_eq!(updates.built(true), Found::NewProgram);
-        assert_eq!(updates.built(true), Found::Nothing, "it is told once");
+        assert_eq!(updates.built(true), Found::Same, "it is told once");
 
         // The hook program has a list of its own, and the core stays when only that one changed.
         let hook = source.with_file_name("hook.rs");
-        fs::write(&hook, "").unwrap();
         for other in beside(&program) {
-            let list = format!("{}: {}\n", other.display(), hook.display()).replace("\\ ", "\\\\ ");
-            fs::write(other.with_extension("d"), list).unwrap();
+            list(&other, &hook);
         }
-        assert_eq!(updates.built(true), Found::Nothing);
-        fs::write(&hook, "changed").unwrap();
-        assert!(
-            next(&mut updates).is_err(),
-            "it asked for a build of the hook program"
-        );
-        assert_eq!(updates.built(true), Found::Nothing, "the app is the same");
-
+        assert_eq!(updates.built(true), Found::Same);
+        assert!(updates.saved(&hook, "crates/one/src/hook.rs"));
         fs::write(&program, "of its own build, again").unwrap();
-        updates.due = Some((source, Instant::now()));
         assert_eq!(updates.built(true), Found::Nothing, "one more is to come");
     }
 }

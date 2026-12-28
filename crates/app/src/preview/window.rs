@@ -7,6 +7,7 @@ use std::thread;
 use kangentic_config::platform::{MinimizableWindow, show_minimized_inactive};
 use tauri::{WebviewWindow, WindowEvent};
 
+use crate::window::TITLE;
 use crate::window_calls::show_without_focus;
 
 /// The word that opens it, for the supervisor only.
@@ -16,19 +17,47 @@ pub const QUIT: &str = "quit";
 /// What it writes when there is a newer program to start the core from.
 pub const NEW_CORE: &str = "core";
 
+/// What it writes when the app has to start again, as if a person asked for it.
+pub const RESTART: &str = "restart";
+/// What it writes while the page is of an earlier build, and once it is not any more.
+pub const EARLIER_PAGE: &str = "earlier-page";
+pub const NEWEST_PAGE: &str = "newest-page";
+
 /// Tells the page that its data goes with it.
 pub const EPHEMERAL_ARGUMENT: &str = "--kangentic-ephemeral";
 
+/// What the title says beside the name of the app.
+const OF_EARLIER_PAGE: &str = "earlier page, the new one is being built";
+
+/// What the supervisor can ask of the core.
+pub struct OfTheCore {
+    pub renew: Box<dyn Fn() + Send>,
+    pub restart: Box<dyn Fn() + Send>,
+}
+
 /// Takes a new core when the supervisor says so. Closes the window when it says that, or is gone. It closes as if a person
 /// did it, so the page has its last word.
-pub fn hear_the_supervisor(window: &WebviewWindow, renew_core: impl Fn() + Send + 'static) {
+pub fn hear_the_supervisor(window: &WebviewWindow, core: OfTheCore) {
     let window = window.clone();
     thread::spawn(move || {
         for line in std::io::stdin().lock().lines() {
-            match line {
-                Ok(line) if line.trim() == NEW_CORE => renew_core(),
-                Ok(line) if line.trim() != QUIT => {}
-                Ok(_) | Err(_) => break,
+            let Ok(line) = line else { break };
+            let named = match line.trim() {
+                QUIT => break,
+                NEW_CORE => {
+                    (core.renew)();
+                    continue;
+                }
+                RESTART => {
+                    (core.restart)();
+                    continue;
+                }
+                EARLIER_PAGE => window.set_title(&format!("{TITLE} ({OF_EARLIER_PAGE})")),
+                NEWEST_PAGE => window.set_title(TITLE),
+                _ => continue,
+            };
+            if let Err(error) = named {
+                eprintln!("kangentic-app: the window keeps its title: {error}");
             }
         }
         if let Err(error) = window.close() {

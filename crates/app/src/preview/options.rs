@@ -2,12 +2,14 @@
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use kangentic_agent_common::shared::inherited_session::is_of_a_session;
 use kangentic_startup::program::LaunchArguments;
 use kangentic_startup::relaunch::DEV_RESTART_FILE_FLAG;
 use kangentic_startup::start::BACKGROUND_LAUNCH_ARG;
 
+use super::ask::{PATIENCE, Question};
 use crate::core::CARRIES_ON;
 use crate::error::AppError;
 use crate::place::{COPIED_FROM, DATA_DIR};
@@ -52,6 +54,8 @@ pub enum Asked {
     Wait {
         port: Option<u16>,
     },
+    /// Whether the last save is on the screen, or a restart that ends with the same answer.
+    Question(Question),
 }
 
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -68,12 +72,15 @@ pub struct Open {
 impl Asked {
     pub fn parse(mut arguments: impl Iterator<Item = String>) -> Result<Self, AppError> {
         let (mut open, mut stop, mut wait, mut port) = (Open::default(), false, false, None);
+        let (mut status, mut restarts, mut patience) = (false, false, PATIENCE);
         while let Some(argument) = arguments.next() {
             match argument.as_str() {
                 "--fresh" => open.fresh = true,
                 REAL_AGENTS => open.real_agents = true,
                 "--stop" => stop = true,
                 "--wait" => wait = true,
+                "--status" => status = true,
+                "--restart" => restarts = true,
                 "--no-watch" => open.without_watcher = true,
                 NO_ACTIVITY_HOLD => {}
                 "--env" => open
@@ -84,11 +91,23 @@ impl Asked {
                         open.env.push(variable(assignment)?);
                     } else if let Some(number) = port_of(other) {
                         port = Some(number);
+                    } else if let Some(seconds) = other
+                        .strip_prefix("--within=")
+                        .and_then(|time| time.parse().ok())
+                    {
+                        patience = Duration::from_secs(seconds);
                     } else {
                         return Err(AppError::UnknownArgument { argument });
                     }
                 }
             }
+        }
+        if (status || restarts) && !stop {
+            return Ok(Self::Question(Question {
+                port,
+                restarts,
+                patience: (wait || restarts).then_some(patience),
+            }));
         }
         Ok(match (stop, wait) {
             (true, _) => Self::Stop { port },
@@ -260,6 +279,24 @@ mod tests {
         );
         let watched = parse("--wait --port=5174 --kangentic-no-activity-hold");
         assert_eq!(watched.unwrap(), Asked::Wait { port: Some(5174) });
+        for (line, restarts, patience) in [
+            ("--status", false, None),
+            ("--status --wait", false, Some(PATIENCE)),
+            (
+                "--status --wait --within=9",
+                false,
+                Some(Duration::from_secs(9)),
+            ),
+            ("--restart", true, Some(PATIENCE)),
+        ] {
+            let port = None;
+            let question = Question {
+                port,
+                restarts,
+                patience,
+            };
+            assert_eq!(parse(line).unwrap(), Asked::Question(question), "{line}");
+        }
     }
 
     #[test]
@@ -279,6 +316,7 @@ mod tests {
             "--env kangentic_preview_agents=real",
             "--port=x",
             "--port=0",
+            "--status --within=x",
             "--terminal",
             "5174",
         ] {

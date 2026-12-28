@@ -1,6 +1,7 @@
 //! Which route answers a request, and what it needs before it runs.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
@@ -8,6 +9,7 @@ use kangentic_agent_common::files::Files;
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
 use kangentic_diagnostics::host_memory_census::HostMemoryCensusTaker;
 use serde_json::{Value, json};
+use tokio::time::Instant;
 
 use super::app::{InspectedApp, InspectedSessions, MainWindow};
 use super::ask::{Answer, Ask, RequestBody};
@@ -26,6 +28,13 @@ use crate::workflow_launch::respond_workflow_agent_launch;
 
 const NOT_ATTACHED: &str = "Chrome DevTools Protocol is not currently attached to the main window. Close DevTools (if open) and toggle Settings -> Developer -> Preview Inspection Server off and on to re-attach.";
 
+/// How long a question about the page waits for the page of the last save. The client of the tools gives up after 5 s.
+const WAITS_FOR_PAGE: Duration = Duration::from_millis(3500);
+const LOOK_AGAIN: Duration = Duration::from_millis(100);
+
+/// Says why the page is not the one of the last save yet. `None` when it is.
+pub type PageBehind = Arc<dyn Fn() -> Option<String> + Send + Sync>;
+
 /// What the server is built from.
 #[derive(Clone)]
 pub struct InspectionParts {
@@ -43,6 +52,7 @@ pub struct InspectionParts {
     pub platform: Platform,
     /// See [`crate::lag::stall_profiler::stall_profile_directory`].
     pub profile_directory: String,
+    pub page_behind: PageBehind,
 }
 
 /// Whether a request ends the app.
@@ -93,8 +103,14 @@ impl Inspector {
             "GET /terminal-forensics" => return self.terminal_forensics(ask).await,
             "GET /logs" | "GET /crashes" | "GET /ipc-log" => return self.logs(ask).await,
             "GET /engine-state" => return self.engine_state(ask),
-            "GET /renderer-state" => return self.renderer_state().await,
-            "GET /store-state" => return self.store_state(ask).await,
+            "GET /renderer-state" => {
+                self.newest_page().await?;
+                return self.renderer_state().await;
+            }
+            "GET /store-state" => {
+                self.newest_page().await?;
+                return self.store_state(ask).await;
+            }
             "GET /console" => return self.console(ask),
             "POST /cookie-jar-list" | "POST /cookie-jar-copy" => {
                 self.require_unsafe("Settings → Developer → Allow Unsafe Operations is off (gates the cookie-jar rig; cookie values are credentials).")?;
@@ -134,6 +150,7 @@ impl Inspector {
             _ => {}
         }
 
+        self.newest_page().await?;
         let window = self.window()?;
         if !window.page.is_attached() {
             return Err(Reply::error(503, "cdp-not-attached", NOT_ATTACHED));
@@ -169,6 +186,19 @@ impl Inspector {
             _ if ask.is_post => self.post(&window, ask, &body.json().await?).await,
             route => Err(Reply::error(404, "unknown-route", route)),
         }
+    }
+
+    /// Without an original, whose page is never behind for long. Whoever has just saved a change must not take the page from
+    /// before it for the new one.
+    async fn newest_page(&self) -> Result<(), Reply> {
+        let end = Instant::now() + WAITS_FOR_PAGE;
+        while let Some(why) = (self.parts.page_behind)() {
+            if Instant::now() >= end {
+                return Err(Reply::error(503, "page-not-there-yet", &why));
+            }
+            tokio::time::sleep(LOOK_AGAIN).await;
+        }
+        Ok(())
     }
 
     /// `handlePostRequest(route, options, window, request, response)`

@@ -3,8 +3,10 @@
 //! Without the feature `devtools` nothing calls into the tools from here, and the linker leaves them out of the page.
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use dioxus::prelude::*;
+use dioxus::subsecond;
 use futures_util::future::LocalBoxFuture;
 use kangentic_devtools_screens::actions::{StoreActions, use_dev_actions_provider};
 use kangentic_devtools_screens::app::use_devtools_app_provider;
@@ -81,8 +83,26 @@ pub fn dev_build(
     })
 }
 
+/// Where a preview hears that a patch is in (`preview/front.rs`).
+const SHOWN: &str = "/_kangentic/shown";
+
+/// Has the page of a preview say when it runs new code. Only the page knows: `dx` sends a patch and hears nothing back.
+fn use_word_after_a_patch() {
+    use_hook(|| {
+        subsecond::register_handler(Arc::new(|| {
+            if let Some(window) = web_sys::window() {
+                // The preview goes on without it, and says that it heard nothing.
+                let _ = window.navigator().send_beacon(SHOWN);
+            }
+        }));
+    });
+}
+
 /// Gives the tools' screens what they show and do.
 pub fn provide_devtools(app: &App) {
+    if IS_DEV {
+        use_word_after_a_patch();
+    }
     let Some(devtools) = &app.screens.devtools else {
         return;
     };

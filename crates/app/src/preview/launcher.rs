@@ -13,16 +13,17 @@ use kangentic_run_guard::RunGuard;
 use super::agents::without_the_session;
 use super::data::TASK_TAG;
 use super::files::{Files, Running, is_alive, running_previews, turn_to_start};
+use super::kept_program;
 use super::options::{NO_ACTIVITY_HOLD, Open, REAL_AGENTS};
-use crate::core::{build_of, copy_of};
+use crate::core::{build_of, copy_of, plain_path};
 use crate::dev::IS_DEV;
 use crate::error::AppError;
 use crate::live::{Tools, beside_build, finish, missing_beside, plain};
-use crate::place::{COPIED_FROM, Place, folder_in, original_program, runs_from_copies};
+use crate::place::{COPIED_FROM, Place, comparable, folder_in, original_program, runs_from_copies};
 
-/// How the commands of a preview are typed. All its parts are built with the features of the program that starts it, so
-/// they are named here and nowhere else.
-pub const COMMAND: &str = "cargo run -p kangentic-app --features devtools -- preview";
+/// How the commands of a preview are typed. The script starts a program that was kept, or builds one with the tools for
+/// developers.
+pub const COMMAND: &str = "node scripts/port-preview.mjs";
 /// The word that starts the supervisor.
 pub const SUPERVISOR: &str = "preview-server";
 
@@ -60,10 +61,18 @@ pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
     // Said here and not only in the log.
     Tools::find(place)?;
     let app = original_program().map_err(AppError::io("cannot tell where this program is"))?;
-    // `cargo run` has built the app alone. An older one of these is better than none, so a failure does not end it.
-    if let Err(error) = finish(beside_build(worktree), "cargo") {
-        println!("[preview] What the app starts from beside itself did not build: {error}");
-    }
+    let this =
+        std::env::current_exe().map_err(AppError::io("cannot tell where this program is"))?;
+    let is_kept = comparable(&this) != comparable(&app);
+    let from = if is_kept {
+        kept_one(place, &app)?.unwrap_or(this)
+    } else {
+        // `cargo run` has built the app alone. An older one of these is better than none, so a failure does not end it.
+        if let Err(error) = finish(beside_build(worktree), "cargo") {
+            println!("[preview] What the app starts from beside itself did not build: {error}");
+        }
+        this
+    };
     wait_for_the_last_one(worktree)?;
     // Until this function ends, and with it the wait for the supervisor.
     let _turn = turn_to_start().map_err(AppError::io("cannot take a turn to start the preview"))?;
@@ -82,7 +91,7 @@ pub fn open(place: &Place, open: &Open) -> Result<ExitCode, AppError> {
     files.clear_record();
     File::create(files.log()).map_err(AppError::io("cannot write the log of the preview"))?;
 
-    let program = program_of_supervisor(place)?;
+    let program = program_of_supervisor(place, &from)?;
     println!(
         "[preview] Starting the preview in the background (no terminal; the window opens minimized)..."
     );
@@ -160,7 +169,7 @@ pub fn watch_with(program: &Path, port: u16) -> String {
 
 /// As every shell takes it. PowerShell starts nothing that begins with a quote, and a POSIX shell eats a `\` without one.
 fn as_typed(program: &Path) -> String {
-    let path = program.display().to_string();
+    let path = plain_path(program).display().to_string();
     let path = if cfg!(windows) {
         path.replace('\\', "/")
     } else {
@@ -184,15 +193,31 @@ fn project_of(worktree: &Path) -> Option<PathBuf> {
         .then(|| kangentic.parent().map(Path::to_owned))?
 }
 
+/// The best of the programs that were kept, with what the app needs beside itself.
+fn kept_one(place: &Place, app: &Path) -> Result<Option<PathBuf>, AppError> {
+    let Some(found) = kept_program::best(place)? else {
+        return Ok(None);
+    };
+    match found.differs.first() {
+        None => println!("[preview] Program:      the newest one, from an earlier preview"),
+        Some(name) => println!(
+            "[preview] Program:      an EARLIER one, because {name} differs in it. The new one is built behind the window."
+        ),
+    }
+    if let Err(error) = kept_program::put_beside(&found, app) {
+        println!("[preview] What the app starts from beside itself is not all there: {error}");
+    }
+    Ok(Some(found.folder.join(kept_program::PROGRAM)))
+}
+
 /// The checkout's own data folder keeps the copy, because the preview's goes with it.
-fn program_of_supervisor(place: &Place) -> Result<PathBuf, AppError> {
+fn program_of_supervisor(place: &Place, from: &Path) -> Result<PathBuf, AppError> {
     let guard = RunGuard::new(&place.data_dir)?;
     let copy = || {
-        let this = original_program()?;
         let part = format!("part-{}", std::process::id());
         copy_of(
-            &this,
-            &build_of(&this)?,
+            from,
+            &build_of(from)?,
             &folder_in(&guard, "preview")?,
             &part,
         )

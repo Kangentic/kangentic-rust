@@ -247,6 +247,37 @@ async fn profiles_the_app_on_demand() {
     }
 }
 
+/// A preview builds its page behind an open window, and the page from before a save is not the one that was asked for.
+#[tokio::test(start_paused = true)]
+async fn a_question_about_the_page_waits_for_the_one_of_the_last_save() {
+    let mut stage = Stage::of(json!({ "sessions": {} })).await;
+    let looks = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let of_page = Arc::clone(&looks);
+    stage.parts.page_behind = Arc::new(move || {
+        let look = of_page.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        (look < 5).then(|| "it is being built".to_owned())
+    });
+    let with_it = stage.ask("GET /renderer-state", "").await;
+    assert_eq!(looks.load(std::sync::atomic::Ordering::Relaxed), 6);
+    stage.parts.page_behind = Arc::new(|| Some("it is being built".to_owned()));
+    for route in [
+        "GET /renderer-state",
+        "GET /store-state?store=board",
+        "GET /dom",
+        "POST /eval",
+    ] {
+        let reply = stage.ask(route, "{}").await;
+        assert_eq!(refusal(&reply), (503, "page-not-there-yet"), "{route}");
+    }
+    // These ask nothing of the page.
+    assert_eq!(stage.ask("GET /info", "").await.status, 200);
+    stage.parts.page_behind = Arc::new(|| None);
+    assert_eq!(
+        body(&stage.ask("GET /renderer-state", "").await),
+        body(&with_it)
+    );
+}
+
 /// A half of an emoji, which JavaScript keeps, is U+FFFD here.
 #[tokio::test(start_paused = true)]
 async fn takes_a_body_that_was_cut_inside_an_emoji() {

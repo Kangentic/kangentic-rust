@@ -413,6 +413,9 @@ impl Developer {
                 clock: Arc::new(SystemClock),
                 platform,
                 profile_directory: profiles,
+                page_behind: Arc::new(crate::preview::page_behind(
+                    facts().launch.dev_restart_file.as_deref(),
+                )),
             },
         );
         SystemMachinery {
