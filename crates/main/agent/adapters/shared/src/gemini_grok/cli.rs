@@ -11,7 +11,7 @@ const TIMEOUT: Duration = Duration::from_secs(5);
 
 /// What a CLI prints for these arguments, where it is. On Windows a shell runs it, because the CLI may be a script,
 /// so the arguments have to be words no shell changes.
-pub(crate) async fn cli_output(
+pub async fn cli_output(
     detection: &DetectionServices,
     cli_path: &str,
     target: Option<&CliTarget>,

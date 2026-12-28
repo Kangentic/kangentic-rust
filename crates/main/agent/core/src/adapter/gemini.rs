@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::CliPlace;
-use kangentic_agent_copilot::AgentServices;
 use kangentic_agent_gemini as shared;
+use kangentic_agent_gemini::AgentServices;
 use kangentic_agent_gemini::gemini::GeminiAdapter;
 use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_analytics::analytics::caught::Caught;
@@ -105,7 +105,7 @@ impl GeminiAgent {
     }
 }
 
-/// The options as the crate of Gemini and Grok has them.
+/// The options as the adapters of Gemini and Grok have them.
 pub(super) fn spawn_options(options: &SpawnCommandOptions) -> shared::SpawnCommandOptions {
     let permission_mode = options.known_permission_mode();
     let has_account_folder = options.folder_account().is_some();

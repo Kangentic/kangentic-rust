@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex};
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::CliTarget;
-use kangentic_agent_gemini::grok::*;
-use kangentic_agent_gemini::{AnswerOptions, Retrieval, SpawnCommandOptions, TranscriptSource};
+use kangentic_agent_grok::*;
+use kangentic_agent_grok::{AnswerOptions, Retrieval, SpawnCommandOptions, TranscriptSource};
 use kangentic_agent_launch::answer::AnswerStreamEvent;
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{PermissionMode, SubmissionContext};

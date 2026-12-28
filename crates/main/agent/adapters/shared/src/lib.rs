@@ -5,3 +5,4 @@
 pub mod antigravity_qwen;
 pub mod codex_aider;
 pub mod copilot_kimi_cursor;
+pub mod gemini_grok;

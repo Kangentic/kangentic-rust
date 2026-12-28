@@ -16,6 +16,14 @@ mod submission;
 mod transcript;
 mod trust;
 
+pub use kangentic_agent_adapters_shared::gemini_grok::{
+    ActivityDetection, AgentServices, AnswerError, AnswerOptions, FileTimes, Limits, Machine, McpConnection,
+    OnAnswerEvent, ParsedSubagentUsage, ParsedTranscript, ParsedTranscriptWindow, Retrieval, RunRelay,
+    SessionIdSearch, SessionReading, SettingsChangeSpec, SpawnCommandOptions, StartRunRelay,
+    SubagentSpawnLink, SubagentTranscriptSignature, SubagentUsageTurn, TranscriptSource,
+};
+use kangentic_agent_adapters_shared::gemini_grok::{blocking, cli, disk, json, lock, text};
+
 pub use accounts::{GrokAccounts, identify_grok_auth_file, parse_grok_billing};
 pub use adapter::{GrokAdapter, grok_init_session_id, parse_grok_version};
 pub use capabilities::GrokCapabilities;

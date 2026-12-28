@@ -34,7 +34,7 @@ use kangentic_agent_copilot::copilot::CopilotAdapter;
 use kangentic_agent_copilot::{SessionIdSearch, SessionReading};
 use kangentic_agent_cursor::CursorAdapter;
 use kangentic_agent_gemini::gemini::GeminiAdapter;
-use kangentic_agent_gemini::grok::GrokAdapter;
+use kangentic_agent_grok::GrokAdapter;
 use kangentic_agent_kimi::KimiAdapter;
 use kangentic_agent_opencode::goose::GooseAdapter;
 use kangentic_agent_opencode::opencode::OpenCodeAdapter;

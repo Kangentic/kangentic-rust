@@ -1,47 +1,16 @@
 //! What happens when a file cannot be written, moved or removed, which no recording can show: the `catch` blocks of
 //! the originals, and the lines they log.
 
-use std::io::ErrorKind;
-
-use kangentic_agent_cursor::cursor_project_slug;
-use kangentic_agent_gemini::SpawnCommandOptions;
 use kangentic_agent_gemini::gemini::{GeminiAdapter, GeminiTrust};
-use kangentic_agent_gemini::grok::{GrokAdapter, GrokTrust};
-use kangentic_shared_types::{AgentCapabilities, PermissionMode};
+use kangentic_agent_grok::GrokAdapter;
+use kangentic_shared_types::AgentCapabilities;
 use serde_json::json;
 
-use crate::computer::{Computer, LINUX, WINDOWS};
+use crate::computer::{Computer, WINDOWS};
+use crate::failing::*;
 use crate::fake_disk::FakeDisk;
 use crate::finish;
 use crate::outside::logged;
-
-const DENIED: ErrorKind = ErrorKind::PermissionDenied;
-const OLD: &str = "/work/old-project";
-const NEW: &str = "/work/new-project";
-
-fn computer() -> Computer {
-    Computer::new(LINUX, FakeDisk::default())
-}
-
-/// A session that reports its events and has the app's server.
-fn session() -> SpawnCommandOptions {
-    let mut options = SpawnCommandOptions::new("/usr/bin/agent", "/p", PermissionMode::Default);
-    options.events_output_path = Some("/p/.kangentic/sessions/a/events.jsonl".to_owned());
-    options.mcp_server_url = Some("http://127.0.0.1:4100/mcp/p/s".to_owned());
-    options.mcp_server_token = Some("secret".to_owned());
-    options.pty_session_id = Some("a".to_owned());
-    options
-}
-
-/// Each line starts with the text of its place, and there are no others.
-fn assert_logged(lines: &[String], starts: &[&str]) {
-    let is_each = lines.len() == starts.len();
-    let mut pairs = lines.iter().zip(starts);
-    assert!(
-        is_each && pairs.all(|(line, start)| line.starts_with(start)),
-        "{lines:?}"
-    );
-}
 
 /// `createMergedSettings`: a folder that cannot be made is logged, and Gemini starts without the hooks. A file that
 /// cannot be written stops the start.
@@ -114,66 +83,6 @@ fn moves_the_worktrees_of_a_gemini_project_that_cannot_move() {
     let registry: serde_json::Value = serde_json::from_str(&files[&gemini("projects.json")]).unwrap();
     let expected = json!({ "projects": { OLD: "old-project", new_worktree: "task-a" } });
     assert_eq!(registry, expected);
-}
-
-/// `writeHooksFile`, `writeMcpConfig` and what removes both
-#[test]
-fn only_logs_that_groks_files_cannot_be_changed() {
-    let (hooks, config) = ("/p/.grok/hooks/kangentic.json", "/p/.grok/config.toml");
-    let computer = computer();
-    let disk = &computer.disk;
-    let adapter = GrokAdapter::new(computer.services());
-    let start = || logged(|| adapter.build_command(&session()).unwrap());
-    let (expected, lines) = start();
-    assert_logged(&lines, &[]);
-
-    disk.fail("remove", hooks, DENIED);
-    disk.fail("remove", config, DENIED);
-    let (_, lines) = logged(|| adapter.remove_hooks("/p", Some("a")));
-    let not_removed = [
-        "[grok] Failed to remove hooks file: /p/.grok/hooks/kangentic.json ",
-        "[grok] Failed to clean up MCP config: /p/.grok/config.toml ",
-    ];
-    assert_logged(&lines, &not_removed);
-    assert!(disk.files().contains_key(hooks) && disk.files().contains_key(config));
-
-    disk.repair();
-    disk.fail("write", hooks, DENIED);
-    disk.fail("write", "/p/.grok", DENIED);
-    let (command, mut lines) = start();
-    assert_eq!(command, expected);
-    lines.sort();
-    let not_written = [
-        "[grok] Failed to write MCP config: /p/.grok/config.toml ",
-        "[grok] Failed to write hooks file: /p/.grok/hooks/kangentic.json ",
-    ];
-    assert_logged(&lines, &not_written);
-}
-
-/// `migrateGrokProjectData`: the conversations newer versions keep stay where they are when they cannot be moved.
-#[test]
-fn only_logs_that_the_conversations_of_a_grok_project_cannot_move() {
-    let computer = computer();
-    let project = format!("/home/dev/.grok/agent-host/projects/{}", cursor_project_slug(OLD));
-    let conversation = format!("{project}/agent-transcripts/one/one.jsonl");
-    computer.disk.put(&conversation, "said");
-    computer.disk.fail("rename", &project, DENIED);
-    let adapter = GrokAdapter::new(computer.services());
-    let (_, lines) = logged(|| adapter.on_project_relocated(OLD, NEW));
-    let expected = format!("[GROK_RELOCATE] Failed to migrate agent-host transcripts for {OLD}: ");
-    assert_logged(&lines, &[&expected]);
-    assert!(computer.disk.files().contains_key(&conversation));
-}
-
-/// `ensureWorktreeTrust` of `trust-manager.ts`: a worktree belongs to a project, which the root of the disk is not.
-#[test]
-fn trusts_no_worktree_at_the_root() {
-    let computer = computer();
-    let trust = GrokTrust::new(computer.machine.clone());
-    trust.ensure_worktree("/.kangentic/worktrees/x", None);
-    assert!(computer.disk.files().is_empty());
-    trust.ensure_worktree("/a/.kangentic/worktrees/x", None);
-    assert_eq!(computer.disk.files().len(), 1);
 }
 
 /// `discoverGrokCapabilities` and `discoverGeminiCapabilities`, for a CLI in a distro that does not answer

@@ -11,7 +11,7 @@ use kangentic_agent_common::process::{
 };
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_cursor::cursor_project_slug;
-use kangentic_agent_gemini::grok::*;
+use kangentic_agent_grok::*;
 use kangentic_agent_launch::accounts::{IdleUsageReading, UsageReadError};
 use kangentic_shared_types::{Number, TranscriptEntry};
 use serde_json::{Value, json};

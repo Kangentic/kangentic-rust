@@ -9,11 +9,7 @@ use kangentic_agent_common::files::{EntryKind, FileStat, Files};
 use kangentic_agent_launch::disk::Disk;
 
 /// `fs.readdirSync(folder)`, in the order Node lists the names.
-pub(crate) fn names_in(
-    files: &(impl Files + ?Sized),
-    platform: Platform,
-    folder: &str,
-) -> io::Result<Vec<String>> {
+pub fn names_in(files: &(impl Files + ?Sized), platform: Platform, folder: &str) -> io::Result<Vec<String>> {
     let mut names = files.names_in(folder)?;
     if !platform.is_windows() {
         names.sort_unstable();
@@ -22,11 +18,7 @@ pub(crate) fn names_in(
 }
 
 /// The names in a folder that are folders or links, in the order Node lists them.
-pub(crate) fn folders_and_links_in(
-    disk: &dyn Disk,
-    platform: Platform,
-    folder: &str,
-) -> io::Result<Vec<String>> {
+pub fn folders_and_links_in(disk: &dyn Disk, platform: Platform, folder: &str) -> io::Result<Vec<String>> {
     let entries = disk.entries_in(folder)?.into_iter();
     let wanted = entries.filter(|(_, kind)| matches!(kind, EntryKind::Directory | EntryKind::Link));
     let mut names: Vec<String> = wanted.map(|(name, _)| name).collect();
@@ -37,7 +29,7 @@ pub(crate) fn folders_and_links_in(
 }
 
 /// `fs.rm(path, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 })`, whose failure nobody reads.
-pub(crate) fn remove_tree_when_free(files: &(impl Files + ?Sized), path: &str) {
+pub fn remove_tree_when_free(files: &(impl Files + ?Sized), path: &str) {
     for wait_ms in [100, 200, 300] {
         if files.remove_tree(path).is_ok() {
             return;
@@ -48,12 +40,12 @@ pub(crate) fn remove_tree_when_free(files: &(impl Files + ?Sized), path: &str) {
 }
 
 /// `fs.rm(path, { recursive: true, force: true })`, for a file or a folder. `remove_tree` alone takes no file.
-pub(crate) fn remove_file_or_tree(files: &(impl Files + ?Sized), path: &str) -> io::Result<()> {
+pub fn remove_file_or_tree(files: &(impl Files + ?Sized), path: &str) -> io::Result<()> {
     files.remove_file(path).or_else(|_| files.remove_tree(path))
 }
 
 /// `stat.mtimeMs`, worked out as Node does.
-pub(crate) fn modified_ms(stat: &FileStat) -> f64 {
+pub fn modified_ms(stat: &FileStat) -> f64 {
     const NS_PER_SECOND: i128 = 1_000_000_000;
     let seconds = stat.modified_ns.div_euclid(NS_PER_SECOND);
     let rest = stat.modified_ns.rem_euclid(NS_PER_SECOND);

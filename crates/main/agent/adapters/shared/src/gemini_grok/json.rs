@@ -6,11 +6,11 @@ use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_domain::js::in_property_order;
 use serde_json::{Map, Value};
 
-pub(crate) type Record = Map<String, Value>;
+pub type Record = Map<String, Value>;
 
 /// `JSON.parse(text)`, or `None` where it throws. Half an emoji reads as U+FFFD.
 /// A number too large for a double is refused here, where the original reads it as infinity.
-pub(crate) fn parse(text: &str) -> Option<Value> {
+pub fn parse(text: &str) -> Option<Value> {
     // A whole emoji, half of one, or any other escape, so that no half is looked for behind an escaped backslash.
     static ESCAPE: LazyLock<JsRegex> = LazyLock::new(|| {
         JsRegex::new(
@@ -31,7 +31,7 @@ pub(crate) fn parse(text: &str) -> Option<Value> {
 }
 
 /// [`parse`], for a text that has to hold an object.
-pub(crate) fn parse_record(text: &str) -> Option<Record> {
+pub fn parse_record(text: &str) -> Option<Record> {
     match parse(text)? {
         Value::Object(record) => Some(record),
         _ => None,
@@ -39,27 +39,27 @@ pub(crate) fn parse_record(text: &str) -> Option<Record> {
 }
 
 /// `typeof record[key] === 'string' ? record[key] : undefined`
-pub(crate) fn text<'record>(record: &'record Record, key: &str) -> Option<&'record str> {
+pub fn text<'record>(record: &'record Record, key: &str) -> Option<&'record str> {
     record.get(key)?.as_str()
 }
 
 /// [`text`], when it is not empty.
-pub(crate) fn filled_text<'record>(record: &'record Record, key: &str) -> Option<&'record str> {
+pub fn filled_text<'record>(record: &'record Record, key: &str) -> Option<&'record str> {
     text(record, key).filter(|text| !text.is_empty())
 }
 
 /// `isRecord(record[key]) ? record[key] : undefined`
-pub(crate) fn object<'record>(record: &'record Record, key: &str) -> Option<&'record Record> {
+pub fn object<'record>(record: &'record Record, key: &str) -> Option<&'record Record> {
     record.get(key)?.as_object()
 }
 
 /// `Array.isArray(record[key]) ? record[key] : undefined`
-pub(crate) fn list<'record>(record: &'record Record, key: &str) -> Option<&'record Vec<Value>> {
+pub fn list<'record>(record: &'record Record, key: &str) -> Option<&'record Vec<Value>> {
     record.get(key)?.as_array()
 }
 
 /// Whether `value` passes as a condition of JavaScript.
-pub(crate) fn is_truthy(value: Option<&Value>) -> bool {
+pub fn is_truthy(value: Option<&Value>) -> bool {
     match value {
         None | Some(Value::Null) => false,
         Some(Value::Bool(value)) => *value,
@@ -70,7 +70,7 @@ pub(crate) fn is_truthy(value: Option<&Value>) -> bool {
 }
 
 /// The value with its keys as JavaScript holds them: those that look like an index first.
-pub(crate) fn as_javascript_holds_it(value: &Value) -> Value {
+pub fn as_javascript_holds_it(value: &Value) -> Value {
     match value {
         Value::Array(items) => items.iter().map(as_javascript_holds_it).collect(),
         Value::Object(members) => in_property_order(members)
@@ -82,7 +82,7 @@ pub(crate) fn as_javascript_holds_it(value: &Value) -> Value {
 }
 
 /// The members `{ ...value }` copies, in the order JavaScript holds them.
-pub(crate) fn members_of(value: &Value) -> Vec<(String, Value)> {
+pub fn members_of(value: &Value) -> Vec<(String, Value)> {
     let numbered = |(index, item)| (usize::to_string(&index), item);
     match value {
         Value::Object(members) => in_property_order(members)

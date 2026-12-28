@@ -4184,6 +4184,7 @@ dependencies = [
  "kangentic-agent-core",
  "kangentic-agent-cursor",
  "kangentic-agent-gemini",
+ "kangentic-agent-grok",
  "kangentic-agent-kimi",
  "kangentic-agent-launch",
  "kangentic-agent-opencode",
@@ -4401,6 +4402,7 @@ dependencies = [
  "kangentic-agent-copilot",
  "kangentic-agent-cursor",
  "kangentic-agent-gemini",
+ "kangentic-agent-grok",
  "kangentic-agent-kimi",
  "kangentic-agent-launch",
  "kangentic-agent-mcp-http",
@@ -4471,6 +4473,28 @@ dependencies = [
 
 [[package]]
 name = "kangentic-agent-gemini"
+version = "0.74.0"
+dependencies = [
+ "indexmap",
+ "jiff",
+ "kangentic-agent-adapters-shared",
+ "kangentic-agent-common",
+ "kangentic-agent-grok",
+ "kangentic-agent-launch",
+ "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
+name = "kangentic-agent-grok"
 version = "0.74.0"
 dependencies = [
  "indexmap",

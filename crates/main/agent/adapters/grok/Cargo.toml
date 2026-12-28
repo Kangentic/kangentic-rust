@@ -1,0 +1,56 @@
+[package]
+name = "kangentic-agent-grok"
+description = "The Grok adapter"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/agent/adapters/grok/accounts.ts",
+    "src/main/agent/adapters/grok/capability-discovery.ts",
+    "src/main/agent/adapters/grok/command-builder.ts",
+    "src/main/agent/adapters/grok/command-injection-verifier.ts",
+    "src/main/agent/adapters/grok/detector.ts",
+    "src/main/agent/adapters/grok/grok-adapter.ts",
+    "src/main/agent/adapters/grok/hook-manager.ts",
+    "src/main/agent/adapters/grok/index.ts",
+    "src/main/agent/adapters/grok/mcp-config.ts",
+    "src/main/agent/adapters/grok/project-relocation.ts",
+    "src/main/agent/adapters/grok/session-history-parser.ts",
+    "src/main/agent/adapters/grok/session-paths.ts",
+    "src/main/agent/adapters/grok/startup-failure.ts",
+    "src/main/agent/adapters/grok/status-parser.ts",
+    "src/main/agent/adapters/grok/stream-parser.ts",
+    "src/main/agent/adapters/grok/transcript-cleanup.ts",
+    "src/main/agent/adapters/grok/transcript-parser.ts",
+    "src/main/agent/adapters/grok/trust-manager.ts",
+]
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+kangentic-agent-common = { path = "../../common" }
+kangentic-agent-launch = { path = "../../launch" }
+kangentic-agent-cursor = { path = "../cursor" }
+kangentic-agent-adapters-shared = { path = "../shared" }
+kangentic-i18n = { path = "../../../../shared/i18n" }
+kangentic-shared-content = { path = "../../../../shared/content" }
+kangentic-shared-domain = { path = "../../../../shared/domain" }
+kangentic-shared-types = { path = "../../../../shared/types" }
+
+indexmap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+jiff.workspace = true
+kangentic-port-fixtures.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use jiff::tz::TimeZone;
+use kangentic_agent_adapters_shared::gemini_grok::{AgentServices, Limits, Machine, StartRunRelay};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
 use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
@@ -18,7 +19,6 @@ use kangentic_agent_common::process::{Child, ChildEvent, ChildHandle, ExitStatus
 use kangentic_agent_common::shared::child_env::Environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOutput};
-use kangentic_agent_gemini::{AgentServices, Limits, Machine, StartRunRelay};
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::StoredCliTarget;
 use serde::Deserialize;

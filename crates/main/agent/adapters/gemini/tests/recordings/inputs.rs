@@ -2,9 +2,9 @@
 
 use std::collections::BTreeMap;
 
+use kangentic_agent_adapters_shared::gemini_grok::{Machine, SpawnCommandOptions};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::hook_utils::{AgentHook, HookScript, HookShell};
-use kangentic_agent_gemini::{Machine, SpawnCommandOptions};
 use kangentic_agent_launch::accounts::AccountIdentity;
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
 use kangentic_port_fixtures::Case;

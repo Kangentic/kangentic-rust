@@ -11,9 +11,9 @@ import { normalizeForCompare } from '../../../../../../../src/main/agent/adapter
 import { resolveBridgeScript } from '../../../../../../../src/main/agent/shared/bridge-utils';
 import type { CliPlace } from '../../../../../../../src/main/agent/shared/cli-target';
 import { toForwardSlash } from '../../../../../../../src/main/shared/paths';
-import { each, linux, on, ssh, windows, wsl } from './computer';
-import { hooked } from './hook-programs';
-import { inReadingOrder, inUsageOrder } from './plain';
+import { each, linux, on, ssh, windows, wsl } from '../../../gemini/fixtures/record/computer';
+import { hooked } from '../../../gemini/fixtures/record/hook-programs';
+import { inReadingOrder, inUsageOrder } from '../../../gemini/fixtures/record/plain';
 
 const line = (value: unknown) => `${JSON.stringify(value)}\n`;
 const lines = (...values: unknown[]) => values.map(line).join('');

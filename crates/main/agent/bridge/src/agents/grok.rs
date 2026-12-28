@@ -4,8 +4,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_activity_tracking::ActivitySource;
-use kangentic_agent_gemini::Machine;
-use kangentic_agent_gemini::grok::{GrokAdapter, GrokModels, GrokSessionReading, GrokTuiParser, PartialCost};
+use kangentic_agent_grok::Machine;
+use kangentic_agent_grok::{GrokAdapter, GrokModels, GrokSessionReading, GrokTuiParser, PartialCost};
 use kangentic_pty_host::core::agent::{StreamParser, StreamTelemetry, TerminalAgent};
 use kangentic_pty_lifecycle::readers::session_history_reader::{HistoryParser, HistoryReading};
 use kangentic_shared_types::{Number, SessionUsageCost};
@@ -90,7 +90,7 @@ impl StreamParser for GrokOutput {
 
 #[cfg(test)]
 mod tests {
-    use kangentic_agent_gemini::SessionReading;
+    use kangentic_agent_grok::SessionReading;
     use kangentic_shared_types::SessionUsagePatch;
 
     use super::*;

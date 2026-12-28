@@ -10,9 +10,9 @@ import type { AnswerStreamEvent } from '../../../../../../../src/main/agent/shar
 import { cliPathForTarget, toStoredCliTarget, type CliPlace } from '../../../../../../../src/main/agent/shared/cli-target';
 import { setParseWindowBytesForTests } from '../../../../../../../src/main/agent/shared/transcript-truncation';
 import type { SubmissionContext } from '../../../../../../../src/shared/types';
-import { besideDistro, homeOf, JANUARY, linux, logging, memory, on, ssh, waiting, windows, withCli, withPrograms, wsl, type Answer, type Printed } from './computer';
-import { hooked } from './hook-programs';
-import { inCapabilityOrder, inEntryOrder } from './plain';
+import { besideDistro, homeOf, JANUARY, linux, logging, memory, on, ssh, waiting, windows, withCli, withPrograms, wsl, type Answer, type Printed } from '../../../gemini/fixtures/record/computer';
+import { hooked } from '../../../gemini/fixtures/record/hook-programs';
+import { inCapabilityOrder, inEntryOrder } from '../../../gemini/fixtures/record/plain';
 
 const NOW = '2026-01-01T00:00:00.000Z';
 const line = (value: unknown) => `${JSON.stringify(value)}\n`;
