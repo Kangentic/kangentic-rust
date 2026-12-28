@@ -376,7 +376,15 @@ async fn a_deleted_project_leaves_the_users_files_and_nothing_of_the_app() {
     assert_eq!(deleted.folder_left, None);
     assert!(!worktree.exists() && !folder.join(".kangentic").exists());
     assert!(!folder.join("kangentic.json").exists());
-    assert!(!desktop.database_file(&project).exists());
+    // It stayed twice, on a busy computer, and nobody knows why.
+    let database = desktop.database_file(&project);
+    if let Ok(about) = std::fs::metadata(&database) {
+        let now = std::fs::remove_file(&database);
+        panic!(
+            "still there, {} bytes, and removing it now gives {now:?}",
+            about.len()
+        );
+    }
     assert_eq!(
         std::fs::read_to_string(folder.join("changed.txt")).unwrap(),
         "two\n"

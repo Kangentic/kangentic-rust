@@ -99,7 +99,7 @@ impl ProjectParts {
         Ok(())
     }
 
-    /// A file that stays is only a file too many.
+    /// A file that stays is only a file too many. The log says why it did, which the original does not.
     fn remove_database_files(&self, project_id: &str) {
         let database = self.deleted.database_path(project_id);
         for file in [
@@ -107,7 +107,11 @@ impl ProjectParts {
             format!("{database}-wal"),
             format!("{database}-shm"),
         ] {
-            let _ = self.files.remove_file(&file);
+            if let Err(error) = self.files.remove_file(&file)
+                && error.kind() != std::io::ErrorKind::NotFound
+            {
+                tracing::warn!("[PROJECT_DELETE] Could not remove {file}: {error}");
+            }
         }
     }
 
