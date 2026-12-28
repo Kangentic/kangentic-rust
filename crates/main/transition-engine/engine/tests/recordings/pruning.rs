@@ -498,6 +498,24 @@ fn git_is_asked_once_for_the_branches_of_all_tasks() {
     );
 }
 
+/// Kept from the original: a removal elsewhere takes only a folder right below the worktrees, and this one takes
+/// what the row names.
+#[test]
+fn a_reset_task_loses_the_folder_its_row_names_wherever_it_is() {
+    let folder = "/elsewhere/9";
+    let world = World::with_rows(&[to_do("one", ", worktree_path", ", '/elsewhere/9'")]);
+    world.disk.add_folder(folder, NOW_MS - DAY_MS);
+    let mut expected = vec![
+        json!(["git", "rev-parse", "--verify", "task-one-one"]),
+        json!(["churn", folder]),
+        json!(["clear-links", folder]),
+        json!(["git", "worktree", "remove", "--force", folder]),
+    ];
+    expected.extend(branch_deletion());
+    assert_eq!(clean_to_do(&world), expected);
+    assert!(!world.disk.holds(folder));
+}
+
 fn whole_task() -> [String; 2] {
     [
         to_do(

@@ -46,6 +46,13 @@ const folderOn = (platform: 'win32' | 'darwin' | 'linux', home: string, data: st
       [['app', '--data-directory=other'], null, settings, home],
       [['app', `--data-dir=${data}`], 'from-environment', settings, home],
       [['app', `--data-dir=${data}`], '', settings, home],
+      // A name with spaces, and nothing but spaces.
+      [['app', `--data-dir=${data} of mine`], null, settings, home],
+      [['app', '--data-dir', `${data} of mine`], null, settings, home],
+      [['app'], `${data} of mine`, settings, home],
+      [['app', '--data-dir=  '], null, settings, home],
+      [['app', '--data-dir', '  '], null, settings, home],
+      [['app', `--data-dir=${data}`], '  ', settings, home],
     ],
   };
 };

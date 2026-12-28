@@ -13,7 +13,7 @@ use std::path::Path;
 use std::thread;
 use std::time::Duration;
 
-use common::{DataFolder, FixedStamps, KINDS, object_names, objects, plain, rows};
+use common::{DataFolder, FixedStamps, KINDS, object_names, objects, plain, query, rows};
 use kangentic_database::{
     DatabaseError, DatabaseKind, OpenStage, Stamps, SystemStamps, attach_project, open_global,
     open_project, project_database_path, project_in_memory, set_wal_auto_checkpoint,
@@ -330,6 +330,50 @@ fn opening_a_current_database_twice_changes_no_row_and_no_table() {
         }
         assert!(bytes == fs::read(data.file(kind)).unwrap());
     }
+}
+
+#[test]
+fn a_board_of_ten_thousand_tasks_opens_with_all_of_them() {
+    let data = changed(
+        DatabaseKind::Project,
+        "WITH RECURSIVE numbers(number) AS
+           (SELECT 1 UNION ALL SELECT number + 1 FROM numbers WHERE number < 10000)
+         INSERT INTO tasks (id, title, description, swimlane_id, position, display_id, created_at, updated_at)
+           SELECT 'task-' || number, 'Aufgabe \u{fc}ber ' || number, 'one' || char(10) || 'two',
+                  (SELECT id FROM swimlanes LIMIT 1), number, number, 't', 't'
+             FROM numbers",
+    );
+    let tasks = |connection: &Connection| query(connection, "SELECT * FROM tasks ORDER BY rowid");
+    let before = tasks(&plain(&data.file(DatabaseKind::Project)));
+    assert_eq!(before.as_array().unwrap().len(), 10_000);
+    let connection = data
+        .open(DatabaseKind::Project, &FixedStamps::default())
+        .unwrap();
+    // Not `assert_eq`, which would print all of them.
+    assert!(tasks(&connection) == before, "a task changed or is gone");
+}
+
+/// A backup tool or a sync folder can leave the file read-only. That is no reason to begin an empty board.
+#[test]
+fn a_file_that_may_only_be_read_is_an_error_and_stays_as_it_is() {
+    let data = changed(
+        DatabaseKind::Project,
+        "INSERT INTO project_meta VALUES ('mine', '1')",
+    );
+    let file = data.file(DatabaseKind::Project);
+    let before = fs::read(&file).unwrap();
+    let allowed = fs::metadata(&file).unwrap().permissions();
+    let mut read_only = allowed.clone();
+    read_only.set_readonly(true);
+    fs::set_permissions(&file, read_only).unwrap();
+    // The administrator of a container may write it all the same.
+    let may_write = fs::OpenOptions::new().write(true).open(&file).is_ok();
+    let opened = data.open(DatabaseKind::Project, &FixedStamps::default());
+    let is_open = opened.is_ok();
+    drop(opened);
+    fs::set_permissions(&file, allowed).unwrap();
+    assert_eq!(is_open, may_write);
+    assert!(before == fs::read(&file).unwrap());
 }
 
 /// Two processes can meet on a file that has no table yet. The second finds the first one's tables.

@@ -5,6 +5,7 @@
     reason = "a helper of a test fails it by panicking"
 )]
 
+use std::fs;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::{Duration, Instant};
 
@@ -166,4 +167,62 @@ fn a_commit_that_fails_undoes_every_write() {
     assert!(connection.is_autocommit());
     write_transaction(&connection, |connection| add(connection, "next")).unwrap();
     assert_eq!(names(&connection), ["next"]);
+}
+
+/// The app can be ended by force between two statements. The files as they are then are what the next start finds.
+#[test]
+fn an_end_between_two_writes_leaves_none_of_them() {
+    let folder = tempfile::tempdir().unwrap();
+    let (file, log) = (
+        folder.path().join("project.db"),
+        folder.path().join("project.db-wal"),
+    );
+    let connection = Connection::open(&file).unwrap();
+    // So small a cache has SQLite write pages to the log before the commit.
+    connection
+        .execute_batch(
+            "PRAGMA journal_mode = WAL;
+             PRAGMA cache_size = 1;
+             CREATE TABLE items (id INTEGER PRIMARY KEY, name TEXT NOT NULL);
+             INSERT INTO items (name) VALUES ('first');",
+        )
+        .unwrap();
+    let before = fs::read(&log).unwrap().len();
+    let left = folder.path().join("left.db");
+    write_transaction(&connection, |connection| {
+        for _ in 0..200 {
+            add(connection, &"x".repeat(1000))?;
+        }
+        assert!(fs::read(&log).unwrap().len() > before);
+        fs::copy(&file, &left).unwrap();
+        fs::copy(&log, folder.path().join("left.db-wal")).unwrap();
+        Ok::<_, rusqlite::Error>(())
+    })
+    .unwrap();
+    assert_eq!(names(&Connection::open(&left).unwrap()), ["first"]);
+    assert_eq!(names(&connection).len(), 201);
+}
+
+/// `SQLite` answers a database that may not grow as it does a disk with no room.
+#[test]
+fn a_full_disk_undoes_every_write_and_the_next_one_works() {
+    let connection = items();
+    add(&connection, "first").unwrap();
+    let limit = |pages: u32| {
+        let sql = format!("PRAGMA max_page_count = {pages}");
+        connection.query_row(&sql, [], |_| Ok(())).unwrap();
+    };
+    // The limit becomes the pages there are.
+    limit(1);
+    let error = write_transaction(&connection, |connection| {
+        add(connection, "second")?;
+        add(connection, &"x".repeat(100_000))
+    })
+    .unwrap_err();
+    assert_eq!(sqlite_code(&error).as_deref(), Some("SQLITE_FULL"));
+    assert!(connection.is_autocommit());
+    assert_eq!(names(&connection), ["first"]);
+    limit(1000);
+    write_transaction(&connection, |connection| add(connection, "third")).unwrap();
+    assert_eq!(names(&connection), ["first", "third"]);
 }

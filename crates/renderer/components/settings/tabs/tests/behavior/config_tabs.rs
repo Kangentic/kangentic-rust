@@ -111,6 +111,29 @@ fn a_stop_script_that_is_not_saved_says_so() {
 }
 
 #[test]
+fn a_base_branch_that_is_not_saved_says_so() {
+    let mut page = git(json!({
+        "git.listBranches": { "ok": [{ "name": "develop", "local": false }] },
+        "boardConfig.setDefaultBaseBranch": { "error": "the file is locked" },
+    }));
+    page.click("branch-picker-input");
+    page.asked();
+    page.click("text:develop");
+    assert!(
+        page.asked()
+            .contains(&json!(["boardConfig.setDefaultBaseBranch", ["develop"]]))
+    );
+    assert_eq!(
+        page.toasts(),
+        [json!([
+            "error",
+            "Couldn't save base branch",
+            "The file is locked."
+        ])]
+    );
+}
+
+#[test]
 fn the_stop_script_shows_with_worktrees_off() {
     let mut page = git(json!({ "config.get": project_config(json!(null)) }));
     page.asked();

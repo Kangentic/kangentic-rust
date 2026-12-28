@@ -334,6 +334,11 @@ const queue: Story[] = [
   },
   // The app quits while a start waits.
   { agent: hooks, steps: [call('setMaxConcurrent', 1), spawn(ONE), other(TWO), ['quit'], exit(ONE, 1), wait(1_000), look(ONE, TWO)] },
+  // A lower limit ends nothing. A start waits until fewer run than it allows.
+  { agent: hooks, steps: [
+    call('setMaxConcurrent', 2), spawn(ONE), other(TWO), upAndRunning(ONE), upAndRunning(TWO), call('setMaxConcurrent', 1), wait(5_000), look(ONE, TWO),
+    spawn(THREE, { taskId: '00000003-0000-0000-0000-000000000000' }), wait(500), look(ONE, TWO, THREE), exit(ONE, 1), wait(500), look(ONE, TWO, THREE), exit(TWO, 2), wait(500), look(ONE, TWO, THREE),
+  ] },
 ];
 
 /** What a start on an SSH host brings. */

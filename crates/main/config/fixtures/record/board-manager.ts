@@ -17,11 +17,11 @@ type Name = 'team' | 'local';
 /**
  * What a list does before the steps that are recorded. `remote` puts the project on a host, and `ephemeral` makes
  * the manager of a throwaway window. `sql` changes the database, `file` is an edit by somebody else (null takes the
- * file away), `busy` a file that another program holds, and `full` a disk that takes no more. `host` is the team's file there, `answers` what the host
+ * file away), `crlf` gives the team's file the line ends of Windows, `busy` is a file that another program holds, and `full` a disk that takes no more. `host` is the team's file there, `answers` what the host
  * does with a request, `hold` keeps its next answer back, and `release` lets the held ones go.
  */
 type Quiet =
-  | ['remote'] | ['ephemeral'] | ['attach'] | ['sql', ...string[]] | ['file', Name, string | null] | ['busy', Name, string | null]
+  | ['remote'] | ['ephemeral'] | ['attach'] | ['sql', ...string[]] | ['file', Name, string | null] | ['crlf'] | ['busy', Name, string | null]
   | ['full', boolean] | ['host', string | null] | ['answers', 'yes' | 'nothing' | 'no reads' | 'no writes' | 'too much'] | ['hold', 'read' | 'write'];
 /** `changed` is the watcher seeing an edit, and `wait` lets time pass. Each of these takes a millisecond more. */
 type Step = Quiet | ['release'] | ['changed', Name] | ['wait', number] | ['call', string, ...Json[]];
@@ -186,6 +186,7 @@ async function run(steps: Step[]): Promise<Json> {
       else nodeFs.writeFileSync(FILES[name], text);
       notice(text);
     },
+    crlf: () => nodeFs.writeFileSync(FILES.team, (read('team') ?? '').replaceAll('\n', '\r\n')),
     busy: (name: Name, code: string | null) => { if (code === null) busy.delete(FILES[name]); else busy.set(FILES[name], code); },
     full: (value: boolean) => { isFull = value; },
     host: (text: string | null) => { hostText = text; notice(text); },
@@ -397,6 +398,25 @@ const lists: Step[][] = [
     ['changed', 'team'],
   ],
   [['attach'], ['file', 'team', small], ['call', 'applyConfigOnOpen'], ['call', 'writeBack'], ['call', 'detach'], ['wait', 600], ['call', 'readActive'], ['call', 'writeBack'], ['call', 'setDefaultBaseBranch', 'x'], ['wait', 600]],
+
+  // A file whose columns are refused is still written by a save of a setting, and keeps those columns.
+  ...setters.map(([step]): Step[] => [['attach'], ['file', 'team', team({}, { id: 'build' })], ['call', 'applyConfig'], step, ['call', 'read']]),
+  // A checkout takes the file away for a moment.
+  [['attach'], ['file', 'team', small], ['call', 'applyConfigOnOpen'], ['wait', 1100], ['file', 'team', null], ['changed', 'team'], ['file', 'team', team({}, { ...build, description: 'theirs' }, review)], ['changed', 'team'], ['call', 'applyFileChange'], ['call', 'read']],
+  // A rebase writes it twenty times. Each text is told once, the last one is applied, and nothing is written back.
+  [
+    ['attach'], ['file', 'team', small], ['call', 'applyConfigOnOpen'], ['wait', 1100],
+    ...Array.from({ length: 20 }, (_, index): Step[] => [['file', 'team', team({}, { ...build, description: `commit ${index}` }, review)], ['changed', 'team']]).flat(),
+    ['changed', 'team'], ['call', 'applyFileChange'], ['wait', 1100],
+  ],
+  // The line ends of Windows are no change of the board.
+  [['attach'], ['file', 'team', small], ['call', 'applyConfigOnOpen'], ['call', 'exportFromDb'], ['wait', 1100], ['crlf'], ['changed', 'team'], ['call', 'exportFromDb'], ['call', 'setDefaultBaseBranch', 'next']],
+  // A base branch that is an empty text.
+  [['attach'], ['file', 'team', small], ['call', 'setDefaultBaseBranch', ''], ['call', 'readActive'], ['call', 'read']],
+  [['attach'], ['file', 'team', text({ ...settings, defaultBaseBranch: '' })], ['call', 'readActive'], ['call', 'read']],
+  [['attach'], ['file', 'team', text(settings)], ['file', 'local', text({ defaultBaseBranch: '' })], ['call', 'readActive'], ['call', 'read']],
+  // The user's own value was taken out of the local file while the app was closed. The database still has it.
+  ...both(['file', 'team', small], ['call', 'applyConfig'], ['sql', "UPDATE swimlanes SET max_agents = 3, description = 'mine' WHERE id = 'build'"], ['file', 'local', local({}, { id: 'build' })], ['call', 'applyConfig'], ['call', 'writeBackForProject']),
 ];
 
 // The team's file on a host.

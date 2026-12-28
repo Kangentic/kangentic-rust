@@ -224,6 +224,30 @@ fn a_file_that_is_no_database_is_told_once_and_tried_again() {
 }
 
 #[test]
+fn a_damaged_project_leaves_the_others_open() {
+    let app = app();
+    for id in ["cut", "healthy"] {
+        drop(app.databases.project(id).unwrap());
+    }
+    app.databases.close_all();
+    let line = "not a database, only a long enough line of text";
+    fs::write(app.project_file("text"), line.repeat(40)).unwrap();
+    let cut = fs::OpenOptions::new()
+        .write(true)
+        .open(app.project_file("cut"))
+        .unwrap();
+    cut.set_len(5_000).unwrap();
+    drop(cut);
+    // A service that asks again and again takes nothing from the others.
+    for _ in 0..3 {
+        assert!(app.databases.project("cut").is_err());
+        assert!(app.databases.project("text").is_err());
+        assert_eq!(lanes(&app.databases.project("healthy").unwrap()), 7);
+    }
+    assert_eq!(app.databases.open_project_ids(), ["healthy"]);
+}
+
+#[test]
 fn a_folder_that_cannot_be_made_is_no_open_failure() {
     let app = app();
     fs::write(app.folder.path().join("data"), "in the way").unwrap();

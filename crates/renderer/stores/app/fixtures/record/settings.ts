@@ -377,6 +377,11 @@ const toastScenarios: Scenario[] = [
       { do: 'toasts.holdCountdown', with: ['missing', 1] },
     ],
   },
+  {
+    about: 'a duration of no seconds',
+    settings: { notifications: { toasts: { durationSeconds: 0 } } },
+    steps: [{ do: 'toasts.add', with: [toastTexts('Plain')] }, { do: 'toasts.add', with: [{ ...toastTexts('Stays'), persistent: true }] }],
+  },
   ...[3, 0, 1, 2.5].map((maxCount): Scenario => ({
     about: `at most ${maxCount} toasts`,
     settings: { notifications: { toasts: { maxCount } } },

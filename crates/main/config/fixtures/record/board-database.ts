@@ -138,6 +138,12 @@ const all = { ...board(full, review), shortcuts: [{ id: 's', label: 'S', command
 
 const small = board({ ...bare, description: 'Builds things', automations: { onEnter: [say()] } }, review);
 
+const hard = 'Line "one"\nLine \'two\'\r\n\tTab \\ back, \u00dcber \u65e5\u672c \u{1F680}';
+const written = board({ ...bare, name: 'Pr\u00fcfung "eins"', description: hard, automations: { firstMessage: { message: hard }, onEnter: [say({ name: '\u00c9tape "un"', message: hard })] } }, review);
+const wide = board(...Array.from({ length: 40 }, (_, index) => ({ id: `column-${index}`, name: `Column ${index}`, automations: { onEnter: [say({ message: `${index} ${'Read the task again. '.repeat(20)}` })] } })));
+/** One column with a guard on what it does and on its first message. */
+const guarded = (row: Row, firstMessage: Row) => board({ ...bare, automations: { firstMessage: { message: 'Hi', ...firstMessage }, onTurnEnd: [move(row)] } }, review);
+
 const lists: Step[][] = [
   // A board of its own, and one written by hand with no ids.
   [['split', null, null], ['split', { version: 9, columns: 'text', shortcuts: 'text', serve: { command: 'a', url: 'b' } }, { columns: [] }]],
@@ -286,6 +292,20 @@ const lists: Step[][] = [
       onExit: [{ name: 'Alone', type: 'x' }],
       onTurnEnd: 'text',
     } }), null],
+  ],
+
+  // Quotes, line breaks and text outside ASCII, there and back.
+  [['apply', written], ['split', null, null], ['split', written, null], ['apply', written]],
+  // Forty columns with long messages.
+  [['apply', wide], ['split', wide, null], ['apply', wide]],
+  // An empty guard cannot be read and keeps the one there is. A file without the key takes it away.
+  [
+    ['apply', guarded({ condition: { agent: 'Is it?' }, filter: { labels: ['a'] } }, { condition: 'Is it?', filter: { labels: ['a'] } })],
+    ['apply', guarded({ condition: {} }, { condition: {} })],
+    ['apply', guarded({ condition: { agent: 'Is it?' }, filter: { labels: ['a'] } }, { condition: 'Is it?', filter: { labels: ['a'] } })],
+    ['apply', guarded({ filter: {} }, { filter: {} })],
+    ['apply', guarded({ condition: { agent: 'Is it?' }, filter: { labels: ['a'] } }, { condition: 'Is it?', filter: { labels: ['a'] } })],
+    ['apply', guarded({}, {})],
   ],
 ];
 

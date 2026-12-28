@@ -15,6 +15,12 @@
     {"input":[["app","--data-dir=first","--data-dir=second"],null,"C:\\Users\\dev\\AppData\\Roaming","C:\\Users\\dev"],"output":[{"dir":"first","origin":"flag"},{"dir":"C:\\Users\\dev\\AppData\\Roaming\\kangentic","origin":"appdata"}]},
     {"input":[["app","--data-directory=other"],null,"C:\\Users\\dev\\AppData\\Roaming","C:\\Users\\dev"],"output":[{"dir":"C:\\Users\\dev\\AppData\\Roaming\\kangentic","origin":"appdata"},{"dir":"C:\\Users\\dev\\AppData\\Roaming\\kangentic","origin":"appdata"}]},
     {"input":[["app","--data-dir=D:\\data"],"from-environment","C:\\Users\\dev\\AppData\\Roaming","C:\\Users\\dev"],"output":[{"dir":"from-environment","origin":"env"},{"dir":"C:\\Users\\dev\\AppData\\Roaming\\kangentic","origin":"appdata"}]},
-    {"input":[["app","--data-dir=D:\\data"],"","C:\\Users\\dev\\AppData\\Roaming","C:\\Users\\dev"],"output":[{"dir":"D:\\data","origin":"flag"},{"dir":"C:\\Users\\dev\\AppData\\Roaming\\kangentic","origin":"appdata"}]}
+    {"input":[["app","--data-dir=D:\\data"],"","C:\\Users\\dev\\AppData\\Roaming","C:\\Users\\dev"],"output":[{"dir":"D:\\data","origin":"flag"},{"dir":"C:\\Users\\dev\\AppData\\Roaming\\kangentic","origin":"appdata"}]},
+    {"input":[["app","--data-dir=D:\\data of mine"],null,"C:\\Users\\dev\\AppData\\Roaming","C:\\Users\\dev"],"output":[{"dir":"D:\\data of mine","origin":"flag"},{"dir":"C:\\Users\\dev\\AppData\\Roaming\\kangentic","origin":"appdata"}]},
+    {"input":[["app","--data-dir","D:\\data of mine"],null,"C:\\Users\\dev\\AppData\\Roaming","C:\\Users\\dev"],"output":[{"dir":"D:\\data of mine","origin":"flag"},{"dir":"C:\\Users\\dev\\AppData\\Roaming\\kangentic","origin":"appdata"}]},
+    {"input":[["app"],"D:\\data of mine","C:\\Users\\dev\\AppData\\Roaming","C:\\Users\\dev"],"output":[{"dir":"D:\\data of mine","origin":"env"},{"dir":"C:\\Users\\dev\\AppData\\Roaming\\kangentic","origin":"appdata"}]},
+    {"input":[["app","--data-dir=  "],null,"C:\\Users\\dev\\AppData\\Roaming","C:\\Users\\dev"],"output":[{"dir":"  ","origin":"flag"},{"dir":"C:\\Users\\dev\\AppData\\Roaming\\kangentic","origin":"appdata"}]},
+    {"input":[["app","--data-dir","  "],null,"C:\\Users\\dev\\AppData\\Roaming","C:\\Users\\dev"],"output":[{"dir":"  ","origin":"flag"},{"dir":"C:\\Users\\dev\\AppData\\Roaming\\kangentic","origin":"appdata"}]},
+    {"input":[["app","--data-dir=D:\\data"],"  ","C:\\Users\\dev\\AppData\\Roaming","C:\\Users\\dev"],"output":[{"dir":"  ","origin":"env"},{"dir":"C:\\Users\\dev\\AppData\\Roaming\\kangentic","origin":"appdata"}]}
   ]
 }

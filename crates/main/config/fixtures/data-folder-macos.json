@@ -15,6 +15,12 @@
     {"input":[["app","--data-dir=first","--data-dir=second"],null,"/Users/dev/other","/Users/dev"],"output":[{"dir":"first","origin":"flag"},{"dir":"/Users/dev/Library/Application Support/kangentic","origin":"home"}]},
     {"input":[["app","--data-directory=other"],null,"/Users/dev/other","/Users/dev"],"output":[{"dir":"/Users/dev/Library/Application Support/kangentic","origin":"home"},{"dir":"/Users/dev/Library/Application Support/kangentic","origin":"home"}]},
     {"input":[["app","--data-dir=/data"],"from-environment","/Users/dev/other","/Users/dev"],"output":[{"dir":"from-environment","origin":"env"},{"dir":"/Users/dev/Library/Application Support/kangentic","origin":"home"}]},
-    {"input":[["app","--data-dir=/data"],"","/Users/dev/other","/Users/dev"],"output":[{"dir":"/data","origin":"flag"},{"dir":"/Users/dev/Library/Application Support/kangentic","origin":"home"}]}
+    {"input":[["app","--data-dir=/data"],"","/Users/dev/other","/Users/dev"],"output":[{"dir":"/data","origin":"flag"},{"dir":"/Users/dev/Library/Application Support/kangentic","origin":"home"}]},
+    {"input":[["app","--data-dir=/data of mine"],null,"/Users/dev/other","/Users/dev"],"output":[{"dir":"/data of mine","origin":"flag"},{"dir":"/Users/dev/Library/Application Support/kangentic","origin":"home"}]},
+    {"input":[["app","--data-dir","/data of mine"],null,"/Users/dev/other","/Users/dev"],"output":[{"dir":"/data of mine","origin":"flag"},{"dir":"/Users/dev/Library/Application Support/kangentic","origin":"home"}]},
+    {"input":[["app"],"/data of mine","/Users/dev/other","/Users/dev"],"output":[{"dir":"/data of mine","origin":"env"},{"dir":"/Users/dev/Library/Application Support/kangentic","origin":"home"}]},
+    {"input":[["app","--data-dir=  "],null,"/Users/dev/other","/Users/dev"],"output":[{"dir":"  ","origin":"flag"},{"dir":"/Users/dev/Library/Application Support/kangentic","origin":"home"}]},
+    {"input":[["app","--data-dir","  "],null,"/Users/dev/other","/Users/dev"],"output":[{"dir":"  ","origin":"flag"},{"dir":"/Users/dev/Library/Application Support/kangentic","origin":"home"}]},
+    {"input":[["app","--data-dir=/data"],"  ","/Users/dev/other","/Users/dev"],"output":[{"dir":"  ","origin":"env"},{"dir":"/Users/dev/Library/Application Support/kangentic","origin":"home"}]}
   ]
 }

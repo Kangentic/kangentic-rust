@@ -70,6 +70,11 @@ export default {
       ['sql', 'DELETE FROM agent_accounts', account('own', 1, { kind: 'default', email: 'dev@example.com', picked_at: 'x' }), account('folder', 2, { email: 'two@example.com', folder_path: '/a' }), account('key', 3, { kind: 'key-file', key_file_path: '/keys/work.env' }), account('bare', 4)],
       ['hide', 'folder'], ['hide', 'gone'], ['reveal', 'own'], ['reveal', 'gone'], ['hide', 'own'], ['hide', 'own'], ['getById', 'own'], ['removedNames'], ['reveal', 'own'], ['removedNames'], ['delete', 'folder'], ['delete', 'key'], ['delete', 'bare'], ['removedNames'],
     ],
+    // A removal whose second write fails leaves the account and keeps no name of it.
+    [
+      ['sql', 'DELETE FROM agent_accounts', account('folder', 2, { email: 'two@example.com', folder_path: '/a' }), "CREATE TRIGGER no_delete BEFORE DELETE ON agent_accounts BEGIN SELECT RAISE(ABORT, 'no'); END"], ['delete', 'folder'], ['removedNames'], ['list'],
+      ['sql', 'DROP TRIGGER no_delete', "CREATE TRIGGER no_name BEFORE INSERT ON removed_agent_accounts BEGIN SELECT RAISE(ABORT, 'no'); END"], ['delete', 'folder'], ['removedNames'], ['list'], ['sql', 'DROP TRIGGER no_name'], ['delete', 'folder'], ['removedNames'], ['list'],
+    ],
     // What an earlier or a later version stored.
     [
       ['sql', 'DELETE FROM agent_accounts', account('a-1', 1, { key_names: 'broken', last_usage_json: '{}', absent_windows_json: '["a",5,null]', refused_at: '', usage_source: 'later', history_private: 2 }), account('a-2', 2, { key_names: '', last_usage_json: '', absent_windows_json: '{}', status: 'later', refused_at: 'x' })],

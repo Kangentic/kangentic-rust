@@ -384,6 +384,11 @@ impl Setup {
                     None => std::fs::remove_file(file).unwrap(),
                 }
             }
+            "crlf" => {
+                let file = self.file("team");
+                let content = std::fs::read_to_string(&file).unwrap();
+                std::fs::write(file, content.replace('\n', "\r\n")).unwrap();
+            }
             "busy" => {
                 let name = file_name(text(1).unwrap()).to_owned();
                 let mut busy = self.disk.busy.lock();

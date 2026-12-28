@@ -1,6 +1,6 @@
 //! Attachments, whose files are in memory. The disk behaves as the recorder's does.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 
@@ -23,6 +23,8 @@ pub struct Disk {
     folders: RefCell<BTreeSet<String>>,
     /// A path that nobody may look at.
     refused: RefCell<Option<String>>,
+    /// Only half of the next file finds room.
+    is_full: Cell<bool>,
 }
 
 impl Disk {
@@ -88,6 +90,11 @@ impl AttachmentFiles for Computer<'_> {
         let key = slashes(path);
         if !self.disk.is_folder(key.rsplit_once('/').unwrap().0) {
             return Err(missing("open", path));
+        }
+        if self.disk.is_full.get() {
+            let part = bytes[..bytes.len() / 2].to_vec();
+            self.disk.files.borrow_mut().insert(key, part);
+            return Err(io::ErrorKind::StorageFull.into());
         }
         self.disk.files.borrow_mut().insert(key, bytes.to_vec());
         Ok(())
@@ -301,6 +308,35 @@ fn a_file_that_cannot_be_looked_at_has_not_moved() {
     world.disk.refused.replace(None);
     world.disk.files.borrow_mut().remove(&stored);
     assert_eq!(attachments.heal_moved_files("/new", &replace).unwrap(), 1);
+}
+
+/// The recorder's disk is never full. What was written stays there, as in 0.74.0, and no row names it.
+#[test]
+fn a_disk_that_fills_up_within_a_file_leaves_no_row() {
+    let world = World::new(Project);
+    add_a_task(&world);
+    let computer = Computer {
+        disk: &world.disk,
+        windows: false,
+    };
+    let attachments = AttachmentRepository::new(&world.connection, &world.stamps, &computer);
+    let add = || {
+        let file = NewAttachment {
+            filename: "one.txt",
+            base64_data: "b25lb25l",
+            media_type: "text/plain",
+        };
+        attachments.add("/repo", "a", file)
+    };
+    world.disk.is_full.set(true);
+    assert!(add().is_err());
+    assert_eq!(attachments.list("a").unwrap().len(), 0);
+    let parts: Vec<Vec<u8>> = world.disk.files.borrow().values().cloned().collect();
+    assert_eq!(parts, [b"one"]);
+
+    world.disk.is_full.set(false);
+    add().unwrap();
+    assert_eq!(attachments.list("a").unwrap().len(), 1);
 }
 
 /// A file over the limit is refused before it is read.
