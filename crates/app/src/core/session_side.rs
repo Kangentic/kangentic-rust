@@ -10,6 +10,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_activity_engine::{Engine, EngineOptions};
 use kangentic_activity_tracking::background_shell::{OutputFiles, SystemOutputFiles};
 use kangentic_activity_tracking::{
     CommandReader, DebugSnapshots, SHELL_WATCHER_VARIABLE, watches_background_shells,
@@ -36,7 +37,6 @@ use kangentic_diagnostics::descriptor_table::{DescriptorTable, SystemDescriptors
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
 use kangentic_diagnostics::process_metrics::node_arch;
 use kangentic_git_core::push_command::{HOOK_DETAIL_CAP, parse_pushed_branch};
-use kangentic_ipc_session_handlers::activity_engine::{Engine, EngineOptions};
 use kangentic_pr::registry::PullRequestRegistry;
 use kangentic_pty_host::client::PtyHostClient;
 use kangentic_pty_host::host_link::{LauncherParts, LinkLauncher};

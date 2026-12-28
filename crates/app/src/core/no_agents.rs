@@ -3,7 +3,6 @@
 //! `agent_parts.rs` names each part. Where agents start, `live.rs` answers for most of them.
 
 use indexmap::IndexMap;
-use kangentic_transition_engine_session_startup::FirstAgent;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::stop_script::TerminalStopTask;
 use kangentic_ipc_handlers::app::RestartedSessions;
@@ -43,6 +42,7 @@ use kangentic_transition_engine::terminal_submit_scheduler::{
 };
 use kangentic_transition_engine::transition_engine::{SpawnOutcome, StartError};
 use kangentic_transition_engine::turn_completion::{self, TurnSessions};
+use kangentic_transition_engine_session_startup::FirstAgent;
 use std::collections::HashSet;
 use std::error::Error;
 use std::rc::Rc;

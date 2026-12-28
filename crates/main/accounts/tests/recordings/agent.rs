@@ -16,7 +16,9 @@ use kangentic_agent_launch::launch::{
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_config::outside::Later;
 use kangentic_pty_lifecycle::agent_parser::AgentParser;
-use kangentic_shared_types::{AgentLaunchOptionInfo, ExitSequenceStep, ResolvedExecutionTarget, SessionUsage};
+use kangentic_shared_types::{
+    AgentLaunchOptionInfo, ExitSequenceStep, ResolvedExecutionTarget, SessionUsage,
+};
 use kangentic_transition_engine::agent::{
     Agent, Asked, ConversationProof, GoneConversation, ResumePromptDelivery, StatusFile,
 };

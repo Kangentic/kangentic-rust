@@ -7,7 +7,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_transition_engine_session_startup::StartupWorktrees;
 use kangentic_git_core::base_ref::BaseRef;
 use kangentic_git_core::fetch_throttle::{FetchIfStaleOutcome, FetchedBranch};
 use kangentic_git_worktrees::WorktreeError;
@@ -18,6 +17,7 @@ use kangentic_git_worktrees::worktree_manager::{
 };
 use kangentic_shared_types::Task;
 use kangentic_transition_engine::early_agent::EarlyAgentHandle;
+use kangentic_transition_engine_session_startup::StartupWorktrees;
 use tokio_util::sync::CancellationToken;
 
 /// Told what a start does now: `fetching`, `creating-worktree`, `init-script`, `switching-branch`.

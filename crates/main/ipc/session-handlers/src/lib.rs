@@ -1,4 +1,4 @@
-//! What the screens ask of the app about sessions and tasks, and the activity engine.
+//! What the screens ask of the app about sessions and tasks.
 //!
 //! **A message is a method.** Each file of the original's `src/main/ipc/handlers/` has a struct here, and each
 //! message it registers is a method whose comment gives the message's name in `IPC`. The crate of the messages
@@ -9,7 +9,6 @@
 //!
 //! **What another part of the app does** is a trait, in [`app`] or beside what asks it.
 
-pub mod activity_engine;
 pub mod app;
 pub mod app_thread;
 pub mod sessions;

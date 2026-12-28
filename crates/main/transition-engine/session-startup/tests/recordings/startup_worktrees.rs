@@ -6,7 +6,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
-use kangentic_transition_engine_session_startup::can_recreate_worktree;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
@@ -42,6 +41,7 @@ use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves};
 use kangentic_git_worktrees::{WorktreeError, Worktrees, WorktreesParts};
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{AppConfig, PRState, Swimlane, Task};
+use kangentic_transition_engine_session_startup::can_recreate_worktree;
 use serde_json::{Map, Value, json};
 
 use crate::agent::{World, plain, read};

@@ -5,7 +5,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_transition_engine_session_startup::{demote_missing_worktree, is_worktree_missing};
 use kangentic_automations::held_messages::{HoldOutcome, HoldTaskMessage};
 use kangentic_db_repositories::NewWorktree;
 use kangentic_git_core::task_worktree_folder::{prepare_worktree_folder, task_worktree_path_for};
@@ -23,6 +22,7 @@ use kangentic_shared_types::{
 };
 use kangentic_transition_engine::column_strategy::apply_profile_to_lane;
 use kangentic_transition_engine::project_rows::ProjectRows;
+use kangentic_transition_engine_session_startup::{demote_missing_worktree, is_worktree_missing};
 use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 

@@ -4068,6 +4068,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-activity-engine"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "indexmap",
+ "kangentic-activity-tracking",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "kangentic-speed-kit",
+ "kangentic-workflows",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "kangentic-activity-tracking"
 version = "0.74.0"
 dependencies = [
@@ -4564,6 +4583,7 @@ dependencies = [
  "js-sys",
  "junction",
  "kangentic-accounts",
+ "kangentic-activity-engine",
  "kangentic-activity-tracking",
  "kangentic-agent-antigravity",
  "kangentic-agent-bridge",
@@ -5506,7 +5526,6 @@ dependencies = [
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
- "kangentic-speed-kit",
  "kangentic-transcription",
  "kangentic-transition-engine",
  "kangentic-workflows",

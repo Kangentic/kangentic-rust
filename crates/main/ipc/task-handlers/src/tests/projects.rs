@@ -12,7 +12,6 @@ use std::sync::{Arc, Mutex};
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_transition_engine_session_startup::{FirstAgent, MessagesOwed, OwedPromptReplay};
 use kangentic_activity_tracking::ToolBreakdownReplayResult;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, Files};
@@ -47,6 +46,7 @@ use kangentic_shared_types::{
     BoardProfile, ConversationExpiredNotice, LaunchStartPath, Project, ProjectCreateInput, ProjectFolderLeft,
     ProjectGroup, ProjectRelocateOptions, Task,
 };
+use kangentic_transition_engine_session_startup::{FirstAgent, MessagesOwed, OwedPromptReplay};
 use kangentic_workflows::WorkflowError;
 use kangentic_workflows::app::Projects;
 use serde::Deserialize;

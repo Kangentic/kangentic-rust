@@ -1,6 +1,6 @@
 [package]
 name = "kangentic-ipc-session-handlers"
-description = "What the screens ask of the app about sessions and tasks, and the engine that says what each agent is doing"
+description = "What the screens ask of the app about sessions and tasks"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,15 +8,6 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
-  "src/main/activity-engine/engine/activity-engine.ts",
-  "src/main/activity-engine/engine/counter-snapshot.ts",
-  "src/main/activity-engine/engine/event-handlers.ts",
-  "src/main/activity-engine/engine/index.ts",
-  "src/main/activity-engine/engine/predicate.ts",
-  "src/main/activity-engine/engine/shapes.ts",
-  "src/main/activity-engine/engine/snapshot-writer.ts",
-  "src/main/activity-engine/engine/state-factory.ts",
-  "src/main/activity-engine/engine/watchdog.ts",
   "src/main/ipc/handlers/sessions.ts",
   "src/main/ipc/handlers/shell-pane.ts",
   "src/main/ipc/handlers/ssh-hosts.ts",
@@ -81,7 +72,6 @@ tracing.workspace = true
 [dev-dependencies]
 jiff.workspace = true
 kangentic-port-fixtures.workspace = true
-kangentic-speed-kit = { path = "../../../port-tools/speed-kit" }
 regex.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "time"] }

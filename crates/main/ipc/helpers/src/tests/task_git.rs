@@ -7,7 +7,6 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_transition_engine_session_startup::StartupWorktrees;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_cli_not_found::AgentCliNotFoundError;
 use kangentic_agent_common::shared::abort_utils::AbortError;
@@ -26,6 +25,7 @@ use kangentic_i18n::Locale;
 use kangentic_shared_types::{AppConfig, LaunchStartPath, SpawnWarningKind, Task, WorktreeSkipReason};
 use kangentic_transition_engine::early_agent::{EarlyAgent, EarlyAgentHandle};
 use kangentic_transition_engine::spawn_progress::{SpawnPhase, SpawnProgress};
+use kangentic_transition_engine_session_startup::StartupWorktrees;
 use kangentic_workflows::agent_app::{Background, Settings};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};

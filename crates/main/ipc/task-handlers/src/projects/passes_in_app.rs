@@ -7,7 +7,6 @@ use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
 
 use futures_util::future::{LocalBoxFuture, ready};
-use kangentic_transition_engine_session_startup::FirstAgent;
 use kangentic_activity_tracking::ToolBreakdownReplayResult;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::ErrorReports;
@@ -36,6 +35,7 @@ use kangentic_transition_engine::cleanup_outside::{
 };
 use kangentic_transition_engine::cleanup_worktrees::ProjectWorktrees;
 use kangentic_transition_engine::resource_cleanup::{CleanupMemory, ReadWorkflow, ResourceCleanup, Uploads};
+use kangentic_transition_engine_session_startup::FirstAgent;
 use kangentic_workflows::{WorkflowError, Workflows};
 
 use super::{

@@ -12,10 +12,6 @@ use std::sync::Arc;
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use jiff::tz::TimeZone;
-use kangentic_transition_engine_session_startup::{
-    ListedSession, McpEndpoint, PreflightFailure, StartedSession, StartupApp, StartupParts, StartupSessions,
-    StartupSettings, SuspendedPlaceholder, TurnRecords, recap_from,
-};
 use kangentic_activity_tracking::IntervalSweep;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_core::registry::AgentRegistry;
@@ -41,6 +37,10 @@ use kangentic_shared_types::{AppConfig, LaunchStartPath, OrUnknown, Session};
 use kangentic_transition_engine::cleanup_outside::TaskLock;
 use kangentic_transition_engine::expired_recap_sources::ExpiredRecapSources;
 use kangentic_transition_engine::transition_engine::LaunchAgent;
+use kangentic_transition_engine_session_startup::{
+    ListedSession, McpEndpoint, PreflightFailure, StartedSession, StartupApp, StartupParts, StartupSessions,
+    StartupSettings, SuspendedPlaceholder, TurnRecords, recap_from,
+};
 
 use super::git::{GitSide, NoUsage};
 use super::hosts::{HostsLater, TakesBack};

@@ -124,6 +124,7 @@ base64.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 jiff.workspace = true
 kangentic-accounts = { path = "../main/accounts" }
+kangentic-activity-engine = { path = "../main/activity-engine/engine" }
 kangentic-activity-tracking = { path = "../main/activity-engine/tracking" }
 kangentic-agent-bridge = { path = "../main/agent/bridge" }
 kangentic-agent-claude = { path = "../main/agent/adapters/claude/adapter" }

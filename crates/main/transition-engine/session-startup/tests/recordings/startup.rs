@@ -14,13 +14,6 @@ use futures_util::future::{BoxFuture, LocalBoxFuture};
 use indexmap::IndexMap;
 use kangentic_accounts::accounts::{BackgroundStop, SpawnAccounts};
 use kangentic_accounts::report::caught_of;
-use kangentic_transition_engine_session_startup::{
-    AutoSpawnOptions, FirstAgent, FirstAgentStarter, ListedSession, LostSessionScope, McpEndpoint,
-    PreflightFailure, PrepareInput, PreparedSpawn, RemoteRejoin, ResumeSuspendedOptions, StartedSession,
-    StartupApp, StartupParts, StartupProject, StartupResume, StartupSessions, StartupSettings, StartupTurns,
-    StartupWorkflows, StartupWorktrees, SuspendedPlaceholder, auto_spawn_tasks, prepare_agent_spawn,
-    recap_from, resume_suspended_sessions,
-};
 use kangentic_activity_tracking::IntervalSweep;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::AgentInfo;
@@ -77,6 +70,13 @@ use kangentic_transition_engine::session_paths::session_output_paths;
 use kangentic_transition_engine::spawn_preamble::SpawnPreambleProjectDefaults;
 use kangentic_transition_engine::transition_engine::{
     LaunchAgent, PulledFiles, ResolvedAccount, ResumedConversation, StartAccounts, StartCli, StartHosts,
+};
+use kangentic_transition_engine_session_startup::{
+    AutoSpawnOptions, FirstAgent, FirstAgentStarter, ListedSession, LostSessionScope, McpEndpoint,
+    PreflightFailure, PrepareInput, PreparedSpawn, RemoteRejoin, ResumeSuspendedOptions, StartedSession,
+    StartupApp, StartupParts, StartupProject, StartupResume, StartupSessions, StartupSettings, StartupTurns,
+    StartupWorkflows, StartupWorktrees, SuspendedPlaceholder, auto_spawn_tasks, prepare_agent_spawn,
+    recap_from, resume_suspended_sessions,
 };
 use rusqlite::Connection;
 use rusqlite::types::ValueRef;
