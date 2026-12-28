@@ -74,11 +74,19 @@ async fn the_details_of_a_task_come_with_what_its_project_says() {
     std::fs::write(&local, file.to_string()).unwrap();
 
     let asked = json!({ "projectId": project.id, "taskId": task.id });
-    let detail = desktop
-        .send::<monitor::GetTaskDetail>(asked.clone())
-        .await
-        .unwrap()
-        .unwrap();
+    // A service may have read the file before that change. The core then hears of it from its watcher.
+    let changed = async {
+        loop {
+            let asking = desktop.send::<monitor::GetTaskDetail>(asked.clone());
+            let detail = asking.await.unwrap().unwrap();
+            if detail.shortcuts.len() > 1 {
+                return detail;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let changed = tokio::time::timeout(Duration::from_secs(30), changed).await;
+    let detail = changed.expect("the core never heard of the change");
     assert_eq!(detail.task, task);
     assert_eq!(
         (&detail.project_id, &detail.project_name),
