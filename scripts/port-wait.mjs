@@ -5,6 +5,8 @@
 // Start it in the background after a server. A server never ends, so no notice comes when it is ready, and the
 // notice of this script does. It prints the line. When the time is up it prints the end of the log and fails.
 //
+// A bare "error" also finds the crate `thiserror` in the log of a build. Write (^|\s)error\b in its place.
+//
 // --new looks only at what is written after the wait began. Take it for a log that an earlier run filled, such as
 // target/port-check.log: without it a line of that run ends the wait at once.
 import fs from 'node:fs';
