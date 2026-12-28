@@ -40,7 +40,9 @@ use kangentic_dictation::client::{
 };
 use kangentic_dictation::engines::{EngineParts, HttpCloud};
 use kangentic_dictation::hardware::{HardwareDetector, RunProgram, SystemComputer};
-use kangentic_dictation::models::{Downloader, ModelStore, NodeHttp, SystemDisk};
+#[cfg(not(test))]
+use kangentic_dictation::models::NodeHttp;
+use kangentic_dictation::models::{DownloadHttp, Downloader, ModelStore, SystemDisk};
 use kangentic_dictation::owners::DictationWindow;
 use kangentic_dictation::service::{FailureReport, ServiceParts, ServiceReports, Tags, TranscriptionService};
 use kangentic_dictation::speech::SherpaOnnx;
@@ -104,7 +106,7 @@ impl DictationSide {
         let service = TranscriptionService::new(ServiceParts {
             client,
             models: ModelStore::new(
-                Downloader::new(Arc::new(SystemDisk), Arc::new(NodeHttp::default())),
+                Downloader::new(Arc::new(SystemDisk), network()),
                 Arc::new(move |model| paths.model_dir(model)),
             ),
             hardware: HardwareDetector::new(Arc::new(SystemComputer {
@@ -177,6 +179,47 @@ struct NoWorker;
 impl WorkerLauncher for NoWorker {
     fn launch(&self) -> io::Result<kangentic_dictation::client::StartedWorker> {
         Err(io::ErrorKind::Unsupported.into())
+    }
+}
+
+#[cfg(not(test))]
+fn network() -> Arc<dyn DownloadHttp> {
+    Arc::new(NodeHttp::default())
+}
+
+/// A test asks nobody, and every model is empty files.
+#[cfg(test)]
+fn network() -> Arc<dyn DownloadHttp> {
+    Arc::new(no_network::EmptyFiles)
+}
+
+#[cfg(test)]
+mod no_network {
+    use kangentic_dictation::engines::BoxFuture;
+    use kangentic_dictation::models::{DownloadHttp, HttpAnswer, HttpBody, NextBytes};
+    use kangentic_dictation::node_error::NodeError;
+
+    pub struct EmptyFiles;
+
+    impl DownloadHttp for EmptyFiles {
+        fn get(&self, _url: &str) -> BoxFuture<Result<HttpAnswer, NodeError>> {
+            let (status, location, body) = (200, None, Box::new(Nothing));
+            Box::pin(async move {
+                Ok(HttpAnswer {
+                    status,
+                    location,
+                    body,
+                })
+            })
+        }
+    }
+
+    struct Nothing;
+
+    impl HttpBody for Nothing {
+        fn chunk(&mut self) -> NextBytes<'_> {
+            Box::pin(async { Ok(None) })
+        }
     }
 }
 
