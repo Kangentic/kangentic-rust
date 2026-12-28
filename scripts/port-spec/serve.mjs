@@ -7,6 +7,7 @@
  * own scripts. A spec adds its mock with `addInitScript`, which runs before both. To look at a page by hand,
  * `--before` puts a script there instead, such as `tests/app/screens/mock-electron-api.js` and then one that seeds it.
  */
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -39,6 +40,11 @@ function withScripts(html, scripts) {
   const placed = html.replace(/<head[^>]*>/, (head) => `${head}${elements}`);
   if (placed === html) throw new Error('The page has no <head>');
   return placed;
+}
+
+/** What a browser wants to hear before it takes a WebSocket for open (RFC 6455). */
+function acceptKey(key) {
+  return createHash('sha1').update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
 }
 
 export function startServer({ folder, port = 0, core = false, before = [] }) {
@@ -86,6 +92,16 @@ export function startServer({ folder, port = 0, core = false, before = [] }) {
     });
     response.end(body);
   });
+  // A development page asks for its live updates here, again and again until somebody answers, and each refusal is an
+  // error in the console of the page. So it gets a line on which nothing comes.
+  const quietLines = new Set();
+  server.on('upgrade', (request, socket) => {
+    quietLines.add(socket);
+    socket.on('close', () => quietLines.delete(socket));
+    socket.on('error', () => socket.destroy());
+    socket.write(['HTTP/1.1 101 Switching Protocols', 'Upgrade: websocket', 'Connection: Upgrade',
+      `Sec-WebSocket-Accept: ${acceptKey(request.headers['sec-websocket-key'])}`, '', ''].join('\r\n'));
+  });
   return new Promise((resolve, reject) => {
     server.on('error', reject);
     server.listen(port, 'localhost', () => resolve({
@@ -93,6 +109,7 @@ export function startServer({ folder, port = 0, core = false, before = [] }) {
       close: () => new Promise((done) => {
         server.close(() => done());
         server.closeAllConnections();
+        for (const line of quietLines) line.destroy();
       }),
     }));
   });
