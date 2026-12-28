@@ -75,7 +75,7 @@ const kept = keptProgram();
 // The kept program is in no checkout. It takes this one for its own by the name of the program that Cargo would write here.
 let code = kept ? await run(kept, { KANGENTIC_COPIED_FROM: built }) : null;
 if (code === null) {
-  console.log('[preview] No program was kept yet, so Cargo builds one.');
+  console.log(`[preview] ${kept ? 'The program that was kept did not start' : 'No program was kept yet'}, so Cargo builds one.`);
   const build = spawnSync('cargo', ['build', '-p', 'kangentic-app', '--features', 'devtools'], { cwd: checkout, stdio: 'inherit' });
   if (build.error) console.error(`[preview] ${build.error.message}`);
   code = build.status === 0 ? await run(built, {}) : build.status;

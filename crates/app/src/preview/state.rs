@@ -10,6 +10,8 @@ use std::time::{Duration, Instant, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
+use kangentic_shared_domain::terminal::strip_ansi_control_codes;
+
 use super::files::now_iso;
 use super::front::Heard;
 use super::parts::RunBy;
@@ -57,8 +59,8 @@ pub struct Report {
     pub state: State,
     /// The page of the window is not the one of the last save yet, and the tools should not take it for that.
     pub is_page_behind: bool,
-    /// The last question that this answers (`files.rs`).
-    pub answers: Option<String>,
+    /// The last questions that this answers (`files.rs`). More than one can ask at once.
+    pub answers: Vec<String>,
 }
 
 impl Report {
@@ -142,6 +144,9 @@ pub struct Screen {
     page: Page,
     /// Was saved while the builder was at something else. It takes that up afterwards.
     next: Option<Work>,
+    /// When the builder began with what nobody here knew of. It looks at a save at once, and here one counts only when the files are
+    /// quiet.
+    unexplained: Option<SystemTime>,
     program: Program,
     /// When the last markup went out to the page, and the last styles.
     markup: Option<SystemTime>,
@@ -160,6 +165,7 @@ impl Screen {
                 Page::Building(Work::now("the page"))
             },
             next: None,
+            unexplained: None,
             program: Program::Shown,
             markup: None,
             styles: None,
@@ -186,9 +192,38 @@ impl Screen {
         matches!(self.page, Page::Shown) && sent.is_some_and(|sent| sent >= saved)
     }
 
+    /// The builder begins. Comes before [`Self::heard`].
+    pub fn began(&mut self, at: SystemTime) {
+        let is_known = self.next.is_some() || !matches!(self.page, Page::Shown | Page::Failed(_));
+        self.unexplained = (!is_known).then_some(at);
+    }
+
+    /// Whether the last build is the one for this file, which is the only one of the page that was saved. With a second file
+    /// nobody can tell whether the builder had heard of both.
+    pub fn is_built_already(&mut self, file: &str, saved: SystemTime) -> bool {
+        if self.unexplained.take().is_none_or(|began| saved > began) {
+            return false;
+        }
+        if let Page::Building(work) | Page::Sent(work, _) = &mut self.page {
+            work.what = because_of(file);
+            work.is_code = file.ends_with(".rs");
+        }
+        true
+    }
+
     /// A file of the page was saved.
     pub fn page_saved(&mut self, file: &str, now: Instant) {
-        let what = format!("the page, because {file} was saved");
+        self.saved_until(file, now + LOOKS_AT_IT);
+    }
+
+    /// It was saved while the first page was built, and only now somebody knows that it is a file of the page.
+    pub fn page_saved_before(&mut self, file: &str, now: Instant) {
+        self.saved_until(file, now + LOOKS_AFTER_A_PAGE);
+    }
+
+    fn saved_until(&mut self, file: &str, until: Instant) {
+        self.unexplained = None;
+        let what = because_of(file);
         let (before, failure) = match std::mem::replace(&mut self.page, Page::Shown) {
             page @ (Page::Building(_) | Page::Sent(..)) => {
                 self.page = page;
@@ -201,7 +236,7 @@ impl Screen {
         };
         self.page = Page::Saved(Saved {
             work: Work::of_save(what, file, before.as_ref()),
-            until: now + LOOKS_AT_IT,
+            until,
             failure,
         });
     }
@@ -221,6 +256,7 @@ impl Screen {
     /// The page is built from the start, because this changed what it is made with.
     pub fn page_starts_again(&mut self, why: &str) {
         self.next = None;
+        self.unexplained = None;
         self.page = Page::Building(Work::now(format!("the whole page, because {why}")));
     }
 
@@ -389,10 +425,12 @@ impl Screen {
         }
     }
 
-    /// The window is a new one, of the newest program.
-    pub fn window_is_new(&mut self) {
-        self.old.take_if(|(by, _)| *by == RunBy::Window);
-        self.program = Program::Shown;
+    /// The window is a new one. Only one of the newest program has what was saved.
+    pub fn window_is_new(&mut self, is_newest: bool) {
+        if is_newest {
+            self.old.take_if(|(by, _)| *by == RunBy::Window);
+            self.program = Program::Shown;
+        }
     }
 
     /// The part that takes longest to mend comes last: as long as something is built, what is wrong can still go away.
@@ -438,10 +476,14 @@ impl Screen {
     }
 }
 
+fn because_of(file: &str) -> String {
+    format!("the page, because {file} was saved")
+}
+
 /// What a compiler said in this part of the log: from the first error on, without the colors.
 pub fn words_of_compiler(log: &str) -> String {
     const MOST: usize = 60;
-    let plain = without_colors(log);
+    let plain = strip_ansi_control_codes(log);
     let lines: Vec<&str> = plain.lines().collect();
     let is_error_at = |line: &&str| {
         let line = line.trim_start();
@@ -456,20 +498,6 @@ pub fn words_of_compiler(log: &str) -> String {
         .unwrap_or(lines.len().saturating_sub(MOST));
     let words: Vec<&str> = lines.iter().skip(first).take(MOST).copied().collect();
     words.join("\n").trim_end().to_owned()
-}
-
-/// Takes out what tells a terminal its colors: an escape, `[`, numbers, and a letter.
-fn without_colors(text: &str) -> String {
-    let mut plain = String::with_capacity(text.len());
-    let mut letters = text.chars();
-    while let Some(letter) = letters.next() {
-        if letter != '\u{1b}' {
-            plain.push(letter);
-        } else if letters.next() == Some('[') {
-            letters.by_ref().find(char::is_ascii_alphabetic);
-        }
-    }
-    plain
 }
 
 #[cfg(test)]
@@ -606,6 +634,54 @@ mod tests {
         );
     }
 
+    /// The builder looks at a save at once, and here it counts 300 ms later.
+    #[test]
+    fn a_build_can_begin_before_its_save_is_known() {
+        let began = SystemTime::now();
+        let before = began - Duration::from_millis(20);
+        let begins = |screen: &mut Screen| {
+            screen.began(began);
+            heard(screen, &[Heard::Building]);
+        };
+        let mut screen = Screen::new(true);
+        assert!(
+            !screen.is_built_already("card.rs", before),
+            "nothing was built"
+        );
+        begins(&mut screen);
+        assert!(screen.is_built_already("card.rs", before));
+        let State::Building { what, .. } = screen.state() else {
+            panic!("{:?}", screen.state());
+        };
+        assert_eq!(what, "the page, because card.rs was saved");
+        assert!(
+            !screen.is_built_already("lane.rs", before),
+            "it was for one save"
+        );
+        heard(&mut screen, &[Heard::Patch, Heard::Shown]);
+        assert_eq!(screen.state(), State::UpToDate, "at once");
+
+        begins(&mut screen);
+        let after = began + Duration::from_millis(1);
+        assert!(
+            !screen.is_built_already("card.rs", after),
+            "it was saved again"
+        );
+
+        // The builder goes on with an earlier save, and may not have heard of this one.
+        let mut screen = Screen::new(true);
+        screen.page_saved("card.rs", Instant::now());
+        begins(&mut screen);
+        assert!(!screen.is_built_already("lane.rs", before));
+        heard(&mut screen, &[Heard::Patch, Heard::Shown]);
+        begins(&mut screen);
+        screen.page_saved("card.rs", Instant::now());
+        assert!(
+            !screen.is_built_already("lane.rs", before),
+            "another one came first"
+        );
+    }
+
     /// The second save has its own patch, and the first one does not count for it.
     #[test]
     fn a_save_during_a_build_is_waited_for_too() {
@@ -729,6 +805,33 @@ mod tests {
         assert_eq!(screen.state(), State::UpToDate);
     }
 
+    /// Saved while the build ran that then failed, and the builder has nothing to say about it.
+    #[test]
+    fn a_failure_outlasts_a_save_that_came_before_it() {
+        let mut screen = Screen::new(true);
+        screen.page_saved("card.rs", Instant::now());
+        heard(&mut screen, &[Heard::Building]);
+        screen.page_saved("lane.rs", Instant::now());
+        heard(&mut screen, &[Heard::Failed]);
+        assert!(builds(&screen), "it can be the repair");
+        screen.look(Instant::now() + LOOKS_AT_IT * 2);
+        assert!(matches!(screen.state(), State::Failed { .. }));
+        screen.page_failed("dx has ended".to_owned());
+        screen.look(Instant::now() + TAKES_IT * 2);
+        assert!(matches!(screen.state(), State::Failed { words, .. } if words == "dx has ended"));
+    }
+
+    /// Styles come right after a save of code, and are not the code.
+    #[test]
+    fn styles_in_a_patch_do_not_stand_for_code_that_was_saved_meanwhile() {
+        let mut screen = Screen::new(true);
+        screen.page_saved("card.rs", Instant::now());
+        heard(&mut screen, &[Heard::Building]);
+        screen.page_saved("lane.rs", Instant::now());
+        heard(&mut screen, &[Heard::Patch, Heard::Styles, Heard::Shown]);
+        assert!(builds(&screen), "lane.rs is still to come");
+    }
+
     #[test]
     fn a_page_that_never_takes_a_patch_is_no_success() {
         let mut screen = Screen::new(true);
@@ -769,11 +872,17 @@ mod tests {
             other => panic!("{other:?}"),
         };
         assert_eq!(needed(&screen), "window.rs");
-        screen.window_is_new();
+        screen.window_is_new(false);
+        assert_eq!(
+            needed(&screen),
+            "window.rs",
+            "that one is of an earlier program"
+        );
+        screen.window_is_new(true);
         assert_eq!(screen.state(), State::UpToDate);
         screen.is_old(RunBy::Preview, "live.rs");
         screen.is_old(RunBy::Window, "window.rs");
-        screen.window_is_new();
+        screen.window_is_new(true);
         assert_eq!(needed(&screen), "live.rs");
     }
 
@@ -818,7 +927,7 @@ mod tests {
                 why: "it runs".to_owned(),
             },
             is_page_behind: true,
-            answers: Some("7".to_owned()),
+            answers: vec!["7".to_owned()],
         };
         report.write(&file).unwrap();
         assert_eq!(Report::read(&file), Some(report));

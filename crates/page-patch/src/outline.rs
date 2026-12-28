@@ -6,8 +6,8 @@
 use quote::ToTokens;
 use syn::visit_mut::{self, VisitMut};
 use syn::{
-    Attribute, Block, Generics, ImplItemFn, ItemFn, ItemImpl, ItemTrait, ReturnType, Signature,
-    Type,
+    Attribute, Block, Generics, ImplItemFn, Item, ItemFn, ItemImpl, ItemTrait, Macro, ReturnType,
+    Signature, Type,
 };
 
 /// The attributes that leave a function what it is. Any other macro could make anything of its body.
@@ -21,6 +21,44 @@ const HARMLESS: [&str; 9] = [
     "expect",
     "must_use",
     "warn",
+];
+
+/// The macros of our crates that make a value and no item. Any other one could write an `impl` into the body.
+const MAKE_NO_ITEM: [&str; 34] = [
+    "assert",
+    "assert_eq",
+    "assert_ne",
+    "asset",
+    "cfg",
+    "concat",
+    "debug",
+    "debug_assert",
+    "debug_assert_eq",
+    "debug_assert_ne",
+    "env",
+    "eprintln",
+    "error",
+    "format",
+    "format_args",
+    "include_str",
+    "info",
+    "json",
+    "matches",
+    "msg",
+    "panic",
+    "print",
+    "println",
+    "rsx",
+    "stringify",
+    "t",
+    "trace",
+    "unreachable",
+    "use_reactive",
+    "vec",
+    "warn",
+    "web_event",
+    "write",
+    "writeln",
 ];
 
 /// The text of a source without what only the crate itself can see. `None` when it is no Rust that can be read.
@@ -74,15 +112,27 @@ fn has_impl(signature: &Signature) -> bool {
     finds.0
 }
 
-/// A macro in the body can still make an item that is seen outside, such as an `impl`. So can an item in it.
+/// An item anywhere in the body can be seen outside, such as an `impl`. So can what a macro makes there.
 fn makes_items(block: &Block) -> bool {
-    block.stmts.iter().any(|statement| match statement {
-        syn::Stmt::Item(item) => !matches!(
-            item,
-            syn::Item::Use(_) | syn::Item::Const(_) | syn::Item::Static(_) | syn::Item::Fn(_)
-        ),
-        _ => false,
-    })
+    struct Finds(bool);
+    impl VisitMut for Finds {
+        fn visit_item_mut(&mut self, item: &mut Item) {
+            let is_inside_only = matches!(
+                item,
+                Item::Use(_) | Item::Const(_) | Item::Static(_) | Item::Fn(_) | Item::Macro(_)
+            );
+            self.0 |= !is_inside_only;
+            visit_mut::visit_item_mut(self, item);
+        }
+
+        fn visit_macro_mut(&mut self, one: &mut Macro) {
+            let name = one.path.segments.last().map(|last| &last.ident);
+            self.0 |= !name.is_some_and(|name| MAKE_NO_ITEM.iter().any(|known| name == known));
+        }
+    }
+    let mut finds = Finds(false);
+    finds.visit_block_mut(&mut block.clone());
+    finds.0
 }
 
 fn empty(block: &mut Block) {
@@ -146,6 +196,7 @@ mod tests {
             "impl Shape for Card { fn width(&self) -> u32 { 1 } }",
             "mod inside { pub fn number() -> u32 { 1 } }",
             "fn number() -> u32 { const ONE: u32 = 1; ONE }",
+            "fn number() { tracing::warn!(\"1\"); let all = vec![1]; if all.is_empty() { println!(\"1\"); } }",
         ] {
             assert!(!body_is_seen(function), "{function}");
         }
@@ -167,6 +218,10 @@ mod tests {
             "impl<T> Card<T> { fn width(&self) -> u32 { 1 } }",
             "trait Shape { fn width(&self) -> u32 { 1 } }",
             "fn number() { impl Shape for Card { const WIDTH: u32 = 1; } }",
+            "fn number() { if true { impl Shape for Card { const WIDTH: u32 = 1; } } }",
+            "fn number() { const _: () = { impl Shape for Card { const WIDTH: u32 = 1; } }; }",
+            "fn number() { impl_width!(Card, 1); }",
+            "fn number() { let width = impl_width!(Card, 1); }",
             "macro_rules! number { () => { 1 } }",
             "thread_local! { static NUMBER: u32 = 1; }",
         ] {

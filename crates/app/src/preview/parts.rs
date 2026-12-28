@@ -59,7 +59,7 @@ const OF_THE_APP: [(&str, RunBy); 55] = [
     ("preview/", Preview),
     ("root.rs", Nobody),
     ("screen/", Nobody),
-    ("shipped.rs", Core),
+    ("shipped.rs", Window),
     ("start_list.rs", Core),
     ("taskbar.rs", Window),
     ("terminal_host.rs", Core),
@@ -80,7 +80,9 @@ const OF_THE_APP: [(&str, RunBy); 55] = [
 
 /// What the window has from other crates and lives by. Of the others it takes single functions and types, which seldom change,
 /// so a change there counts for the core.
-const OF_THE_WINDOW: [&str; 4] = [
+const OF_THE_WINDOW: [&str; 5] = [
+    // And `windows.rs`.
+    "crates/main/startup/src/windows",
     "crates/main/browser/pane/",
     "crates/main/browser/chromium/",
     "crates/shared/core-link/",
@@ -162,7 +164,7 @@ mod tests {
         }
     }
 
-    /// The window says `use crate::<module>` for what it runs.
+    /// The window says `crate::<module>` for what it runs.
     #[test]
     fn what_a_file_of_the_window_uses_is_the_windows_too() {
         let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -180,11 +182,12 @@ mod tests {
             }
             let text = fs::read_to_string(source.join(module)).unwrap();
             let own = text.split("#[cfg(test)]\nmod tests").next().unwrap();
-            for line in own
-                .lines()
-                .filter_map(|line| line.trim().strip_prefix("use crate::"))
-            {
-                let used = line.split([':', ';', ' ']).next().unwrap();
+            let code = own.lines().filter(|line| !line.trim().starts_with("//"));
+            for after in code.flat_map(|line| line.split("crate::").skip(1)) {
+                let used = after
+                    .split(|letter: char| !letter.is_ascii_lowercase() && letter != '_')
+                    .next()
+                    .unwrap();
                 if asked.contains(&used) {
                     continue;
                 }
@@ -207,6 +210,9 @@ mod tests {
             ("crates/app/src/screen/app.rs", Nobody),
             ("crates/app/src/not_there_yet.rs", Window),
             ("crates/main/browser/pane-link/src/server.rs", Window),
+            ("crates/main/startup/src/windows.rs", Window),
+            ("crates/main/startup/src/windows/menu.rs", Window),
+            ("crates/main/startup/src/quit.rs", Core),
             ("crates/main/git/core/src/lib.rs", Core),
         ] {
             assert_eq!(run_by(name), by, "{name}");

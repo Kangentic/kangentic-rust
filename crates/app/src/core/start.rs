@@ -99,6 +99,19 @@ pub fn build_of(program: &Path) -> io::Result<String> {
     Ok(format!("{:x}-{written:x}", about.len()))
 }
 
+/// The copy is the same build as the original, which goes by its time too. Windows copies that by itself.
+pub fn copy_with_time(from: &Path, to: &Path) -> io::Result<()> {
+    fs::copy(from, to)?;
+    if cfg!(unix) {
+        let written = fs::metadata(from)?.modified()?;
+        fs::File::options()
+            .append(true)
+            .open(to)?
+            .set_modified(written)?;
+    }
+    Ok(())
+}
+
 /// The copy of this build in the folder, made when it is not there. Two windows can do this at once, each with
 /// a `part` of its own.
 pub fn copy_of(this: &Path, build: &str, folder: &Path, part: &str) -> io::Result<PathBuf> {
@@ -111,7 +124,7 @@ pub fn copy_of(this: &Path, build: &str, folder: &Path, part: &str) -> io::Resul
     forget_other_builds(folder, &name);
     // Under another name first, so a copy that was cut short is never taken for a whole one.
     let part = folder.join(part);
-    fs::copy(this, &part)?;
+    copy_with_time(this, &part)?;
     if let Err(error) = fs::rename(&part, &program) {
         let _ = fs::remove_file(&part);
         // The other window was first, and Windows does not replace a program that runs.
@@ -259,7 +272,17 @@ mod tests {
             home.path().join("data").join("core"),
         );
         fs::write(&this, "one").unwrap();
+        let minute = std::time::Duration::from_secs(60);
+        let before = std::time::SystemTime::now() - minute;
+        let file = fs::File::options().append(true).open(&this).unwrap();
+        file.set_modified(before).unwrap();
+        drop(file);
         let first = copy_of(&this, "1", &folder, "part-1").unwrap();
+        assert_eq!(
+            build_of(&first).unwrap(),
+            build_of(&this).unwrap(),
+            "it is the same build"
+        );
         assert_eq!(fs::read_to_string(&first).unwrap(), "one");
         // Another window's copy that is not whole yet, and a file somebody else keeps there.
         fs::write(folder.join("part-9"), "o").unwrap();

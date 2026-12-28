@@ -44,7 +44,7 @@ use std::process::ExitCode;
 pub use self::agents::{PreviewAgents, mock_agent};
 pub use self::data::{SWEEPER, TRASH};
 pub use self::files::{is_alive, shared_folder, turn_to_start_if_free};
-pub use self::kept_page::Kept as KeptPages;
+pub use self::kept_page::{Kept as KeptPages, is_code};
 pub use self::launcher::SUPERVISOR;
 pub use self::options::{
     Asked, NO_ACTIVITY_HOLD, PreviewWindow, REAL_AGENTS, is_launch_argument, port_of,
@@ -80,6 +80,9 @@ pub fn page_behind(
             let how_far = match report.state {
                 state::State::Building { what, since } => {
                     format!("The preview builds {what}, since {since}.")
+                }
+                state::State::Failed { what, .. } => {
+                    format!("The preview could not build {what}, and shows an earlier page.")
                 }
                 _ => "The preview builds its page.".to_owned(),
             };

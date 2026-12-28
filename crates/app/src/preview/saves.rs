@@ -7,18 +7,21 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use notify::{Config, Event, EventKindMask, RecommendedWatcher, RecursiveMode, Watcher};
 
-use super::kept_page::{MADE_BY_A_TOOL, add_all_in, name_in, read_contents};
+use super::kept_page::{MADE_BY_A_TOOL, OF_ALL, add_all_in, name_in, read_contents};
 
 /// An editor writes a file in more than one step, and an agent writes more than one file.
 const SETTLES: Duration = Duration::from_millis(300);
 
+/// The system can tell of a save this long after it. It takes some milliseconds.
+const TOLD_LATE: Duration = Duration::from_secs(1);
+
 const CRATES: &str = "crates";
-/// At the top of the checkout.
-const OF_ALL: [&str; 2] = ["Cargo.toml", "Cargo.lock"];
+/// Holds one file of `OF_ALL`. Not every checkout has it.
+const SETTINGS: &str = ".cargo";
 
 /// Folders of a crate that no program and no page is built from.
 const NOT_WATCHED: [&str; 5] = ["fixtures", "tests", "examples", "benches", "target"];
@@ -29,23 +32,33 @@ pub struct Saves {
     checkout: PathBuf,
     /// What is in each file, by its path in the checkout.
     known: BTreeMap<String, Option<String>>,
-    /// `None` when the system could not say what was saved.
-    heard: Receiver<Option<PathBuf>>,
+    /// What was saved, and when that was heard. `None` when the system could not say what it was.
+    heard: Receiver<(Option<PathBuf>, Instant)>,
     /// Tells `heard` for as long as it lives.
     _watcher: RecommendedWatcher,
     due: BTreeSet<String>,
+    /// Since when all is heard, and until when a file that was heard can be from before `known` was read. Such a one counts as
+    /// changed whatever is in it.
+    from: SystemTime,
+    early_until: Instant,
+    early: BTreeSet<String>,
+    misses_early: bool,
     misses_some: bool,
     settled: Option<Instant>,
+    /// The last look had one file that was written, and no other one that somebody wrote as it was.
+    is_alone: bool,
 }
 
 impl Saves {
+    /// Hears every save from now on. [`Self::begin`] comes before the first look.
     pub fn watch(checkout: &Path) -> io::Result<Self> {
+        let from = SystemTime::now();
         // As the system names it when it tells of a file in it.
         let checkout = crate::core::plain_path(&checkout.canonicalize()?);
         let (tell, heard) = channel();
         let tell_all = move |event: notify::Result<Event>| {
             // Fails once the other end is gone, and then nobody has to know.
-            let tell = |path| drop(tell.send(path));
+            let tell = |path| drop(tell.send((path, Instant::now())));
             match event {
                 Ok(event) if !event.need_rescan() => {
                     event.paths.into_iter().map(Some).for_each(tell)
@@ -63,28 +76,57 @@ impl Saves {
         for (folder, mode) in folders {
             watcher.watch(&folder, mode).map_err(io::Error::other)?;
         }
-        let known = read_contents(&checkout, all_in(&checkout));
+        let settings = checkout.join(SETTINGS);
+        if settings.is_dir() {
+            watcher
+                .watch(&settings, RecursiveMode::NonRecursive)
+                .map_err(io::Error::other)?;
+        }
         Ok(Self {
             checkout,
-            known,
+            known: BTreeMap::new(),
             heard,
             _watcher: watcher,
             due: BTreeSet::new(),
+            from,
+            early_until: Instant::now(),
+            early: BTreeSet::new(),
+            misses_early: false,
             misses_some: false,
             settled: None,
+            is_alone: false,
         })
+    }
+
+    /// What is in all files of the checkout now, for [`Self::begin`].
+    pub fn contents_of(checkout: &Path) -> BTreeMap<String, Option<String>> {
+        read_contents(checkout, all_in(checkout))
+    }
+
+    /// A save counts from here on when it changes one of these. What was saved while they were read, or while others read the
+    /// sources beside that, counts too.
+    pub fn begin(&mut self, known: BTreeMap<String, Option<String>>) {
+        self.known = known;
+        self.early_until = Instant::now() + TOLD_LATE;
     }
 
     /// The files that have changed since the last call, by their paths in the checkout. Nothing while more are written.
     pub fn look(&mut self) -> Vec<String> {
-        for path in self.heard.try_iter() {
+        for (path, at) in self.heard.try_iter() {
+            let is_early = at <= self.early_until;
             match path {
                 Some(path) => {
                     let name = name_in(&self.checkout, &path).filter(|name| is_watched(name));
                     let Some(name) = name else { continue };
+                    if is_early {
+                        self.early.insert(name.clone());
+                    }
                     self.due.insert(name);
                 }
-                None => self.misses_some = true,
+                None => {
+                    self.misses_early |= is_early;
+                    self.misses_some = true;
+                }
             }
             self.settled = Some(Instant::now() + SETTLES);
         }
@@ -93,9 +135,19 @@ impl Saves {
         }
         self.settled = None;
         let mut names = std::mem::take(&mut self.due);
+        let is_there = |name: &&String| self.checkout.join(name).is_file();
+        self.is_alone = !self.misses_some && names.iter().filter(is_there).count() == 1;
         if std::mem::take(&mut self.misses_some) {
             names = all_in(&self.checkout);
             names.extend(self.known.keys().cloned());
+        }
+        let mut early = std::mem::take(&mut self.early);
+        if std::mem::take(&mut self.misses_early) {
+            let saved = |name: &&String| {
+                let about = self.checkout.join(name).metadata();
+                about.is_ok_and(|about| about.modified().is_ok_and(|saved| saved >= self.from))
+            };
+            early.extend(names.iter().filter(saved).cloned());
         }
         // Of a new folder the system tells at once, and not always of what was in it by then.
         let folders: Vec<String> = names
@@ -111,11 +163,16 @@ impl Saves {
         let mut changed = Vec::new();
         for (name, now) in read_contents(&self.checkout, names) {
             let before = self.known.insert(name.clone(), now.clone());
-            if before.flatten() != now {
+            if before.flatten() != now || early.contains(&name) {
                 changed.push(name);
             }
         }
         changed
+    }
+
+    /// Whether what the last look gave is all that was written.
+    pub fn is_alone(&self) -> bool {
+        self.is_alone
     }
 
     /// Whether something was saved that the next calls of [`Self::look`] may still give.
@@ -162,6 +219,14 @@ mod tests {
 
     use super::*;
 
+    /// All that is saved from now on is heard after what is there was read.
+    fn watched(checkout: &Path) -> Saves {
+        let mut saves = Saves::watch(checkout).unwrap();
+        saves.begin(Saves::contents_of(checkout));
+        saves.early_until = Instant::now();
+        saves
+    }
+
     fn next(saves: &mut Saves) -> Vec<String> {
         let end = Instant::now() + Duration::from_secs(10);
         while Instant::now() < end {
@@ -203,7 +268,8 @@ mod tests {
     #[test]
     fn tells_what_is_another_and_nothing_of_a_file_as_it_was() {
         let (folder, write) = checkout();
-        let mut saves = Saves::watch(folder.path()).unwrap();
+        write(".cargo/config.toml", "one");
+        let mut saves = watched(folder.path());
         write("crates/screen/src/card.rs", "one");
         write("crates/screen/tests/one.rs", "a test");
         write("crates/renderer/kit/styles/built.css", "of Tailwind");
@@ -217,12 +283,21 @@ mod tests {
         );
         for name in [
             "Cargo.toml",
+            ".cargo/config.toml",
+            "rust-toolchain.toml",
             "crates/screen/Cargo.toml",
             "crates/screen/src/new/part.rs",
         ] {
             write(name, "two");
             assert_eq!(next(&mut saves), [name]);
         }
+        write("crates/screen/src/card.rs", "three");
+        assert_eq!(next(&mut saves), ["crates/screen/src/card.rs"]);
+        assert!(saves.is_alone());
+        write("crates/screen/src/card.rs", "four");
+        write("crates/screen/src/lane.rs", "two");
+        assert_eq!(next(&mut saves), ["crates/screen/src/card.rs"]);
+        assert!(!saves.is_alone(), "the other one was written as it was");
         fs::remove_file(folder.path().join("crates/screen/src/lane.rs")).unwrap();
         assert_eq!(next(&mut saves), ["crates/screen/src/lane.rs"]);
     }
@@ -250,17 +325,45 @@ mod tests {
         }
     }
 
+    /// The sources are read to find the right page and program, and somebody saves one right after that. When `known` is read
+    /// it is there already.
+    #[test]
+    fn a_save_while_the_sources_are_read_counts() {
+        let (folder, write) = checkout();
+        let mut saves = Saves::watch(folder.path()).unwrap();
+        write("crates/screen/src/card.rs", "two");
+        fs::remove_file(folder.path().join("crates/screen/src/lane.rs")).unwrap();
+        saves.begin(Saves::contents_of(folder.path()));
+        // The first look can come much later.
+        std::thread::sleep(TOLD_LATE + SETTLES);
+        assert_eq!(
+            next(&mut saves),
+            ["crates/screen/src/card.rs", "crates/screen/src/lane.rs"]
+        );
+        write("crates/screen/src/card.rs", "two");
+        assert!(is_quiet(&mut saves), "later on only a change counts");
+
+        // The system told only that there was something.
+        let (tell, heard) = channel();
+        saves.heard = heard;
+        saves.from = SystemTime::now() - SETTLES;
+        write("crates/screen/src/card.rs", "two");
+        saves.early_until = Instant::now() + SETTLES;
+        tell.send((None, Instant::now())).unwrap();
+        assert_eq!(next(&mut saves), ["crates/screen/src/card.rs"]);
+    }
+
     /// Windows loses events when many files are written at once, as in a rebase.
     #[test]
     fn finds_by_itself_what_the_system_did_not_tell() {
         let (folder, write) = checkout();
-        let mut saves = Saves::watch(folder.path()).unwrap();
+        let mut saves = watched(folder.path());
         let (tell, heard) = channel();
         saves.heard = heard;
         write("crates/screen/src/lane.rs", "two");
         write("crates/screen/src/new.rs", "two");
         fs::remove_file(folder.path().join("crates/screen/src/card.rs")).unwrap();
-        tell.send(None).unwrap();
+        tell.send((None, Instant::now())).unwrap();
         assert!(saves.look().is_empty() && saves.is_settling());
         let expected = ["card", "lane", "new"].map(|name| format!("crates/screen/src/{name}.rs"));
         assert_eq!(next(&mut saves), expected);

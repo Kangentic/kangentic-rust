@@ -3,15 +3,16 @@
 //! The supervisor calls [`Updates::look`] again and again. It sorts what was saved into the page and the program, starts what
 //! has to be built, and writes the one state that `preview --status` and the tools read.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, Instant, SystemTime};
 
-use super::children::Builder;
-use super::core_updates::{CoreUpdates, Found};
+use super::core_updates::{Build, CoreUpdates, Found};
 use super::files::{Files, now_iso};
-use super::page_builder::{PageBuilder, words_since};
-use super::parts::{run_by, shows_in_page};
+use super::kept_page::READ_AT_THE_START;
+use super::page_builder::{InPage, PageBuilder, Pages, words_since};
+use super::parts::{RunBy, run_by, shows_in_page};
 use super::saves::Saves;
 use super::state::{Report, Screen, State};
 use crate::error::AppError;
@@ -22,6 +23,8 @@ const TOLD_WITHIN: Duration = Duration::from_millis(400);
 const OPENS_WITHIN: Duration = Duration::from_secs(10);
 /// How long the app may take to close its window for a restart.
 const CLOSES_WITHIN: Duration = Duration::from_secs(20);
+/// Whoever asks looks for the answer ten times a second, so none waits for one of so long ago.
+const LAST_ANSWERS: usize = 16;
 
 /// What the supervisor has to do now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -35,7 +38,7 @@ pub enum Next {
 
 /// How the supervisor builds the program and says something.
 pub struct Ways<'a> {
-    pub build: &'a dyn Fn() -> Result<Builder, AppError>,
+    pub build: &'a dyn Fn() -> Result<Box<dyn Build>, AppError>,
     pub say: &'a dyn Fn(&str),
 }
 
@@ -48,27 +51,37 @@ struct Question {
 /// How far a restart is that somebody asked for from outside.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Restart {
-    /// It waits for the program.
-    Asked,
-    /// The app was told.
-    Underway(Instant),
+    /// It waits for the program, and for the window when that is still to come.
+    Asked(Instant),
+    /// The app was told to close its window.
+    Closing(Instant),
+    /// The window is closed, and the next one is still to come.
+    Opening,
 }
 
-pub struct Updates {
+pub struct Updates<P = PageBuilder> {
     checkout: PathBuf,
     files: Files,
-    /// `None` when the system watches nothing for us. Then every change needs a restart.
+    /// `None` when the system watches nothing for us. Then every change needs a new preview.
     saves: Option<Saves>,
     pub core: CoreUpdates,
-    pub pages: PageBuilder,
+    pub pages: P,
     pub screen: Screen,
+    has_window: bool,
+    /// The window is closed, and the next one opens once the program is built. So that does not wait for the page.
+    waits_for_program: bool,
+    /// Nobody knows what the program was built from that the preview was opened with.
+    is_unknown: bool,
+    /// Was saved while nobody knew what the page is made from, and whether the program has it.
+    not_sorted: BTreeMap<String, bool>,
     /// All that the program is due for is in the page too. The page is what somebody looks at, so it is built first, and has
     /// the processor for itself.
     page_first: bool,
     /// All that the program is due for shows in the page.
     shows_in_page: bool,
-    question: Option<Question>,
-    answers: Option<String>,
+    /// More than one can ask at once.
+    questions: Vec<Question>,
+    answers: Vec<String>,
     restart: Option<Restart>,
     /// Tells whether the core that was started last answers.
     new_core: Option<Receiver<bool>>,
@@ -88,24 +101,21 @@ pub struct Updates {
 /// A window that opens gets what was saved since its page was built, as soon as it has said that it is there.
 const GETS_CHANGES_WITHIN: Duration = Duration::from_millis(300);
 
-impl Updates {
+impl<P: Pages> Updates<P> {
     pub fn new(
         checkout: &Path,
         files: &Files,
         core: CoreUpdates,
-        pages: PageBuilder,
-        say: &dyn Fn(&str),
+        pages: P,
+        saves: Option<Saves>,
     ) -> Self {
-        let saves = Saves::watch(checkout)
-            .inspect_err(|error| {
-                say(&format!(
-                    "a change needs a restart, because nobody tells of it: {error}"
-                ))
-            })
-            .ok();
         let mut screen = Screen::new(true);
         if let Some(why) = pages.why_earlier() {
             screen.page_starts_again(why);
+        }
+        if saves.is_none() {
+            // Nobody could ever say that the last save is on the screen.
+            screen.is_old(RunBy::Preview, "whatever is saved from now on");
         }
         Self {
             checkout: checkout.to_owned(),
@@ -114,10 +124,14 @@ impl Updates {
             core,
             pages,
             screen,
+            has_window: false,
+            waits_for_program: false,
+            is_unknown: false,
+            not_sorted: BTreeMap::new(),
             page_first: false,
             shows_in_page: false,
-            question: None,
-            answers: None,
+            questions: Vec::new(),
+            answers: Vec::new(),
             restart: None,
             new_core: None,
             window_first: None,
@@ -149,6 +163,7 @@ impl Updates {
             self.pages.start();
         }
         self.pages.look(&mut self.screen, ways.say);
+        self.sort_the_rest(ways.say);
         // Before the program, or all would look done between the two.
         let now = Instant::now();
         if self.pages.is_on_screen() {
@@ -166,7 +181,12 @@ impl Updates {
 
     fn sort(&mut self, saved: &[String], say: &dyn Fn(&str)) {
         let mut starts_again = None;
+        let is_alone = self.saves.as_ref().is_some_and(Saves::is_alone) && saved.len() == 1;
         for name in saved {
+            if READ_AT_THE_START.contains(&name.as_str()) {
+                self.screen.is_old(RunBy::Preview, name);
+                continue;
+            }
             let was_due = self.core.is_due();
             let in_program = self.core.saved(&self.checkout.join(name), name);
             if in_program {
@@ -174,35 +194,64 @@ impl Updates {
             }
             let in_page = self.pages.concerns(name, in_program);
             if in_program {
-                let is_in_both = in_page != Some(false);
+                let is_in_both = in_page != InPage::No;
                 self.page_first = is_in_both && (self.page_first || !was_due);
-                let shows = is_in_both && shows_in_page(name);
+                let shows = is_in_both && in_page != InPage::NotKnownYet && shows_in_page(name);
                 self.shows_in_page = shows && (self.shows_in_page || !was_due);
                 if !self.shows_in_page {
                     self.screen.program_is_due(name);
                 }
             }
             match in_page {
-                Some(true) if self.pages.takes_updates() => {
+                InPage::Yes if self.pages.takes_updates() => {
                     let saved = std::fs::metadata(self.checkout.join(name))
                         .and_then(|about| about.modified());
-                    if !saved.is_ok_and(|saved| self.screen.has_already(name, saved)) {
+                    let is_there = saved.is_ok_and(|saved| {
+                        self.screen.has_already(name, saved)
+                            || (is_alone && self.screen.is_built_already(name, saved))
+                    });
+                    if !is_there {
                         self.screen.page_saved(name, Instant::now());
                     }
                 }
-                Some(true) => self.screen.page_saved_early(name),
-                Some(false) => {}
-                None => starts_again = Some(name),
+                InPage::Yes => self.screen.page_saved_early(name),
+                InPage::No => {}
+                InPage::StartsAgain => starts_again = Some(name),
+                InPage::NotKnownYet => {
+                    self.not_sorted.insert(name.clone(), in_program);
+                }
             }
         }
         if let Some(name) = starts_again {
-            say(&format!(
-                "Building the whole page, because {name} was saved."
-            ));
-            self.screen.page_starts_again(&format!("{name} was saved"));
-            self.window_first = None;
-            self.pages.start();
+            self.start_page_again(name, say);
         }
+    }
+
+    /// Once the first page is there, somebody knows what it is made from.
+    fn sort_the_rest(&mut self, say: &dyn Fn(&str)) {
+        let mut starts_again = None;
+        for (name, in_program) in std::mem::take(&mut self.not_sorted) {
+            match self.pages.concerns(&name, in_program) {
+                InPage::Yes => self.screen.page_saved_before(&name, Instant::now()),
+                InPage::No => {}
+                InPage::StartsAgain => starts_again = Some(name),
+                InPage::NotKnownYet => {
+                    self.not_sorted.insert(name, in_program);
+                }
+            }
+        }
+        if let Some(name) = starts_again {
+            self.start_page_again(&name, say);
+        }
+    }
+
+    fn start_page_again(&mut self, name: &str, say: &dyn Fn(&str)) {
+        say(&format!(
+            "Building the whole page, because {name} was saved."
+        ));
+        self.screen.page_starts_again(&format!("{name} was saved"));
+        self.window_first = None;
+        self.pages.start();
     }
 
     /// The window was told to start this core, and `answers` says once whether it does.
@@ -213,6 +262,8 @@ impl Updates {
     /// The program is there, and the window goes on with what it had.
     pub fn core_failed(&mut self, words: String) {
         self.new_core = None;
+        self.restart = None;
+        self.core.nothing_is_shown();
         self.screen.program_failed(words);
     }
 
@@ -223,6 +274,10 @@ impl Updates {
             Some(Err(TryRecvError::Disconnected)) => false,
         };
         self.new_core = None;
+        if !answers {
+            // The next build can have the same program, and that is no better.
+            self.core.nothing_is_shown();
+        }
         // Another one is built already, and that one counts.
         if self.core.is_at_work() {
             return;
@@ -242,29 +297,28 @@ impl Updates {
         let log = self.files.log();
         let length = || std::fs::metadata(&log).map_or(0, |about| about.len());
         let before = length();
-        let is_its_turn =
-            !self.page_first || self.restart.is_some() || !self.screen.is_page_behind();
+        let is_its_turn = !self.page_first
+            || self.waits_for_program
+            || self.restart.is_some()
+            || !self.screen.is_page_behind();
         let may_start = is_its_turn && self.window_first.is_none();
         self.page_first &= !may_start;
         match self.core.look(may_start, ways.build) {
             Err(error) => {
                 (ways.say)(&format!("the core stays as it is: {error}"));
                 self.screen.program_failed(error.to_string());
+            }
+            Ok(Found::Nothing) if !self.is_time_for_restart() => {}
+            Ok(Found::Nothing) if self.core.has_failed() => {
+                // It says so already, and the window would only come back as it is.
                 self.restart = None;
             }
-            Ok(Found::Nothing) => {
-                let has_failed = self.screen.has_program_failed();
-                if self.restart == Some(Restart::Asked) && has_failed {
-                    // It says so already, and the window would only come back as it is.
-                    self.restart = None;
-                } else if self.restart == Some(Restart::Asked)
-                    && !self.core.is_at_work()
-                    && !self.is_settling()
-                {
-                    self.restart = Some(Restart::Underway(Instant::now()));
-                    return Next::Restart;
-                }
+            Ok(Found::Nothing) if self.has_window => {
+                self.restart = Some(Restart::Closing(Instant::now()));
+                return Next::Restart;
             }
+            // The window that is still to come is a new one.
+            Ok(Found::Nothing) => {}
             Ok(Found::Building(why)) => {
                 self.said_before = before;
                 self.building_since = Some(SystemTime::now());
@@ -277,10 +331,10 @@ impl Updates {
                 if !self.core.is_due() {
                     self.screen
                         .program_failed(words_since(&log, self.said_before));
-                    self.restart = None;
                 }
             }
             Ok(Found::Same) => {
+                self.is_unknown = false;
                 self.built = self.building_since.take();
                 if self.new_core.is_some() {
                     self.screen.core_starts();
@@ -291,8 +345,12 @@ impl Updates {
             Ok(Found::NewProgram) => {
                 self.built = self.building_since.take();
                 self.screen.core_starts();
-                if self.restart == Some(Restart::Asked) {
-                    self.restart = Some(Restart::Underway(Instant::now()));
+                if std::mem::take(&mut self.is_unknown) {
+                    let program = "the program that the preview was opened with";
+                    self.screen.is_old(RunBy::Window, program);
+                }
+                if self.has_window && self.is_time_for_restart() {
+                    self.restart = Some(Restart::Closing(Instant::now()));
                     return Next::Restart;
                 }
                 if let State::RestartNeeded { file, .. } = self.screen.state() {
@@ -306,6 +364,13 @@ impl Updates {
         Next::Nothing
     }
 
+    /// Somebody asked for a restart, and all that was saved before that is built.
+    fn is_time_for_restart(&self) -> bool {
+        let is_asked =
+            |restart| matches!(restart, Restart::Asked(since) if since.elapsed() > TOLD_WITHIN);
+        self.restart.is_some_and(is_asked) && !self.is_building_program()
+    }
+
     /// The window opens with a program that was built before these files changed.
     pub fn program_is_earlier(&mut self, differs: &[String]) {
         for name in differs {
@@ -314,6 +379,21 @@ impl Updates {
         if let Some(name) = differs.first() {
             self.program_is_due(format!("{name} differs in the one that runs"));
         }
+    }
+
+    /// The window opens with a program that no earlier preview has kept.
+    pub fn program_was_not_kept(&mut self) {
+        self.is_unknown = !self.core.runs_what_is_saved();
+        self.program_is_due("the one that runs was not kept yet".to_owned());
+    }
+
+    /// Somebody else's build has written over it before anybody had a copy.
+    pub fn program_was_replaced(&mut self) {
+        self.core.nothing_is_shown();
+        if matches!(self.restart, Some(Restart::Closing(_))) {
+            self.restart = Some(Restart::Asked(Instant::now()));
+        }
+        self.program_is_due("another command has written it meanwhile".to_owned());
     }
 
     /// It is built, whether something was saved or not.
@@ -344,16 +424,14 @@ impl Updates {
     }
 
     fn hear_question(&mut self) {
-        if let Some((id, wants_restart)) = self.files.take_question() {
-            self.question = Some(Question {
-                id,
-                from: Instant::now(),
-            });
+        let from = Instant::now();
+        for (id, wants_restart) in self.files.take_questions() {
+            self.questions.push(Question { id, from });
             if wants_restart && self.restart.is_none() {
-                self.restart = Some(Restart::Asked);
+                self.restart = Some(Restart::Asked(from));
             }
         }
-        if let Some(Restart::Underway(since)) = self.restart
+        if let Some(Restart::Closing(since)) = self.restart
             && since.elapsed() > CLOSES_WITHIN
         {
             self.restart = None;
@@ -361,22 +439,40 @@ impl Updates {
                 "The app was asked to restart, and its window did not close.".to_owned(),
             );
         }
-        let is_settling = self.is_settling();
-        let is_due =
-            |question: &mut Question| question.from.elapsed() > TOLD_WITHIN && !is_settling;
-        if self.restart.is_none()
-            && let Some(question) = self.question.take_if(is_due)
-        {
-            self.answers = Some(question.id);
+        // A restart can still mend what has failed. Of all else the state says that it is still to come.
+        let can_be_mended =
+            self.restart.is_some() && matches!(self.screen.state(), State::Failed { .. });
+        if can_be_mended || self.is_settling() {
+            return;
         }
+        let is_due = |question: &mut Question| question.from.elapsed() > TOLD_WITHIN;
+        let due = self.questions.extract_if(.., is_due);
+        self.answers.extend(due.map(|question| question.id));
+        let too_old = self.answers.len().saturating_sub(LAST_ANSWERS);
+        self.answers.drain(..too_old);
     }
 
     /// The window is a new one, of this build of the program.
     pub fn window_is_new(&mut self, build: String) {
-        self.restart = None;
+        let is_newest = self.core.is_newest(&build);
+        // One that was asked for since goes on until the newest program is there.
+        self.restart
+            .take_if(|restart| is_newest || !matches!(restart, Restart::Asked(_)));
+        self.has_window = true;
+        self.waits_for_program = false;
+        self.is_unknown &= !is_newest;
         self.new_core = None;
-        self.screen.window_is_new();
+        self.screen.window_is_new(is_newest);
         self.core.is_shown(build);
+    }
+
+    /// It has closed for a restart, and the next one opens with what is built.
+    pub fn window_is_gone(&mut self) {
+        self.has_window = false;
+        self.waits_for_program = true;
+        if matches!(self.restart, Some(Restart::Closing(_))) {
+            self.restart = Some(Restart::Opening);
+        }
     }
 
     /// For whoever asks before a window is there, or after its end.
@@ -403,7 +499,10 @@ impl Updates {
         };
         let report = Report {
             state,
-            is_page_behind: self.screen.is_page_behind() || !is_open,
+            is_page_behind: self.screen.is_page_behind()
+                || !is_open
+                || self.is_settling()
+                || self.pages.why_earlier().is_some(),
             answers: self.answers.clone(),
         };
         if self.written.as_ref() == Some(&report) {
@@ -415,5 +514,524 @@ impl Updates {
             Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {}
             Err(error) => say(&format!("cannot say how far the preview is: {error}")),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::{Cell, RefCell};
+    use std::fs;
+    use std::io;
+    use std::rc::Rc;
+    use std::sync::mpsc::channel;
+
+    use super::*;
+    use crate::core::build_of;
+    use crate::preview::front::Heard;
+
+    /// A page and its builder, as a test says they are.
+    #[derive(Default)]
+    struct FakePages {
+        starts: usize,
+        has_page: bool,
+        is_on_screen: bool,
+        /// None while nobody knows what the page is made from.
+        made_from: Option<Vec<&'static str>>,
+        why_earlier: Option<&'static str>,
+        heard: Vec<(Heard, SystemTime)>,
+    }
+
+    impl Pages for FakePages {
+        fn start(&mut self) {
+            self.starts += 1;
+        }
+
+        fn look(&mut self, screen: &mut Screen, _: &dyn Fn(&str)) {
+            for (heard, at) in self.heard.drain(..) {
+                if heard == Heard::Building {
+                    screen.began(at);
+                }
+                screen.heard(&heard, Instant::now(), || "error: no".to_owned());
+            }
+        }
+
+        fn concerns(&self, name: &str, _: bool) -> InPage {
+            match &self.made_from {
+                None => InPage::NotKnownYet,
+                Some(files) if !files.contains(&name) => InPage::No,
+                Some(_) if name.ends_with("Cargo.toml") => InPage::StartsAgain,
+                Some(_) => InPage::Yes,
+            }
+        }
+
+        fn takes_updates(&self) -> bool {
+            self.why_earlier.is_none()
+        }
+
+        fn has_page(&self) -> bool {
+            self.has_page
+        }
+
+        fn is_on_screen(&self) -> bool {
+            self.is_on_screen
+        }
+
+        fn why_earlier(&self) -> Option<&str> {
+            self.why_earlier
+        }
+    }
+
+    /// A build of the program that ends when the test says so.
+    struct FakeBuild(Rc<Cell<Option<bool>>>);
+
+    impl Build for FakeBuild {
+        fn ended(&mut self) -> io::Result<Option<bool>> {
+            Ok(self.0.take())
+        }
+    }
+
+    const CORE: &str = "crates/core/src/quit.rs";
+    const WINDOW: &str = "crates/app/src/window.rs";
+    const CARD: &str = "crates/renderer/components/board/src/card.rs";
+    const LONG_AGO: Duration = Duration::from_secs(60);
+
+    struct Preview {
+        checkout: tempfile::TempDir,
+        updates: Updates<FakePages>,
+        ended: Rc<Cell<Option<bool>>>,
+        said: RefCell<Vec<String>>,
+    }
+
+    impl Preview {
+        fn program(&self) -> PathBuf {
+            self.checkout.path().join("built").join("app")
+        }
+
+        /// The window has the newest page and program.
+        fn open() -> Self {
+            let mut preview = Self::with(FakePages {
+                has_page: true,
+                is_on_screen: true,
+                made_from: Some(vec![CARD, "crates/renderer/components/board/Cargo.toml"]),
+                ..FakePages::default()
+            });
+            preview.updates.program_is_earlier(&[]);
+            preview.opens();
+            preview
+        }
+
+        fn with(pages: FakePages) -> Self {
+            let checkout = tempfile::tempdir().unwrap();
+            let write = |name: &str, text: &str| {
+                let file = checkout.path().join(name);
+                fs::create_dir_all(file.parent().unwrap()).unwrap();
+                fs::write(file, text).unwrap();
+            };
+            for name in [CORE, WINDOW, CARD] {
+                write(name, "");
+            }
+            write("built/app", "first");
+            let program = checkout.path().join("built").join("app");
+            let sources = [CORE, WINDOW, CARD].map(|name| checkout.path().join(name));
+            // As Cargo writes it down after each build.
+            let list = sources
+                .each_ref()
+                .map(|source| source.display().to_string());
+            let list = format!(
+                "app: {}\n",
+                list.map(|name| name.replace(' ', "\\ ")).join(" ")
+            );
+            fs::write(program.with_extension("d"), list).unwrap();
+            let files = Files::with_temp(checkout.path(), 5174, checkout.path());
+            files.make_folders().unwrap();
+            let core =
+                CoreUpdates::new(program.clone(), build_of(&program).unwrap(), sources.into());
+            let mut saves = Saves::watch(checkout.path()).unwrap();
+            saves.begin(Saves::contents_of(checkout.path()));
+            // Windows tells late of the folders that were made just now.
+            let quiet = Instant::now() + Duration::from_millis(500);
+            while Instant::now() < quiet || saves.is_settling() {
+                assert!(saves.look().is_empty(), "nothing was saved");
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            Self {
+                updates: Updates::new(checkout.path(), &files, core, pages, Some(saves)),
+                checkout,
+                ended: Rc::default(),
+                said: RefCell::default(),
+            }
+        }
+
+        fn look(&mut self) -> Next {
+            let build = || Ok(Box::new(FakeBuild(Rc::clone(&self.ended))) as Box<dyn Build>);
+            let say = |line: &str| self.said.borrow_mut().push(line.to_owned());
+            self.updates.look(&Ways {
+                build: &build,
+                say: &say,
+            })
+        }
+
+        fn saved(&mut self, names: &[&str]) {
+            let names: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
+            self.updates.sort(&names, &|_| {});
+        }
+
+        /// The build that runs ends. One that worked has written this.
+        fn ends(&mut self, program: Option<&str>) -> Next {
+            if let Some(text) = program {
+                fs::write(self.program(), text).unwrap();
+            }
+            self.ended.set(Some(program.is_some()));
+            self.look()
+        }
+
+        /// A window opens with the program that is there, and shows its page.
+        fn opens(&mut self) {
+            let build = build_of(&self.program()).unwrap();
+            self.updates.window_is_new(build);
+            self.updates.pages.is_on_screen = true;
+            self.updates.open_since = Instant::now().checked_sub(LONG_AGO);
+        }
+
+        fn asks(&mut self, id: &str, wants_restart: bool) {
+            self.updates.files.ask(id, wants_restart).unwrap();
+            self.updates.hear_question();
+            self.time_goes_by();
+        }
+
+        /// Whatever was asked, was asked long ago.
+        fn time_goes_by(&mut self) {
+            let long_ago = Instant::now().checked_sub(LONG_AGO).unwrap();
+            for question in &mut self.updates.questions {
+                question.from = long_ago;
+            }
+            if let Some(Restart::Asked(since) | Restart::Closing(since)) = &mut self.updates.restart
+            {
+                *since = long_ago;
+            }
+        }
+
+        fn report(&mut self) -> Report {
+            self.look();
+            Report::read(&self.updates.files.state()).unwrap()
+        }
+
+        fn state(&mut self) -> State {
+            self.report().state
+        }
+    }
+
+    fn builds(state: &State) -> bool {
+        matches!(state, State::Building { .. })
+    }
+
+    /// The window opens with an earlier program, and is no newer because it opens.
+    #[test]
+    fn a_window_of_an_earlier_program_has_not_what_was_saved() {
+        let mut preview = Preview::with(FakePages {
+            has_page: true,
+            ..FakePages::default()
+        });
+        preview.updates.program_is_earlier(&[WINDOW.to_owned()]);
+        preview.opens();
+        assert!(builds(&preview.state()));
+        assert_eq!(preview.ends(Some("second")), Next::NewCore);
+        let (tell, answers) = channel();
+        preview.updates.core_starts(answers);
+        assert!(builds(&preview.state()), "its core does not answer yet");
+        tell.send(true).unwrap();
+        assert!(matches!(preview.state(), State::RestartNeeded { file, .. } if file == WINDOW));
+        preview.updates.window_is_gone();
+        preview.opens();
+        assert_eq!(preview.state(), State::UpToDate);
+    }
+
+    #[test]
+    fn a_program_that_does_not_build_is_still_a_failure_in_the_next_window() {
+        let mut preview = Preview::open();
+        preview.saved(&[CORE]);
+        preview.look();
+        preview.ends(None);
+        assert!(matches!(preview.state(), State::Failed { .. }));
+        preview.updates.window_is_gone();
+        preview.opens();
+        assert!(matches!(preview.state(), State::Failed { .. }));
+    }
+
+    /// Nobody can tell which files the window was made from.
+    #[test]
+    fn a_program_of_unknown_sources_needs_a_restart_when_the_build_is_another_one() {
+        for (is_other, text) in [(true, "second"), (false, "first")] {
+            let mut preview = Preview::open();
+            let later = SystemTime::now() + LONG_AGO;
+            let source = fs::File::options()
+                .append(true)
+                .open(preview.checkout.path().join(CORE));
+            source.unwrap().set_modified(later).unwrap();
+            preview.updates.program_was_not_kept();
+            preview.look();
+            if is_other {
+                assert_eq!(preview.ends(Some(text)), Next::NewCore);
+            } else {
+                preview.ended.set(Some(true));
+                assert_eq!(preview.look(), Next::Nothing);
+            }
+            preview.updates.screen.program_shown();
+            let state = preview.state();
+            assert_eq!(
+                matches!(state, State::RestartNeeded { .. }),
+                is_other,
+                "{state:?}"
+            );
+        }
+    }
+
+    /// The program waits for the page while a window is open. With none, both would wait for each other.
+    #[test]
+    fn a_closed_window_waits_for_the_program_and_not_for_the_page() {
+        let mut preview = Preview::open();
+        preview.updates.core = {
+            let program = preview.program();
+            let sources = [CARD].map(|name| preview.checkout.path().join(name));
+            CoreUpdates::new(program.clone(), build_of(&program).unwrap(), sources.into())
+        };
+        preview.saved(&[CARD]);
+        preview.look();
+        assert!(preview.updates.core.is_due(), "the page comes first");
+        preview.updates.window_is_gone();
+        preview.updates.pages.is_on_screen = false;
+        preview.look();
+        assert!(!preview.updates.core.is_due() && preview.updates.is_building_program());
+        preview.ends(Some("second"));
+        assert!(
+            !preview.updates.is_building_program(),
+            "the window can open"
+        );
+    }
+
+    /// The build brings the very program that did not answer.
+    #[test]
+    fn a_core_that_did_not_answer_is_not_there_because_the_next_build_is_the_same() {
+        let mut preview = Preview::open();
+        preview.saved(&[CORE]);
+        preview.look();
+        assert_eq!(preview.ends(Some("second")), Next::NewCore);
+        let (tell, answers) = channel();
+        preview.updates.core_starts(answers);
+        tell.send(false).unwrap();
+        assert!(matches!(preview.state(), State::Failed { .. }));
+        preview.saved(&[CORE]);
+        preview.look();
+        preview.ended.set(Some(true));
+        assert_eq!(preview.look(), Next::NewCore, "it is tried once more");
+        assert!(builds(&preview.state()));
+        preview.updates.core_failed("no room".to_owned());
+        assert!(matches!(preview.state(), State::Failed { .. }));
+    }
+
+    #[test]
+    fn a_restart_waits_for_the_repair_and_not_for_a_program_that_has_failed() {
+        let mut preview = Preview::open();
+        preview.saved(&[CORE]);
+        preview.look();
+        preview.asks("1", true);
+        preview.ends(None);
+        assert_eq!(preview.look(), Next::Nothing);
+        assert_eq!(
+            preview.updates.restart, None,
+            "the window would come back as it is"
+        );
+        let report = preview.report();
+        assert_eq!(report.answers, ["1"]);
+        assert!(matches!(report.state, State::Failed { .. }));
+
+        // This time the repair was saved right before.
+        preview.updates.files.ask("2", true).unwrap();
+        preview.updates.hear_question();
+        assert_eq!(preview.look(), Next::Nothing);
+        assert!(
+            preview.updates.restart.is_some(),
+            "the system can still tell of it"
+        );
+        preview.saved(&[CORE]);
+        preview.time_goes_by();
+        assert_eq!(preview.look(), Next::Nothing);
+        assert!(!preview.updates.answers.contains(&"2".to_owned()) || builds(&preview.state()));
+        assert_eq!(preview.ends(Some("second")), Next::Restart);
+        preview.updates.window_is_gone();
+        preview.updates.pages.is_on_screen = false;
+        assert!(builds(&preview.state()));
+        preview.opens();
+        assert_eq!(preview.state(), State::UpToDate);
+        assert!(preview.report().answers.contains(&"2".to_owned()));
+    }
+
+    #[test]
+    fn only_a_window_that_stays_open_has_not_closed() {
+        let mut preview = Preview::open();
+        preview.asks("1", true);
+        assert_eq!(preview.look(), Next::Restart);
+        preview.updates.window_is_gone();
+        preview.updates.pages.is_on_screen = false;
+        preview.time_goes_by();
+        assert!(
+            builds(&preview.state()),
+            "the build can take longer than the window"
+        );
+        preview.opens();
+        assert_eq!(preview.state(), State::UpToDate);
+
+        preview.asks("2", true);
+        assert_eq!(preview.look(), Next::Restart);
+        preview.time_goes_by();
+        assert!(
+            matches!(preview.state(), State::Failed { words, .. } if words.contains("did not close"))
+        );
+    }
+
+    /// The first page is still built, so there is nothing to restart.
+    #[test]
+    fn a_restart_before_the_first_window_is_there_with_it() {
+        let mut preview = Preview::with(FakePages {
+            why_earlier: Some("no page was kept"),
+            ..FakePages::default()
+        });
+        preview.updates.program_is_earlier(&[]);
+        preview.updates.start();
+        assert_eq!(preview.updates.pages.starts, 1);
+        preview.asks("1", true);
+        assert_eq!(preview.look(), Next::Nothing);
+        assert!(builds(&preview.state()));
+        preview.updates.pages.why_earlier = None;
+        preview.updates.pages.has_page = true;
+        let built = (Heard::Built, SystemTime::now());
+        preview.updates.pages.heard.push(built);
+        assert_eq!(preview.look(), Next::Nothing);
+        preview.opens();
+        assert_eq!(
+            (preview.state(), preview.updates.restart),
+            (State::UpToDate, None)
+        );
+    }
+
+    #[test]
+    fn everybody_who_asks_gets_an_answer() {
+        let mut preview = Preview::open();
+        preview.updates.files.ask("1", false).unwrap();
+        preview.updates.files.ask("2", false).unwrap();
+        assert!(
+            preview.report().answers.is_empty(),
+            "a save can still be told of"
+        );
+        preview.updates.files.ask("3", false).unwrap();
+        preview.look();
+        preview.time_goes_by();
+        let mut answers = preview.report().answers;
+        answers.sort();
+        assert_eq!(answers, ["1", "2", "3"]);
+        for id in 4..40 {
+            preview.asks(&id.to_string(), false);
+        }
+        let answers = preview.report().answers;
+        assert_eq!(answers.len(), LAST_ANSWERS);
+        assert_eq!(answers.last().unwrap(), "39");
+    }
+
+    /// Until the first page is there, nobody knows whether this file is in it.
+    #[test]
+    fn a_save_during_the_first_page_is_looked_at_after_it() {
+        for (name, is_in_page) in [(CARD, true), (CORE, false)] {
+            let mut preview = Preview::with(FakePages {
+                why_earlier: Some("no page was kept"),
+                ..FakePages::default()
+            });
+            preview.saved(&[name]);
+            assert!(builds(&preview.state()));
+            preview.updates.pages.why_earlier = None;
+            preview.updates.pages.has_page = true;
+            preview.updates.pages.is_on_screen = true;
+            preview.updates.pages.made_from = Some(vec![CARD]);
+            let built = (Heard::Built, SystemTime::now());
+            preview.updates.pages.heard.push(built);
+            preview.look();
+            assert_eq!(
+                preview.updates.screen.is_page_behind(),
+                is_in_page,
+                "{name}"
+            );
+            assert!(preview.updates.not_sorted.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_manifest_of_the_page_starts_its_builder_again() {
+        let mut preview = Preview::open();
+        preview.saved(&["crates/renderer/components/board/Cargo.toml"]);
+        assert_eq!(preview.updates.pages.starts, 1);
+        let state = preview.state();
+        assert!(
+            matches!(&state, State::Building { what, .. } if what.contains("the whole page")),
+            "{state:?}"
+        );
+    }
+
+    #[test]
+    fn what_is_read_only_at_the_start_needs_a_new_preview() {
+        let mut preview = Preview::open();
+        preview.saved(&[".cargo/config.toml"]);
+        let state = preview.state();
+        assert!(
+            matches!(&state, State::RestartNeeded { why, .. } if why.contains("open it again")),
+            "{state:?}"
+        );
+    }
+
+    #[test]
+    fn nothing_is_up_to_date_when_nobody_tells_of_a_save() {
+        let mut preview = Preview::open();
+        let core = CoreUpdates::new(
+            preview.program(),
+            build_of(&preview.program()).unwrap(),
+            Vec::new(),
+        );
+        let pages = FakePages {
+            has_page: true,
+            is_on_screen: true,
+            ..FakePages::default()
+        };
+        let files = preview.updates.files.clone();
+        preview.updates = Updates::new(preview.checkout.path(), &files, core, pages, None);
+        preview.opens();
+        assert!(matches!(preview.state(), State::RestartNeeded { .. }));
+    }
+
+    #[test]
+    fn the_tools_are_told_of_an_earlier_page_and_of_a_save_that_settles() {
+        let mut preview = Preview::open();
+        assert!(!preview.report().is_page_behind);
+        preview.updates.pages.why_earlier = Some("card.rs differs in it");
+        preview.updates.screen.page_failed("error: no".to_owned());
+        let report = preview.report();
+        assert!(matches!(report.state, State::Failed { .. }) && report.is_page_behind);
+        let mut preview = Preview::open();
+        fs::write(preview.checkout.path().join(CARD), "saved").unwrap();
+        let end = Instant::now() + Duration::from_secs(5);
+        while !preview.updates.is_settling() && Instant::now() < end {
+            preview.look();
+        }
+        assert!(preview.report().is_page_behind);
+    }
+
+    /// Any command of the app writes the same file.
+    #[test]
+    fn a_program_that_somebody_else_has_replaced_is_built_again() {
+        let mut preview = Preview::open();
+        preview.asks("1", true);
+        assert_eq!(preview.look(), Next::Restart);
+        preview.updates.program_was_replaced();
+        preview.look();
+        assert!(preview.updates.is_building_program());
+        preview.time_goes_by();
+        assert_eq!(preview.ends(Some("second")), Next::Restart);
     }
 }

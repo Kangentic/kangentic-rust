@@ -13,7 +13,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 
-use crate::preview::KeptPages;
+use crate::preview::{KeptPages, is_code};
 
 /// Holds a [`KeptFor`], as JSON.
 pub const KEPT: &str = "KANGENTIC_LIVE_KEPT";
@@ -53,8 +53,24 @@ pub fn hand_back(folder: &Path, name: &str) -> bool {
     };
     let done =
         KeptPages::page(kept.kept).hand_back(&kept.checkout, &kept.tools, kept.since, folder);
-    // The step writes every file again, so half of a page does no harm.
-    done.unwrap_or(false) && take_off_additions(&folder.join(format!("{name}.js"))).unwrap_or(false)
+    let is_back = match done {
+        Ok(false) => return false,
+        Ok(true) => take_off_additions(&folder.join(format!("{name}.js"))).unwrap_or(false),
+        Err(_) => false,
+    };
+    if !is_back {
+        forget_code(folder);
+    }
+    is_back
+}
+
+/// The step writes every file again. Its code can be a second name of the kept one, and that one has to stay as it is.
+fn forget_code(folder: &Path) {
+    for entry in fs::read_dir(folder).into_iter().flatten().flatten() {
+        if is_code(&entry.path()) {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
 }
 
 /// Makes the script of a finished page again what this step wrote. False for one without the additions that are known here.
@@ -112,6 +128,20 @@ mod tests {
             !take_off_additions(&script).unwrap(),
             "another dx adds something else"
         );
+    }
+
+    #[test]
+    fn a_kept_page_that_came_back_in_part_is_not_written_into() {
+        let folder = tempfile::tempdir().unwrap();
+        let (kept, back) = (folder.path().join("kept.wasm"), folder.path().join("wasm"));
+        fs::write(&kept, "the code").unwrap();
+        fs::create_dir(&back).unwrap();
+        fs::hard_link(&kept, back.join("app.wasm")).unwrap();
+        fs::write(back.join("app.js"), "the script").unwrap();
+        forget_code(&back);
+        fs::write(back.join("app.wasm"), "the next code").unwrap();
+        assert_eq!(fs::read_to_string(kept).unwrap(), "the code");
+        assert!(back.join("app.js").exists());
     }
 
     #[test]

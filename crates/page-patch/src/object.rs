@@ -20,6 +20,8 @@ pub struct Symbol {
     /// No other object can name it.
     pub is_local: bool,
     pub is_defined: bool,
+    /// Of a function, what it takes and answers.
+    own_type: Option<u64>,
     /// Its bytes without the places that the linker fills in, and what each of those is.
     contents: u64,
     /// What it names, by place in the same object.
@@ -51,6 +53,8 @@ struct Parts {
     /// Of each type.
     types: Vec<u64>,
     imported: Vec<String>,
+    /// The type of each function that is defined here.
+    declared: Vec<u32>,
     bodies: Vec<Range<usize>>,
     segments: Vec<Range<usize>>,
     section: u32,
@@ -91,28 +95,27 @@ impl Object {
     /// What a symbol is, so that two builds can be compared. Data that no other object can name has no lasting name, so what
     /// uses it counts its contents.
     pub fn identity(&self, symbol: usize) -> u64 {
-        self.identity_within(symbol, 0)
-    }
-
-    fn identity_within(&self, symbol: usize, depth: u32) -> u64 {
-        /// Data can name itself in a circle.
-        const DEEPEST: u32 = 16;
-        let Some(it) = self.symbols.get(symbol) else {
-            return 0;
-        };
         let mut hash = DefaultHasher::new();
-        it.contents.hash(&mut hash);
-        for used in &it.uses {
-            let used = *used as usize;
-            match self.symbols.get(used) {
-                Some(data)
-                    if data.is_local && data.is_defined && !data.is_function && depth < DEEPEST =>
-                {
-                    self.identity_within(used, depth + 1).hash(&mut hash);
+        // Data can name itself in a circle. So each counts once, and after that by its place in here.
+        let mut within = vec![symbol];
+        let mut looked_at = 0;
+        while let Some(it) = within.get(looked_at).and_then(|at| self.symbols.get(*at)) {
+            looked_at += 1;
+            (it.own_type, it.contents, it.uses.len()).hash(&mut hash);
+            for used in &it.uses {
+                let used = *used as usize;
+                match self.symbols.get(used) {
+                    Some(data) if data.is_local && data.is_defined && !data.is_function => {
+                        let place = within.iter().position(|one| *one == used);
+                        place.unwrap_or(within.len()).hash(&mut hash);
+                        if place.is_none() {
+                            within.push(used);
+                        }
+                    }
+                    Some(named) if named.is_local && !named.is_function => 0.hash(&mut hash),
+                    Some(named) => named.name_hash.hash(&mut hash),
+                    None => 0.hash(&mut hash),
                 }
-                Some(named) if named.is_local && !named.is_function => 0.hash(&mut hash),
-                Some(named) => named.name_hash.hash(&mut hash),
-                None => 0.hash(&mut hash),
             }
         }
         hash.finish()
@@ -135,6 +138,11 @@ impl Parts {
                     if matches!(import.ty, TypeRef::Func(_)) {
                         self.imported.push(import.name.to_owned());
                     }
+                }
+            }
+            Payload::FunctionSection(reader) => {
+                for declared in reader.clone() {
+                    self.declared.push(declared?);
                 }
             }
             Payload::CodeSectionStart { range, .. } => {
@@ -193,6 +201,9 @@ impl Parts {
                     .unwrap_or_default();
                 let own = (*index as usize).checked_sub(self.imported.len());
                 range = own.and_then(|own| self.bodies.get(own).cloned());
+                let declared = own.and_then(|own| self.declared.get(own));
+                taken.own_type =
+                    declared.and_then(|declared| self.types.get(*declared as usize).copied());
             }
             SymbolInfo::Data {
                 flags,
@@ -525,6 +536,54 @@ pub mod tests {
                 ("a text", false, true, true, vec!["helper"]),
             ]
         );
+    }
+
+    /// A row of data in which each names the next one, and the last one the first.
+    #[test]
+    fn data_counts_however_deep_it_lies() {
+        const MANY: usize = 40;
+        let names: Vec<String> = (0..MANY).map(|number| format!("data {number}")).collect();
+        let identity = |last: u8| {
+            let uses: Vec<[&str; 1]> = (0..MANY)
+                .map(|number| [&*names[(number + 1) % MANY]])
+                .collect();
+            let bytes: Vec<[u8; 5]> = (0..MANY)
+                .map(|number| [0, 0, 0, 0, if number + 1 == MANY { last } else { 7 }])
+                .collect();
+            let data: Vec<Data> = (0..MANY)
+                .map(|number| Data {
+                    name: &names[number],
+                    is_local: true,
+                    bytes: &bytes[number],
+                    uses: &uses[number],
+                })
+                .collect();
+            let shows = Function {
+                name: "shows",
+                number: 1,
+                uses: &["data 0"],
+            };
+            Object::read(&object_of(&[shows], &data))
+                .unwrap()
+                .identity(0)
+        };
+        assert_eq!(identity(1), identity(1));
+        assert_ne!(identity(1), identity(2));
+    }
+
+    #[test]
+    fn a_function_of_another_type_is_another_one() {
+        let one = Function {
+            name: "one",
+            number: 1,
+            uses: &[],
+        };
+        let mut bytes = object_of(&[one], &[]);
+        let before = Object::read(&bytes).unwrap().identity(0);
+        // The list of types comes first. It has one, of a function that takes and answers nothing.
+        assert_eq!(bytes[8..14], [1, 4, 1, 0x60, 0, 0]);
+        bytes.splice(8..14, [1, 5, 1, 0x60, 0, 1, 0x7f]);
+        assert_ne!(Object::read(&bytes).unwrap().identity(0), before);
     }
 
     #[test]

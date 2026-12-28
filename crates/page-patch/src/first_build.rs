@@ -10,7 +10,7 @@ use crate::files::Files;
 use crate::object::{Object, Symbol};
 
 /// Another layout of the note, or another way to compare, gets another word here.
-const KIND: &[u8; 8] = b"page 1\n\0";
+const KIND: &[u8; 8] = b"page 2\n\0";
 
 pub struct FirstBuild {
     known: HashSet<(u64, u64)>,

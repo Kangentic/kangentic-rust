@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::front::Page;
+use crate::core::copy_with_time;
 use crate::page_step;
 
 const FILES: &str = "files";
@@ -39,9 +40,15 @@ pub const MADE_BY_A_TOOL: &str = "crates/renderer/kit/styles/built.css";
 const WRITTEN_BY_A_BUILD: [&str; 3] = ["target", "crates/app/screens", "crates/app/permissions"];
 
 /// What decides over the whole build, from the top of the checkout. One that is missing counts as that.
-const OF_ALL: [&str; 5] = [
+pub const OF_ALL: [&str; 5] = [
     "Cargo.toml",
     "Cargo.lock",
+    ".cargo/config.toml",
+    "rust-toolchain.toml",
+    "rust-toolchain",
+];
+/// Those of them that a preview reads only when it is opened.
+pub const READ_AT_THE_START: [&str; 3] = [
     ".cargo/config.toml",
     "rust-toolchain.toml",
     "rust-toolchain",
@@ -100,14 +107,15 @@ impl MadeFrom {
         self.files.keys().map(|name| checkout.join(name)).collect()
     }
 
-    /// Whether one of them was saved at or after this moment, so a build that began then may have read either.
+    /// Whether one of them was saved at or after this moment, so a build that began then may have read either. A source that is
+    /// gone was there when the compiler read it.
     pub fn changed_since(&self, checkout: &Path, moment: SystemTime) -> bool {
         self.files.keys().any(|name| {
+            let Ok(about) = fs::metadata(checkout.join(name)) else {
+                return name.ends_with(".rs") && !name.ends_with("/build.rs");
+            };
             // The time of a folder says nothing about the files in it, which are in the list too.
-            let about = fs::metadata(checkout.join(name))
-                .ok()
-                .filter(fs::Metadata::is_file);
-            about.is_some_and(|about| about.modified().is_ok_and(|saved| saved >= moment))
+            about.is_file() && about.modified().is_ok_and(|saved| saved >= moment)
         })
     }
 
@@ -342,15 +350,7 @@ pub fn put(parts: &[Part], folder: &Path) -> io::Result<()> {
         let mut unfinished = to.clone().into_os_string();
         unfinished.push(format!(".part-{}", std::process::id()));
         if !part.is_final || fs::hard_link(&part.from, &unfinished).is_err() {
-            fs::copy(&part.from, &unfinished)?;
-            if cfg!(unix) {
-                // A program goes by its time, and Windows copies that too.
-                let written = fs::metadata(&part.from)?.modified()?;
-                File::options()
-                    .append(true)
-                    .open(&unfinished)?
-                    .set_modified(written)?;
-            }
+            copy_with_time(&part.from, Path::new(&unfinished))?;
         }
         fs::rename(&unfinished, &to).inspect_err(|_| drop(fs::remove_file(&unfinished)))?;
     }
@@ -388,6 +388,16 @@ pub fn built_page(folder: &Path) -> io::Result<Page> {
         id: format!("{code}-{}", start.get(..8).unwrap_or(&start)),
         folder: folder.to_owned(),
     })
+}
+
+/// Names the code that `dx` has just written, when the last step of the build did not. On the first page of a computer `dx` fetches
+/// its tools itself, and that step is not ours.
+pub fn name_code(folder: &Path) -> io::Result<()> {
+    let code = folder.join(CODE);
+    match page_step::id_in(&code) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => page_step::name(&code),
+        named => named.map(drop),
+    }
 }
 
 /// The files that make the page, in their order. The patches of an earlier build lie beside them.
@@ -561,6 +571,11 @@ mod tests {
             built_page(&checkout.at("built")).is_err(),
             "nobody could tell it from another one"
         );
+        name_code(&checkout.at("built")).unwrap();
+        let named = built_page(&checkout.at("built")).unwrap();
+        name_code(&checkout.at("built")).unwrap();
+        assert_eq!(built_page(&checkout.at("built")).unwrap(), named);
+        assert!(name_code(&checkout.at("no page")).is_err());
     }
 
     #[test]
@@ -662,7 +677,13 @@ mod tests {
             TOOLS,
         );
         let minute = Duration::from_secs(60);
-        assert!(!made_from.changed_since(checkout.0.path(), SystemTime::now() + minute));
+        let later = SystemTime::now() + minute;
+        assert!(!made_from.changed_since(checkout.0.path(), later));
         assert!(made_from.changed_since(checkout.0.path(), SystemTime::now() - minute));
+        fs::remove_file(checkout.at("crates/screen/src/part.rs")).unwrap();
+        assert!(
+            made_from.changed_since(checkout.0.path(), later),
+            "the build had it"
+        );
     }
 }

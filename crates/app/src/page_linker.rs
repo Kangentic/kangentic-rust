@@ -180,9 +180,16 @@ fn link_small(words: &[String], folder: &Path, real: &Path) -> Result<Option<i32
     let first = FirstBuild::read(&note).map_err(failed(&note))?;
     let files = Files::read(&files_in(words, &["o", "rlib"]), |_| true)?;
     let needed = needed(&files, &first)?;
-    if needed.objects.is_empty() {
+    // `dx` refuses a patch that puts nothing in the table of functions.
+    if needed.kept.is_empty() {
         return Ok(None);
     }
+    say(&format!(
+        "A patch of {} of {} object files, because {} functions or texts are not those of the page.",
+        needed.objects.len(),
+        files.len(),
+        needed.changed,
+    ));
     // `dx` can begin the next patch while this one is linked.
     let own = folder.join(format!("patch-{}", std::process::id()));
     fs::create_dir_all(&own).map_err(failed(&own))?;

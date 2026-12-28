@@ -27,6 +27,9 @@ pub struct ExitRecord {
 /// The second line of a question that wants more than an answer.
 const RESTART: &str = "restart";
 
+/// How the ending of a question's file begins. Its id comes after it.
+const QUESTION: &str = "ask-";
+
 /// Those of the preview on one port.
 #[derive(Debug, Clone)]
 pub struct Files {
@@ -41,7 +44,7 @@ impl Files {
         Self::with_temp(worktree, port, &temp())
     }
 
-    fn with_temp(worktree: &Path, port: u16, temp: &Path) -> Self {
+    pub(super) fn with_temp(worktree: &Path, port: u16, temp: &Path) -> Self {
         Self {
             inside: inside(worktree),
             outside: shared_folder(temp),
@@ -79,26 +82,33 @@ impl Files {
         self.here("state")
     }
 
-    fn question(&self) -> PathBuf {
-        self.here("ask")
+    /// Each question has a file of its own, because more than one can ask at once.
+    fn questions(&self) -> Vec<PathBuf> {
+        let start = format!("preview-{}.{QUESTION}", self.port);
+        let entries = fs::read_dir(&self.inside).into_iter().flatten().flatten();
+        let is_one = |entry: &fs::DirEntry| entry.file_name().to_string_lossy().starts_with(&start);
+        entries.filter(is_one).map(|entry| entry.path()).collect()
     }
 
     /// Asks the supervisor for its state, or for a restart too. The state names this question once it is answered.
     pub fn ask(&self, id: &str, wants_restart: bool) -> io::Result<()> {
-        let part = self.here(&format!("ask-{id}"));
+        let part = self.here(&format!("part-{id}"));
         fs::write(
             &part,
             format!("{id}\n{}", if wants_restart { RESTART } else { "" }),
         )?;
-        fs::rename(&part, self.question()).inspect_err(|_| forget(&part))
+        fs::rename(&part, self.here(&format!("{QUESTION}{id}"))).inspect_err(|_| forget(&part))
     }
 
-    /// The question, and whether it asks for a restart. Once.
-    pub fn take_question(&self) -> Option<(String, bool)> {
-        let text = fs::read_to_string(self.question()).ok()?;
-        forget(&self.question());
-        let mut lines = text.lines();
-        Some((lines.next()?.to_owned(), lines.next() == Some(RESTART)))
+    /// The questions, and whether each asks for a restart. Once.
+    pub fn take_questions(&self) -> Vec<(String, bool)> {
+        let take = |file: PathBuf| {
+            let text = fs::read_to_string(&file).ok()?;
+            forget(&file);
+            let mut lines = text.lines();
+            Some((lines.next()?.to_owned(), lines.next() == Some(RESTART)))
+        };
+        self.questions().into_iter().filter_map(take).collect()
     }
 
     fn there(&self, ending: &str) -> PathBuf {
@@ -197,9 +207,10 @@ impl Files {
             self.stopping(),
             self.restart(),
             self.state(),
-            self.question(),
         ];
-        own.iter().for_each(|file| forget(file));
+        own.iter()
+            .chain(&self.questions())
+            .for_each(|file| forget(file));
     }
 }
 
@@ -435,7 +446,7 @@ mod tests {
     }
 
     #[test]
-    fn a_question_is_taken_once_and_says_what_it_wants() {
+    fn each_question_is_taken_once_and_says_what_it_wants() {
         let worktree = tempfile::tempdir().unwrap();
         let files = Files::with_temp(worktree.path(), 5174, worktree.path());
         files.make_folders().unwrap();
@@ -444,11 +455,19 @@ mod tests {
             Some(files.state())
         );
         assert_eq!(state_beside("another.file"), None);
-        assert_eq!(files.take_question(), None);
-        for wants_restart in [true, false] {
-            files.ask("7", wants_restart).unwrap();
-            assert_eq!(files.take_question(), Some(("7".to_owned(), wants_restart)));
-            assert_eq!(files.take_question(), None);
-        }
+        assert!(files.take_questions().is_empty());
+        files.ask("7", true).unwrap();
+        files.ask("8", false).unwrap();
+        Files::with_temp(worktree.path(), 5175, worktree.path())
+            .ask("9", false)
+            .unwrap();
+        let mut questions = files.take_questions();
+        questions.sort();
+        assert_eq!(questions, [("7".to_owned(), true), ("8".to_owned(), false)]);
+        assert!(files.take_questions().is_empty());
+        assert!(
+            ports(worktree.path()).is_empty(),
+            "none of them names a preview"
+        );
     }
 }

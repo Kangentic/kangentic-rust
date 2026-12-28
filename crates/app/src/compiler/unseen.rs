@@ -19,6 +19,8 @@ use super::{Repeat, sources_in};
 
 /// What a crate said of itself before an edit that nobody else sees.
 pub struct Unseen {
+    /// What was written down of it. It holds again once the description is back.
+    note: String,
     metadata: Vec<u8>,
     written: SystemTime,
     /// The crate itself, which has the description in it too.
@@ -28,13 +30,14 @@ pub struct Unseen {
 impl Unseen {
     /// `None` when others see the edit, or when nobody wrote down what they saw before it.
     pub fn edit_of(repeat: &Repeat) -> Option<Self> {
-        let before = fs::read_to_string(note_of(repeat)).ok()?;
-        (before == note_for(repeat)?).then_some(())?;
+        let note = fs::read_to_string(note_of(repeat)).ok()?;
+        (note == note_for(repeat)?).then_some(())?;
         let metadata = repeat.output("rmeta");
         Some(Self {
             written: fs::metadata(&metadata).ok()?.modified().ok()?,
             metadata: fs::read(metadata).ok()?,
             library: fs::read(repeat.output("rlib")).ok()?,
+            note,
         })
     }
 
@@ -53,8 +56,8 @@ impl Unseen {
             .write(true)
             .open(&metadata)?
             .set_modified(self.written)?;
-        write_note(repeat);
-        Ok(())
+        // Never of the sources as they are now: one that was saved a moment ago is not in the description.
+        fs::write(note_of(repeat), &self.note)
     }
 }
 
@@ -168,6 +171,18 @@ mod tests {
             library("says one")
         );
         assert!(Unseen::edit_of(repeat).is_some(), "and the next one");
+    }
+
+    /// The next save can come before the description of the last one is back.
+    #[test]
+    fn a_save_meanwhile_is_not_taken_for_what_was_put_back() {
+        let edited = save("pub fn number() -> u32 { 2 }");
+        let repeat = &edited.compile.repeat;
+        let unseen = Unseen::edit_of(repeat).unwrap();
+        let source = edited.compile.folder.path().join("my screen.rs");
+        fs::write(source, "pub fn number() -> u64 { 2 }").unwrap();
+        unseen.put_back(repeat).unwrap();
+        assert!(Unseen::edit_of(repeat).is_none(), "others see that one");
     }
 
     #[test]

@@ -21,18 +21,19 @@ use kangentic_startup::start::DEV_RESTART_BACKGROUND_LINE;
 
 use super::agents::{PreviewAgents, write_mock_agent};
 use super::children::Builder;
-use super::core_updates::CoreUpdates;
+use super::core_updates::{Build, CoreUpdates};
 use super::data;
 use super::files::{Files, now_iso};
 use super::kept_page::START;
 use super::kept_program;
 use super::launcher::watch_with;
 use super::options::PreviewWindow;
-use super::page_builder::{KEPT, PageBuilder};
+use super::page_builder::{KEPT, PageBuilder, Pages};
+use super::saves::Saves;
 use super::together::Together;
 use super::updates::{Next, Updates, Ways};
 use super::window::{EARLIER_PAGE, NEW_CORE, NEWEST_PAGE, QUIT, RESTART, WINDOW};
-use crate::core::{answers_as, build_of, copy_of, stop_core};
+use crate::core::{answers_as, build_of, copy_of, copy_with_time, stop_core};
 use crate::error::AppError;
 use crate::live::{self, FOLDER, Tools, plain, say_to, viewer_build};
 use crate::place::{COPIED_FROM, DATA_DIR, Place, folder_in, original_program};
@@ -312,16 +313,35 @@ impl<'a> Preview<'a> {
         // This one is a copy of the program that the launcher was.
         let this =
             std::env::current_exe().map_err(AppError::io("cannot tell where this program is"))?;
-        preview.keep(&this)?;
+        preview.keep(&this, || true)?;
         Ok(preview)
     }
 
     /// Under another name first, because the window may be reading the last one.
-    fn keep(&self, program: &Path) -> Result<(), AppError> {
+    fn keep(&self, program: &Path, is_whole: impl Fn() -> bool) -> Result<bool, AppError> {
+        let failed = || AppError::io("cannot keep the program of the preview");
         let part = self.program.with_extension("part");
-        fs::copy(program, &part)
-            .and_then(|_| fs::rename(&part, &self.program))
-            .map_err(AppError::io("cannot keep the program of the preview"))
+        copy_with_time(program, &part).map_err(failed())?;
+        // It can have been written while it was copied.
+        if !is_whole() {
+            return Ok(false);
+        }
+        fs::rename(&part, &self.program).map_err(failed())?;
+        Ok(true)
+    }
+
+    /// Takes the program that the preview's own build has written. False when another command of the app has written one since,
+    /// which can be without the tools for developers.
+    fn keep_newest(&self, newest: &str) -> Result<bool, AppError> {
+        let is_it = |program: &Path| build_of(program).is_ok_and(|build| build == newest);
+        if is_it(&self.program) {
+            return Ok(true);
+        }
+        let built = Self::built_program()?;
+        if !is_it(&built) {
+            return Ok(false);
+        }
+        self.keep(&built, || is_it(&built))
     }
 
     /// The program that Cargo writes.
@@ -336,9 +356,18 @@ impl<'a> Preview<'a> {
             .map_err(AppError::io(format!("port {} is not free", self.port)))?;
         let mut clones = if self.fresh { Vec::new() } else { self.fill()? };
         let log = self.files.log();
+        // Before anybody reads the sources, so no save falls in between.
+        let mut saves = Saves::watch(self.checkout)
+            .inspect_err(|error| {
+                self.log.say(&format!(
+                    "a change needs a new preview, because nobody tells of it: {error}"
+                ));
+            })
+            .ok();
         // Each reads all sources of its own.
-        let (kept, pages) = thread::scope(|threads| {
+        let (kept, known, pages) = thread::scope(|threads| {
             let kept = threads.spawn(|| kept_program::best(self.place));
+            let known = threads.spawn(|| Saves::contents_of(self.checkout));
             let folder = self.build_folder.join(KEPT);
             let shelf = kept_program::shelf_of(self.place, "pages", folder, START)?;
             let pages = PageBuilder::open(
@@ -348,8 +377,17 @@ impl<'a> Preview<'a> {
                 tools,
                 &log,
             );
-            Ok::<_, AppError>((kept.join().ok().and_then(Result::ok).flatten(), pages?))
+            Ok::<_, AppError>((kept.join(), known.join().unwrap_or_default(), pages?))
         })?;
+        if let Some(saves) = &mut saves {
+            saves.begin(known);
+        }
+        let kept = kept.unwrap_or(Ok(None)).unwrap_or_else(|error| {
+            self.log.say(&format!(
+                "what earlier previews have built is not used: {error}"
+            ));
+            None
+        });
         let this = std::env::current_exe().and_then(|this| build_of(&this));
         let this = this.map_err(AppError::io("cannot tell where this program is"))?;
         // Another preview can have kept a newer one since the launcher looked.
@@ -370,12 +408,11 @@ impl<'a> Preview<'a> {
                 .log
                 .say("There is no page yet, so the window opens once the first one is built."),
         }
-        let say = |line: &str| self.log.say(line);
-        let mut updates = Updates::new(self.checkout, self.files, core, pages, &say);
+        let mut updates = Updates::new(self.checkout, self.files, core, pages, saves);
         updates.start();
         match &kept {
             Some(kept) => updates.program_is_earlier(&kept.differs),
-            None => updates.program_is_due("the one that runs was not kept yet".to_owned()),
+            None => updates.program_was_not_kept(),
         }
         // The core takes a clone as it is, so a half one would stay half.
         for clone in &mut clones {
@@ -456,24 +493,27 @@ impl<'a> Preview<'a> {
             && self.has_ended_the_viewer()?
             && let Some(since) = updates.built.take()
         {
-            self.keep_for_the_next(since);
+            self.keep_for_the_next(updates.core.newest().to_owned(), since);
         }
         if next == Next::Nothing {
             return Ok(());
         }
-        // The one that runs is then as good as a new one.
-        let kept = Self::built_program().and_then(|program| self.keep(&program));
-        let build = kept.and_then(|()| {
-            build_of(&self.program).map_err(AppError::io("cannot tell which program runs"))
-        });
-        let build = match build {
-            Ok(build) => build,
+        let newest = updates.core.newest().to_owned();
+        match self.keep_newest(&newest) {
+            Ok(true) => {}
+            Ok(false) => {
+                self.log.say(
+                    "Another command has written the program meanwhile, so it is built once more.",
+                );
+                updates.program_was_replaced();
+                return Ok(());
+            }
             Err(error) => {
                 self.log.say(&format!("the core stays as it is: {error}"));
                 updates.core_failed(error.to_string());
                 return Ok(());
             }
-        };
+        }
         if let Some(window) = window {
             if next == Next::Restart {
                 self.log.say("The app is asked to restart.");
@@ -481,7 +521,7 @@ impl<'a> Preview<'a> {
             } else {
                 self.log.say("A core of the new program takes over.");
                 self.tell(window, NEW_CORE);
-                updates.core_starts(self.hear_new_core(build));
+                updates.core_starts(self.hear_new_core(newest));
             }
         }
         Ok(())
@@ -505,15 +545,15 @@ impl<'a> Preview<'a> {
     }
 
     /// Beside the rest, because the window waits for its new core.
-    fn keep_for_the_next(&self, since: SystemTime) {
+    fn keep_for_the_next(&self, newest: String, since: SystemTime) {
         let (place, log) = (self.place.clone(), self.log.clone());
         let viewer = self.viewer.borrow().made;
         thread::spawn(
-            move || match kept_program::keep_built(&place, since, viewer) {
+            move || match kept_program::keep_built(&place, &newest, since, viewer) {
                 Ok(true) => log.say("The program is kept for the next preview."),
-                Ok(false) => {
-                    log.say("The program is not kept, because something was saved meanwhile.")
-                }
+                Ok(false) => log.say(
+                    "The program is not kept, because something was saved or built meanwhile.",
+                ),
                 Err(error) => log.say(&format!(
                     "the next preview has to build its program: {error}"
                 )),
@@ -529,8 +569,11 @@ impl<'a> Preview<'a> {
         }
     }
 
-    fn build_program(&self) -> Result<Builder, AppError> {
-        self.log.start(live::programs_build(self.checkout), "cargo")
+    fn build_program(&self) -> Result<Box<dyn Build>, AppError> {
+        let build = self
+            .log
+            .start(live::programs_build(self.checkout), "cargo")?;
+        Ok(Box::new(build))
     }
 
     /// Asks until there is an answer. `None` when somebody asked for the end first.
@@ -735,6 +778,7 @@ impl<'a> Preview<'a> {
     /// Before the window opens again. As in the original, no failure of a build ends the preview, because its data would go
     /// with it. A program that does not build leaves the last one. `None` when somebody asked for the end first.
     fn build_again(&self, updates: &mut Updates) -> Result<Option<()>, AppError> {
+        updates.window_is_gone();
         if !updates.hears_saves() {
             updates.build_program();
         }

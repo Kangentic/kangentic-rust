@@ -56,10 +56,12 @@ pub fn best(place: &Place) -> Result<Option<Found>, AppError> {
     Ok(shelf(place)?.best(checkout, &tools_of_program(checkout)?))
 }
 
-/// Keeps the program that Cargo has written, by a build that began at `since`. False when a source was saved after that. The
-/// page that shows an artifact comes with it, when there is a finished one and that was begun at `viewer`.
+/// Keeps the program that Cargo has written, by a build that began at `since` and wrote `newest`. False when a source was saved
+/// after that, or another command has written the program. The page that shows an artifact comes with it, when there is a finished
+/// one and that was begun at `viewer`.
 pub fn keep_built(
     place: &Place,
+    newest: &str,
     since: SystemTime,
     viewer: Option<SystemTime>,
 ) -> Result<bool, AppError> {
@@ -90,7 +92,10 @@ pub fn keep_built(
     if made_from.changed_since(checkout, since) {
         return Ok(false);
     }
-    let build = build_of(&app).map_err(failed())?;
+    // Another command can have built it with other features.
+    if build_of(&app).map_err(failed())? != newest {
+        return Ok(false);
+    }
     let mut parts: Vec<Part> = programs
         .iter()
         .filter_map(|program| {
@@ -110,11 +115,11 @@ pub fn keep_built(
         }));
     }
     let shelf = shelf(place)?;
-    shelf.keep(&build, &parts, &made_from).map_err(failed())?;
+    shelf.keep(newest, &parts, &made_from).map_err(failed())?;
     // Another build can have written it meanwhile.
-    let is_whole = build_of(&app).is_ok_and(|now| now == build);
+    let is_whole = build_of(&app).is_ok_and(|now| now == newest);
     if !is_whole {
-        shelf.forget(&build);
+        shelf.forget(newest);
     }
     Ok(is_whole)
 }

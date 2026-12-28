@@ -55,15 +55,44 @@ impl Shelf {
         }) else {
             return own;
         };
-        let taken = parts_of(&closest.folder, |_| true).and_then(|parts| {
-            let folder = self.own.keep(&closest.id, &parts, &closest.made_from)?;
-            Ok(Found {
-                folder,
-                ..closest.clone()
-            })
-        });
-        // Without room for it here, it is used from where it is.
-        Some(taken.unwrap_or(closest))
+        let taken = self.take(&closest);
+        if taken.is_ok() || self.is_whole(&closest) {
+            // Without room for it here, it is used from where it is.
+            return Some(taken.unwrap_or(closest));
+        }
+        own
+    }
+
+    /// Makes one of the shelf the worktree's own. Another preview can take it off the shelf meanwhile. So it comes beside the own one
+    /// first, and in its place only when all of it was there.
+    fn take(&self, one: &Found) -> io::Result<Found> {
+        let beside = self.unfinished();
+        let copy = Kept::new(beside.clone(), self.needs);
+        let taken = parts_of(&one.folder, |_| true)
+            .and_then(|parts| copy.keep(&one.id, &parts, &one.made_from))
+            .and_then(|folder| {
+                if !self.is_whole(one) {
+                    return Err(io::ErrorKind::NotFound.into());
+                }
+                self.own
+                    .keep(&one.id, &parts_of(&folder, |_| true)?, &one.made_from)
+            });
+        let _ = fs::remove_dir_all(beside);
+        Ok(Found {
+            folder: taken?,
+            ..one.clone()
+        })
+    }
+
+    fn unfinished(&self) -> PathBuf {
+        self.shared
+            .join(format!("{UNFINISHED}{}", uuid::Uuid::new_v4()))
+    }
+
+    /// Whoever takes one off the shelf takes its list away first.
+    fn is_whole(&self, one: &Found) -> bool {
+        let place = one.folder.parent().map(Path::to_owned);
+        place.is_some_and(|place| Kept::new(place, self.needs).written().is_some())
     }
 
     /// Keeps this one, here and for the others.
@@ -71,9 +100,7 @@ impl Shelf {
         let folder = self.own.keep(id, parts, made_from)?;
         let place = self.shared.join(id);
         if !place.exists() {
-            let unfinished = self
-                .shared
-                .join(format!("{UNFINISHED}{}", uuid::Uuid::new_v4()));
+            let unfinished = self.unfinished();
             let kept = parts_of(&folder, |_| true)
                 .and_then(|parts| {
                     Kept::new(unfinished.clone(), self.needs).keep(id, &parts, made_from)
@@ -242,6 +269,28 @@ mod tests {
         );
         port.build("2", "d");
         assert_eq!(port.best("2"), Some(("d".to_owned(), 0)));
+    }
+
+    /// It is taken off the shelf while this worktree takes it.
+    #[test]
+    fn one_that_goes_meanwhile_does_not_cost_the_own_one() {
+        let port = Port::new();
+        port.build("1", "a");
+        let shelf = port.shelf("2");
+        let shared = Kept::new(port.at("shared").join("a"), "app");
+        let found = shared
+            .find(&mut Contents::of(&port.at("2")), TOOLS)
+            .unwrap();
+        port.write("2", "one", "of the second");
+        port.build("2", "b");
+        shared.forget();
+        assert!(shelf.take(&found).is_err());
+        assert_eq!(port.best("2"), Some(("b".to_owned(), 0)));
+        assert_eq!(
+            fs::read_dir(port.at("shared")).unwrap().count(),
+            2,
+            "nothing half is left"
+        );
     }
 
     #[test]

@@ -8,6 +8,7 @@
 
 use std::collections::HashSet;
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
 use super::children::Builder;
@@ -15,6 +16,18 @@ use crate::core::{build_of, plain_path};
 use crate::error::AppError;
 use crate::live::beside;
 use crate::place::comparable;
+
+/// A build of the program that was started.
+pub trait Build {
+    /// Whether it worked, once it has ended.
+    fn ended(&mut self) -> io::Result<Option<bool>>;
+}
+
+impl Build for Builder {
+    fn ended(&mut self) -> io::Result<Option<bool>> {
+        Ok(Self::ended(self)?.map(|ended| ended.success()))
+    }
+}
 
 /// What a look at the program found.
 #[derive(Debug, PartialEq, Eq)]
@@ -32,14 +45,16 @@ pub enum Found {
 
 pub struct CoreUpdates {
     program: PathBuf,
-    /// The build that the core was started from.
-    shown: String,
+    /// The build that the core was started from. None when that core did not answer.
+    shown: Option<String>,
+    /// The last one that worked, or the one that the preview was started from.
+    newest: String,
     sources: HashSet<PathBuf>,
     /// The list is of the last build that worked. After one that did not, a file that it does not name can be what was missing.
     has_failed: bool,
     /// Why it has to be built.
     due: Option<String>,
-    build: Option<Builder>,
+    build: Option<Box<dyn Build>>,
 }
 
 impl CoreUpdates {
@@ -49,13 +64,27 @@ impl CoreUpdates {
         let mut listed = sources_of_all(&program);
         listed.extend(sources.iter().map(|source| comparable(source)));
         Self {
-            shown,
+            newest: shown.clone(),
+            shown: Some(shown),
             sources: listed,
             has_failed: false,
             program,
             due: None,
             build: None,
         }
+    }
+
+    /// Whether the program that Cargo wrote is the one that runs, and none of its sources was saved after it.
+    pub fn runs_what_is_saved(&self) -> bool {
+        let saved = |file: &Path| fs::metadata(file).and_then(|about| about.modified());
+        let is_it = build_of(&self.program).is_ok_and(|built| built == self.newest);
+        is_it
+            && !self.sources.is_empty()
+            && saved(&self.program).is_ok_and(|built| {
+                self.sources
+                    .iter()
+                    .all(|source| saved(source).is_ok_and(|saved| saved <= built))
+            })
     }
 
     /// Whether the program can be another one after this file was saved. The next look builds it then.
@@ -100,7 +129,7 @@ impl CoreUpdates {
     pub fn look(
         &mut self,
         may_start: bool,
-        start: impl FnOnce() -> Result<Builder, AppError>,
+        start: impl FnOnce() -> Result<Box<dyn Build>, AppError>,
     ) -> Result<Found, AppError> {
         if let Some(build) = &mut self.build {
             let ended = build
@@ -110,7 +139,7 @@ impl CoreUpdates {
                 return Ok(Found::Nothing);
             }
             self.build = None;
-            return Ok(self.built(ended?.is_some_and(|ended| ended.success())));
+            return Ok(self.built(ended? == Some(true)));
         }
         if may_start && let Some(why) = self.due.take() {
             self.has_failed = true;
@@ -122,7 +151,26 @@ impl CoreUpdates {
 
     /// The window opens with this build. Cargo can have written another one since, or none yet.
     pub fn is_shown(&mut self, build: String) {
-        self.shown = build;
+        self.shown = Some(build);
+    }
+
+    /// The core of the last build does not answer. So the next build is a new one, whatever is in it.
+    pub fn nothing_is_shown(&mut self) {
+        self.shown = None;
+    }
+
+    pub fn newest(&self) -> &str {
+        &self.newest
+    }
+
+    /// Whether this build has all that was saved.
+    pub fn is_newest(&self, build: &str) -> bool {
+        !self.is_at_work() && !self.has_failed && self.newest == build
+    }
+
+    /// The last build did not work, or could not even start.
+    pub fn has_failed(&self) -> bool {
+        self.has_failed && self.build.is_none()
     }
 
     fn built(&mut self, succeeded: bool) -> Found {
@@ -135,14 +183,17 @@ impl CoreUpdates {
             // One more build is to come, and that one is shown.
             return Found::Nothing;
         }
-        match build_of(&self.program) {
-            Ok(newest) if newest != self.shown => {
-                self.shown = newest;
-                Found::NewProgram
-            }
+        let Ok(newest) = build_of(&self.program) else {
             // While somebody else's build writes the program, there is none.
-            _ => Found::Same,
+            self.due = Some("another build has taken its program away".to_owned());
+            return Found::Nothing;
+        };
+        self.newest.clone_from(&newest);
+        if self.shown.as_ref() == Some(&newest) {
+            return Found::Same;
         }
+        self.shown = Some(newest);
+        Found::NewProgram
     }
 }
 
@@ -225,6 +276,9 @@ mod tests {
 
         let first = build_of(&program).unwrap();
         let mut updates = CoreUpdates::new(program.clone(), first.clone(), Vec::new());
+        assert!(updates.runs_what_is_saved());
+        let of_an_earlier = CoreUpdates::new(program.clone(), "earlier".to_owned(), Vec::new());
+        assert!(!of_an_earlier.runs_what_is_saved());
         let of_another =
             CoreUpdates::new(checkout.join("not-built-yet"), first, vec![source.clone()])
                 .saved(&source, "lib.rs");
@@ -267,6 +321,23 @@ mod tests {
         fs::write(&program, "of its own build").unwrap();
         assert_eq!(updates.built(true), Found::NewProgram);
         assert_eq!(updates.built(true), Found::Same, "it is told once");
+        updates.nothing_is_shown();
+        assert_eq!(
+            updates.built(true),
+            Found::NewProgram,
+            "its core did not answer"
+        );
+        assert_eq!(updates.newest(), build_of(&program).unwrap());
+
+        // Somebody else's build writes it at this moment.
+        fs::remove_file(&program).unwrap();
+        assert_eq!(updates.built(true), Found::Nothing);
+        assert!(updates.is_due() && !updates.is_newest(updates.newest()));
+        assert!(updates.look(true, refuses).is_err() && updates.has_failed());
+        fs::write(&program, "of its own build").unwrap();
+        assert!(!updates.runs_what_is_saved(), "it is a newer one");
+        updates.built(true);
+        assert!(updates.is_newest(&build_of(&program).unwrap()) && !updates.has_failed());
 
         // The hook program has a list of its own, and the core stays when only that one changed.
         let hook = source.with_file_name("hook.rs");

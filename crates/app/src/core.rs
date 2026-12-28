@@ -120,7 +120,8 @@ pub use self::may_start::{MayNotStart, MayStart};
 pub use self::paths::plain as plain_path;
 pub use self::preview_programs::PreviewTerminals;
 pub use self::start::{
-    COPY, CoreProgram, answers_as, build_of, copy_of, find_core, stop_core, write_failure,
+    COPY, CoreProgram, answers_as, build_of, copy_of, copy_with_time, find_core, stop_core,
+    write_failure,
 };
 pub use self::starting::{programs_of_host, user_home};
 #[cfg(windows)]

@@ -6,7 +6,7 @@
 //!
 //! Each patch replaces the one before it. So it is compared with the first build of the page, never with the last patch.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashSet};
 use std::sync::Mutex;
 
 use crate::PatchError;
@@ -25,8 +25,8 @@ pub struct Needed {
     pub changed: usize,
 }
 
-/// The names that a round has reached, and whether each is an entry.
-type Names = HashMap<u64, bool>;
+/// The names that a round has reached, and whether each counts as an entry.
+type Names = HashSet<(u64, bool)>;
 
 pub fn needed(files: &Files, first: &FirstBuild) -> Result<Needed, PatchError> {
     let begun = files.each(|object| Climb::begin(object, first));
@@ -59,18 +59,24 @@ pub fn needed(files: &Files, first: &FirstBuild) -> Result<Needed, PatchError> {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if climb.is_needed {
             needed.objects.push(at);
-        } else if changed == 0 && spare.is_none() {
+        }
+        needed.kept.extend(climb.kept);
+        if needed.kept.is_empty() && spare.is_none() {
             spare = climb
                 .object
                 .puts_one_in_the_table()
                 .map(|name| (at, name.to_owned()));
         }
-        needed.kept.extend(climb.kept);
     }
-    // An edit that was taken back. The patch has to be there, because it replaces the last one, and `dx` refuses one that puts
-    // nothing in the table of functions. The page asks the table only for entries, so any other function will do.
-    if let Some((object, name)) = spare {
-        needed.objects.push(object);
+    // An edit that was taken back, or one that no entry leads to. The patch has to be there, because it replaces the last one, and
+    // `dx` refuses one that puts nothing in the table of functions. The page asks the table only for entries, so any other
+    // function will do.
+    if needed.kept.is_empty()
+        && let Some((object, name)) = spare
+    {
+        if let Err(place) = needed.objects.binary_search(&object) {
+            needed.objects.insert(place, object);
+        }
         needed.kept.insert(name);
     }
     Ok(needed)
@@ -86,7 +92,8 @@ struct Climb {
     object: Object,
     /// Who names each symbol. Most objects are never climbed in, so it is made when it is asked for.
     users: Option<Vec<Vec<u32>>>,
-    reached: Vec<bool>,
+    /// Each symbol as itself, and as one that only leads to an entry.
+    reached: Vec<[bool; 2]>,
     changed: usize,
     is_needed: bool,
     kept: BTreeSet<String>,
@@ -104,7 +111,7 @@ impl Climb {
             .collect();
         let mut climb = Self {
             users: None,
-            reached: vec![false; object.symbols.len()],
+            reached: vec![[false; 2]; object.symbols.len()],
             changed: changed.len(),
             is_needed: !changed.is_empty(),
             kept: BTreeSet::new(),
@@ -119,7 +126,12 @@ impl Climb {
         let symbols = self.object.symbols.iter().enumerate();
         let named = symbols.filter(|(_, symbol)| !symbol.is_local);
         let from = named
-            .filter_map(|(at, symbol)| Some((at, *names.get(&symbol.name_hash)?)))
+            .flat_map(|(at, symbol)| {
+                let as_one = [false, true]
+                    .map(|is_entry| (is_entry, names.contains(&(symbol.name_hash, is_entry))));
+                let reached = as_one.into_iter().filter(|(_, is_reached)| *is_reached);
+                reached.map(move |(is_entry, _)| (at, is_entry))
+            })
             .collect();
         self.climb(from, Vec::new())
     }
@@ -137,14 +149,15 @@ impl Climb {
                 self.is_needed = true;
                 if !is_entry {
                     self.reach(user, &mut open, &mut names);
-                } else if let Some(user) = self
-                    .object
-                    .symbols
-                    .get(user)
-                    .filter(|user| user.is_function)
-                {
-                    // The page finds the new one by its place in the table of functions, and it is there because these name it.
-                    self.kept.insert(user.name.clone());
+                    continue;
+                }
+                // The page finds the new one by its place in the table of functions, and it is there because these name it. The
+                // linker finds only a function that others can name. For any other one it has to keep what uses that.
+                match self.object.symbols.get(user) {
+                    Some(user) if user.is_function && !user.is_local => {
+                        self.kept.insert(user.name.clone());
+                    }
+                    _ => self.reach_as(user, true, &mut open, &mut names),
                 }
             }
         }
@@ -152,17 +165,27 @@ impl Climb {
     }
 
     fn reach(&mut self, at: usize, open: &mut Vec<(usize, bool)>, names: &mut Names) {
+        let is_entry = self.object.symbols.get(at).is_some_and(is_entry);
+        self.reach_as(at, is_entry, open, names);
+    }
+
+    fn reach_as(
+        &mut self,
+        at: usize,
+        is_entry: bool,
+        open: &mut Vec<(usize, bool)>,
+        names: &mut Names,
+    ) {
         let (Some(reached), Some(symbol)) = (self.reached.get_mut(at), self.object.symbols.get(at))
         else {
             return;
         };
-        if std::mem::replace(reached, true) {
+        if std::mem::replace(&mut reached[usize::from(is_entry)], true) {
             return;
         }
-        let is_entry = is_entry(symbol);
         open.push((at, is_entry));
         if !symbol.is_local {
-            names.insert(symbol.name_hash, is_entry);
+            names.insert((symbol.name_hash, is_entry));
         }
     }
 
@@ -343,6 +366,73 @@ mod tests {
             (found.objects, names(&found.kept), found.changed),
             (vec![0, 1], vec!["try_call"], 1)
         );
+    }
+
+    /// Only what is no part of any component has changed, such as what runs once at the start.
+    #[test]
+    fn a_change_that_no_entry_leads_to_still_makes_a_patch() {
+        let page = Page(tempfile::tempdir().unwrap());
+        let write = |number| {
+            page.write(&[
+                (&[function("main", number, &[])], &[]),
+                (
+                    &[function("shown", 1, &[]), function("shows", 1, &["&shown"])],
+                    &[],
+                ),
+            ])
+        };
+        let first = FirstBuild::of(&write(1)).unwrap();
+        let found = needed(&write(2), &first).unwrap();
+        assert_eq!(
+            (found.objects, names(&found.kept), found.changed),
+            (vec![0, 1], vec!["shows"], 1)
+        );
+        // The object that has changed can be the one with such a function.
+        let write = |number| {
+            page.write(&[(
+                &[
+                    function("shown", number, &[]),
+                    function("shows", 1, &["&shown"]),
+                ],
+                &[],
+            )])
+        };
+        let first = FirstBuild::of(&write(1)).unwrap();
+        let found = needed(&write(2), &first).unwrap();
+        assert_eq!(
+            (found.objects, names(&found.kept)),
+            (vec![0], vec!["shows"])
+        );
+    }
+
+    /// The linker finds only a function by its name.
+    #[test]
+    fn a_table_that_names_an_entry_is_kept_by_what_uses_it() {
+        let page = Page(tempfile::tempdir().unwrap());
+        for is_local in [true, false] {
+            let write = |number| {
+                let table = Data {
+                    name: "a table",
+                    is_local,
+                    bytes: &[0; 8],
+                    // The way up goes through it too.
+                    uses: &[ENTRY, "helper"],
+                };
+                page.write(&[(
+                    &[
+                        function("helper", number, &[]),
+                        function(ENTRY, 1, &["helper"]),
+                        function("uses the table", 1, &["a table"]),
+                        function("another call_it of a HotFunction", 1, &["uses the table"]),
+                        function("try_call", 1, &["another call_it of a HotFunction"]),
+                    ],
+                    &[table],
+                )])
+            };
+            let first = FirstBuild::of(&write(1)).unwrap();
+            let found = needed(&write(2), &first).unwrap();
+            assert_eq!(names(&found.kept), ["try_call", "uses the table"]);
+        }
     }
 
     #[test]

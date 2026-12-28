@@ -230,6 +230,10 @@ impl Repeat {
         let _ = match self.inputs_before(started) {
             Some(inputs) => {
                 unseen::write_note(self);
+                if self.inputs_before(started).is_none() {
+                    // Saved while the note was written, which can be of that one.
+                    unseen::forget_note(self);
+                }
                 name_it_too(&self.output("rlib"), &self.kept_library())
                     .and_then(|()| fs::write(self.note(), self.text(&inputs)))
             }

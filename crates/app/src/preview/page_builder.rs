@@ -14,7 +14,7 @@ use std::time::{Duration, Instant, SystemTime};
 use super::children::Builder;
 use super::core_updates::named_in;
 use super::front::{Front, Heard, Page};
-use super::kept_page::{Contents, MadeFrom, built_page, is_code, parts_of};
+use super::kept_page::{Contents, MadeFrom, built_page, is_code, name_code, parts_of};
 use super::shelf::Shelf;
 use super::state::{Screen, words_of_compiler};
 use crate::error::AppError;
@@ -26,6 +26,34 @@ const SERVER_AGAIN: Duration = Duration::from_secs(15);
 
 /// In the live folder, the page of this worktree.
 pub const KEPT: &str = "kept";
+
+/// What a file that was saved is to the page.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InPage {
+    Yes,
+    No,
+    /// `dx` has to start again: it reads what a crate depends on only then.
+    StartsAgain,
+    /// The first page is still built, and only then somebody knows what it is made from.
+    NotKnownYet,
+}
+
+/// The page of the window and its builder, as `updates.rs` sees them.
+pub trait Pages {
+    /// Starts the builder, in place of the one that runs. The window stays as it is.
+    fn start(&mut self);
+    /// Goes on with what has come about, and says it to the `screen`. Called again and again.
+    fn look(&mut self, screen: &mut Screen, say: &dyn Fn(&str));
+    /// Whether a change of this file, by its path in the checkout, can change the page.
+    fn concerns(&self, name: &str, in_program: bool) -> InPage;
+    /// Whether `dx` has built its first page. Before that it answers no save.
+    fn takes_updates(&self) -> bool;
+    fn has_page(&self) -> bool;
+    /// Whether a window runs the page that is served now.
+    fn is_on_screen(&self) -> bool;
+    /// `None` when the page is that of the last save.
+    fn why_earlier(&self) -> Option<&str>;
+}
 
 /// What it takes to start `dx`, for a thread of its own.
 struct How {
@@ -164,97 +192,6 @@ impl PageBuilder {
         })
     }
 
-    /// Whether `dx` has built its first page. Before that it answers no save.
-    pub fn takes_updates(&self) -> bool {
-        self.takes_updates
-    }
-
-    pub fn has_page(&self) -> bool {
-        self.front.shows().is_some()
-    }
-
-    /// Whether a window runs the page that is served now.
-    pub fn is_on_screen(&self) -> bool {
-        self.front.is_on_screen()
-    }
-
-    /// `None` when the page is that of the last save.
-    pub fn why_earlier(&self) -> Option<&str> {
-        self.why_earlier.as_deref()
-    }
-
-    /// Starts `dx`, in place of the one that runs. The window stays as it is.
-    pub fn start(&mut self) {
-        self.takes_updates = false;
-        self.front.leave();
-        self.running = None;
-        self.again = None;
-        self.said_before = self.log_length();
-        let how = Arc::clone(&self.how);
-        self.starting = Some(thread::spawn(move || how.start()));
-    }
-
-    /// Whether a change of this file, by its path in the checkout, can change the page. `None` for one that needs `dx` to
-    /// start again: it reads what a crate depends on only then.
-    pub fn concerns(&self, name: &str, in_program: bool) -> Option<bool> {
-        let Some(made_from) = &self.made_from else {
-            return Some(false);
-        };
-        let is_known = made_from.has(name);
-        if name.ends_with("Cargo.toml") || name == "Cargo.lock" || name.ends_with("Dioxus.toml") {
-            return if is_known { None } else { Some(false) };
-        }
-        // A module that is new. When the page has nothing from it, the builder says nothing either.
-        let is_new = || {
-            let lib = name
-                .split_once("/src/")
-                .map(|(folder, _)| format!("{folder}/src/lib.rs"));
-            name.ends_with(".rs") && lib.is_some_and(|lib| made_from.has(&lib))
-        };
-        Some(is_known || (!in_program && is_new()))
-    }
-
-    /// Goes on with what has come about, and says it to the `screen`. Called again and again.
-    pub fn look(&mut self, screen: &mut Screen, say: &dyn Fn(&str)) {
-        if self.starting.as_ref().is_some_and(JoinHandle::is_finished)
-            && let Some(started) = self.starting.take()
-        {
-            match started.join() {
-                Ok(Ok(running)) => {
-                    self.front.follow(running.address);
-                    self.running = Some(running);
-                }
-                Ok(Err(error)) => self.failed(&error.to_string(), screen, say),
-                Err(_) => self.failed("the start of the page's server did not end", screen, say),
-            }
-        }
-        if self
-            .running
-            .as_mut()
-            .is_some_and(|running| !running.builder.runs())
-        {
-            self.running = None;
-            self.front.leave();
-            self.failed("dx has ended", screen, say);
-        }
-        if self.again.is_some_and(|again| again <= Instant::now()) {
-            say("Starting the page's server again.");
-            self.start();
-        }
-        while let Ok((heard, at)) = self.heard.try_recv() {
-            match heard {
-                Heard::Building => self.said_before = self.log_length(),
-                Heard::Built => self.take_built(say),
-                // Nobody has got it. A window that opens gets it then, and it is heard once more.
-                Heard::Markup | Heard::Styles if !self.is_on_screen() => continue,
-                Heard::Markup | Heard::Styles => screen.went_out(&heard, at),
-                _ => {}
-            }
-            let (log, from) = (&self.how.log, self.said_before);
-            screen.heard(&heard, Instant::now(), || words_since(log, from));
-        }
-    }
-
     fn failed(&mut self, why: &str, screen: &mut Screen, say: &dyn Fn(&str)) {
         say(&format!("{why}. The window waits, and it is tried again."));
         self.again = Some(Instant::now() + SERVER_AGAIN);
@@ -262,21 +199,26 @@ impl PageBuilder {
         screen.page_failed(format!("{why}.\n{words}"));
     }
 
-    /// `dx` has a whole page. The window goes on with its own when that is the same.
-    fn take_built(&mut self, say: &dyn Fn(&str)) {
+    /// `dx` has a whole page. The window goes on with its own when that is the same. False when no page is taken.
+    fn take_built(&mut self, screen: &mut Screen, say: &dyn Fn(&str)) -> bool {
+        // The last word of one that was stopped.
         let Some(running) = &self.running else {
-            return;
+            return false;
         };
         let (address, since) = (running.address, running.since);
-        let built = match built_page(&running.public) {
+        let sources: Vec<PathBuf> = named_in(&running.sources).collect();
+        let built = match name_code(&running.public).and_then(|()| built_page(&running.public)) {
             Ok(built) => built,
             Err(error) => {
-                say(&format!("cannot read the page that dx built: {error}"));
-                return;
+                self.failed(
+                    &format!("the page that dx built cannot be read: {error}"),
+                    screen,
+                    say,
+                );
+                return false;
             }
         };
         let id = built.id.clone();
-        let sources: Vec<PathBuf> = named_in(&running.sources).collect();
         let made_from = MadeFrom::read(
             &mut Contents::of(&self.how.checkout),
             &sources,
@@ -308,10 +250,115 @@ impl PageBuilder {
         self.made_from = Some(made_from);
         self.why_earlier = None;
         self.takes_updates = true;
+        true
     }
 
     fn log_length(&self) -> u64 {
         fs::metadata(&self.how.log).map_or(0, |about| about.len())
+    }
+}
+
+/// What this file is to a page that was made from these.
+fn place_in(made_from: &MadeFrom, name: &str, in_program: bool) -> InPage {
+    let is_known = made_from.has(name);
+    if name.ends_with("Cargo.toml") || name == "Cargo.lock" || name.ends_with("Dioxus.toml") {
+        return if is_known {
+            InPage::StartsAgain
+        } else {
+            InPage::No
+        };
+    }
+    // A module that is new. When the page has nothing from it, the builder says nothing either.
+    let is_new = || {
+        let lib = name
+            .split_once("/src/")
+            .map(|(folder, _)| format!("{folder}/src/lib.rs"));
+        name.ends_with(".rs") && lib.is_some_and(|lib| made_from.has(&lib))
+    };
+    if is_known || (!in_program && is_new()) {
+        InPage::Yes
+    } else {
+        InPage::No
+    }
+}
+
+impl Pages for PageBuilder {
+    fn takes_updates(&self) -> bool {
+        self.takes_updates
+    }
+
+    fn has_page(&self) -> bool {
+        self.front.shows().is_some()
+    }
+
+    fn is_on_screen(&self) -> bool {
+        self.front.is_on_screen()
+    }
+
+    fn why_earlier(&self) -> Option<&str> {
+        self.why_earlier.as_deref()
+    }
+
+    fn start(&mut self) {
+        self.takes_updates = false;
+        self.front.leave();
+        // What the last one said is not about the next one.
+        while self.heard.try_recv().is_ok() {}
+        self.running = None;
+        self.again = None;
+        self.said_before = self.log_length();
+        let how = Arc::clone(&self.how);
+        self.starting = Some(thread::spawn(move || how.start()));
+    }
+
+    fn concerns(&self, name: &str, in_program: bool) -> InPage {
+        let made_from = self.made_from.as_ref();
+        made_from.map_or(InPage::NotKnownYet, |made_from| {
+            place_in(made_from, name, in_program)
+        })
+    }
+
+    fn look(&mut self, screen: &mut Screen, say: &dyn Fn(&str)) {
+        if self.starting.as_ref().is_some_and(JoinHandle::is_finished)
+            && let Some(started) = self.starting.take()
+        {
+            match started.join() {
+                Ok(Ok(running)) => {
+                    self.front.follow(running.address);
+                    self.running = Some(running);
+                }
+                Ok(Err(error)) => self.failed(&error.to_string(), screen, say),
+                Err(_) => self.failed("the start of the page's server did not end", screen, say),
+            }
+        }
+        if self
+            .running
+            .as_mut()
+            .is_some_and(|running| !running.builder.runs())
+        {
+            self.running = None;
+            self.front.leave();
+            self.failed("dx has ended", screen, say);
+        }
+        if self.again.is_some_and(|again| again <= Instant::now()) {
+            say("Starting the page's server again.");
+            self.start();
+        }
+        while let Ok((heard, at)) = self.heard.try_recv() {
+            match heard {
+                Heard::Building => {
+                    self.said_before = self.log_length();
+                    screen.began(at);
+                }
+                Heard::Built if !self.take_built(screen, say) => continue,
+                // Nobody has got it. A window that opens gets it then, and it is heard once more.
+                Heard::Markup | Heard::Styles if !self.is_on_screen() => continue,
+                Heard::Markup | Heard::Styles => screen.went_out(&heard, at),
+                _ => {}
+            }
+            let (log, from) = (&self.how.log, self.said_before);
+            screen.heard(&heard, Instant::now(), || words_since(log, from));
+        }
     }
 }
 
@@ -339,4 +386,44 @@ pub fn words_since(log: &Path, from: u64) -> String {
     words_of_compiler(&String::from_utf8_lossy(
         text.get(from..).unwrap_or_default(),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_file_is_sorted_by_what_the_page_is_made_from() {
+        let checkout = tempfile::tempdir().unwrap();
+        for name in ["lib.rs", "card.rs"] {
+            let file = checkout.path().join("crates/screen/src").join(name);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, "").unwrap();
+        }
+        let sources =
+            ["lib.rs", "card.rs"].map(|name| checkout.path().join("crates/screen/src").join(name));
+        let made_from = MadeFrom::read(&mut Contents::of(checkout.path()), &sources, "");
+        for (name, in_program, place) in [
+            ("crates/screen/src/card.rs", true, InPage::Yes),
+            ("crates/screen/src/new.rs", false, InPage::Yes),
+            // The compiler of the page did not read it, and that of the program did.
+            ("crates/screen/src/core.rs", true, InPage::No),
+            ("crates/other/src/new.rs", false, InPage::No),
+            ("crates/screen/Cargo.toml", true, InPage::StartsAgain),
+            ("Cargo.lock", true, InPage::StartsAgain),
+            ("crates/other/Cargo.toml", true, InPage::No),
+        ] {
+            assert_eq!(place_in(&made_from, name, in_program), place, "{name}");
+        }
+    }
+
+    #[test]
+    fn the_words_begin_where_the_build_began() {
+        let folder = tempfile::tempdir().unwrap();
+        let log = folder.path().join("log");
+        assert_eq!(words_since(&log, 7), "");
+        fs::write(&log, "error: old\nerror: new\n").unwrap();
+        assert_eq!(words_since(&log, 11), "error: new");
+        assert_eq!(words_since(&log, 99), "", "the log was started over");
+    }
 }
