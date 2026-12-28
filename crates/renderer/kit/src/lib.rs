@@ -6,7 +6,7 @@ pub mod drag;
 pub mod icon;
 pub mod link;
 mod live;
-pub mod page_timers;
+pub use kangentic_page::page_timers;
 pub mod pages;
 mod redraw;
 mod styles;

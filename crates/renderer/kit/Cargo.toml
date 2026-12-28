@@ -19,6 +19,7 @@ dioxus.workspace = true
 indexmap.workspace = true
 js-sys.workspace = true
 kangentic-core-link.workspace = true
+kangentic-page.workspace = true
 kangentic-shared-domain.workspace = true
 serde.workspace = true
 serde_json.workspace = true

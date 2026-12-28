@@ -6229,6 +6229,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-page"
+version = "0.74.0"
+dependencies = [
+ "dioxus",
+ "js-sys",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "kangentic-pop-out"
 version = "0.74.0"
 dependencies = [
@@ -7298,6 +7308,7 @@ dependencies = [
  "js-sys",
  "kangentic-core-link",
  "kangentic-i18n",
+ "kangentic-page",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
  "kangentic-shared-domain",
@@ -7450,6 +7461,7 @@ dependencies = [
  "indexmap",
  "js-sys",
  "kangentic-core-link",
+ "kangentic-page",
  "kangentic-port-fixtures",
  "kangentic-shared-domain",
  "kangentic-ui-utils-board",
@@ -7697,6 +7709,7 @@ dependencies = [
  "jiff",
  "kangentic-core-link",
  "kangentic-i18n",
+ "kangentic-page",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
  "kangentic-shared-domain",

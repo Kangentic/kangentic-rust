@@ -1,0 +1,50 @@
+[package]
+name = "kangentic-page"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "What a component asks of the page: its element, timers, listeners and effects"
+
+# No original does this. It stands in for the hooks of React.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+js-sys.workspace = true
+wasm-bindgen.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "AddEventListenerOptions",
+    "AnimationEvent",
+    "ClipboardEvent",
+    "Document",
+    "DomRect",
+    "DragEvent",
+    "Element",
+    "Event",
+    "EventTarget",
+    "FocusEvent",
+    "HtmlElement",
+    "HtmlTextAreaElement",
+    "KeyboardEvent",
+    "Location",
+    "MouseEvent",
+    "Node",
+    "NodeList",
+    "Performance",
+    "PointerEvent",
+    "ResizeObserver",
+    "ResizeObserverEntry",
+    "ResizeObserverSize",
+    "ScrollIntoViewOptions",
+    "ScrollLogicalPosition",
+    "WheelEvent",
+    "Window",
+]

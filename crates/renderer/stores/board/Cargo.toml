@@ -46,6 +46,7 @@ indexmap.workspace = true
 jiff.workspace = true
 kangentic-core-link.workspace = true
 kangentic-i18n.workspace = true
+kangentic-page.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true

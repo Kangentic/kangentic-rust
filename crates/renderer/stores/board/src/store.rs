@@ -3,6 +3,8 @@
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
+pub use kangentic_page::Subscription;
+
 /// A state made of fields, each with a name, that can tell which of them changed.
 pub trait State: Clone + Default + 'static {
     type Field: Copy + PartialEq + 'static;
@@ -105,25 +107,6 @@ impl<S: State> Store<S> {
                 drop(ended);
             }
         })
-    }
-}
-
-/// Ends the subscription when it is dropped.
-pub struct Subscription(Option<Box<dyn FnOnce()>>);
-
-impl Subscription {
-    /// `end` runs once, when this is dropped.
-    #[must_use = "dropping it ends the subscription"]
-    pub fn new(end: impl FnOnce() + 'static) -> Self {
-        Self(Some(Box::new(end)))
-    }
-}
-
-impl Drop for Subscription {
-    fn drop(&mut self) {
-        if let Some(end) = self.0.take() {
-            end();
-        }
     }
 }
 
