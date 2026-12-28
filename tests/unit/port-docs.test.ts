@@ -3,9 +3,12 @@
  * one of them leaves the pages wrong, and a page can go on speaking of the Electron app. Each rule gets a page that breaks it,
  * so a rule that stops matching fails here and does not pass on every page.
  */
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { PROJECT_ROOT, headingsOf } from '../../scripts/docs-bundle.mjs';
 import {
-  RULES, code, emptyLists, keysBelow, linesOf, nameIn, structsOf, tablesOf,
+  LEFT_SECTIONS, RULES, code, emptyLists, keysBelow, linesOf, nameIn, structsOf, tablesOf, withoutLeftSections,
 } from '../../scripts/port-docs.mjs';
 
 const files = [
@@ -84,6 +87,26 @@ describe('paths', () => {
 
 it('ends a paragraph where the next item, row or heading begins', () => {
   expect(linesOf('- 0.74.0 did\n  this\n- it does').map((line: { original: boolean }) => line.original)).toEqual([true, true, false]);
+});
+
+describe('sections that wait for another task', () => {
+  const page = 'docs/contributing/developer-guide.md';
+  const text = ['# Guide', '## Testing', 'one', '### Unit Tests', 'two', '## Adding', 'three', '### New Test', 'four', '## Last', 'five'].join('\n');
+
+  it('takes out a section with all below it, and keeps the number of each line', () => {
+    expect(withoutLeftSections(page, text).split('\n')).toEqual(['# Guide', '## Testing', '', '', '', '## Adding', 'three', '### New Test', '', '## Last', 'five']);
+  });
+
+  it('takes nothing out of another page', () => {
+    expect(withoutLeftSections('docs/contributing/index.md', text)).toBe(text);
+  });
+
+  it('names only sections that are there', () => {
+    for (const [file, sections] of Object.entries(LEFT_SECTIONS)) {
+      const headings = headingsOf(fs.readFileSync(path.join(PROJECT_ROOT, file), 'utf8')).map((heading) => heading.text);
+      expect(headings).toEqual(expect.arrayContaining(Object.keys(sections)));
+    }
+  });
 });
 
 describe('names', () => {

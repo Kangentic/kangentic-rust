@@ -35,9 +35,16 @@ export const LEFT_ALONE = {
   'docs/log.md': 'history of the pages',
 };
 
+/** Parts of a page nobody keeps true yet, by the page and its headings, each with its reason. */
+export const LEFT_SECTIONS = {
+  'docs/contributing/developer-guide.md': { 'Testing': 'the task test-suite writes it', 'New Test': 'the task test-suite writes it' },
+};
+
 /** Files of the Electron folders a page may name, each with its reason. */
 const ELECTRON_FILES = {
   'src/locales/': 'the Rust app is built from these texts',
+  'demo/README.md': 'the web demo has a page of its own',
+  'tests/unit/cursor-rules.test.ts': 'it tests a script that has nothing to do with the app',
 };
 
 /** `sources:` entries that tests/unit/docs-bundle.test.ts holds in their place. */
@@ -76,6 +83,20 @@ const NEVER_MADE = { kangentic_sign_in: 'a page says why there is none', kangent
 
 const ELECTRON_FOLDER = /^(src|tests|packages|demo|config)\//;
 const SPEAKS_OF_THE_ORIGINAL = /0\.74\.0/;
+
+/** A page with empty lines in place of the sections of LEFT_SECTIONS, so the numbers of the other lines stay. */
+export function withoutLeftSections(page, text) {
+  const left = LEFT_SECTIONS[page];
+  if (!left) return text;
+  const lines = text.split('\n');
+  const headings = headingsOf(text);
+  headings.forEach((heading, index) => {
+    if (!left[heading.text]) return;
+    const next = headings.slice(index + 1).find((one) => one.level <= heading.level);
+    for (let line = heading.line; line < (next ? next.line - 1 : lines.length); line += 1) lines[line] = '';
+  });
+  return lines.join('\n');
+}
 
 /** The lines of a page with what is around them: `{ line, text, fenced, original }`. */
 export function linesOf(text) {
@@ -543,7 +564,7 @@ function main(argv) {
     return 1;
   }
   const pages = listDocsMarkdown().filter((page) => !Object.keys(LEFT_ALONE).some((left) => page.startsWith(left)))
-    .map((page) => ({ path: page, text: fs.readFileSync(path.join(PROJECT_ROOT, page), 'utf8') }));
+    .map((page) => ({ path: page, text: withoutLeftSections(page, fs.readFileSync(path.join(PROJECT_ROOT, page), 'utf8')) }));
   const found = Object.entries(RULES).flatMap(([rule, check]) => check(pages, repo).map((text) => ({ rule, text })));
   found.push(...code(rust, repo).map((text) => ({ rule: 'code', text })));
   const shown = found.filter(({ text }) => only.length === 0 || only.some((place) => text === place || text.startsWith(`${place}/`) || text.startsWith(`${place}:`)));
