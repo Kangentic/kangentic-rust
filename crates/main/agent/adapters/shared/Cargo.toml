@@ -31,4 +31,5 @@ thiserror.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
+kangentic-library-features = { workspace = true, features = ["tests"] }
 tempfile.workspace = true

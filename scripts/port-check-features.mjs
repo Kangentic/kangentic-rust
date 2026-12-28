@@ -167,21 +167,30 @@ export function featuresFor(graph, named, { tests = false, asked = new Map() } =
   return new Map([...units].map(([key, unit]) => [key, [...unit.features].sort().join(',')]));
 }
 
-/** What only a test may ask for. In the program it would change what runs, so such a library has a second build for tests. */
-export const ONLY_TESTS = { tokio: ['test-util'], rusqlite: ['hooks', 'wal'], tauri: ['test', 'wry', 'x11'] };
+/** What only a test may ask for, and --write leaves out. The `tests` of library-features turns it on, for all tests alike. */
+export const ONLY_TESTS = { tokio: ['test-util'], rusqlite: ['hooks', 'wal'], tauri: ['test'] };
 
 const CARRIER = 'kangentic-library-features';
 const CARRIER_FILE = 'crates/port-tools/library-features/Cargo.toml';
+/** The systems, and the sections of that file which --write fills for each. */
+const SECTIONS = { [NATIVE]: 'cfg(windows)', [PAGE]: 'cfg(target_family = "wasm")' };
 const LIBRARIES = /[\\/]crates[\\/]libraries[\\/]/;
 
 const splitKey = (key) => ({ id: key.slice(0, key.lastIndexOf(' ')), side: key.slice(key.lastIndexOf(' ') + 1) });
 
-/** Whether a crate of ours comes to library-features, by itself or through another. */
-const reaches = (graph, id) => [...featuresFor(graph, [id]).keys()].some((key) => graph.packages.get(splitKey(key).id).name === CARRIER);
+/** What of library-features is on, or undefined when nothing of these comes to it. */
+const carried = (graph, features) => [...features].find(([key]) => graph.packages.get(splitKey(key).id).name === CARRIER)?.[1];
+const reaches = (graph, id) => carried(graph, featuresFor(graph, [id])) !== undefined;
+const isForTests = (graph, features) => carried(graph, features)?.split(',').includes('tests') ?? false;
 
-/** Our crates that have to come to library-features and do not. */
+/** Our crates that have to come to library-features and do not: `all` of the time, and in their `tests` to its feature of that name. */
 export function without(graph) {
-  return graph.members.map((id) => graph.packages.get(id)).filter(({ id, manifest_path: file }) => !LIBRARIES.test(file) && !reaches(graph, id)).map(({ name }) => name);
+  const ours = graph.members.map((id) => graph.packages.get(id)).filter(({ name, manifest_path: file }) => name !== CARRIER && !LIBRARIES.test(file));
+  const names = (list) => list.map(({ name }) => name);
+  return {
+    all: names(ours.filter(({ id }) => !reaches(graph, id))),
+    tests: names(ours.filter(({ id }) => reaches(graph, id) && !isForTests(graph, featuresFor(graph, [id], { tests: true })))),
+  };
 }
 
 /** Our crates that the system of this graph builds with library-features: all of them, or those that a page is made of. */
@@ -191,33 +200,48 @@ export function cratesOf(graph, triple) {
   return triple === PAGE ? members.filter(isOfPage) : members;
 }
 
-/** Each library that has other features in one of our crates than in another: its key, and who comes to which features. */
+/**
+ * Each library that has other features in one of our crates than in another: its key, and who comes to which features. It
+ * may have two builds, one for what we ship and one for tests and previews.
+ */
 export function differing(graph, crates) {
-  const found = new Map();
+  const shipped = new Map();
+  const inTests = new Map();
   for (const tests of [false, true]) {
     for (const id of crates) {
-      for (const [key, features] of featuresFor(graph, [id], { tests })) {
-        const library = graph.packages.get(splitKey(key).id);
-        if (library.source === null) continue;
-        const left = features.split(',').filter((one) => !ONLY_TESTS[library.name]?.includes(one)).join(',');
-        if (!found.has(key)) found.set(key, new Map());
-        const sets = found.get(key);
-        if (!sets.has(left)) sets.set(left, new Set());
-        sets.get(left).add(graph.packages.get(id).name);
+      const all = featuresFor(graph, [id], { tests });
+      const part = isForTests(graph, all) ? inTests : shipped;
+      for (const [key, features] of all) {
+        if (graph.packages.get(splitKey(key).id).source === null) continue;
+        if (!part.has(key)) part.set(key, new Map());
+        const sets = part.get(key);
+        if (!sets.has(features)) sets.set(features, new Set());
+        sets.get(features).add(graph.packages.get(id).name);
       }
     }
   }
-  return new Map([...found].filter(([, sets]) => sets.size > 1));
+  return new Map([...inTests, ...shipped].filter(([, sets]) => sets.size > 1));
 }
 
-/** Lines for people: the library, and the crates that come to another set than most do. */
+/** Our crates that ask a library for other features than most of ours do. */
+function asking(graph, library) {
+  const only = ONLY_TESTS[graph.packages.get(library).name] ?? [];
+  const asks = graph.members.filter((id) => graph.packages.get(id).name !== CARRIER).flatMap((id) => graph.edges.get(id).filter(({ to }) => to === library)
+    .map((edge) => ({ name: graph.packages.get(id).name, features: edge.features.filter((one) => !only.includes(one)).sort().join(',') })));
+  const times = (features) => asks.filter((one) => one.features === features).length;
+  const usual = asks.map(({ features }) => features).sort((a, b) => times(b) - times(a))[0];
+  return [...new Set(asks.filter(({ features }) => features !== usual).map(({ name }) => name))];
+}
+
+/** Lines for people: the library, and who asks for something else. If none of ours does, the crates that come to another set. */
 export function describe(graph, found) {
   return [...found].map(([key, sets]) => {
     const { id, side } = splitKey(key);
     const { name, version } = graph.packages.get(id);
     const [, ...fewer] = [...sets].sort((a, b) => b[1].size - a[1].size);
-    const who = [...new Set(fewer.flatMap(([, crates]) => [...crates]))];
-    return `${name} ${version}${side === 'host' ? ' of build scripts and macros' : ''}: ${sets.size} sets. Not as most: ${who.slice(0, 4).join(', ')}${who.length > 4 ? ` and ${who.length - 4} more` : ''}`;
+    const own = asking(graph, id);
+    const who = own.length > 0 ? own : [...new Set(fewer.flatMap(([, crates]) => [...crates]))];
+    return `${name} ${version}${side === 'host' ? ' of build scripts and macros' : ''}: ${sets.size} sets. ${own.length > 0 ? 'Other features are asked for by' : 'Not as most'}: ${who.slice(0, 4).join(', ')}${who.length > 4 ? ` and ${who.length - 4} more` : ''}`;
   });
 }
 
@@ -229,12 +253,17 @@ export function wantedFeatures(metadata, triple) {
   const chosen = new Map();
   const crates = cratesOf(readGraph(metadata), triple);
   const bare = structuredClone(metadata);
-  const { id } = bare.packages.find((one) => one.name === CARRIER);
+  // What is written by hand stays, and the lists that --write made go.
+  const isByHand = ({ target }) => !Object.values(SECTIONS).includes(target);
+  const own = bare.packages.find((one) => one.name === CARRIER);
+  own.dependencies = own.dependencies.filter(isByHand);
+  const { id } = own;
+  const node = bare.resolve.nodes.find((one) => one.id === id);
+  node.deps = node.deps.map((one) => ({ ...one, dep_kinds: one.dep_kinds.filter(isByHand) })).filter((one) => one.dep_kinds.length > 0);
   for (;;) {
     const data = structuredClone(bare);
     const carrier = data.packages.find((one) => one.id === id);
-    carrier.dependencies = [];
-    const deps = new Map();
+    const deps = new Map(node.deps.map((one) => [one.pkg, structuredClone(one)]));
     for (const [key, features] of chosen) {
       const { id: to, side } = splitKey(key);
       const kind = side === 'host' ? 'build' : null;
@@ -247,9 +276,10 @@ export function wantedFeatures(metadata, triple) {
     const graph = readGraph(data);
     let grew = false;
     for (const [key, sets] of differing(graph, crates)) {
-      if (!chosen.has(key)) chosen.set(key, new Set());
-      for (const feature of [...sets.keys()].flatMap((one) => one.split(',')).filter(Boolean)) {
-        if (chosen.get(key).has(feature)) continue;
+      const only = ONLY_TESTS[graph.packages.get(splitKey(key).id).name] ?? [];
+      for (const feature of [...sets.keys()].flatMap((one) => one.split(',')).filter((one) => one && !only.includes(one))) {
+        if (chosen.get(key)?.has(feature)) continue;
+        if (!chosen.has(key)) chosen.set(key, new Set());
         chosen.get(key).add(feature);
         grew = true;
       }
@@ -322,7 +352,7 @@ function sections(wanted, target, inRoot, several) {
 const MARK = '# Everything below is written by `node scripts/port-check-features.mjs --write`.';
 
 function main(root, isToWrite) {
-  const systems = [[NATIVE, 'cfg(windows)'], [PAGE, 'cfg(target_family = "wasm")']].map(([triple, target]) => ({ triple, target, metadata: readMetadata(root, triple) }));
+  const systems = Object.entries(SECTIONS).map(([triple, target]) => ({ triple, target, metadata: readMetadata(root, triple) }));
   if (isToWrite) {
     const file = path.join(root, CARRIER_FILE);
     const head = fs.readFileSync(file, 'utf8').split(MARK)[0];
@@ -338,10 +368,9 @@ function main(root, isToWrite) {
   }
   let failed = 0;
   const lacking = without(readGraph(systems[0].metadata));
-  if (lacking.length > 0) {
-    console.error(`port-check-features: take ${CARRIER}.workspace = true in ${lacking.join(', ')}`);
-    return 1;
-  }
+  if (lacking.all.length > 0) console.error(`port-check-features: take ${CARRIER}.workspace = true under [dependencies] in ${lacking.all.join(', ')}`);
+  if (lacking.tests.length > 0) console.error(`port-check-features: take kangentic-port-fixtures, or ${CARRIER} with features = ["tests"], under [dev-dependencies] in ${lacking.tests.join(', ')}`);
+  if (lacking.all.length + lacking.tests.length > 0) return 1;
   for (const { triple, metadata } of systems) {
     const graph = readGraph(metadata);
     const found = differing(graph, cratesOf(graph, triple));

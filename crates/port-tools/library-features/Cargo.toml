@@ -14,6 +14,15 @@ sources = []
 [lints]
 workspace = true
 
+[features]
+# What only tests ask for. It has to be on in every test and in a preview, or one of them compiles `tokio` and all of ours
+# above it again. `port-fixtures` turns it on for tests, and the app's `devtools` for a preview. Nothing we ship has it.
+tests = ["rusqlite/hooks", "tokio/test-util"]
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+rusqlite.workspace = true
+tokio.workspace = true
+
 # Everything below is written by `node scripts/port-check-features.mjs --write`.
 
 [target.'cfg(windows)'.dependencies]
@@ -41,7 +50,6 @@ getrandom-0-4 = { package = "getrandom", version = "0.4", default-features = fal
     "std", "sys_rng", "wasm_js",
 ] }
 getrandom-0-3 = { package = "getrandom", version = "0.3", default-features = false, features = ["std"] }
-hashbrown = { version = "0.17", default-features = false, features = ["default-hasher"] }
 hybrid-array = { version = "0.4", default-features = false, features = ["alloc", "subtle", "zeroize"] }
 hyper.workspace = true
 hyper-util.workspace = true
@@ -83,7 +91,6 @@ stable_deref_trait = { version = "1", default-features = false, features = ["std
 subtle = { version = "2", default-features = false, features = ["const-generics", "i128", "std"] }
 sync_wrapper = { version = "1", default-features = false, features = ["futures"] }
 tinystr = { version = "0.8", default-features = false, features = ["alloc", "zerovec"] }
-tokio = { workspace = true, features = ["mio"] }
 tokio-rustls = { version = "0.26", default-features = false, features = ["aws-lc-rs", "tls12"] }
 tokio-util = { workspace = true, features = ["codec"] }
 tracing-subscriber = { workspace = true, features = ["env-filter", "fmt"] }
@@ -154,7 +161,6 @@ indexmap.workspace = true
 memchr = { version = "2", default-features = false, features = ["default"] }
 miniz_oxide = { workspace = true, features = ["simd"] }
 proc-macro2 = { version = "1", default-features = false, features = ["default", "span-locations"] }
-quote = { version = "1", default-features = false, features = ["default"] }
 semver = { version = "1", default-features = false, features = ["default", "serde"] }
 serde = { workspace = true, features = ["alloc"] }
 serde_core = { version = "1", default-features = false, features = ["alloc", "default"] }

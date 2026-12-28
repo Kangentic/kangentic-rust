@@ -34,6 +34,9 @@ devtools = [
     "kangentic-ipc-handlers/devtools",
     "kangentic-artifact-viewer/devtools",
     "kangentic-ui-settings-panel/devtools",
+    # A preview then takes the libraries and crates that the tests have compiled.
+    "kangentic-library-features/tests",
+    "tauri/test",
 ]
 # Chromium inside the app, on macOS alone. `package` turns it on. Off, so nobody who builds the workspace downloads
 # Chromium, and an app outside of a bundle has no use for it.
@@ -45,6 +48,7 @@ indexmap.workspace = true
 kangentic-artifact-viewer.workspace = true
 kangentic-core-link.workspace = true
 kangentic-i18n.workspace = true
+kangentic-library-features.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true
@@ -254,6 +258,9 @@ objc2-web-kit = "0.3"
 [build-dependencies]
 tauri-build = { version = "2.8", features = [] }
 
+[dev-dependencies]
+kangentic-library-features = { workspace = true, features = ["tests"] }
+
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 # The names under which the app looks for what a package holds.
 kangentic-agent-common.workspace = true
@@ -263,6 +270,8 @@ kangentic-startup.workspace = true
 # The page's link to the core is tested without a browser.
 kangentic-ui-kit.workspace = true
 kangentic-ui-stores-board.workspace = true
+# As the crates of the browser have it, or all above `tauri` is compiled again.
+tauri = { workspace = true, features = ["test"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 

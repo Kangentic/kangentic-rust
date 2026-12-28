@@ -18,7 +18,7 @@ workspace = true
 mimalloc = ["dep:mimalloc"]
 
 [dependencies]
-kangentic-library-features.workspace = true
+kangentic-library-features = { workspace = true, features = ["tests"] }
 mimalloc = { version = "3", optional = true }
 serde_json.workspace = true
 

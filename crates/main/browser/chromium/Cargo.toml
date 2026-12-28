@@ -98,6 +98,7 @@ base64.workspace = true
 jiff.workspace = true
 kangentic-browser-cdp.workspace = true
 kangentic-browser-sessions.workspace = true
+kangentic-library-features = { workspace = true, features = ["tests"] }
 kangentic-run-guard.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true

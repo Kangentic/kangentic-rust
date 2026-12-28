@@ -57,6 +57,7 @@ function workspace(crates: Record<string, Crate>, target = WINDOWS) {
 
 const CARRIER = 'kangentic-library-features';
 const carried = { to: CARRIER };
+const forTests = { to: CARRIER, kind: 'dev' as const, features: ['tests'] };
 
 group('what a crate asks for', () => {
   it('reads the conditions of Cargo', () => {
@@ -107,9 +108,11 @@ group('what a crate asks for', () => {
 group('one set of features for each library', () => {
   const library = { features: { default: ['std'], std: [], extra: [] } };
   const two = (features: string[], carrier: Crate = {}) => workspace({
-    [CARRIER]: { folder: 'port-tools/library-features', ...carrier },
+    [CARRIER]: { folder: 'port-tools/library-features', features: { tests: [] }, ...carrier },
     first: { folder: 'main/first', uses: [carried, { to: 'library' }] },
-    second: { folder: 'main/second', uses: [carried, { to: 'library', features }] },
+    second: { folder: 'main/second', uses: [carried, { to: 'library' }] },
+    third: { folder: 'main/third', uses: [carried, { to: 'library', features }] },
+    above: { folder: 'main/above', uses: [{ to: 'third' }] },
     library,
   });
   const differ = (metadata: ReturnType<typeof workspace>) => {
@@ -122,7 +125,7 @@ group('one set of features for each library', () => {
   });
 
   it('names the library and a crate when one asks for more', () => {
-    expect(differ(two(['extra']))).toEqual([expect.stringMatching(/^library 1\.0\.0: 2 sets\. Not as most: /)]);
+    expect(differ(two(['extra']))).toEqual(['library 1.0.0: 2 sets. Other features are asked for by: third']);
   });
 
   it('is content again when library-features asks for what it works out', () => {
@@ -131,24 +134,32 @@ group('one set of features for each library', () => {
     expect(differ(two(['extra'], { uses: [{ to: 'library', bare: true, features: ['default', 'extra'] }] }))).toEqual([]);
   });
 
-  it('allows a second set for what only tests may ask for', () => {
-    const metadata = workspace({
-      [CARRIER]: { folder: 'port-tools/library-features' },
-      first: { folder: 'main/first', uses: [carried, { to: 'tokio' }] },
-      second: { folder: 'main/second', uses: [carried, { to: 'tokio' }, { to: 'tokio', kind: 'dev', features: ['test-util'] }] },
-      tokio: { features: { 'test-util': [] } },
+  it('allows a second set for tests, when all tests have it', () => {
+    const tested = (first: Wanted[]) => workspace({
+      [CARRIER]: { folder: 'port-tools/library-features', features: { tests: ['tokio/test-util'] }, uses: [{ to: 'tokio' }] },
+      first: { folder: 'main/first', uses: [carried, forTests, { to: 'tokio' }, ...first] },
+      second: { folder: 'main/second', uses: [carried, forTests, { to: 'tokio' }] },
+      tokio: { features: { 'test-util': [], 'other-test': [] } },
     });
-    expect(differ(metadata)).toEqual([]);
+    expect(differ(tested([]))).toEqual([]);
+    expect(differ(tested([{ to: 'tokio', kind: 'dev', features: ['other-test'] }]))).toHaveLength(1);
+    // Where only tests differ, --write leaves out what the program must not have.
+    const without = tested([]);
+    without.packages[0].features = { tests: [] };
+    without.packages[1].dependencies.push({ ...without.packages[1].dependencies[2], kind: 'dev', features: ['test-util'] });
+    without.resolve.nodes[1].deps[2].dep_kinds.push({ kind: 'dev', target: null });
+    expect(differ(without)).toHaveLength(1);
+    expect(wantedFeatures(without, NATIVE).size).toBe(0);
   });
 
   it('wants every crate to come to library-features, but for those in crates/libraries', () => {
     const metadata = workspace({
-      [CARRIER]: { folder: 'port-tools/library-features' },
-      first: { folder: 'main/first', uses: [carried] },
+      [CARRIER]: { folder: 'port-tools/library-features', features: { tests: [] } },
+      first: { folder: 'main/first', uses: [carried, forTests] },
       above: { folder: 'main/above', uses: [{ to: 'first' }] },
       forgotten: { folder: 'main/forgotten' },
       drag: { folder: 'libraries/drag' },
     });
-    expect(without(readGraph(metadata))).toEqual(['forgotten']);
+    expect(without(readGraph(metadata))).toEqual({ all: ['forgotten'], tests: ['above'] });
   });
 });

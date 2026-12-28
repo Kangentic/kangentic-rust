@@ -21,6 +21,7 @@ libc.workspace = true
 windows.workspace = true
 
 [dev-dependencies]
+kangentic-library-features = { workspace = true, features = ["tests"] }
 tempfile.workspace = true
 
 [target.'cfg(windows)'.dev-dependencies]

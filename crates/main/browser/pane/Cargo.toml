@@ -40,6 +40,7 @@ features = [
 ]
 
 [dev-dependencies]
+kangentic-library-features = { workspace = true, features = ["tests"] }
 kangentic-run-guard.workspace = true
 proptest.workspace = true
 tempfile.workspace = true
