@@ -7,7 +7,7 @@ use kangentic_shared_types::{Task, Workflow};
 use kangentic_workflows::Workflows;
 
 use super::outside::StartupWorkflows;
-use crate::report::caught_of;
+use kangentic_accounts::report::caught_of;
 
 impl StartupWorkflows for Rc<Workflows> {
     fn is_task_held_by_pause(&self, task: &Task, project_id: &str) -> bool {

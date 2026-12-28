@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
-use kangentic_accounts::startup::can_recreate_worktree;
+use kangentic_transition_engine_session_startup::can_recreate_worktree;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::process::{Child, Processes, Signal, SignalError, SignalTarget, SpawnOptions};
@@ -42,22 +42,14 @@ use kangentic_git_worktrees::worktrees::{AppFiles, DirectoryMoves};
 use kangentic_git_worktrees::{WorktreeError, Worktrees, WorktreesParts};
 use kangentic_port_fixtures::Case;
 use kangentic_shared_types::{AppConfig, PRState, Swimlane, Task};
-use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
+use crate::agent::{World, plain, read};
 use crate::fake_disk::FakeDisk;
-use crate::script::{Outside, Sent, assign, replay};
+use crate::script::{Sent, assign, replay};
 use crate::{each_case, lock};
 
 pub const NOW: &str = "2026-02-03T04:05:06.007Z";
-
-pub fn read<T: DeserializeOwned>(value: Value) -> T {
-    serde_json::from_value(value).unwrap()
-}
-
-pub fn plain<T: serde::Serialize>(value: &T) -> Value {
-    serde_json::to_value(value).unwrap()
-}
 
 /// Lays the members of `over` on `base`, objects into objects.
 pub fn laid(base: Value, over: &Value) -> Value {
@@ -71,13 +63,6 @@ pub fn laid(base: Value, over: &Value) -> Value {
         }
         (_, over) => over.clone(),
     }
-}
-
-/// What the rest of the app is and answers.
-pub struct World {
-    pub outside: Arc<Outside>,
-    pub facts: Mutex<Value>,
-    pub disk: Arc<FakeDisk>,
 }
 
 impl World {

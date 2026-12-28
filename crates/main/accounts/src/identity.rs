@@ -22,7 +22,8 @@ pub const NO_LOGIN: LoginIdentity = LoginIdentity {
 };
 
 /// JavaScript's truth of a text: there, and not empty.
-pub(crate) fn filled(text: Option<&str>) -> Option<&str> {
+#[must_use]
+pub fn filled(text: Option<&str>) -> Option<&str> {
     text.filter(|text| !text.is_empty())
 }
 

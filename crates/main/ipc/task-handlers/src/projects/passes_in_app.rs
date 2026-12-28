@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
 
 use futures_util::future::{LocalBoxFuture, ready};
-use kangentic_accounts::startup::FirstAgent;
+use kangentic_transition_engine_session_startup::FirstAgent;
 use kangentic_activity_tracking::ToolBreakdownReplayResult;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_analytics::analytics::handled_report::ErrorReports;

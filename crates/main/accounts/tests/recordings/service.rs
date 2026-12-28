@@ -51,10 +51,10 @@ use serde_json::{Map, Value, json};
 use tokio::runtime::Handle;
 use tokio::sync::oneshot;
 
+use crate::agent::agent_that_stops;
 use crate::fake_disk::FakeDisk;
 use crate::folder::{JsonOn, NothingRead};
 use crate::script::{Outside, assign, replay, settle, text};
-use crate::startup::agent_that_stops;
 use crate::{NOW_SECONDS, each_case, lock};
 
 type Facts = Arc<Mutex<Value>>;

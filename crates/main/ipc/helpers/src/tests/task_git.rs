@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_accounts::startup::StartupWorktrees;
+use kangentic_transition_engine_session_startup::StartupWorktrees;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_cli_not_found::AgentCliNotFoundError;
 use kangentic_agent_common::shared::abort_utils::AbortError;

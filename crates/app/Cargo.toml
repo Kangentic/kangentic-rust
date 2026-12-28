@@ -176,6 +176,7 @@ kangentic-retrieval-worker = { path = "../main/retrieval/worker" }
 kangentic-agent-commands = { path = "../main/agent/commands" }
 kangentic-agent-mcp-http = { path = "../main/agent/mcp-http" }
 kangentic-transition-engine = { path = "../main/transition-engine/engine" }
+kangentic-transition-engine-session-startup = { path = "../main/transition-engine/session-startup" }
 kangentic-workflows = { path = "../main/workflows" }
 global-hotkey = "0.11"
 dirs = "7"

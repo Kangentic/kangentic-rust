@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_accounts::startup::StartupWorktrees;
+use kangentic_transition_engine_session_startup::StartupWorktrees;
 use kangentic_git_core::base_ref::BaseRef;
 use kangentic_git_core::fetch_throttle::{FetchIfStaleOutcome, FetchedBranch};
 use kangentic_git_worktrees::WorktreeError;

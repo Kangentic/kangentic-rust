@@ -6,7 +6,7 @@ use std::rc::Rc;
 
 use futures_util::future::{LocalBoxFuture, join_all};
 use indexmap::IndexMap;
-use kangentic_accounts::startup::{LostSessionScope, MessagesOwed, OwedPromptReplay};
+use kangentic_transition_engine_session_startup::{LostSessionScope, MessagesOwed, OwedPromptReplay};
 use kangentic_db_repositories::SessionRepository;
 use kangentic_diagnostics::event_loop_lag::time_sync_work;
 use kangentic_diagnostics::project_log::with_project_log;

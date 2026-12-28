@@ -1,11 +1,11 @@
-//! The two passes that start a project's sessions, as `kangentic-accounts` has them.
+//! The two passes that start a project's sessions, as `kangentic-transition-engine-session-startup` has them.
 
 use std::fmt;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::{self, Either, LocalBoxFuture, select};
-use kangentic_accounts::startup::{
+use kangentic_transition_engine_session_startup::{
     AutoSpawnOptions, McpEndpoint, RemoteRejoin, ResumeSuspendedOptions, StartupParts, StartupProject,
     auto_spawn_tasks, resume_suspended_sessions,
 };

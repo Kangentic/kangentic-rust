@@ -6,7 +6,7 @@ use kangentic_analytics::analytics::caught::Caught;
 use kangentic_db_repositories::RepositoryError;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
 
-use crate::report::caught_of;
+use kangentic_accounts::report::caught_of;
 
 #[derive(Debug, thiserror::Error)]
 pub enum StartupError {

@@ -1,8 +1,8 @@
 //! What brings the agents of a project back when it opens, and starts the ones its columns ask for. Only where
 //! `may_start.rs` lets agents start.
 //!
-//! The rules are in `kangentic-accounts::startup`. Here its questions go to the sessions, the settings and the locks of
-//! this core.
+//! The rules are in `kangentic-transition-engine-session-startup`. Here its questions go to the sessions, the settings
+//! and the locks of this core.
 
 use std::cell::RefCell;
 use std::path::Path;
@@ -12,7 +12,7 @@ use std::sync::Arc;
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use jiff::tz::TimeZone;
-use kangentic_accounts::startup::{
+use kangentic_transition_engine_session_startup::{
     ListedSession, McpEndpoint, PreflightFailure, StartedSession, StartupApp, StartupParts, StartupSessions,
     StartupSettings, SuspendedPlaceholder, TurnRecords, recap_from,
 };

@@ -2,6 +2,8 @@
 
 #![expect(clippy::unwrap_used, reason = "helpers of the tests below")]
 
+#[expect(dead_code, reason = "the start of a project needs the rest")]
+mod agent;
 mod continuation;
 #[path = "../../../agent/launch/tests/recordings/fake_disk.rs"]
 #[expect(dead_code, reason = "these tests need less of it")]
@@ -15,8 +17,6 @@ mod report;
 mod script;
 mod service;
 mod session_move;
-mod startup;
-mod startup_worktrees;
 mod task_switch;
 mod usage;
 

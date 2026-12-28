@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 use futures_util::FutureExt;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_accounts::startup::{FirstAgent, MessagesOwed, OwedPromptReplay};
+use kangentic_transition_engine_session_startup::{FirstAgent, MessagesOwed, OwedPromptReplay};
 use kangentic_activity_tracking::ToolBreakdownReplayResult;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, Files};

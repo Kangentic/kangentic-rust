@@ -3,7 +3,7 @@
 //! `agent_parts.rs` names each part. Where agents start, `live.rs` answers for most of them.
 
 use indexmap::IndexMap;
-use kangentic_accounts::startup::FirstAgent;
+use kangentic_transition_engine_session_startup::FirstAgent;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::stop_script::TerminalStopTask;
 use kangentic_ipc_handlers::app::RestartedSessions;

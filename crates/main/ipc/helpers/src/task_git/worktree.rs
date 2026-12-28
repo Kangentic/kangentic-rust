@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_accounts::startup::{demote_missing_worktree, is_worktree_missing};
+use kangentic_transition_engine_session_startup::{demote_missing_worktree, is_worktree_missing};
 use kangentic_automations::held_messages::{HoldOutcome, HoldTaskMessage};
 use kangentic_db_repositories::NewWorktree;
 use kangentic_git_core::task_worktree_folder::{prepare_worktree_folder, task_worktree_path_for};

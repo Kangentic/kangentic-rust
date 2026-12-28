@@ -7,7 +7,7 @@ use kangentic_git_worktrees::remote_worktree::{RemoteWorktreeOwnership, worktree
 use kangentic_shared_types::Task;
 
 use super::missing_worktree::StartupWorktrees;
-use crate::report::caught_of;
+use kangentic_accounts::report::caught_of;
 
 impl StartupWorktrees for Worktrees {
     fn is_taken<'a>(&'a self, cwd: &'a str, task: &'a Task) -> LocalBoxFuture<'a, Result<bool, Caught>> {

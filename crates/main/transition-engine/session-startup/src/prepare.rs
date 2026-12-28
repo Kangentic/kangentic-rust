@@ -39,7 +39,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::error::StartupError;
 use super::outside::{Recap, StartedSession, StartupParts, StartupProject};
-use crate::identity::filled;
+use kangentic_accounts::identity::filled;
 
 /// The conversation a start goes on with, from the record that names it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

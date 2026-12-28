@@ -44,7 +44,6 @@ async-trait = "0.1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 indexmap.workspace = true
 jiff.workspace = true
-kangentic-accounts = { path = "../../accounts" }
 kangentic-activity-tracking = { path = "../../activity-engine/tracking" }
 kangentic-agent-common = { path = "../../agent/common" }
 kangentic-agent-core = { path = "../../agent/core" }
@@ -75,6 +74,7 @@ kangentic-shared-domain = { path = "../../../shared/domain" }
 kangentic-shared-types = { path = "../../../shared/types" }
 kangentic-agent-mcp-http = { path = "../../agent/mcp-http" }
 kangentic-transition-engine = { path = "../../transition-engine/engine" }
+kangentic-transition-engine-session-startup = { path = "../../transition-engine/session-startup" }
 kangentic-workflows = { path = "../../workflows" }
 rusqlite.workspace = true
 serde.workspace = true

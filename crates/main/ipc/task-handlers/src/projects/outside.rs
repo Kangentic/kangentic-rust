@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_accounts::startup::{FirstAgent, LostSessionScope, MessagesOwed, OwedPromptReplay};
+use kangentic_transition_engine_session_startup::{FirstAgent, LostSessionScope, MessagesOwed, OwedPromptReplay};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, Files};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;

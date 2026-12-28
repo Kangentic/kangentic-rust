@@ -7,7 +7,6 @@ import orderFollow from './record/order-follow';
 import report from './record/report';
 import service from './record/service';
 import sessionMove from './record/session-move';
-import startup from './record/startup';
 import taskSwitch from './record/task-switch';
 import usage from './record/usage';
 import '../../agent/launch/fixtures/record/loading-ends';
@@ -20,7 +19,6 @@ export default {
   ...report,
   ...service,
   ...sessionMove,
-  ...startup,
   ...taskSwitch,
   ...usage,
 };
