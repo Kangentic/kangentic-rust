@@ -1,7 +1,7 @@
 //! What a workflow asks of the agents of its tasks, and of the one that plans it. Only with [`LiveAgents`].
 //! Elsewhere `no_workflow_agents.rs` answers.
 //!
-//! The rules are in `kangentic-workflow-core`. Here each of its questions goes to the part of the app that knows.
+//! The rules are in `kangentic-workflows`. Here each of its questions goes to the part of the app that knows.
 
 use std::rc::{Rc, Weak};
 use std::sync::Arc;
@@ -17,50 +17,50 @@ use kangentic_agent_core::adapter::{self, AgentAdapter, Feature};
 use kangentic_agent_core::agent_list::{AgentList, workflow_agent_facts};
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_launch::launch::{CreateSessionRequest, FreshAgentSessionId, ShimLaunch};
-use kangentic_app_messages::ipc_context::IpcContext;
-use kangentic_app_messages::session_metrics::SessionMetrics;
-use kangentic_app_messages::session_reconcile::SessionReconcile;
-use kangentic_app_messages::task_lifecycle_lock::TaskLifecycleLocks;
-use kangentic_app_messages_tasks::own_call_turn_wait::{OwnCalls, OwnTurns};
-use kangentic_app_messages_tasks::session_pause::{PauseOptions, SessionPauses, StillEligible};
-use kangentic_app_messages_tasks::session_resume::{ResumeOptions, SessionResumes};
-use kangentic_app_messages_tasks::task_move::{TaskMover, workflow_error_of};
-use kangentic_app_services::agent_spawn::{AutoSpawnOptions, AutoSpawns, StartServices};
-use kangentic_app_services::app::ToolServer as _;
-use kangentic_app_services::spawn_failure::spawn_failure_of;
-use kangentic_app_services::task_git::notices::SpawnNotices;
+use kangentic_agent_mcp_http::caller_url::append_workflow_agent_caller;
 use kangentic_automations::app::InjectionOutcome;
 use kangentic_automations::turn_end::{AgentMessages, BackgroundPaste, MovesFromRows, PasteSource};
 use kangentic_automations::workflows::{AgentDeliveries, RecoveryMessages, StepJudge};
+use kangentic_ipc_handlers::ipc_context::IpcContext;
+use kangentic_ipc_handlers::session_metrics::SessionMetrics;
+use kangentic_ipc_handlers::session_reconcile::SessionReconcile;
+use kangentic_ipc_handlers::task_lifecycle_lock::TaskLifecycleLocks;
+use kangentic_ipc_helpers::agent_spawn::{AutoSpawnOptions, AutoSpawns, StartServices};
+use kangentic_ipc_helpers::app::ToolServer as _;
+use kangentic_ipc_helpers::spawn_failure::spawn_failure_of;
+use kangentic_ipc_helpers::task_git::notices::SpawnNotices;
+use kangentic_ipc_task_handlers::own_call_turn_wait::{OwnCalls, OwnTurns};
+use kangentic_ipc_task_handlers::session_pause::{PauseOptions, SessionPauses, StillEligible};
+use kangentic_ipc_task_handlers::session_resume::{ResumeOptions, SessionResumes};
+use kangentic_ipc_task_handlers::task_move::{TaskMover, workflow_error_of};
 use kangentic_pty_lifecycle::spawn::typed_launch_input::TypedLaunchSource;
 use kangentic_remote_hosts::host_paths::AgentPaths;
-use kangentic_search_index::calls::{CallTimeout, RetrievalCalls, call};
-use kangentic_search_index::remote_targets::collect_remote_targets;
-use kangentic_search_worker::agents::WorkerAgents;
-use kangentic_search_worker::conversation::indexer::OffTaskRun;
-use kangentic_search_worker::worker::requests::RecordOffTaskAgentTurns;
+use kangentic_retrieval_index::calls::{CallTimeout, RetrievalCalls, call};
+use kangentic_retrieval_index::remote_targets::collect_remote_targets;
+use kangentic_retrieval_worker::agents::WorkerAgents;
+use kangentic_retrieval_worker::conversation::indexer::OffTaskRun;
+use kangentic_retrieval_worker::worker::requests::RecordOffTaskAgentTurns;
 use kangentic_shared_types::{
     AgentAccountKind, AgentDetectionInfo, ExitSequenceStep, LaunchStartPath, OrUnknown, Project, Secret,
     Session, SuspendedBy, Task,
 };
-use kangentic_tool_server::caller_url::append_workflow_agent_caller;
-use kangentic_transitions::held_pause::is_held_pause_source;
-use kangentic_transitions::resume_prompt_delivery::{
+use kangentic_transition_engine::held_pause::is_held_pause_source;
+use kangentic_transition_engine::resume_prompt_delivery::{
     self as delivery, prompt_may_be_typed_instead, prompt_rides_command_line,
 };
-use kangentic_transitions::transition_engine::{
+use kangentic_transition_engine::transition_engine::{
     LaunchAgent as _, PulledFiles, ResolvedAccount, ResumedConversation,
 };
-use kangentic_workflow_core::WorkflowError;
-use kangentic_workflow_core::agent_app::{
+use kangentic_workflows::WorkflowError;
+use kangentic_workflows::agent_app::{
     AccountResume, Accounts, AgentAdapters, AgentCommand, AgentFacts, AgentLogin, AgentMessage, BuiltCommand,
     HistoryOf, HostFileSync, Hosts, LaunchRules, McpConnection, McpServer, Messages, OffTaskAgentTurns,
     PromptLaunch, SpawnCli, Spending,
 };
-use kangentic_workflow_core::app::Deliveries;
-use kangentic_workflow_core::engine_app::TaskStarts;
-use kangentic_workflow_core::service_app::{Held, PauseOutcome, TaskAgents};
-use kangentic_workflow_core::turn_app::{
+use kangentic_workflows::app::Deliveries;
+use kangentic_workflows::engine_app::TaskStarts;
+use kangentic_workflows::service_app::{Held, PauseOutcome, TaskAgents};
+use kangentic_workflows::turn_app::{
     HungTurn, Judge, MovedMessage, Nudge, Nudges, Replies, TaskMove, TaskMoves, UndeliveredNudge,
 };
 use tokio_util::sync::CancellationToken;
@@ -90,7 +90,7 @@ pub struct WorkflowAgentsFrom<'a> {
     pub index: Arc<dyn RetrievalCalls>,
 }
 
-/// The parts of `kangentic-workflow-core` that a running agent answers for.
+/// The parts of `kangentic-workflows` that a running agent answers for.
 #[derive(Clone)]
 pub struct WorkflowParts {
     pub deliveries: Rc<dyn Deliveries>,

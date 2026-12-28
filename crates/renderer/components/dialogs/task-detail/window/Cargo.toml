@@ -1,0 +1,114 @@
+[package]
+name = "kangentic-ui-task-detail"
+description = "The window of a task: its header, its tabs, its edit form, its finished view and its git menu"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/components/dialogs/git/CommitDialog.tsx",
+    "src/renderer/components/dialogs/git/CreatePullRequestDialog.tsx",
+    "src/renderer/components/dialogs/git/DraftTextField.tsx",
+    "src/renderer/components/dialogs/git/GitMenuItems.tsx",
+    "src/renderer/components/dialogs/git/git-badge.tsx",
+    "src/renderer/components/dialogs/git/useGitActions.tsx",
+    "src/renderer/components/dialogs/git/useStagingActions.tsx",
+    "src/renderer/components/dialogs/task-detail/ArtifactsHeaderButton.tsx",
+    "src/renderer/components/dialogs/task-detail/BoardTaskDetailHost.tsx",
+    "src/renderer/components/dialogs/task-detail/CommandPalettePopover.tsx",
+    "src/renderer/components/dialogs/task-detail/CommandSearchList.tsx",
+    "src/renderer/components/dialogs/task-detail/HandoffTimeline.tsx",
+    "src/renderer/components/dialogs/task-detail/ImagePreviewOverlay.tsx",
+    "src/renderer/components/dialogs/task-detail/QueuedPlaceholder.tsx",
+    "src/renderer/components/dialogs/task-detail/TaskDetailBody.tsx",
+    "src/renderer/components/dialogs/task-detail/TaskDetailEditForm.tsx",
+    "src/renderer/components/dialogs/task-detail/TaskDetailHeader.tsx",
+    "src/renderer/components/dialogs/task-detail/adjacent-swimlane.ts",
+    "src/renderer/components/dialogs/task-detail/completed/CompletedChangesEmpty.tsx",
+    "src/renderer/components/dialogs/task-detail/completed/CompletedChangesTab.tsx",
+    "src/renderer/components/dialogs/task-detail/completed/CompletedConversationTab.tsx",
+    "src/renderer/components/dialogs/task-detail/completed/CompletedHeaderStrip.tsx",
+    "src/renderer/components/dialogs/task-detail/completed/CompletedTaskView.tsx",
+    "src/renderer/components/dialogs/task-detail/completed/RouteTimeline.tsx",
+    "src/renderer/components/dialogs/task-detail/completed/SummaryTab.tsx",
+    "src/renderer/components/dialogs/task-detail/completed/UsageTab.tsx",
+    "src/renderer/components/dialogs/task-detail/completed/agent-kind-labels.ts",
+    "src/renderer/components/dialogs/task-detail/completed/report-parts.tsx",
+    "src/renderer/components/dialogs/task-detail/completed/route-timeline-layout.ts",
+    "src/renderer/components/dialogs/task-detail/completed/useTaskReport.ts",
+    "src/renderer/components/dialogs/task-detail/description-content.ts",
+    "src/renderer/components/dialogs/task-detail/index.ts",
+    "src/renderer/components/dialogs/task-detail/open-completed-task.ts",
+    "src/renderer/components/dialogs/task-detail/open-task-conversation.ts",
+    "src/renderer/components/dialogs/task-detail/open-task-pop-out.ts",
+    "src/renderer/components/dialogs/task-detail/task-detail-host.tsx",
+    "src/renderer/components/dialogs/task-detail/useAttachments.ts",
+    "src/renderer/components/dialogs/task-detail/useBranchConfig.tsx",
+    "src/renderer/components/dialogs/task-detail/useCopyDisplayId.ts",
+    "src/renderer/components/dialogs/task-detail/useHeaderPillOverflow.ts",
+    "src/renderer/components/dialogs/task-detail/useTaskActions.ts",
+    "src/renderer/components/dialogs/task-detail/useTaskSessionState.ts",
+    "src/renderer/components/linear/LinearSetupDialog.tsx",
+    "src/renderer/components/linear/LinearTeamPicker.tsx",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+jiff.workspace = true
+js-sys.workspace = true
+kangentic-artifact-viewer = { path = "../../../../../artifact-viewer" }
+kangentic-core-link = { path = "../../../../../shared/core-link" }
+kangentic-i18n = { path = "../../../../../shared/i18n" }
+kangentic-shared-content = { path = "../../../../../shared/content" }
+kangentic-shared-domain = { path = "../../../../../shared/domain" }
+kangentic-shared-types = { path = "../../../../../shared/types" }
+kangentic-ui-backlog = { path = "../../../backlog" }
+kangentic-ui-common = { path = "../../../common" }
+kangentic-ui-utils-board = { path = "../../../../utils/board" }
+kangentic-ui-utils-text = { path = "../../../../utils/text" }
+kangentic-ui-hooks = { path = "../../../../hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../../../../stores/app" }
+kangentic-ui-stores-board = { path = "../../../../stores/board" }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "Blob",
+    "Clipboard",
+    "ClipboardEvent",
+    "DataTransfer",
+    "DataTransferItem",
+    "DataTransferItemList",
+    "DomRect",
+    "DragEvent",
+    "Element",
+    "Event",
+    "EventTarget",
+    "File",
+    "FileList",
+    "HtmlElement",
+    "Navigator",
+    "Node",
+    "Window",
+]
+
+[dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+# In the workspace through `dioxus`. Its `serialize` has a click that no browser made.
+dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
+dioxus-ssr.workspace = true
+kangentic-port-fixtures.workspace = true

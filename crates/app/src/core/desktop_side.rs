@@ -8,29 +8,29 @@ use std::sync::Arc;
 use kangentic_agent_claude_sessions::custom_sound::CustomSounds;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_app_messages::notifications::app_badge::{AppBadge, AppBadgeParts, OfSession, OfTask};
-use kangentic_app_messages::notifications::app_badge_display::{TaskbarBadge, system_badge};
-use kangentic_app_messages::notifications::badge_overlay_image::OverlayImages;
-use kangentic_app_messages::notifications::design_agent_hold::DesignAgentHold;
-use kangentic_app_messages::notifications::desktop_notifier::{
-    DesktopNotifier, DesktopNotifierParts, NoticeApp,
-};
-use kangentic_app_messages_sessions::system::clipboard::ClipboardMessages;
-use kangentic_app_messages_sessions::system::dialogs::DialogMessages;
-use kangentic_app_messages_sessions::system::notifications::{AppEventSounds, NotificationMessages};
-use kangentic_app_messages_sessions::system::settings::AppBadge as RefreshedBadge;
-use kangentic_app_messages_sessions::system::windows::{AppWindow, WindowMessages};
-use kangentic_app_services::app::{Failure, OpenProject as _};
-use kangentic_app_services::clipboard_image::PastedImages;
 use kangentic_automations::app::AutomationNotices;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::TaskRepository;
+use kangentic_ipc_handlers::notifications::app_badge::{AppBadge, AppBadgeParts, OfSession, OfTask};
+use kangentic_ipc_handlers::notifications::app_badge_display::{TaskbarBadge, system_badge};
+use kangentic_ipc_handlers::notifications::badge_overlay_image::OverlayImages;
+use kangentic_ipc_handlers::notifications::design_agent_hold::DesignAgentHold;
+use kangentic_ipc_handlers::notifications::desktop_notifier::{
+    DesktopNotifier, DesktopNotifierParts, NoticeApp,
+};
+use kangentic_ipc_helpers::app::{Failure, OpenProject as _};
+use kangentic_ipc_helpers::clipboard_image::PastedImages;
+use kangentic_ipc_session_handlers::system::clipboard::ClipboardMessages;
+use kangentic_ipc_session_handlers::system::dialogs::DialogMessages;
+use kangentic_ipc_session_handlers::system::notifications::{AppEventSounds, NotificationMessages};
+use kangentic_ipc_session_handlers::system::settings::AppBadge as RefreshedBadge;
+use kangentic_ipc_session_handlers::system::windows::{AppWindow, WindowMessages};
 use kangentic_shared_domain::notifications::effective_notification_config;
 use kangentic_shared_types::{NotificationConfig, NotificationInput, Task};
-use kangentic_workflow_core::Workflows;
-use kangentic_workflow_core::agent_app::Settings as _;
-use kangentic_workflow_core::app::Databases;
-use kangentic_workflow_core::turn_app::TaskNotice;
+use kangentic_workflows::Workflows;
+use kangentic_workflows::agent_app::Settings as _;
+use kangentic_workflows::app::Databases;
+use kangentic_workflows::turn_app::TaskNotice;
 
 use super::agents::home_folder;
 use super::desk::Desk;

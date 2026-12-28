@@ -1,0 +1,100 @@
+[package]
+name = "kangentic-diagnostics"
+description = "The app's logs, crash records and measurements, and the artifacts of a task with its Design agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/artifacts/artifact-detection.ts",
+    "src/main/artifacts/artifact-domain-report.ts",
+    "src/main/artifacts/artifact-linking.ts",
+    "src/main/artifacts/artifacts-view-state.ts",
+    "src/main/artifacts/design-agent-conversation.ts",
+    "src/main/artifacts/design-agent-prompt.ts",
+    "src/main/artifacts/design-agent-record.ts",
+    "src/main/artifacts/design-agent-resume-report.ts",
+    "src/main/artifacts/design-agent-send.ts",
+    "src/main/artifacts/design-agent-usage.ts",
+    "src/main/artifacts/design-agent.ts",
+    "src/main/artifacts/design-guide-block.ts",
+    "src/main/artifacts/design-guide-delivery.ts",
+    "src/main/artifacts/design-guide-source.ts",
+    "src/main/artifacts/design-guide-store.ts",
+    "src/main/artifacts/design-note-id.ts",
+    "src/main/artifacts/design-roles.ts",
+    "src/main/artifacts/drawing-folder.ts",
+    "src/main/artifacts/first-design-agent.ts",
+    "src/main/artifacts/local/picture/picture-decode.ts",
+    "src/main/artifacts/local/picture/picture-formats.ts",
+    "src/main/artifacts/local/picture/picture-thread-client.ts",
+    "src/main/artifacts/local/picture/picture-thread-entry.ts",
+    "src/main/artifacts/local/picture/picture-thread-protocol.ts",
+    "src/main/diagnostics/async-file-queue.ts",
+    "src/main/diagnostics/benign-stream-error.ts",
+    "src/main/diagnostics/crash-capture.ts",
+    "src/main/diagnostics/debug-dump-resolver.ts",
+    "src/main/diagnostics/descriptor-table.ts",
+    "src/main/diagnostics/event-loop-lag.ts",
+    "src/main/diagnostics/gpu-health.ts",
+    "src/main/diagnostics/host-memory-census.ts",
+    "src/main/diagnostics/host-memory.ts",
+    "src/main/diagnostics/install.ts",
+    "src/main/diagnostics/ipc-recorder.ts",
+    "src/main/diagnostics/linux-gpu-zygote.ts",
+    "src/main/diagnostics/log-mirror.ts",
+    "src/main/diagnostics/process-metrics.ts",
+    "src/main/diagnostics/project-log-context.ts",
+    "src/main/diagnostics/pty-round-trip-probe.ts",
+    "src/main/diagnostics/push-callback-report.ts",
+    "src/main/diagnostics/renderer-recovery.ts",
+    "src/main/diagnostics/source-map-resolver.ts",
+    "src/main/diagnostics/spawn-caller.ts",
+    "src/main/diagnostics/sqlite-busy-holders.ts",
+    "src/main/diagnostics/thread-cpu-profile.ts",
+]
+open = [
+    { name = "libheif.HeifDecoder", from = "src/main/artifacts/local/picture/picture-decode.ts" },
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait = "0.1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-agent-common = { path = "../agent/common" }
+kangentic-agent-launch = { path = "../agent/launch" }
+kangentic-analytics = { path = "../analytics" }
+kangentic-database = { path = "../db/database" }
+kangentic-db-repositories = { path = "../db/repositories" }
+kangentic-i18n = { path = "../../shared/i18n" }
+kangentic-protocol = { path = "../../protocol" }
+kangentic-pty-output = { path = "../pty/output" }
+kangentic-shared-content = { path = "../../shared/content" }
+kangentic-shared-domain = { path = "../../shared/domain" }
+kangentic-shared-types = { path = "../../shared/types" }
+libc = "0.2"
+png = "0.18"
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+uuid.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.101", features = ["Win32_System_SystemInformation"] }
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+miniz_oxide = { version = "0.9", features = ["with-alloc"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

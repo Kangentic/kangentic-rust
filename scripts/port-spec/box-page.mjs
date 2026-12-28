@@ -1,7 +1,7 @@
 /**
  * What the port's page knows of its window (`invoke` and `Channel` of `window.__TAURI__.core`, which
- * `crates/ui-kit/src/link/window.rs` calls), for a page in Chromium in the test container. Behind it is the port's
- * real core, through the WebSocket of `crates/box-window`.
+ * `crates/renderer/kit/src/link/window.rs` calls), for a page in Chromium in the test container. Behind it is the port's
+ * real core, through the WebSocket of `crates/port-tools/box-window`.
  *
  * JavaScript, because it stands where Tauri's own script stands. The page loads it as text, so `installWindow` uses
  * nothing from outside itself.
@@ -12,7 +12,7 @@ export function boxPageScript(port) {
   return `(${installWindow.toString()})(${JSON.stringify(port)});`;
 }
 
-/** Where the page of a further window is, from what `crates/box-window` says of it. */
+/** Where the page of a further window is, from what `crates/port-tools/box-window` says of it. */
 export function pageAddress(server, { page, arguments: given }) {
   return `http://localhost:${server}/?${new URLSearchParams({ page: String(page), arguments: JSON.stringify(given) })}`;
 }

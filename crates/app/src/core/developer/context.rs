@@ -6,21 +6,21 @@ use std::sync::{Arc, OnceLock};
 use async_trait::async_trait;
 use indexmap::IndexMap;
 use kangentic_agent_core::project_context::ToolContexts;
-use kangentic_app_config::config::ConfigManager;
-use kangentic_app_core::start::StartupTimer;
-use kangentic_app_messages_sessions::app_thread::AppThread;
+use kangentic_agent_mcp_http::caller_url::append_workflow_agent_caller;
+use kangentic_agent_mcp_http::{CallFacts, CommandResponse};
 use kangentic_browser_sessions::cookies::{CookieJar, CookieJarError};
 use kangentic_browser_sessions::jar_seeder::CookieJars as _;
 use kangentic_browser_sessions::pane_jars::PaneCookieJars;
+use kangentic_config::config::ConfigManager;
 use kangentic_devtools::cookie_jars::BrowserProfiles;
 use kangentic_devtools::lag::host::{StartupTimeline, StartupTimelineSink};
 use kangentic_devtools::reply::Unexpected;
 use kangentic_devtools::scroll_latency::ProcessorTimes;
 use kangentic_devtools::server::app::{AppCommands, CommandOutcome};
 use kangentic_devtools::workflow_launch::{McpAddress, WorkflowAgentStart};
+use kangentic_ipc_session_handlers::app_thread::AppThread;
 use kangentic_shared_types::Workflow;
-use kangentic_tool_server::caller_url::append_workflow_agent_caller;
-use kangentic_tool_server::{CallFacts, CommandResponse};
+use kangentic_startup::start::StartupTimer;
 use serde_json::{Value, json};
 
 use super::inspected::OnDesk;
@@ -86,7 +86,7 @@ impl WorkflowAgentStart for StartOfWorkflowAgents {
     }
 
     fn agent_prompt(&self) -> Option<String> {
-        let settings = kangentic_app_config::config::app_config(&self.settings.load());
+        let settings = kangentic_config::config::app_config(&self.settings.load());
         settings.workflows?.agent_prompt.flatten()
     }
 

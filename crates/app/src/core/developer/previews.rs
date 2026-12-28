@@ -14,8 +14,9 @@ use kangentic_agent_common::shared::child_env::process_environment;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_core::server::DevtoolsRegister;
-use kangentic_app_services::task_cleanup::outside::WorktreePreviews;
-use kangentic_browser_driver::DiskShotFiles;
+use kangentic_agent_mcp_http::ToolError;
+use kangentic_agent_mcp_http::diagnostics_tools::RunningApp as _;
+use kangentic_browser_cdp::DiskShotFiles;
 use kangentic_devtools::app_data::AppData;
 use kangentic_devtools::preview::clones::{PreviewAgents, PreviewCloneParts, PreviewClones, PreviewGit};
 use kangentic_devtools::preview::instances::{LocalPreviewServers, Previews, ProjectWorktrees};
@@ -23,10 +24,9 @@ use kangentic_devtools::preview::lockfile::Lockfiles;
 use kangentic_devtools::preview::stop::{PreviewStopBounds, PreviewStops, ProcessListing};
 use kangentic_devtools_screens::mcp::bridge::LocalBridgeServers;
 use kangentic_devtools_screens::mcp::{FindWorktrees, PreviewToolParts, register_devtools_mcp_tools};
+use kangentic_ipc_helpers::task_cleanup::outside::WorktreePreviews;
 use kangentic_run_guard::RunGuard;
-use kangentic_tool_server::ToolError;
-use kangentic_tool_server::diagnostics_tools::RunningApp as _;
-use kangentic_workflow_core::app::Projects as _;
+use kangentic_workflows::app::Projects as _;
 
 use super::sessions::SessionsForTools;
 use crate::core::process_list::parent_of_the_core;
@@ -167,8 +167,8 @@ pub fn clones(app: AppData, off_main: Arc<OffMain>, agents: Arc<dyn PreviewAgent
 mod tests {
     use std::path::Path;
 
-    use kangentic_app_config::databases::{Databases, ProjectAccess};
-    use kangentic_app_config::disk::LocalDisk;
+    use kangentic_config::databases::{Databases, ProjectAccess};
+    use kangentic_config::disk::LocalDisk;
     use kangentic_database::SystemStamps;
 
     use super::*;

@@ -1,4 +1,4 @@
-//! The root of the screens, for the one other page that draws it: `crates/spec-page`, where the original's tests
+//! The root of the screens, for the one other page that draws it: `crates/port-tools/spec-page`, where the original's tests
 //! run. It is empty in every build of the app, because the feature is off there.
 #![cfg(all(target_family = "wasm", feature = "spec-page"))]
 
@@ -21,8 +21,8 @@ mod window_arguments;
 use std::rc::Rc;
 
 use kangentic_ui_app::app_window::AppStores;
-use kangentic_ui_helpers_text::terminal_webgl::WebglAttachments;
 use kangentic_ui_kit::link::FakeCore;
+use kangentic_ui_utils_text::terminal_webgl::WebglAttachments;
 
 pub use root::{Root, launch};
 pub use window_arguments::{COMPUTER_ARGUMENT_PREFIX, WINDOW_ARGUMENTS};

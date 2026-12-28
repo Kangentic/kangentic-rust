@@ -1,0 +1,106 @@
+[package]
+name = "kangentic-ipc-handlers"
+description = "The last third of the app's messages, its notices, and how every message is registered"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+open = []
+sources = [
+  "src/main/i18n/language-handlers.ts",
+  "src/main/i18n/main-i18n.ts",
+  "src/main/ipc/handlers/accounts.ts",
+  "src/main/ipc/handlers/auto-spawn-reconcile.ts",
+  "src/main/ipc/handlers/backlog.ts",
+  "src/main/ipc/handlers/board.ts",
+  "src/main/ipc/handlers/browser-payload.ts",
+  "src/main/ipc/handlers/browser.ts",
+  "src/main/ipc/handlers/command-terminal-restore.ts",
+  "src/main/ipc/handlers/git-stats-capture.ts",
+  "src/main/ipc/handlers/session-metrics.ts",
+  "src/main/ipc/handlers/session-reconcile.ts",
+  "src/main/ipc/handlers/strategy-propagation.ts",
+  "src/main/ipc/handlers/task-detail-ownership.ts",
+  "src/main/ipc/handlers/task-runtime-override.ts",
+  "src/main/ipc/handlers/transient-sessions.ts",
+  "src/main/ipc/ipc-context.ts",
+  "src/main/ipc/register-all.ts",
+  "src/main/ipc/send-to-renderer.ts",
+  "src/main/ipc/task-lifecycle-lock.ts",
+  "src/main/notifications/app-badge-display.ts",
+  "src/main/notifications/app-badge.ts",
+  "src/main/notifications/badge-overlay-image.ts",
+  "src/main/notifications/design-agent-hold.ts",
+  "src/main/notifications/desktop-notifier.ts",
+]
+
+[lints]
+workspace = true
+
+[features]
+# `__KANGENTIC_DEV__` in a release build, as the page of the app always is. `kangentic-app` turns it on with its own.
+devtools = []
+
+[dependencies]
+base64.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-accounts = { path = "../../accounts" }
+kangentic-activity-tracking = { path = "../../activity-engine/tracking" }
+kangentic-agent-common = { path = "../../agent/common" }
+kangentic-agent-core = { path = "../../agent/core" }
+kangentic-agent-launch = { path = "../../agent/launch" }
+kangentic-agent-opencode = { path = "../../agent/adapters/opencode" }
+kangentic-analytics = { path = "../../analytics" }
+kangentic-config = { path = "../../config" }
+kangentic-ipc-session-handlers = { path = "../session-handlers" }
+kangentic-ipc-task-handlers = { path = "../task-handlers" }
+kangentic-ipc-helpers = { path = "../helpers" }
+kangentic-artifact-viewer = { path = "../../../artifact-viewer" }
+kangentic-artifacts = { path = "../../artifacts" }
+kangentic-automations = { path = "../../automations" }
+kangentic-boards-shared = { path = "../../boards/shared" }
+kangentic-boards-jira = { path = "../../boards/adapters/jira" }
+kangentic-browser-pane = { path = "../../browser/pane" }
+kangentic-browser-sessions = { path = "../../browser/sessions" }
+kangentic-core-link.workspace = true
+kangentic-database = { path = "../../db/database" }
+kangentic-db-repositories = { path = "../../db/repositories" }
+kangentic-diagnostics = { path = "../../diagnostics" }
+kangentic-git-core = { path = "../../git/core" }
+kangentic-git-worktrees = { path = "../../git/worktrees" }
+kangentic-i18n = { path = "../../../shared/i18n" }
+kangentic-protocol = { path = "../../../protocol" }
+kangentic-pty-host = { path = "../../pty/host" }
+kangentic-pty-lifecycle = { path = "../../pty/lifecycle" }
+kangentic-pty-output = { path = "../../pty/output" }
+kangentic-transcription = { path = "../../transcription" }
+kangentic-pty-sessions = { path = "../../pty/sessions" }
+kangentic-pr = { path = "../../pr" }
+kangentic-remote-hosts = { path = "../../remote/hosts" }
+kangentic-retrieval-index = { path = "../../retrieval/index" }
+kangentic-retrieval-worker = { path = "../../retrieval/worker" }
+kangentic-shared-content = { path = "../../../shared/content" }
+kangentic-shared-domain = { path = "../../../shared/domain" }
+kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-agent-mcp-http = { path = "../../agent/mcp-http" }
+kangentic-transition-engine = { path = "../../transition-engine/engine" }
+kangentic-workflows = { path = "../../workflows" }
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["rt", "sync"] }
+tokio-util = { version = "0.7", default-features = false }
+tracing.workspace = true
+
+[dev-dependencies]
+async-trait = "0.1"
+kangentic-port-fixtures.workspace = true
+kangentic-remote-link = { path = "../../remote/link" }
+regex.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "test-util", "time"] }

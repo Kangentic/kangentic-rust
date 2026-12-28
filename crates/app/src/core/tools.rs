@@ -1,6 +1,6 @@
 //! The server that gives agents their tools, and what the page asks about it.
 //!
-//! The server is `AgentToolServer` of `kangentic-app-core`, and the parts behind it are those the windows ask, so an agent
+//! The server is `AgentToolServer` of `kangentic-startup`, and the parts behind it are those the windows ask, so an agent
 //! and a window change the same board. What needs a running agent is in `no_task_agents.rs`.
 //!
 //! It listens on `127.0.0.1` alone, unless the settings name another address.
@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
 use jiff::tz::TimeZone;
+use kangentic_agent_commands::app::{DesignGuide, TaskRemoval, ThisDisk};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
@@ -25,38 +26,37 @@ use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_core::server::connection_check::{ConnectionCheck, system_wsl};
 use kangentic_agent_core::server::{AgentServerParts, CapturePlaces, McpServerAddress};
 use kangentic_agent_core::server_start_failure::McpServerStartFailure;
-use kangentic_analytics_push::analytics::handled_report::ErrorReports;
-use kangentic_app_config::config::BoardConfigManager;
-use kangentic_app_config::disk::LocalDisk;
-use kangentic_app_core::program::ToolServerAddress;
-use kangentic_app_core::running::outside::ToolServer as _;
-use kangentic_app_core::running::tool_server::{AgentToolServer, Registered};
-use kangentic_app_messages::backlog::outside::IssueServers as _;
-use kangentic_app_messages_sessions::app_thread as desk_thread;
-use kangentic_app_messages_sessions::task_parts::AppTaskStarts;
-use kangentic_app_messages_tasks::agents_in_app::AppConnectionChecks;
-use kangentic_app_messages_tasks::git_diff::GitDiffMessages;
-use kangentic_app_messages_tasks::mcp_server::{McpServerMessages, McpServerParts};
-use kangentic_app_messages_tasks::task_move::TaskMover;
-use kangentic_app_services::app::{OpenProject as _, ToolServer};
-use kangentic_app_services::project_create::ProjectMcpConfig;
-use kangentic_app_services::task_report::TaskReports;
-use kangentic_browser_driver::DiskShotFiles;
+use kangentic_agent_mcp_http::context::{CallFacts, CommandResponse};
+use kangentic_agent_mcp_http::diagnostics_tools::Diagnostics;
+use kangentic_agent_mcp_http::error::ToolError;
+use kangentic_agent_mcp_http::register_project::Registrations;
+use kangentic_agent_mcp_http::reports::ToolReports;
+use kangentic_analytics::analytics::handled_report::ErrorReports;
+use kangentic_browser_cdp::DiskShotFiles;
+use kangentic_config::config::BoardConfigManager;
+use kangentic_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
 use kangentic_diagnostics::artifacts::domain_report::ArtifactDomainReports;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::descriptor_table::{DescriptorTable, SystemDescriptors};
+use kangentic_ipc_handlers::backlog::outside::IssueServers as _;
+use kangentic_ipc_helpers::app::{OpenProject as _, ToolServer};
+use kangentic_ipc_helpers::project_create::ProjectMcpConfig;
+use kangentic_ipc_helpers::task_report::TaskReports;
+use kangentic_ipc_session_handlers::app_thread as desk_thread;
+use kangentic_ipc_session_handlers::task_parts::AppTaskStarts;
+use kangentic_ipc_task_handlers::agents_in_app::AppConnectionChecks;
+use kangentic_ipc_task_handlers::git_diff::GitDiffMessages;
+use kangentic_ipc_task_handlers::mcp_server::{McpServerMessages, McpServerParts};
+use kangentic_ipc_task_handlers::task_move::TaskMover;
 use kangentic_pty_host::dev_ports::LoopbackProbe;
 use kangentic_pty_lifecycle::readers::wsl_mcp_relay::{McpRelayServer, SystemRelayHttp};
-use kangentic_search_index::retrieval_service::EmbedEngine as _;
+use kangentic_retrieval_index::retrieval_service::EmbedEngine as _;
 use kangentic_shared_types::{McpConnectionFailure, ipc};
-use kangentic_tool_commands::app::{DesignGuide, TaskRemoval, ThisDisk};
-use kangentic_tool_server::context::{CallFacts, CommandResponse};
-use kangentic_tool_server::diagnostics_tools::Diagnostics;
-use kangentic_tool_server::error::ToolError;
-use kangentic_tool_server::register_project::Registrations;
-use kangentic_tool_server::reports::ToolReports;
-use kangentic_workflow_core::agent_app::McpConnection;
+use kangentic_startup::program::ToolServerAddress;
+use kangentic_startup::running::outside::ToolServer as _;
+use kangentic_startup::running::tool_server::{AgentToolServer, Registered};
+use kangentic_workflows::agent_app::McpConnection;
 use serde_json::{Map, Value, json};
 use tokio::sync::watch;
 use tokio::time::Instant;

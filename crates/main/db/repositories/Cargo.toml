@@ -1,0 +1,71 @@
+[package]
+name = "kangentic-db-repositories"
+description = "Every read and write of the global database and a project's database"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+  "src/main/db/repositories/action-repository.ts",
+  "src/main/db/repositories/agent-account-repository.ts",
+  "src/main/db/repositories/attachment-paths.ts",
+  "src/main/db/repositories/attachment-repository.ts",
+  "src/main/db/repositories/attachment-utils.ts",
+  "src/main/db/repositories/automation-repository.ts",
+  "src/main/db/repositories/automation-run-repository.ts",
+  "src/main/db/repositories/background-call-repository.ts",
+  "src/main/db/repositories/backlog-attachment-repository.ts",
+  "src/main/db/repositories/backlog-repository.ts",
+  "src/main/db/repositories/command-terminal-history-repository.ts",
+  "src/main/db/repositories/design-agent-usage-repository.ts",
+  "src/main/db/repositories/design-guide-delivery-repository.ts",
+  "src/main/db/repositories/dev-port-repository.ts",
+  "src/main/db/repositories/handoff-repository.ts",
+  "src/main/db/repositories/issue-link-repository.ts",
+  "src/main/db/repositories/project-group-repository.ts",
+  "src/main/db/repositories/project-repository.ts",
+  "src/main/db/repositories/remote-command-terminal-repository.ts",
+  "src/main/db/repositories/remote-item-cache-repository.ts",
+  "src/main/db/repositories/sent-session-message-repository.ts",
+  "src/main/db/repositories/session-own-record.ts",
+  "src/main/db/repositories/session-repository.ts",
+  "src/main/db/repositories/session-typed-message-repository.ts",
+  "src/main/db/repositories/ssh-host-repository.ts",
+  "src/main/db/repositories/swimlane-repository.ts",
+  "src/main/db/repositories/task-link-repository.ts",
+  "src/main/db/repositories/task-move-repository.ts",
+  "src/main/db/repositories/task-repository.ts",
+  "src/main/db/repositories/transcript-repository.ts",
+  "src/main/db/repositories/usage-history-repository.ts",
+  "src/main/db/repositories/workflow-home-links.ts",
+  "src/main/db/repositories/workflow-repository.ts",
+]
+# attachmentDiskName, sanitizeAttachmentFilename, ToolCallTotals, HELD_PAUSE_SOURCES, serializeOwedMessages,
+# OwedMessage, parseStringList and columnNameKey are here and public, because the crate that owns each uses this
+# one. Its owner takes it from here.
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-database = { path = "../database" }
+kangentic-shared-content = { path = "../../../shared/content" }
+kangentic-shared-domain = { path = "../../../shared/domain" }
+kangentic-shared-types = { path = "../../../shared/types" }
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+kangentic-run-guard.workspace = true
+kangentic-speed-kit = { path = "../../../port-tools/speed-kit" }

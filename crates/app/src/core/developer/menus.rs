@@ -2,8 +2,8 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use kangentic_app_messages::register_all::messages::Answers as _;
 use kangentic_devtools::server::app::{NativeMenu, NativeMenuKind};
+use kangentic_ipc_handlers::register_all::messages::Answers as _;
 
 use crate::core::thread::Registry;
 use crate::core::window_link::WindowLink;

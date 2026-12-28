@@ -3,11 +3,11 @@
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_app_messages_tasks::mobile_bridge as messages;
-use kangentic_app_services::app::Failure;
+use kangentic_ipc_helpers::app::Failure;
+use kangentic_ipc_task_handlers::mobile_bridge as messages;
 use kangentic_mobile_bridge::roster_store::RosterError;
 use kangentic_mobile_bridge::service::{GrantError, MobileBridge};
-use kangentic_mobile_protocol::capabilities::verbs::CapabilityVerb;
+use kangentic_protocol::capabilities::verbs::CapabilityVerb;
 use kangentic_shared_types::{
     MobileBridgeStatus, MobileCapabilityVerb, MobilePairedDevice, MobileStartPairingResult, OrUnknown,
 };

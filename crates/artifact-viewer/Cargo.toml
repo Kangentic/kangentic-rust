@@ -35,11 +35,11 @@ name = "artifact-viewer-page"
 path = "src/main.rs"
 
 [dependencies]
-kangentic-core-link = { path = "../core-link" }
-kangentic-i18n = { path = "../i18n" }
-kangentic-shared-content = { path = "../shared-content" }
-kangentic-shared-domain = { path = "../shared-domain" }
-kangentic-shared-types = { path = "../shared-types" }
+kangentic-core-link = { path = "../shared/core-link" }
+kangentic-i18n = { path = "../shared/i18n" }
+kangentic-shared-content = { path = "../shared/content" }
+kangentic-shared-domain = { path = "../shared/domain" }
+kangentic-shared-types = { path = "../shared/types" }
 
 base64.workspace = true
 # One ask for the fonts, shared by all who ask at once.

@@ -2,10 +2,10 @@
 //! no dialog and no clipboard of its own.
 //!
 //! The core puts each question on one line, [`WindowAsks`], and the answer comes back as a message. In the test
-//! container `crates/box-window` stands at the other end.
+//! container `crates/port-tools/box-window` stands at the other end.
 
+use kangentic_browser_pane_link::{Decision, PaneAsked, PaneNews};
 use kangentic_core_link::{Request, Topic};
-use kangentic_pane_link::{Decision, PaneAsked, PaneNews};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

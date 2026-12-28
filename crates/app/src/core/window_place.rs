@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use kangentic_activity_tracking::TimerId;
-use kangentic_app_config::config::Values;
+use kangentic_config::config::Values;
 use kangentic_shared_types::Number;
 use serde_json::json;
 

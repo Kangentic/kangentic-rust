@@ -1,7 +1,7 @@
 // The original's half of the part `tool-server`: an agent asks over HTTP, on 127.0.0.1 alone, and both sides build
 // all their tools for each request. The app behind the tools is made up. The asking is in the numbers too, and it is
 // a plain socket on both sides.
-import '../../../crates/mcp-server/fixtures/no-builtin-modules';
+import '../../../crates/libraries/mcp-server/fixtures/no-builtin-modules';
 import { EventEmitter } from 'node:events';
 import net from 'node:net';
 import { startMcpHttpServer, type McpSteeringContext } from '../../../src/main/agent/mcp-http-server';

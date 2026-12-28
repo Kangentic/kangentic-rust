@@ -7,14 +7,6 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_app_messages::board::AutomationReruns;
-use kangentic_app_messages_tasks::task_move::TaskMover;
-use kangentic_app_services::app::Failure;
-use kangentic_app_services::auto_command_outcome::AutoCommandOutcomes;
-use kangentic_app_services::automation_failures::report_automation_failures;
-use kangentic_app_services::automation_run_again::AutomationsAgain;
-use kangentic_app_services::plan_exit_target::plan_exit_target_for;
-use kangentic_app_services::task_profile::BoardProfileList;
 use kangentic_automations::held_messages::HeldMessages;
 use kangentic_automations::turn_end::{
     AgentMessages, CarriedTurns, MoveParts, MovesFromRows, OwnerTurns, TurnAnchored, TurnEndHost,
@@ -24,13 +16,21 @@ use kangentic_automations::workflows::{AppWorkflow, connect_workflows};
 use kangentic_automations::{AutomationFailureNotices, AutomationRunSummary, OnProgress, StoppedMarks};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::SwimlaneRepository;
+use kangentic_ipc_handlers::board::AutomationReruns;
+use kangentic_ipc_helpers::app::Failure;
+use kangentic_ipc_helpers::auto_command_outcome::AutoCommandOutcomes;
+use kangentic_ipc_helpers::automation_failures::report_automation_failures;
+use kangentic_ipc_helpers::automation_run_again::AutomationsAgain;
+use kangentic_ipc_helpers::plan_exit_target::plan_exit_target_for;
+use kangentic_ipc_helpers::task_profile::BoardProfileList;
+use kangentic_ipc_task_handlers::task_move::TaskMover;
 use kangentic_pty_sessions::events::{self, EventKind, Events, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_shared_types::{AutomationRunAgainResult, AutomationTrigger, Task};
-use kangentic_transitions::spawn_progress::SpawnProgress;
-use kangentic_workflow_core::ResumedSession;
-use kangentic_workflow_core::app::{Databases, Projects};
-use kangentic_workflow_core::turn_app::EndedTaskTurn;
+use kangentic_transition_engine::spawn_progress::SpawnProgress;
+use kangentic_workflows::ResumedSession;
+use kangentic_workflows::app::{Databases, Projects};
+use kangentic_workflows::turn_app::EndedTaskTurn;
 
 use super::desk::Desk;
 use super::live::LiveAgents;

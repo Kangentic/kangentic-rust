@@ -20,13 +20,13 @@ use kangentic_ui_artifacts::onboarding::walkthrough_layer::WalkthroughLayer;
 use kangentic_ui_artifacts::onboarding::walkthrough_steps::{resolve_next_step, step_of};
 use kangentic_ui_artifacts::onboarding::welcome_checklist_dialog::WelcomeChecklistDialog;
 use kangentic_ui_board::open::CommandTerminalControl;
-use kangentic_ui_command_terminal::command_terminal_browser_host::{
+use kangentic_ui_command_bar::command_terminal_browser_host::{
     CommandTerminalBrowserBridge, CommandTerminalBrowserHost,
 };
-use kangentic_ui_command_terminal::command_terminal_layer::{
+use kangentic_ui_command_bar::command_terminal_layer::{
     CommandTerminalLayer, use_close_command_window_on_removal,
 };
-use kangentic_ui_command_terminal::use_command_terminal_control::{
+use kangentic_ui_command_bar::use_command_terminal_control::{
     CommandTerminalControlMark, use_command_terminal_control,
 };
 use kangentic_ui_conversation::app::{
@@ -35,9 +35,9 @@ use kangentic_ui_conversation::app::{
 use kangentic_ui_hooks::reactive::use_store;
 use kangentic_ui_knowledge_graph::knowledge_graph_page::KnowledgeGraphPage;
 use kangentic_ui_sidebar::sidebar::project_sidebar::ProjectSidebar;
-use kangentic_ui_terminals::monitor_page::MonitorPage;
-use kangentic_ui_terminals::terminal_panel::TerminalPanel;
-use kangentic_ui_terminals::use_monitor_detail_ownership::use_monitor_detail_ownership;
+use kangentic_ui_terminal::monitor_page::MonitorPage;
+use kangentic_ui_terminal::terminal_panel::TerminalPanel;
+use kangentic_ui_terminal::use_monitor_detail_ownership::use_monitor_detail_ownership;
 use kangentic_ui_workflows::search_palette::SearchPalette as Search;
 use kangentic_ui_workflows::update_state::{UpdateStateIcon, update_needs_attention, update_state_tip};
 use kangentic_ui_workflows::updates_page::UpdatesPage;

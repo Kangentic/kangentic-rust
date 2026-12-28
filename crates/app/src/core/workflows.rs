@@ -11,30 +11,33 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use futures_util::future::LocalBoxFuture;
+use kangentic_agent_commands::{find_profile, resolve_task};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_core::adapter::Feature;
 use kangentic_agent_core::agent_list::AgentList;
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_launch::plan_approval::AgentChoice;
-use kangentic_analytics_push::analytics::handled_report::is_expected_failure;
-use kangentic_app_messages::board::ProfilesOfBoardFiles;
-use kangentic_app_messages::register_all::messages::caught;
-use kangentic_app_messages_sessions::workflows::{
-    WorkflowAgentNews, WorkflowMessages, follow_workflow_agents,
-};
-use kangentic_app_services::app::Failure;
-use kangentic_app_services::idle_pause_lift::WorkflowHolds;
-use kangentic_app_services::spawn_failure::{LaunchReports, PreflightFailure};
-use kangentic_app_services::task_delete::{TaskDeletion, WorkflowNews};
-use kangentic_app_services::task_profile::{BoardProfileList, load_task_profile};
-use kangentic_app_services::task_write_announce::{BoardEvents as _, TaskBoardChange, TaskWriteAnnouncer};
+use kangentic_agent_mcp_http::project_resolver::AgentValidationConfig;
+use kangentic_agent_mcp_http::spawn_override_validation::{SpawnOverrides, validate_spawn_overrides};
+use kangentic_analytics::analytics::handled_report::is_expected_failure;
 use kangentic_automations::app::Reports as _;
 use kangentic_automations::workflows::RowRules;
 use kangentic_automations::{ChokepointReports, StoppedMarks};
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{CappedColumnTask, TaskLinkRepository, TaskRepository};
-use kangentic_mobile_protocol::events::event::BoardChange;
+use kangentic_ipc_handlers::board::ProfilesOfBoardFiles;
+use kangentic_ipc_handlers::register_all::messages::caught;
+use kangentic_ipc_helpers::app::Failure;
+use kangentic_ipc_helpers::idle_pause_lift::WorkflowHolds;
+use kangentic_ipc_helpers::spawn_failure::{LaunchReports, PreflightFailure};
+use kangentic_ipc_helpers::task_delete::{TaskDeletion, WorkflowNews};
+use kangentic_ipc_helpers::task_profile::{BoardProfileList, load_task_profile};
+use kangentic_ipc_helpers::task_write_announce::{BoardEvents as _, TaskBoardChange, TaskWriteAnnouncer};
+use kangentic_ipc_session_handlers::workflows::{
+    WorkflowAgentNews, WorkflowMessages, follow_workflow_agents,
+};
+use kangentic_protocol::events::event::BoardChange;
 use kangentic_pty_sessions::events::{EventKind, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_remote_hosts::workflow_engine_core::would_create_cycle;
@@ -42,20 +45,17 @@ use kangentic_shared_types::{
     BoardProfile, LaunchStartPath, OrUnknown, SessionTarget, Swimlane, Task, WorkflowCompletedEvent,
     WorkflowReopenNoticeEvent, WorkflowStalledEvent, WorkflowStepPlan, ipc,
 };
-use kangentic_tool_commands::{find_profile, resolve_task};
-use kangentic_tool_server::project_resolver::AgentValidationConfig;
-use kangentic_tool_server::spawn_override_validation::{SpawnOverrides, validate_spawn_overrides};
-use kangentic_transitions::agent_resolver::{AgentResolutionInput, resolve_target_agent};
-use kangentic_transitions::column_capacity::column_room;
-use kangentic_transitions::column_strategy::apply_profile_to_lane;
-use kangentic_transitions::session_isolation::resolve_session_target;
-use kangentic_workflow_core::app::{Agents, App, BoardProfiles, Notices, Reports};
-use kangentic_workflow_core::engine_app::{
+use kangentic_transition_engine::agent_resolver::{AgentResolutionInput, resolve_target_agent};
+use kangentic_transition_engine::column_capacity::column_room;
+use kangentic_transition_engine::column_strategy::apply_profile_to_lane;
+use kangentic_transition_engine::session_isolation::resolve_session_target;
+use kangentic_workflows::app::{Agents, App, BoardProfiles, Notices, Reports};
+use kangentic_workflows::engine_app::{
     ColumnLimits, ColumnRoom, CoreIntent, EngineCore, EventLoop, PassInput,
 };
-use kangentic_workflow_core::service_app::{PlannedAgents, PlannedOverrides, Selectors};
-use kangentic_workflow_core::turn_app::{PhoneTaskNotice, TaskNotice};
-use kangentic_workflow_core::{ChangedWindow, WorkflowError, Workflows};
+use kangentic_workflows::service_app::{PlannedAgents, PlannedOverrides, Selectors};
+use kangentic_workflows::turn_app::{PhoneTaskNotice, TaskNotice};
+use kangentic_workflows::{ChangedWindow, WorkflowError, Workflows};
 use serde_json::json;
 
 use super::agents::AgentSide;
@@ -111,7 +111,7 @@ impl WorkflowHolds for WorkflowsLater {
     }
 }
 
-impl kangentic_app_messages::backlog::outside::WorkflowOfTask for WorkflowsLater {
+impl kangentic_ipc_handlers::backlog::outside::WorkflowOfTask for WorkflowsLater {
     fn title(&self, task: &Task, project_id: &str) -> Option<String> {
         self.made()?.title(task, project_id)
     }
@@ -553,7 +553,7 @@ mod tests {
     use kangentic_automations::app::{StoppedTasks, TaskStop};
     use kangentic_db_repositories::{AutomationRunRepository, WorkflowTask};
     use kangentic_run_guard::RunGuard;
-    use kangentic_workflow_core::app::Databases as _;
+    use kangentic_workflows::app::Databases as _;
     use tokio::runtime::Handle;
     use tokio::task::LocalSet;
 

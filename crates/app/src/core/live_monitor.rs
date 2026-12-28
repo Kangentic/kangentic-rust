@@ -3,11 +3,11 @@
 
 use async_trait::async_trait;
 use futures_util::future::LocalBoxFuture;
-use kangentic_app_messages_tasks::leftover_processes::{OnLateOutcome, ReportedProcesses};
-use kangentic_app_messages_tasks::monitor::MonitorMessages;
-use kangentic_app_services::task_cleanup::outside::TaskSessions;
-use kangentic_boards_github_linear::error::BoardError;
-use kangentic_boards_github_linear::monitor::{ManagedSession, MonitorSessions, SessionSignal};
+use kangentic_boards_shared::error::BoardError;
+use kangentic_boards_shared::monitor::{ManagedSession, MonitorSessions, SessionSignal};
+use kangentic_ipc_helpers::task_cleanup::outside::TaskSessions;
+use kangentic_ipc_task_handlers::leftover_processes::{OnLateOutcome, ReportedProcesses};
+use kangentic_ipc_task_handlers::monitor::MonitorMessages;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;

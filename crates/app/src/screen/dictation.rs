@@ -8,8 +8,6 @@ use kangentic_shared_types::*;
 use kangentic_ui_app::Frame;
 use kangentic_ui_app::browser_page::BrowserPage;
 use kangentic_ui_changes_list::dictation::WindowDictation as WindowDictationOf;
-use kangentic_ui_helpers_board::dictation_sink::DictationTerminal;
-use kangentic_ui_helpers_board::dictation_target::resolve_dictation_target;
 use kangentic_ui_hooks::audio_capture::BrowserMicrophone;
 use kangentic_ui_hooks::use_dictation::{DictationCore, DictationPage, HearsText};
 use kangentic_ui_hooks::use_dictation_chip_position::ChipPositionPage;
@@ -17,7 +15,9 @@ use kangentic_ui_hooks::use_keybinding::Shortcuts;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::pop_out::read_descriptor::is_pop_out_window;
 use kangentic_ui_stores_board::window::Answer;
-use kangentic_ui_windows::terminal::browser::BrowserWindow;
+use kangentic_ui_utils_board::dictation_sink::DictationTerminal;
+use kangentic_ui_utils_board::dictation_target::resolve_dictation_target;
+use kangentic_ui_window_manager::terminal::browser::BrowserWindow;
 
 use super::app::App;
 

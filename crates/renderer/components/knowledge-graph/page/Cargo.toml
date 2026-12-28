@@ -1,0 +1,99 @@
+[package]
+name = "kangentic-ui-knowledge-graph"
+description = "The map of a project's conversations, its search box and its chat"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/components/knowledge-graph/KnowledgeGraphBody.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphCanvas.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphChat.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphChatText.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphControls.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphDetailLayer.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphIndexCard.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphNoMap.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphNodeDetail.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphPage.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphProjectsPicker.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphReadingNotice.tsx",
+    "src/renderer/components/knowledge-graph/KnowledgeGraphSourceRows.tsx",
+    "src/renderer/components/knowledge-graph/LazyKnowledgeGraph.tsx",
+    "src/renderer/components/knowledge-graph/PanelRow.tsx",
+    "src/renderer/components/knowledge-graph/active-clustering.ts",
+    "src/renderer/components/knowledge-graph/answer-focus.ts",
+    "src/renderer/components/knowledge-graph/color-mode-availability.ts",
+    "src/renderer/components/knowledge-graph/compose-islands.ts",
+    "src/renderer/components/knowledge-graph/index-panel-lines.ts",
+    "src/renderer/components/knowledge-graph/knowledge-graph-scene.ts",
+    "src/renderer/components/knowledge-graph/open-knowledge-graph-conversation.ts",
+    "src/renderer/components/knowledge-graph/open-knowledge-graph-settings.ts",
+    "src/renderer/components/knowledge-graph/panel-card.tsx",
+    "src/renderer/components/knowledge-graph/use-graph-view.ts",
+    "src/renderer/components/knowledge-graph/use-index-source-lines.ts",
+    "src/renderer/components/knowledge-graph/useChromeInsets.ts",
+    "src/renderer/components/knowledge-graph/useKnowledgeGraphScene.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+indexmap.workspace = true
+kangentic-core-link = { path = "../../../../shared/core-link" }
+kangentic-graph-view = { path = "../../../../libraries/graph-view" }
+kangentic-i18n = { path = "../../../../shared/i18n" }
+kangentic-shared-content = { path = "../../../../shared/content" }
+kangentic-shared-domain = { path = "../../../../shared/domain" }
+kangentic-shared-types = { path = "../../../../shared/types" }
+kangentic-ui-common = { path = "../../common" }
+kangentic-ui-utils-text = { path = "../../../utils/text" }
+kangentic-ui-hooks = { path = "../../../hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-settings-tabs = { path = "../../settings/tabs" }
+kangentic-ui-settings-panel = { path = "../../settings/panel" }
+kangentic-ui-stores = { path = "../../../stores/app" }
+kangentic-ui-stores-board = { path = "../../../stores/board" }
+kangentic-ui-window-manager = { path = "../../../window-manager" }
+serde.workspace = true
+tracing.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "CanvasRenderingContext2d",
+    "CssStyleDeclaration",
+    "Document",
+    "DomRect",
+    "DomTokenList",
+    "Element",
+    "Event",
+    "FocusOptions",
+    "HtmlCanvasElement",
+    "HtmlElement",
+    "KeyboardEvent",
+    "MediaQueryList",
+    "Node",
+    "ScrollIntoViewOptions",
+    "ScrollLogicalPosition",
+    "Window",
+]
+
+[dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-ssr.workspace = true
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+js-sys.workspace = true
+# What the header of a page asks for a window of its own.
+kangentic-artifact-viewer = { path = "../../../../artifact-viewer" }
+# What the window of a conversation shows.
+kangentic-ui-conversation = { path = "../../conversation" }
+kangentic-ui-utils-board = { path = "../../../utils/board" }
+kangentic-port-fixtures.workspace = true
+serde_json.workspace = true
+wasm-bindgen.workspace = true

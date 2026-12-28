@@ -19,27 +19,27 @@ use kangentic_agent_launch::plan_approval::{
     PlanApprovalWriter, PlanBoards, ResolveEffectiveMode, StoredApproval, StoredMode, WorkflowMembership,
     WorkflowNotices, WorkflowStore, WorkflowTasks,
 };
-use kangentic_analytics_push::analytics::caught::Caught;
-use kangentic_app_config::config::app_config;
-use kangentic_app_config::outside::OpenReads as _;
-use kangentic_app_core::files::{JsonFiles, OpenReads, WriteOptions};
-use kangentic_app_messages::board::PlanApprovals;
-use kangentic_app_messages::register_all::messages::caught;
-use kangentic_app_messages_sessions::app_thread::{AppThread, app_thread};
+use kangentic_analytics::analytics::caught::Caught;
+use kangentic_config::config::app_config;
+use kangentic_config::outside::OpenReads as _;
+use kangentic_ipc_handlers::board::PlanApprovals;
+use kangentic_ipc_handlers::register_all::messages::caught;
+use kangentic_ipc_session_handlers::app_thread::{AppThread, app_thread};
+use kangentic_startup::files::{JsonFiles, OpenReads, WriteOptions};
 
-use kangentic_app_services::plan_exit_target::plan_exit_target_for;
-use kangentic_app_services::task_profile::BoardProfileList;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{SwimlaneRepository, TaskRepository};
-use kangentic_mobile_protocol::events::event::BoardChange;
+use kangentic_ipc_helpers::plan_exit_target::plan_exit_target_for;
+use kangentic_ipc_helpers::task_profile::BoardProfileList;
+use kangentic_protocol::events::event::BoardChange;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_shared_types::{
     BoardProfile, Project, Session, Swimlane, Task, Workflow, WorkflowDraft, WorkflowStepPlan,
 };
-use kangentic_transitions::spawn_preamble::resolve_effective_permission_mode;
-use kangentic_workflow_core::app::Databases as _;
-use kangentic_workflow_core::{WorkflowError, Workflows};
+use kangentic_transition_engine::spawn_preamble::resolve_effective_permission_mode;
+use kangentic_workflows::app::Databases as _;
+use kangentic_workflows::{WorkflowError, Workflows};
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 

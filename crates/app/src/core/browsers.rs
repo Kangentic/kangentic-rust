@@ -9,21 +9,11 @@ use jiff::Timestamp;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_core::server::BrowserParts;
-use kangentic_analytics_push::analytics::renderer_classification::RendererClassification;
-use kangentic_analytics_push::analytics::usage::UsageAnalytics;
-use kangentic_app_core::windows::{
-    agent_input_sender, is_embedded_browser_permission_allowed, viewport_override_sender,
-};
-use kangentic_app_messages::app::Background as _;
-use kangentic_app_messages::browser::{
-    AppBrowser, BrowserMessages, BrowserParts as MessageParts, DiskCaptures,
-};
-use kangentic_app_messages::main_thread::MainThread;
-use kangentic_app_messages::register_all::messages::browser;
-use kangentic_app_messages::task_detail_ownership::TaskDetails;
-use kangentic_app_services::task_windows::SessionBrowsers;
-use kangentic_artifact_store::live_link_guests::LiveLinkGuests;
-use kangentic_browser_driver::{CpuSpeedLimit, HostGapMark, Machine, ShotFolder};
+use kangentic_agent_mcp_http::browser_tools::{HistoryDirection, PageHistory};
+use kangentic_analytics::analytics::renderer_classification::RendererClassification;
+use kangentic_analytics::analytics::usage::UsageAnalytics;
+use kangentic_artifacts::live_link_guests::LiveLinkGuests;
+use kangentic_browser_cdp::{CpuSpeedLimit, HostGapMark, Machine, ShotFolder};
 use kangentic_browser_pane::PaneSystem;
 use kangentic_browser_sessions::agent_input::AgentInputSignal;
 use kangentic_browser_sessions::annotation_drafts::{AnnotationDrafts, LocalDisk};
@@ -56,9 +46,19 @@ use kangentic_browser_sessions::state_files::{BrowserUrlStore, CommandTerminalBr
 use kangentic_browser_sessions::throttle::Throttles;
 use kangentic_browser_sessions::viewport::{Viewports, ViewportsParts};
 use kangentic_git_core::design_serve::DesignServes;
-use kangentic_tool_server::browser_tools::{HistoryDirection, PageHistory};
-use kangentic_transitions::main_thread::MainThread as TransitionThread;
-use kangentic_transitions::session_lifecycle::BrowserPanes;
+use kangentic_ipc_handlers::app::Background as _;
+use kangentic_ipc_handlers::browser::{
+    AppBrowser, BrowserMessages, BrowserParts as MessageParts, DiskCaptures,
+};
+use kangentic_ipc_handlers::main_thread::MainThread;
+use kangentic_ipc_handlers::register_all::messages::browser;
+use kangentic_ipc_handlers::task_detail_ownership::TaskDetails;
+use kangentic_ipc_helpers::task_windows::SessionBrowsers;
+use kangentic_startup::windows::{
+    agent_input_sender, is_embedded_browser_permission_allowed, viewport_override_sender,
+};
+use kangentic_transition_engine::main_thread::MainThread as TransitionThread;
+use kangentic_transition_engine::session_lifecycle::BrowserPanes;
 use tokio::runtime::Handle;
 
 use super::desk::Desk;

@@ -1,0 +1,853 @@
+//! The desk with a helper, windows and an app that are not real. No process starts here.
+
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
+
+use kangentic_browser_pane::{PaneSystem, Reply, WindowHandle};
+use serde_json::{Value, json};
+
+use super::super::ChromiumPanes;
+use super::*;
+use std::path::Path;
+
+const LIMIT: Duration = Duration::from_secs(10);
+
+fn next<T>(from: &Receiver<T>) -> T {
+    from.recv_timeout(LIMIT).expect("nothing came")
+}
+
+/// A thread that does what it is given in its order, as a window's thread does.
+struct OneThread(Mutex<Sender<Box<dyn FnOnce() + Send>>>);
+
+impl OneThread {
+    fn start() -> Arc<Self> {
+        let (sender, jobs) = channel::<Box<dyn FnOnce() + Send>>();
+        thread::spawn(move || jobs.into_iter().for_each(|job| job()));
+        Arc::new(Self(Mutex::new(sender)))
+    }
+}
+
+impl WindowThread for OneThread {
+    fn run(&self, work: Box<dyn FnOnce() + Send>) {
+        let _ = lock(&self.0).send(work);
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum Window {
+    Destroyed(Host),
+    Shown(Host, bool),
+    Cut(Host, Vec<Rect>),
+}
+
+struct FakeWindows {
+    next: AtomicIsize,
+    done: Mutex<Sender<Window>>,
+    /// No window takes a pane any more.
+    refuses: AtomicBool,
+    /// Holds back the next window that belongs to none of the app's.
+    gate: Mutex<Option<Receiver<()>>>,
+}
+
+impl FakeWindows {
+    fn note(&self, what: Window) {
+        let _ = lock(&self.done).send(what);
+    }
+}
+
+impl HostWindows for FakeWindows {
+    fn create(
+        &self,
+        parent: Option<WindowHandle>,
+        _: Rect,
+        _: Box<dyn FnOnce() + Send>,
+    ) -> Result<Host, PaneError> {
+        let gate = lock(&self.gate).take_if(|_| parent.is_none());
+        if let Some(gate) = gate {
+            next(&gate);
+        }
+        Ok(Host(self.next.fetch_add(1, Ordering::Relaxed)))
+    }
+    fn destroy(&self, host: Host) {
+        self.note(Window::Destroyed(host));
+    }
+    fn place(&self, _: Host, _: Rect) -> Result<(), PaneError> {
+        Ok(())
+    }
+    fn raise(&self, _: Host) -> Result<(), PaneError> {
+        Ok(())
+    }
+    fn show(&self, host: Host, is_shown: bool) {
+        self.note(Window::Shown(host, is_shown));
+    }
+    fn set_parent(&self, _: Host, _: WindowHandle) -> Result<(), PaneError> {
+        if self.refuses.load(Ordering::Relaxed) {
+            return Err(PaneError::BadWindow);
+        }
+        Ok(())
+    }
+    fn cut(&self, host: Host, _: Rect, holes: &[Rect]) -> Result<(), PaneError> {
+        self.note(Window::Cut(host, holes.to_owned()));
+        Ok(())
+    }
+}
+
+/// A helper the test plays: it reads what the desk sends and says what it wants.
+struct Played {
+    heard: Receiver<(ToHelper, Vec<u8>)>,
+    said: Box<dyn Fn(Said) + Send>,
+}
+
+impl Played {
+    fn hear(&self) -> ToHelper {
+        next(&self.heard).0
+    }
+    fn say(&self, message: ToApp) {
+        (self.said)(Said::Message(message, Vec::new()));
+    }
+    /// The next page it is asked to make, which is there at once.
+    fn make(&self) -> NewPage {
+        let ToHelper::Create(page) = self.hear() else {
+            panic!("no page was asked for");
+        };
+        self.say(ToApp::Created { pane: page.pane });
+        page
+    }
+    fn end(&self) {
+        (self.said)(Said::Ended { exit_code: Some(7) });
+    }
+    fn ask(&self, pane: PaneId, question: Question) -> Answer {
+        self.say(ToApp::Ask {
+            ask: 5,
+            pane,
+            question,
+        });
+        loop {
+            if let ToHelper::Answer { ask: 5, answer } = self.hear() {
+                return answer;
+            }
+        }
+    }
+}
+
+struct FakeHelper(Sender<(ToHelper, Vec<u8>)>);
+
+impl Helper for FakeHelper {
+    fn send(&mut self, message: &ToHelper, body: &[u8]) {
+        let _ = self.0.send((message.clone(), body.to_owned()));
+    }
+    fn process(&self) -> Option<u32> {
+        None
+    }
+}
+
+struct FakeLauncher {
+    started: Sender<Played>,
+    fails: Arc<AtomicBool>,
+    keeps_files: Arc<AtomicBool>,
+}
+
+impl Launcher for FakeLauncher {
+    fn start(&self, said: Box<dyn Fn(Said) + Send>) -> Result<Box<dyn Helper>, PaneError> {
+        if self.fails.load(Ordering::Relaxed) {
+            return Err(PaneError::Unavailable);
+        }
+        let (sender, heard) = channel();
+        let _ = self.started.send(Played { heard, said });
+        Ok(Box::new(FakeHelper(sender)))
+    }
+
+    fn keeps_files(&self) -> bool {
+        self.keeps_files.load(Ordering::Relaxed)
+    }
+}
+
+struct App {
+    events: Mutex<Sender<PaneEvent>>,
+    keeps_popups: bool,
+    popups: Mutex<Sender<PopupRequest>>,
+    saves_to: Option<PathBuf>,
+    /// Opens a popup with this inside the callback.
+    opens_with: Mutex<Option<PaneSetup>>,
+    opened: Mutex<Sender<Reply<Arc<dyn Pane>>>>,
+}
+
+impl PaneClient for App {
+    fn event(&self, event: PaneEvent) {
+        let _ = lock(&self.events).send(event);
+    }
+    fn popup(&self, request: PopupRequest) {
+        if let Some(setup) = lock(&self.opens_with).take() {
+            let _ = lock(&self.opened).send(request.open(setup));
+        } else if self.keeps_popups {
+            let _ = lock(&self.popups).send(request);
+        }
+    }
+    fn download(&self, _: &DownloadRequest) -> Option<PathBuf> {
+        self.saves_to.clone()
+    }
+}
+
+struct Heard {
+    events: Receiver<PaneEvent>,
+    popups: Receiver<PopupRequest>,
+    opened: Receiver<Reply<Arc<dyn Pane>>>,
+}
+
+fn setup(keeps_popups: bool, saves_to: Option<&Path>) -> (PaneSetup, Heard) {
+    setup_that_opens(keeps_popups, saves_to, None)
+}
+
+fn setup_that_opens(
+    keeps_popups: bool,
+    saves_to: Option<&Path>,
+    opens_with: Option<PaneSetup>,
+) -> (PaneSetup, Heard) {
+    let (events, heard_events) = channel();
+    let (popups, heard_popups) = channel();
+    let (opened, heard_opened) = channel();
+    let setup = PaneSetup {
+        place: Place {
+            window: WindowHandle(1),
+            bounds: Rect::new(100, 50, 400, 300),
+            is_shown: true,
+        },
+        client: Arc::new(App {
+            events: Mutex::new(events),
+            keeps_popups,
+            popups: Mutex::new(popups),
+            saves_to: saves_to.map(PathBuf::from),
+            opens_with: Mutex::new(opens_with),
+            opened: Mutex::new(opened),
+        }),
+        user_agent: None,
+        start_scripts: Vec::new(),
+        shows_dialogs: false,
+    };
+    let heard = Heard {
+        events: heard_events,
+        popups: heard_popups,
+        opened: heard_opened,
+    };
+    (setup, heard)
+}
+
+struct Rig {
+    panes: ChromiumPanes,
+    helpers: Receiver<Played>,
+    windows: Receiver<Window>,
+    data: tempfile::TempDir,
+    thread: Arc<OneThread>,
+    system: Arc<FakeWindows>,
+    launches_fail: Arc<AtomicBool>,
+    keeps_files: Arc<AtomicBool>,
+}
+
+impl Rig {
+    /// Everything asked for so far is done, also what goes from the desk to the window's thread and back.
+    async fn is_quiet(&self) {
+        for _ in 0..3 {
+            let (done, waits) = channel();
+            self.panes.processes().await.unwrap();
+            self.thread.run(Box::new(move || {
+                let _ = done.send(());
+            }));
+            next(&waits);
+        }
+        self.panes.processes().await.unwrap();
+    }
+}
+
+fn rig() -> Rig {
+    let (started, helpers) = channel();
+    let (done, windows) = channel();
+    let data = tempfile::tempdir().unwrap();
+    let system = Arc::new(FakeWindows {
+        next: AtomicIsize::new(1),
+        done: Mutex::new(done),
+        refuses: AtomicBool::new(false),
+        gate: Mutex::default(),
+    });
+    let (thread, launches_fail) = (OneThread::start(), Arc::new(AtomicBool::new(false)));
+    let keeps_files = Arc::new(AtomicBool::new(false));
+    let launcher = FakeLauncher {
+        started,
+        fails: Arc::clone(&launches_fail),
+        keeps_files: Arc::clone(&keeps_files),
+    };
+    let line = start(
+        Arc::<OneThread>::clone(&thread),
+        Arc::<FakeWindows>::clone(&system),
+        Box::new(launcher),
+        data.path().to_owned(),
+    );
+    Rig {
+        panes: ChromiumPanes {
+            line,
+            data_dir: data.path().to_owned(),
+        },
+        helpers,
+        windows,
+        data,
+        thread,
+        system,
+        launches_fail,
+        keeps_files,
+    }
+}
+
+fn profile() -> ProfileName {
+    ProfileName::from_jar("kng-one").unwrap()
+}
+
+/// A pane, the helper that made it, and its page.
+async fn opened(rig: &Rig, setup: PaneSetup) -> (Arc<dyn Pane>, Played, NewPage) {
+    let pane = rig.panes.create(&profile(), setup);
+    let helper = next(&rig.helpers);
+    assert!(matches!(helper.hear(), ToHelper::Start { .. }));
+    let page = helper.make();
+    (pane.await.unwrap(), helper, page)
+}
+
+fn failed(kind: ProcessKind, exit_code: Option<i32>) -> PaneEvent {
+    PaneEvent::ProcessFailed(ProcessFailure {
+        kind,
+        reason: ProcessFailureReason::Crashed,
+        exit_code,
+    })
+}
+
+#[tokio::test]
+async fn nothing_starts_before_the_first_pane() {
+    let rig = rig();
+    assert!(rig.panes.processes().await.unwrap().is_empty());
+    assert_eq!(rig.panes.shut_down().await, Ok(()));
+    assert!(rig.helpers.try_recv().is_err());
+    let (_pane, _helper, page) = opened(&rig, setup(false, None).0).await;
+    assert_eq!(
+        (page.folder.as_str(), page.width),
+        (folder_of(&profile()).as_str(), 400)
+    );
+    assert_eq!(next(&rig.windows), Window::Shown(Host(page.window), true));
+}
+
+#[tokio::test]
+async fn a_command_gets_its_own_answer_and_a_crash_of_the_page_answers_the_rest() {
+    let rig = rig();
+    let (pane, helper, page) = opened(&rig, setup(false, None).0).await;
+    let (one, two) = (
+        pane.send(None, "A.a", Value::Null),
+        pane.send(None, "B.b", Value::Null),
+    );
+    for _ in 0..2 {
+        assert_eq!(helper.hear(), ToHelper::DevTools { pane: page.pane });
+    }
+    (helper.said)(Said::Message(
+        ToApp::DevTools { pane: page.pane },
+        br#"{"id":2,"result":{"is":"two"}}"#.to_vec(),
+    ));
+    assert_eq!(two.await, Ok(json!({"is": "two"})));
+    helper.say(ToApp::Event {
+        pane: page.pane,
+        event: failed(ProcessKind::Page, None),
+    });
+    assert_eq!(one.await, Err(PaneError::PageCrashed));
+    // The pane itself lives on.
+    assert_eq!(pane.reload().await, Ok(()));
+}
+
+#[tokio::test]
+async fn a_browser_that_ends_by_itself_closes_every_pane_and_the_next_pane_starts_another() {
+    let rig = rig();
+    let (setup_one, heard) = setup(false, None);
+    let (pane, helper, page) = opened(&rig, setup_one).await;
+    let waits = pane.send(None, "A.a", Value::Null);
+    helper.hear();
+    helper.end();
+    assert_eq!(waits.await, Err(PaneError::BrowserCrashed));
+    assert_eq!(next(&heard.events), failed(ProcessKind::Browser, Some(7)));
+    assert_eq!(next(&heard.events), PaneEvent::Closed);
+    assert_eq!(pane.reload().await, Err(PaneError::Closed));
+    // Nobody else will say that its window is free.
+    let host = Host(page.window);
+    for expected in [
+        Window::Shown(host, true),
+        Window::Shown(host, false),
+        Window::Destroyed(host),
+    ] {
+        assert_eq!(next(&rig.windows), expected);
+    }
+    opened(&rig, setup(false, None).0).await;
+}
+
+#[tokio::test]
+async fn a_new_browser_waits_until_the_last_one_has_let_go_of_its_files() {
+    let rig = rig();
+    let (_pane, helper, page) = opened(&rig, setup(false, None).0).await;
+    let ended = rig.panes.shut_down();
+    assert_eq!(helper.hear(), ToHelper::Close { pane: page.pane });
+    assert_eq!(helper.hear(), ToHelper::Quit);
+    let second = rig.panes.create(&profile(), setup(false, None).0);
+    rig.is_quiet().await;
+    assert!(rig.helpers.try_recv().is_err());
+    helper.end();
+    assert_eq!(ended.await, Ok(()));
+    let helper = next(&rig.helpers);
+    helper.hear();
+    helper.make();
+    assert!(second.await.is_ok());
+}
+
+fn opens(url: &str) -> Question {
+    Question::Popup {
+        url: url.into(),
+        is_user_initiated: true,
+        size: Some((300, 200)),
+    }
+}
+
+#[tokio::test]
+async fn a_popup_the_app_drops_is_refused() {
+    let rig = rig();
+    let (_pane, helper, page) = opened(&rig, setup(false, None).0).await;
+    assert_eq!(helper.ask(page.pane, opens("http://a/")), Answer::No);
+}
+
+#[tokio::test]
+async fn a_kept_popup_opens_until_the_page_that_asked_is_gone() {
+    let rig = rig();
+    let (opener_setup, opener) = setup(true, None);
+    let (first, helper, page) = opened(&rig, opener_setup).await;
+    // What the page says before that is told when the app takes the popup.
+    for is_opener_gone in [false, true] {
+        let Answer::Popup { pane, .. } = helper.ask(page.pane, opens("http://a/")) else {
+            panic!("refused");
+        };
+        helper.say(ToApp::Event {
+            pane,
+            event: PaneEvent::DomReady,
+        });
+        let request = next(&opener.popups);
+        if is_opener_gone {
+            assert_eq!(first.close().await, Ok(()));
+        }
+        let (taken, popup) = setup(false, None);
+        let opened = request.open(taken).await;
+        if is_opener_gone {
+            assert_eq!(opened.err(), Some(PaneError::Closed));
+        } else {
+            assert!(opened.is_ok());
+            assert_eq!(next(&popup.events), PaneEvent::DomReady);
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_pane_of_a_profile_that_is_being_deleted_waits_for_the_end_of_it() {
+    let rig = rig();
+    let (_pane, helper, page) = opened(&rig, setup(false, None).0).await;
+    let deleted = rig.panes.delete_profile(&profile());
+    let second = rig.panes.create(&profile(), setup(false, None).0);
+    assert_eq!(helper.hear(), ToHelper::Close { pane: page.pane });
+    let ToHelper::ClearProfile { clear, .. } = helper.hear() else {
+        panic!("not cleared");
+    };
+    rig.is_quiet().await;
+    assert!(helper.heard.try_recv().is_err());
+    helper.say(ToApp::Cleared { clear, error: None });
+    assert_eq!(deleted.await, Ok(()));
+    helper.make();
+    assert!(second.await.is_ok());
+}
+
+#[tokio::test]
+async fn a_profile_no_browser_holds_is_deleted_with_its_folder() {
+    let rig = rig();
+    let folder = rig.data.path().join(folder_of(&profile()));
+    std::fs::create_dir(&folder).unwrap();
+    assert_eq!(rig.panes.delete_profile(&profile()).await, Ok(()));
+    assert!(!folder.exists() && rig.helpers.try_recv().is_err());
+}
+
+#[tokio::test]
+async fn a_cut_stays_where_it_is_on_the_window_when_the_pane_moves() {
+    let rig = rig();
+    let (pane, _helper, page) = opened(&rig, setup(false, None).0).await;
+    let host = Host(page.window);
+    next(&rig.windows);
+    pane.cut(vec![Rect::new(120, 60, 50, 50)]).await.unwrap();
+    pane.place(Rect::new(110, 50, 400, 300)).await.unwrap();
+    for x in [20, 10] {
+        let hole = Rect::new(x, 10, 50, 50);
+        assert_eq!(next(&rig.windows), Window::Cut(host, vec![hole]));
+    }
+}
+
+fn file() -> Question {
+    Question::Download {
+        url: "http://a/file".into(),
+        file_name: "file".into(),
+        mime_type: String::new(),
+        total: None,
+    }
+}
+
+#[tokio::test]
+async fn a_download_goes_to_a_whole_path_or_nowhere() {
+    let rig = rig();
+    let path = rig.data.path().join("file");
+    // Chromium takes its paths as text, and this is none.
+    #[cfg(windows)]
+    let name = <std::ffi::OsString as std::os::windows::ffi::OsStringExt>::from_wide(&[0xD800]);
+    #[cfg(unix)]
+    let name = <std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(vec![0xFF]);
+    let no_text = rig.data.path().join(name);
+    for (saves_to, is_saved) in [
+        (Some(path.as_path()), true),
+        (Some(Path::new("file")), false),
+        (Some(no_text.as_path()), false),
+        (None, false),
+    ] {
+        let (pane_setup, heard) = setup(false, saves_to);
+        let pane = rig.panes.create(&profile(), pane_setup);
+        let helper = next(&rig.helpers);
+        helper.hear();
+        let page = helper.make();
+        let pane = pane.await.unwrap();
+        let answer = helper.ask(page.pane, file());
+        pane.close().await.unwrap();
+        let mut told = Vec::new();
+        while told.last() != Some(&PaneEvent::Closed) {
+            told.push(next(&heard.events));
+        }
+        if is_saved {
+            assert_eq!(answer, Answer::SaveTo(path.clone()));
+        } else {
+            assert_eq!(answer, Answer::No);
+        }
+        // One that had a path ends with the pane, whoever ended it.
+        let ends = told.iter().filter(|event| {
+            matches!(
+                event,
+                PaneEvent::DownloadFinished {
+                    completed: false,
+                    ..
+                }
+            )
+        });
+        assert_eq!(ends.count(), usize::from(saves_to.is_some()));
+        rig.panes.shut_down();
+        helper.end();
+    }
+}
+
+#[tokio::test]
+async fn two_downloads_to_one_path_both_end_with_the_pane() {
+    let rig = rig();
+    let path = rig.data.path().join("file");
+    let (pane_setup, heard) = setup(false, Some(&path));
+    let (pane, helper, page) = opened(&rig, pane_setup).await;
+    for _ in 0..2 {
+        assert_eq!(helper.ask(page.pane, file()), Answer::SaveTo(path.clone()));
+    }
+    let ended = |completed| PaneEvent::DownloadFinished {
+        path: path.clone(),
+        completed,
+    };
+    helper.say(ToApp::Event {
+        pane: page.pane,
+        event: ended(true),
+    });
+    assert_eq!(next(&heard.events), ended(true));
+    pane.close().await.unwrap();
+    assert_eq!(next(&heard.events), ended(false));
+    assert_eq!(next(&heard.events), PaneEvent::Closed);
+}
+
+/// The browser of `rig` was asked to end, and has not ended.
+async fn ending(rig: &Rig) -> (Played, NewPage, Reply<()>) {
+    let (_pane, helper, page) = opened(rig, setup(false, None).0).await;
+    let ended = rig.panes.shut_down();
+    assert_eq!(helper.hear(), ToHelper::Close { pane: page.pane });
+    assert_eq!(helper.hear(), ToHelper::Quit);
+    (helper, page, ended)
+}
+
+#[tokio::test]
+async fn a_page_that_asks_while_the_browser_ends_hears_no_at_once() {
+    let rig = rig();
+    let (helper, page, _ended) = ending(&rig).await;
+    assert_eq!(helper.ask(page.pane, opens("http://a/")), Answer::No);
+}
+
+#[tokio::test]
+async fn a_question_of_the_last_browser_is_not_answered_to_the_next_one() {
+    let rig = rig();
+    let (opener_setup, opener) = setup(true, None);
+    let (_pane, first, page) = opened(&rig, opener_setup).await;
+    let (open, gate) = channel();
+    *lock(&rig.system.gate) = Some(gate);
+    first.say(ToApp::Ask {
+        ask: 5,
+        pane: page.pane,
+        question: opens("http://a/"),
+    });
+    // Dropping it here would wait for the gate.
+    let _request = next(&opener.popups);
+    first.end();
+    let second = rig.panes.create(&profile(), setup(false, None).0);
+    open.send(()).unwrap();
+    let helper = next(&rig.helpers);
+    helper.hear();
+    helper.make();
+    let _second = second.await.unwrap();
+    rig.is_quiet().await;
+    let rest: Vec<_> = helper
+        .heard
+        .try_iter()
+        .map(|(message, _)| message)
+        .collect();
+    assert_eq!(rest, []);
+}
+
+fn clear_asked_of(helper: &Played) -> u64 {
+    let ToHelper::ClearProfile { clear, .. } = helper.hear() else {
+        panic!("not cleared");
+    };
+    clear
+}
+
+#[tokio::test]
+async fn a_profile_is_cleared_by_the_next_browser_when_the_last_one_is_ending() {
+    let rig = rig();
+    let (helper, _, _ended) = ending(&rig).await;
+    let cleared = rig.panes.clear_profile(&profile());
+    rig.is_quiet().await;
+    helper.end();
+    let helper = next(&rig.helpers);
+    helper.hear();
+    let clear = clear_asked_of(&helper);
+    helper.say(ToApp::Cleared { clear, error: None });
+    assert_eq!(cleared.await, Ok(()));
+}
+
+/// On macOS, where Chromium stays in the app.
+#[tokio::test]
+async fn a_profile_is_deleted_through_a_page_while_chromium_keeps_its_files() {
+    let rig = rig();
+    let folder = rig.data.path().join(folder_of(&profile()));
+    std::fs::create_dir(&folder).unwrap();
+    rig.keeps_files.store(true, Ordering::Relaxed);
+    let deleted = rig.panes.delete_profile(&profile());
+    let helper = next(&rig.helpers);
+    helper.hear();
+    let clear = clear_asked_of(&helper);
+    helper.say(ToApp::Cleared { clear, error: None });
+    assert_eq!(deleted.await, Ok(()));
+    assert!(folder.exists());
+}
+
+/// On macOS too. The delete comes first, whether a browser ends at that moment or none runs.
+#[tokio::test]
+async fn a_shut_down_right_after_such_a_delete_waits_for_it() {
+    for is_one_ending in [false, true] {
+        let rig = rig();
+        rig.keeps_files.store(true, Ordering::Relaxed);
+        let last = if is_one_ending {
+            Some(ending(&rig).await)
+        } else {
+            None
+        };
+        let deleted = rig.panes.delete_profile(&profile());
+        let ended = rig.panes.shut_down();
+        rig.is_quiet().await;
+        if let Some((last, _, last_ended)) = last {
+            assert!(rig.helpers.try_recv().is_err(), "one at a time");
+            last.end();
+            assert_eq!(last_ended.await, Ok(()));
+        }
+        let helper = next(&rig.helpers);
+        helper.hear();
+        let clear = clear_asked_of(&helper);
+        rig.is_quiet().await;
+        assert!(helper.heard.try_recv().is_err());
+        helper.say(ToApp::Cleared { clear, error: None });
+        assert_eq!(deleted.await, Ok(()));
+        assert_eq!(helper.hear(), ToHelper::Quit);
+        helper.end();
+        assert_eq!(ended.await, Ok(()));
+    }
+}
+
+#[tokio::test]
+async fn such_a_delete_with_no_browser_to_do_it_says_so_and_holds_up_nothing() {
+    let rig = rig();
+    rig.keeps_files.store(true, Ordering::Relaxed);
+    rig.launches_fail.store(true, Ordering::Relaxed);
+    let deleted = rig.panes.delete_profile(&profile());
+    assert_eq!(deleted.await, Err(PaneError::Unavailable));
+    rig.launches_fail.store(false, Ordering::Relaxed);
+    opened(&rig, setup(false, None).0).await;
+}
+
+#[tokio::test]
+async fn a_browser_that_deletes_a_profile_ends_after_that() {
+    let rig = rig();
+    let (_pane, helper, page) = opened(&rig, setup(false, None).0).await;
+    let deleted = rig.panes.delete_profile(&profile());
+    let ended = rig.panes.shut_down();
+    assert_eq!(helper.hear(), ToHelper::Close { pane: page.pane });
+    let clear = clear_asked_of(&helper);
+    rig.is_quiet().await;
+    assert!(helper.heard.try_recv().is_err());
+    helper.say(ToApp::Cleared { clear, error: None });
+    assert_eq!(deleted.await, Ok(()));
+    assert_eq!(helper.hear(), ToHelper::Quit);
+    helper.end();
+    assert_eq!(ended.await, Ok(()));
+}
+
+#[tokio::test]
+async fn a_profile_that_was_not_cleared_says_so() {
+    let rig = rig();
+    let (_pane, helper, _) = opened(&rig, setup(false, None).0).await;
+    let refused = rig.panes.clear_profile(&profile());
+    let error = Some("no".to_owned());
+    helper.say(ToApp::Cleared {
+        clear: clear_asked_of(&helper),
+        error,
+    });
+    assert!(matches!(refused.await, Err(PaneError::System { message, .. }) if message == "no"));
+    let cut_off = rig.panes.clear_profile(&profile());
+    clear_asked_of(&helper);
+    helper.end();
+    assert_eq!(cut_off.await, Err(PaneError::BrowserCrashed));
+}
+
+#[tokio::test]
+async fn a_popup_opened_on_another_thread_waits_until_its_page_is_known() {
+    let rig = rig();
+    let (opener_setup, opener) = setup(true, None);
+    let (_pane, helper, page) = opened(&rig, opener_setup).await;
+    let (open, gate) = channel();
+    *lock(&rig.system.gate) = Some(gate);
+    helper.say(ToApp::Ask {
+        ask: 5,
+        pane: page.pane,
+        question: opens("http://a/"),
+    });
+    let request = next(&opener.popups);
+    let (asked, was_asked) = channel();
+    thread::spawn(move || {
+        let _ = asked.send(request.open(setup(false, None).0));
+    });
+    // Its window is not there yet. An `open` that comes through now would find no popup.
+    assert!(was_asked.recv_timeout(Duration::from_millis(200)).is_err());
+    open.send(()).unwrap();
+    assert!(next(&was_asked).await.is_ok());
+}
+
+#[tokio::test]
+async fn a_popup_opened_at_once_starts_with_what_it_is_opened_with() {
+    let rig = rig();
+    let mut own = setup(false, None).0;
+    own.user_agent = Some("Popup/1.0".to_owned());
+    own.start_scripts = vec!["1".to_owned()];
+    let (opener_setup, opener) = setup_that_opens(false, None, Some(own));
+    let (_pane, helper, page) = opened(&rig, opener_setup).await;
+    let Answer::Popup { start, .. } = helper.ask(page.pane, opens("http://a/")) else {
+        panic!("refused");
+    };
+    let expected = PopupStart {
+        user_agent: Some("Popup/1.0".to_owned()),
+        start_scripts: vec!["1".to_owned()],
+    };
+    assert_eq!(start, Some(expected));
+    assert!(next(&opener.opened).await.is_ok());
+}
+
+#[tokio::test]
+async fn a_pane_no_window_takes_stays_as_it_was_and_a_later_move_counts() {
+    let rig = rig();
+    let (pane, _helper, page) = opened(&rig, setup(false, None).0).await;
+    let host = Host(page.window);
+    pane.cut(vec![Rect::new(120, 60, 50, 50)]).await.unwrap();
+    rig.system.refuses.store(true, Ordering::Relaxed);
+    let elsewhere = Place {
+        window: WindowHandle(2),
+        bounds: Rect::new(0, 0, 40, 30),
+        is_shown: true,
+    };
+    assert_eq!(pane.move_to(elsewhere).await, Err(PaneError::BadWindow));
+    pane.place(Rect::new(110, 50, 400, 300)).await.unwrap();
+    // The first of these two is not awaited, so it is refused after the second was asked for.
+    let refused = pane.move_to(elsewhere);
+    pane.cut(vec![Rect::new(10, 10, 5, 5)]).await.unwrap();
+    assert_eq!(refused.await, Err(PaneError::BadWindow));
+    rig.is_quiet().await;
+    pane.place(Rect::new(5, 5, 40, 30)).await.unwrap();
+    let cuts: Vec<_> = rig
+        .windows
+        .try_iter()
+        .filter(|done| matches!(done, Window::Cut(..)))
+        .collect();
+    let expected = [
+        Rect::new(20, 10, 50, 50),
+        Rect::new(10, 10, 50, 50),
+        Rect::new(10, 10, 5, 5),
+        Rect::new(5, 5, 5, 5),
+    ];
+    assert_eq!(cuts, expected.map(|hole| Window::Cut(host, vec![hole])));
+}
+
+#[tokio::test]
+async fn a_zoom_that_is_none_is_refused_and_a_good_one_is_told_before_its_answer() {
+    let rig = rig();
+    let (pane_setup, heard) = setup(false, None);
+    let (pane, helper, page) = opened(&rig, pane_setup).await;
+    for factor in [f64::NAN, f64::INFINITY, 0.0, -1.0] {
+        assert!(pane.set_zoom(factor).await.is_err(), "{factor}");
+    }
+    assert_eq!(pane.set_zoom(2.0).await, Ok(()));
+    assert_eq!(
+        heard.events.try_recv(),
+        Ok(PaneEvent::ZoomChanged { factor: 2.0 })
+    );
+    let zoom = ToHelper::Zoom {
+        pane: page.pane,
+        factor: 2.0,
+    };
+    assert_eq!(helper.hear(), zoom);
+}
+
+#[tokio::test]
+async fn a_pane_that_cannot_be_made_says_so_and_leaves_no_window() {
+    let rig = rig();
+    rig.launches_fail.store(true, Ordering::Relaxed);
+    let pane = rig.panes.create(&profile(), setup(false, None).0);
+    assert_eq!(pane.await.err(), Some(PaneError::Unavailable));
+    assert!(matches!(next(&rig.windows), Window::Destroyed(_)));
+    rig.launches_fail.store(false, Ordering::Relaxed);
+    let pane = rig.panes.create(&profile(), setup(false, None).0);
+    let helper = next(&rig.helpers);
+    helper.hear();
+    let ToHelper::Create(page) = helper.hear() else {
+        panic!("no page was asked for");
+    };
+    helper.say(ToApp::NotCreated {
+        pane: page.pane,
+        message: "no".into(),
+    });
+    assert!(matches!(pane.await, Err(PaneError::System { message, .. }) if message == "no"));
+    assert_eq!(next(&rig.windows), Window::Destroyed(Host(page.window)));
+}
+
+#[tokio::test]
+async fn a_page_that_goes_by_itself_closes_its_pane() {
+    let rig = rig();
+    let (pane_setup, heard) = setup(false, None);
+    let (pane, helper, page) = opened(&rig, pane_setup).await;
+    helper.say(ToApp::Gone { pane: page.pane });
+    assert_eq!(next(&heard.events), PaneEvent::Closed);
+    assert!(pane.state().is_closed);
+    assert_eq!(pane.reload().await, Err(PaneError::Closed));
+}

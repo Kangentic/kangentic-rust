@@ -3,10 +3,10 @@
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, OnceLock};
 
-use kangentic_app_config::config::BoardWindow;
 use kangentic_artifact_viewer::bridge::messages::{Push, PushShape, board_config, config, pushes};
 use kangentic_browser_pane::{ProcessFailure, ProcessFailureReason, ProcessKind};
 use kangentic_browser_sessions::pane_page::crash_word;
+use kangentic_config::config::BoardWindow;
 use kangentic_core_link::SharedState;
 use kangentic_diagnostics::install::Diagnostics;
 use kangentic_shared_types::{Number, ipc};

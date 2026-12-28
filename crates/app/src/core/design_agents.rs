@@ -1,7 +1,7 @@
 //! The Design agents of the tasks, and what the artifacts hear of every agent. Only where `may_start.rs` lets agents
 //! start.
 //!
-//! The rules are in `kangentic-diagnostics` and `kangentic-artifact-store`. `design_app.rs`, `design_adapters.rs`,
+//! The rules are in `kangentic-diagnostics` and `kangentic-artifacts`. `design_app.rs`, `design_adapters.rs`,
 //! `design_store.rs` and `design_serves.rs` answer what they ask.
 
 use std::cell::RefCell;
@@ -11,14 +11,10 @@ use std::time::Duration;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_analytics_push::analytics::handled_report::ChokepointReporter;
-use kangentic_app_messages::browser_payload::CaptureRules;
-use kangentic_app_messages::ipc_context::IpcContext;
-use kangentic_app_messages_sessions::app_thread::app_thread;
-use kangentic_app_services::session_file_delivery::SessionFiles;
-use kangentic_artifact_store::answer_turns::AnswerTurns;
-use kangentic_artifact_store::delivery::guide_conversation_of;
-use kangentic_artifact_store::publish::publisher::ArtifactPublisher;
+use kangentic_analytics::analytics::handled_report::ChokepointReporter;
+use kangentic_artifacts::answer_turns::AnswerTurns;
+use kangentic_artifacts::delivery::guide_conversation_of;
+use kangentic_artifacts::publish::publisher::ArtifactPublisher;
 use kangentic_automations::turn_end::{OPENING_INPUT_WAIT_MS, OwnerTurns, TextObserver, TypedMessages};
 use kangentic_diagnostics::artifacts::design_agent::{DesignAgentParts, DesignAgents, StartWaits};
 use kangentic_diagnostics::artifacts::design_agent_conversation::{self, DesignAgentConversations};
@@ -28,12 +24,16 @@ use kangentic_diagnostics::artifacts::design_agent_usage::DesignAgentUsage;
 use kangentic_diagnostics::artifacts::design_guide_delivery::DesignGuideDeliveries;
 use kangentic_git_core::design_serve::DesignServes;
 use kangentic_git_core::design_serve::app_deps::{DesignServeApp, register_design_serve};
+use kangentic_ipc_handlers::browser_payload::CaptureRules;
+use kangentic_ipc_handlers::ipc_context::IpcContext;
+use kangentic_ipc_helpers::session_file_delivery::SessionFiles;
+use kangentic_ipc_session_handlers::app_thread::app_thread;
 use kangentic_pty_lifecycle::lifecycle::agent_output_tracker::AGENT_READY_CEILING_MS;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
-use kangentic_search_index::calls::RetrievalCalls;
-use kangentic_search_worker::agents::WorkerAgents;
-use kangentic_workflow_core::Workflows;
+use kangentic_retrieval_index::calls::RetrievalCalls;
+use kangentic_retrieval_worker::agents::WorkerAgents;
+use kangentic_workflows::Workflows;
 
 use super::agents::AgentSide;
 use super::artifacts::local_artifacts;

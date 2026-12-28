@@ -1,0 +1,81 @@
+[package]
+name = "kangentic-agent-claude-sessions"
+description = "The second half of the Claude adapter, the Kilo and Ollama adapters, and the user's own notification sounds"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/agent/adapters/claude/capability-discovery.ts",
+    "src/main/agent/adapters/claude/claude-adapter.ts",
+    "src/main/agent/adapters/claude/command-builder.ts",
+    "src/main/agent/adapters/claude/conversation-gone.ts",
+    "src/main/agent/adapters/claude/detector.ts",
+    "src/main/agent/adapters/claude/history-view.ts",
+    "src/main/agent/adapters/claude/index.ts",
+    "src/main/agent/adapters/claude/model-list-handshake.ts",
+    "src/main/agent/adapters/claude/model-picker-probe.ts",
+    "src/main/agent/adapters/claude/permission-rejection-transcript.ts",
+    "src/main/agent/adapters/claude/project-relocation.ts",
+    "src/main/agent/adapters/claude/queued-user-messages.ts",
+    "src/main/agent/adapters/claude/remote-trust.ts",
+    "src/main/agent/adapters/claude/resume-transcript.ts",
+    "src/main/agent/adapters/claude/session-history-parser.ts",
+    "src/main/agent/adapters/claude/slash-command-verifier.ts",
+    "src/main/agent/adapters/claude/startup-failure.ts",
+    "src/main/agent/adapters/claude/subscription-fallback.ts",
+    "src/main/agent/adapters/claude/tool-results-written.ts",
+    "src/main/agent/adapters/claude/transcript-cleanup.ts",
+    "src/main/agent/adapters/claude/trust-manager.ts",
+    "src/main/agent/adapters/kilo/command-builder.ts",
+    "src/main/agent/adapters/kilo/detector.ts",
+    "src/main/agent/adapters/kilo/event-parser.ts",
+    "src/main/agent/adapters/kilo/index.ts",
+    "src/main/agent/adapters/kilo/kilo-adapter.ts",
+    "src/main/agent/adapters/kilo/paths.ts",
+    "src/main/agent/adapters/kilo/remote-client.ts",
+    "src/main/agent/adapters/kilo/session-id.ts",
+    "src/main/agent/adapters/kilo/startup-failure.ts",
+    "src/main/agent/adapters/kilo/transcript-cleanup.ts",
+    "src/main/agent/adapters/kilo/version.ts",
+    "src/main/agent/adapters/ollama/capability-discovery.ts",
+    "src/main/agent/adapters/ollama/index.ts",
+    "src/main/agent/adapters/ollama/ollama-adapter.ts",
+    "src/main/notifications/custom-sound.ts",
+]
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+kangentic-agent-claude = { path = "../adapter" }
+kangentic-agent-common = { path = "../../../common" }
+kangentic-agent-launch = { path = "../../../launch" }
+kangentic-agent-codex = { path = "../../codex" }
+kangentic-agent-opencode = { path = "../../opencode" }
+kangentic-config = { path = "../../../../config" }
+kangentic-boards-shared = { path = "../../../../boards/shared" }
+kangentic-i18n = { path = "../../../../../shared/i18n" }
+kangentic-pty-lifecycle = { path = "../../../../pty/lifecycle" }
+kangentic-shared-content = { path = "../../../../../shared/content" }
+kangentic-shared-domain = { path = "../../../../../shared/domain" }
+kangentic-shared-types = { path = "../../../../../shared/types" }
+
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+jiff.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+async-trait = "0.1"
+kangentic-port-fixtures.workspace = true
+rusqlite.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

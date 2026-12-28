@@ -1,6 +1,6 @@
 /**
  * The original's screens for `node scripts/port-speed-pages.mjs`, which `measure.js` fills, draws and changes through
- * `window.speed`. `crates/speed-pages/src/main.rs` is the port's side, with the same screens in the same frames.
+ * `window.speed`. `crates/port-tools/speed-pages/src/main.rs` is the port's side, with the same screens in the same frames.
  */
 import { useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';

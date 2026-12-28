@@ -228,13 +228,17 @@ fn the_worktrees_are_read_from_git() {
 #[test]
 fn a_crate_is_known_by_its_name_in_a_build() {
     let checkout = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2).unwrap();
-    assert_eq!(folder_of_crate("crates/app/src/main.rs"), Some("app"));
+    assert_eq!(folder_of_crate(checkout, "crates/app/src/main.rs"), Some("app"));
     assert_eq!(
-        folder_of_crate("crates/app/Cargo.toml"),
+        folder_of_crate(checkout, "crates/shared/types/src/ipc.rs"),
+        Some("shared/types")
+    );
+    assert_eq!(
+        folder_of_crate(checkout, "crates/app/Cargo.toml"),
         None,
         "a new dependency is no work on it"
     );
-    assert_eq!(folder_of_crate("docs/index.md"), None);
+    assert_eq!(folder_of_crate(checkout, "docs/index.md"), None);
     assert_eq!(name_of_crate(checkout, "app").as_deref(), Some("kangentic_app"));
     assert_eq!(name_of_crate(checkout, "not-there"), None);
 }

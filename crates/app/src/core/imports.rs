@@ -5,20 +5,20 @@
 
 use std::sync::Arc;
 
-use kangentic_app_messages::register_all::messages::BoardConnections;
-use kangentic_boards_github_linear::board_registry::BoardRegistry;
-use kangentic_boards_github_linear::boards::{OtherBoards, OwnBoards, board_registry, own_url_parsers};
-use kangentic_boards_github_linear::error::BoardError;
-use kangentic_boards_github_linear::linear::{LinearClient, LinearConnection};
-use kangentic_boards_github_linear::shared::loopback_sign_in::LoopbackSignIns;
-use kangentic_boards_github_linear::shared::source_store::SourceUrlParsers;
-use kangentic_boards_github_linear::trello::{TrelloClient, TrelloConnection};
-use kangentic_boards_jira_gitlab_azure::asana::{AsanaAdapter, AsanaClient, AsanaConnection};
-use kangentic_boards_jira_gitlab_azure::azure_devops::AzureDevOpsAdapter;
-use kangentic_boards_jira_gitlab_azure::bitbucket::{BitbucketAdapter, BitbucketConnection};
-use kangentic_boards_jira_gitlab_azure::gitlab::{GitLabAdapter, GitLabConnection};
-use kangentic_boards_jira_gitlab_azure::jira::{JiraAccounts, JiraAdapter, JiraConnection};
-use kangentic_boards_jira_gitlab_azure::{asana, azure_devops, bitbucket, gitlab, jira};
+use kangentic_boards_jira::asana::{AsanaAdapter, AsanaClient, AsanaConnection};
+use kangentic_boards_jira::azure_devops::AzureDevOpsAdapter;
+use kangentic_boards_jira::bitbucket::{BitbucketAdapter, BitbucketConnection};
+use kangentic_boards_jira::gitlab::{GitLabAdapter, GitLabConnection};
+use kangentic_boards_jira::jira::{JiraAccounts, JiraAdapter, JiraConnection};
+use kangentic_boards_jira::{asana, azure_devops, bitbucket, gitlab, jira};
+use kangentic_boards_shared::board_registry::BoardRegistry;
+use kangentic_boards_shared::boards::{OtherBoards, OwnBoards, board_registry, own_url_parsers};
+use kangentic_boards_shared::error::BoardError;
+use kangentic_boards_shared::linear::{LinearClient, LinearConnection};
+use kangentic_boards_shared::shared::loopback_sign_in::LoopbackSignIns;
+use kangentic_boards_shared::shared::source_store::SourceUrlParsers;
+use kangentic_boards_shared::trello::{TrelloClient, TrelloConnection};
+use kangentic_ipc_handlers::register_all::messages::BoardConnections;
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::ExternalSource;
 

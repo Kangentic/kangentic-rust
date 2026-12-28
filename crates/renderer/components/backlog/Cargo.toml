@@ -1,0 +1,113 @@
+[package]
+name = "kangentic-ui-backlog"
+description = "The backlog, its labels and priorities, importing from trackers, and links to issues"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+open = []
+sources = [
+    "src/renderer/components/asana/AsanaSetupDialog.tsx",
+    "src/renderer/components/backlog/BacklogBulkToolbar.tsx",
+    "src/renderer/components/backlog/BacklogContextMenu.tsx",
+    "src/renderer/components/backlog/BacklogDialogs.tsx",
+    "src/renderer/components/backlog/BacklogView.tsx",
+    "src/renderer/components/backlog/ImportDialog.tsx",
+    "src/renderer/components/backlog/ImportPopover.tsx",
+    "src/renderer/components/backlog/ImportSourceForm.tsx",
+    "src/renderer/components/backlog/ImportSubmenu.tsx",
+    "src/renderer/components/backlog/NewBacklogTaskDialog.tsx",
+    "src/renderer/components/backlog/PromotePopover.tsx",
+    "src/renderer/components/backlog/bitbucket/BitbucketConnectDialog.tsx",
+    "src/renderer/components/backlog/connect/ConnectParts.tsx",
+    "src/renderer/components/backlog/connect/useBrowserSignIn.ts",
+    "src/renderer/components/backlog/gitlab/GitLabConnectDialog.tsx",
+    "src/renderer/components/backlog/import-providers.tsx",
+    "src/renderer/components/backlog/import-source-label.ts",
+    "src/renderer/components/backlog/manage-labels/ColorPickerPopover.tsx",
+    "src/renderer/components/backlog/manage-labels/LabelsPopover.tsx",
+    "src/renderer/components/backlog/manage-labels/PopoverShell.tsx",
+    "src/renderer/components/backlog/manage-labels/PrioritiesPopover.tsx",
+    "src/renderer/components/backlog/view/BacklogLabels.tsx",
+    "src/renderer/components/backlog/view/BacklogRowActions.tsx",
+    "src/renderer/components/backlog/view/column-widths.ts",
+    "src/renderer/components/backlog/view/useBacklogColumns.tsx",
+    "src/renderer/components/icons/GitHubIcon.tsx",
+    "src/renderer/components/issue-links/IssueKebabItems.tsx",
+    "src/renderer/components/issue-links/IssuesField.tsx",
+    "src/renderer/components/issue-links/issue-link-draft.ts",
+    "src/renderer/components/issue-links/pending-issue-lookups.ts",
+    "src/renderer/components/jira/JiraConnectDialog.tsx",
+    "src/renderer/components/trello/TrelloBoardPicker.tsx",
+    "src/renderer/components/trello/TrelloSetupDialog.tsx",
+    "src/renderer/components/trello/group-boards.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+js-sys.workspace = true
+kangentic-artifact-viewer = { path = "../../../artifact-viewer" }
+kangentic-core-link.workspace = true
+kangentic-i18n = { path = "../../../shared/i18n" }
+kangentic-shared-content = { path = "../../../shared/content" }
+kangentic-shared-domain = { path = "../../../shared/domain" }
+kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-ui-common = { path = "../common" }
+kangentic-ui-utils-board = { path = "../../utils/board" }
+kangentic-ui-utils-text = { path = "../../utils/text" }
+kangentic-ui-hooks = { path = "../../hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../../stores/app" }
+kangentic-ui-stores-board = { path = "../../stores/board" }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "Blob",
+    "CanvasRenderingContext2d",
+    "ClipboardEvent",
+    "CssStyleDeclaration",
+    "DataTransfer",
+    "DataTransferItem",
+    "DataTransferItemList",
+    "Document",
+    "DomRect",
+    "DragEvent",
+    "Element",
+    "Event",
+    "File",
+    "FileList",
+    "HtmlCanvasElement",
+    "HtmlElement",
+    "HtmlFormElement",
+    "MouseEvent",
+    "ScrollBehavior",
+    "ScrollIntoViewOptions",
+    "ScrollLogicalPosition",
+    "TextMetrics",
+    "Touch",
+    "TouchEvent",
+    "TouchList",
+    "Url",
+    "Window",
+]
+
+[dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+# In the workspace through `dioxus`. Its `serialize` has events that no browser made.
+dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
+dioxus-ssr.workspace = true
+kangentic-port-fixtures.workspace = true

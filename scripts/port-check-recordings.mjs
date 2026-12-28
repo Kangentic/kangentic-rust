@@ -6,20 +6,21 @@
 
 /** What a recorder can read of a file: the crate whose recorder or examples it is in, a folder as 'tests/fixtures', or nothing. */
 function sourceOf(file) {
-  return (/^crates\/([^/]+)\/(?:fixtures|examples)\//.exec(file) ?? /^(tests\/[\w-]+)\//.exec(file))?.[1];
+  return (/^crates\/((?:[^/]+\/)*?[^/]+)\/(?:fixtures|examples)\//.exec(file) ?? /^(tests\/[\w-]+)\//.exec(file))?.[1];
 }
 
-/** The crates and the folders of tests/ a recorder borrows from, by the paths in its files. */
+/** The ends of the crates' folders, and the folders of tests/, that a recorder borrows from, by the paths in its files. */
 function borrowedFrom(text) {
-  return [/(?:\.\.\/)+([\w-]+)\/(?:fixtures|examples)\//g, /(?:\.\.\/)+(tests\/[\w-]+)\//g]
+  return [/(?:\.\.\/)+([\w-]+(?:\/[\w-]+)*?)\/(?:fixtures|examples)\//g, /(?:\.\.\/)+(tests\/[\w-]+)\//g]
     .flatMap((path) => [...text.matchAll(path)].map(([, name]) => name));
 }
 
 /**
- * `recorders` are the names of the folders in crates/ that have a fixtures/record.ts, and `textOf` gives all code in the
- * fixtures of one, or an empty text.
+ * `recorders` are the folders below crates/ that have a fixtures/record.ts, `folders` those of all crates, and `textOf`
+ * gives all code in the fixtures of one, or an empty text. A path in a recorder says only the end of a crate's folder, so
+ * each crate with that end counts.
  */
-export function recordingsToPlay({ recorders, changed, textOf }) {
+export function recordingsToPlay({ recorders, folders = recorders, changed, textOf }) {
   if (changed.some((file) => /^scripts\/port-(?:record|originals)/.test(file))) return [...recorders];
   const touched = new Set(changed.map(sourceOf).filter(Boolean));
   if (touched.size === 0) return [];
@@ -29,7 +30,7 @@ export function recordingsToPlay({ recorders, changed, textOf }) {
     if (seen.has(name)) return false;
     seen.add(name);
     if (!borrows.has(name)) borrows.set(name, name.startsWith('tests/') ? [] : borrowedFrom(textOf(name)));
-    return borrows.get(name).some((other) => reaches(other, seen));
+    return borrows.get(name).some((end) => reaches(end, seen) || folders.some((other) => other.endsWith(`/${end}`) && reaches(other, seen)));
   };
   return recorders.filter((name) => reaches(name, new Set()));
 }

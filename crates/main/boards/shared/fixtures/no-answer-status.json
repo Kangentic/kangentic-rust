@@ -1,0 +1,21 @@
+{
+  "sources": ["src/main/boards/shared/comments-section.ts","src/main/boards/shared/download-file.ts","src/main/boards/shared/html-to-markdown.ts","src/main/boards/shared/mapping.ts","src/main/boards/shared/network-error.ts","src/main/boards/shared/pkce.ts","src/main/boards/shared/rate-limit.ts","src/main/boards/shared/sealed-token.ts","src/main/boards/shared/sign-in-renewal.ts"],
+  "cases": [
+    {"input":[200],"output":false},
+    {"input":[304],"output":false},
+    {"input":[400],"output":false},
+    {"input":[401],"output":true},
+    {"input":[403],"output":true},
+    {"input":[404],"output":false},
+    {"input":[407],"output":false},
+    {"input":[408],"output":true},
+    {"input":[409],"output":false},
+    {"input":[428],"output":false},
+    {"input":[429],"output":true},
+    {"input":[430],"output":false},
+    {"input":[499],"output":false},
+    {"input":[500],"output":true},
+    {"input":[503],"output":true},
+    {"input":[599],"output":true}
+  ]
+}

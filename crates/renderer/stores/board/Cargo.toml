@@ -1,0 +1,110 @@
+[package]
+name = "kangentic-ui-stores-board"
+description = "The board and session state behind the screens"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/pop-out/DetachableSurfaceHeader.tsx",
+    "src/renderer/pop-out/PopOutButton.tsx",
+    "src/renderer/pop-out/PopOutSurfaceRoot.tsx",
+    "src/renderer/pop-out/PopOutTitleBar.tsx",
+    "src/renderer/pop-out/PopOutWindowControls.tsx",
+    "src/renderer/pop-out/PopOutWindowFrame.tsx",
+    "src/renderer/pop-out/load-ambient-board.ts",
+    "src/renderer/pop-out/pop-out-changed.ts",
+    "src/renderer/pop-out/read-descriptor.ts",
+    "src/renderer/pop-out/roots/ChangesFileDiffPane.tsx",
+    "src/renderer/pop-out/roots/PopOutBrowserRoot.tsx",
+    "src/renderer/pop-out/roots/PopOutChangesFileRoot.tsx",
+    "src/renderer/pop-out/roots/PopOutChangesRoot.tsx",
+    "src/renderer/pop-out/roots/PopOutCommandTerminalRoot.tsx",
+    "src/renderer/pop-out/roots/PopOutKnowledgeGraphRoot.tsx",
+    "src/renderer/pop-out/roots/PopOutMonitorRoot.tsx",
+    "src/renderer/pop-out/roots/PopOutShellRoot.tsx",
+    "src/renderer/pop-out/roots/PopOutStatsRoot.tsx",
+    "src/renderer/pop-out/roots/PopOutTaskDetailRoot.tsx",
+    "src/renderer/pop-out/roots/PopOutWorkflowsRoot.tsx",
+    "src/renderer/pop-out/roots/changes-file-diff-pane-loader.ts",
+    "src/renderer/pop-out/roots/changes-panel-loader.ts",
+    "src/renderer/pop-out/roots/prewarm-diff-editor.ts",
+    "src/renderer/pop-out/surface-registry.ts",
+    "src/renderer/pop-out/surfaces/browser-surface.tsx",
+    "src/renderer/pop-out/surfaces/changes-file-surface.tsx",
+    "src/renderer/pop-out/surfaces/changes-surface.tsx",
+    "src/renderer/pop-out/surfaces/command-terminal-surface.tsx",
+    "src/renderer/pop-out/surfaces/index.ts",
+    "src/renderer/pop-out/surfaces/knowledge-graph-surface.tsx",
+    "src/renderer/pop-out/surfaces/monitor-surface.tsx",
+    "src/renderer/pop-out/surfaces/shell-surface.tsx",
+    "src/renderer/pop-out/surfaces/stats-surface.tsx",
+    "src/renderer/pop-out/surfaces/task-detail-surface.tsx",
+    "src/renderer/pop-out/surfaces/workflows-surface.tsx",
+    "src/renderer/pop-out/task-popped-out.ts",
+    "src/renderer/pop-out/use-pop-out-task-row.ts",
+    "src/renderer/pop-out/usePopOut.ts",
+    "src/renderer/pop-out/usePopOutBootstrap.ts",
+    "src/renderer/pop-out/usePopOutPrewarm.ts",
+    "src/renderer/pop-out/useTaskPopOutOwnership.ts",
+    "src/renderer/stores/board-store/active-view-slice.ts",
+    "src/renderer/stores/board-store/archived-tasks-slice.ts",
+    "src/renderer/stores/board-store/automations-slice.ts",
+    "src/renderer/stores/board-store/board-config-slice.ts",
+    "src/renderer/stores/board-store/board-filter-slice.ts",
+    "src/renderer/stores/board-store/board-hydration-slice.ts",
+    "src/renderer/stores/board-store/board-manager-slice.ts",
+    "src/renderer/stores/board-store/completion-gate.ts",
+    "src/renderer/stores/board-store/current-project-id.ts",
+    "src/renderer/stores/board-store/done-drop-confirm-slice.ts",
+    "src/renderer/stores/board-store/lane-pin-slice.ts",
+    "src/renderer/stores/board-store/lane-pins.ts",
+    "src/renderer/stores/board-store/structural-sharing.ts",
+    "src/renderer/stores/board-store/swimlane-slice.ts",
+    "src/renderer/stores/board-store/task-completion-slice.ts",
+    "src/renderer/stores/board-store/task-move-confirm-slice.ts",
+    "src/renderer/stores/board-store/task-slice.ts",
+    "src/renderer/stores/board-store/types.ts",
+    "src/renderer/stores/session-store/design-agent-session.ts",
+    "src/renderer/stores/session-store/session-index.ts",
+    "src/renderer/stores/session-store/shell-pane-slice.ts",
+    "src/renderer/stores/session-store/task-changes-panel-slice.ts",
+    "src/renderer/stores/session-store/transient-recovery.ts",
+    "src/renderer/stores/session-store/transient-session-slice.ts",
+    "src/renderer/stores/session-store/types.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+# Already in the workspace through other libraries. For work that waits for two answers at once.
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-artifact-viewer = { path = "../../../artifact-viewer" }
+kangentic-core-link.workspace = true
+kangentic-i18n = { path = "../../../shared/i18n" }
+kangentic-shared-content = { path = "../../../shared/content" }
+kangentic-shared-domain = { path = "../../../shared/domain" }
+kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-ui-utils-board = { path = "../../utils/board" }
+kangentic-ui-utils-text = { path = "../../utils/text" }
+kangentic-ui-kit.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+wasm-bindgen.workspace = true
+web-sys = { workspace = true, features = ["Document", "Element", "Event", "EventTarget", "KeyboardEvent", "Location", "Window"] }
+
+[dev-dependencies]
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+# In the workspace through `dioxus`. Its `serialize` has a click that no browser made.
+dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
+dioxus-ssr.workspace = true
+web-sys = { workspace = true, features = ["HtmlElement"] }
+kangentic-port-fixtures.workspace = true

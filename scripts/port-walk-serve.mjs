@@ -1,6 +1,6 @@
 // Serves the page of the original that `scripts/port-walk.ts` plays on, and loads it again after an edit.
 //   node scripts/port-walk-serve.mjs <port> [<crate>] # --kangentic-no-activity-hold
-// With a crate, a file under its `fixtures/stand-ins/` takes the place of the original with the same path under `src/`,
+// With a crate, named by its folder below crates/, a file under its `fixtures/stand-ins/` takes the place of the original with the same path under `src/`,
 // as in a recording. So a part that another crate has can be the same small thing in both pages.
 // Not `npx vite`: its settings leave everything under `.kangentic` unwatched, and a task's worktree is in there. So
 // it goes on serving a file as it was before an edit.

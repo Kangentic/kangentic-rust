@@ -14,12 +14,8 @@ use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_claude::claude::cheap_start::keeps_cheap;
 use kangentic_agent_launch::conversation::TranscriptAnchor;
-use kangentic_analytics_push::analytics::caught::{Caught, Facts};
-use kangentic_analytics_push::analytics::handled_report::ChokepointReporter;
-use kangentic_app_messages_tasks::own_call_turn_wait::OwnCalls;
-use kangentic_app_services::exit_message_delivery::ExitMessages;
-use kangentic_app_services::owed_message_delivery::sent_report;
-use kangentic_app_services::paste_error_message::{self as sender_words, translate_paste_submit_error};
+use kangentic_analytics::analytics::caught::{Caught, Facts};
+use kangentic_analytics::analytics::handled_report::ChokepointReporter;
 use kangentic_automations::app::{Failure, PasteErrors};
 use kangentic_automations::turn_app::{
     AgentMessage, AgentSessions, KeyScheduler, KeysIdle, OnReport, PasteOptions, TerminalPaste,
@@ -28,6 +24,10 @@ use kangentic_automations::turn_app::{
 use kangentic_automations::turn_end::{self, TypedMessages};
 use kangentic_automations::{AbortListener, AbortSignal};
 use kangentic_database::SystemStamps;
+use kangentic_ipc_helpers::exit_message_delivery::ExitMessages;
+use kangentic_ipc_helpers::owed_message_delivery::sent_report;
+use kangentic_ipc_helpers::paste_error_message::{self as sender_words, translate_paste_submit_error};
+use kangentic_ipc_task_handlers::own_call_turn_wait::OwnCalls;
 use kangentic_pty_host::protocol::WriteOrigin;
 use kangentic_pty_lifecycle::lifecycle::agent_output_tracker::AGENT_READY_CEILING_MS;
 use kangentic_pty_lifecycle::main_thread::MainThread;
@@ -48,16 +48,16 @@ use kangentic_pty_sessions::typing::paste_engine::{
 };
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{ActivityState, Session, SessionEvent, SessionStatus, SubmissionContext};
-use kangentic_transitions::main_thread::{self as transitions, Listening};
-use kangentic_transitions::paint_give_up::PAINT_GIVE_UP;
-use kangentic_transitions::terminal_submit_scheduler::{
+use kangentic_transition_engine::main_thread::{self as transitions, Listening};
+use kangentic_transition_engine::paint_give_up::PAINT_GIVE_UP;
+use kangentic_transition_engine::terminal_submit_scheduler::{
     IdleWait, InjectionReport, ScheduleKeystrokesOptions, SchedulerSessions, StatusListener,
     TerminalSubmitScheduler,
 };
-use kangentic_transitions::turn_completion::{
+use kangentic_transition_engine::turn_completion::{
     self, ActivityListener, SessionListener, TurnCompletionOptions, TurnSessions, wait_for_turn_completion,
 };
-use kangentic_workflow_core::app::Databases;
+use kangentic_workflows::app::Databases;
 use tokio_util::sync::CancellationToken;
 
 /// The sessions that run, for everything that types. A copy is the same one.

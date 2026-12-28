@@ -19,8 +19,8 @@ use kangentic_agent_common::shared::child_env::{change_process_environment, proc
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_launch::accounts::AgentAccountSupport;
-use kangentic_app_core::running::take_shell;
-use kangentic_app_core::shell_env::{ShellEnv, restore_shell_env};
+use kangentic_startup::running::take_shell;
+use kangentic_startup::shell_env::{ShellEnv, restore_shell_env};
 use tokio::sync::OnceCell;
 
 use super::spawn_helper::spawn_helper;

@@ -1,0 +1,97 @@
+[package]
+name = "kangentic-ui-command-bar"
+description = "The Command Terminal: its panel, its rail and its windows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/components/command-bar/CommandTerminalBrowserHost.tsx",
+    "src/renderer/components/command-bar/CommandTerminalContextMenu.tsx",
+    "src/renderer/components/command-bar/CommandTerminalIcon.tsx",
+    "src/renderer/components/command-bar/CommandTerminalLayer.tsx",
+    "src/renderer/components/command-bar/CommandTerminalMenuItems.tsx",
+    "src/renderer/components/command-bar/CommandTerminalNameField.tsx",
+    "src/renderer/components/command-bar/CommandTerminalPane.tsx",
+    "src/renderer/components/command-bar/CommandTerminalPanel.tsx",
+    "src/renderer/components/command-bar/CommandTerminalRail.tsx",
+    "src/renderer/components/command-bar/CommandTerminalRowMenu.tsx",
+    "src/renderer/components/command-bar/CommandTerminalWindow.tsx",
+    "src/renderer/components/command-bar/NewTerminalButton.tsx",
+    "src/renderer/components/command-bar/StartConversationTarget.tsx",
+    "src/renderer/components/command-bar/StopButtonIcon.tsx",
+    "src/renderer/components/command-bar/command-terminal-browser.ts",
+    "src/renderer/components/command-bar/command-terminal-context.tsx",
+    "src/renderer/components/command-bar/command-terminal-grid-fit.ts",
+    "src/renderer/components/command-bar/command-terminal-shortcuts.ts",
+    "src/renderer/components/command-bar/command-window-reconcile.ts",
+    "src/renderer/components/command-bar/earlier-search.ts",
+    "src/renderer/components/command-bar/panel-edge-push.ts",
+    "src/renderer/components/command-bar/reopen-panel.ts",
+    "src/renderer/components/command-bar/stop-command-terminal.ts",
+    "src/renderer/components/command-bar/swap-drag.ts",
+    "src/renderer/components/command-bar/useCommandTerminalControl.tsx",
+    "src/renderer/components/command-bar/useCommandTerminalHistory.ts",
+    "src/renderer/components/command-bar/useCommandTerminalRail.ts",
+    "src/renderer/components/command-bar/useCommandTerminalRename.ts",
+    "src/renderer/components/command-bar/useEarlierSearch.ts",
+    "src/renderer/components/command-bar/useRailTerminalMenuActions.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+indexmap.workspace = true
+kangentic-artifact-viewer = { path = "../../../artifact-viewer" }
+kangentic-core-link.workspace = true
+kangentic-i18n = { path = "../../../shared/i18n" }
+kangentic-shared-content = { path = "../../../shared/content" }
+kangentic-shared-domain = { path = "../../../shared/domain" }
+kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-ui-board = { path = "../board" }
+kangentic-ui-common = { path = "../common" }
+kangentic-ui-dialogs = { path = "../dialogs/forms" }
+kangentic-ui-utils-board = { path = "../../utils/board" }
+kangentic-ui-utils-text = { path = "../../utils/text" }
+kangentic-ui-hooks = { path = "../../hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../../stores/app" }
+kangentic-ui-stores-board = { path = "../../stores/board" }
+kangentic-ui-window-manager = { path = "../../window-manager" }
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "Comment",
+    "CssStyleDeclaration",
+    "Document",
+    "DomRect",
+    "DomTokenList",
+    "Element",
+    "Event",
+    "EventTarget",
+    "FocusOptions",
+    "HtmlElement",
+    "HtmlImageElement",
+    "HtmlInputElement",
+    "Node",
+    "ScrollToOptions",
+    "Window",
+]
+
+[dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+jiff.workspace = true
+js-sys.workspace = true
+kangentic-port-fixtures.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = ["Location", "NodeList", "PointerEvent", "PointerEventInit"] }

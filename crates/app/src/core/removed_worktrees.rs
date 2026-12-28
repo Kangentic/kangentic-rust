@@ -6,11 +6,11 @@ use std::sync::Arc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::wsl_distro::{WslDistroFacts, WslDistros};
-use kangentic_app_config::config::app_config;
-use kangentic_app_messages::main_thread::MainThread;
-use kangentic_app_services::app::Failure;
-use kangentic_app_services::task_cleanup::outside::Distros;
-use kangentic_app_services::task_cleanup::removed_worktrees::RemovedWorktrees;
+use kangentic_config::config::app_config;
+use kangentic_ipc_handlers::main_thread::MainThread;
+use kangentic_ipc_helpers::app::Failure;
+use kangentic_ipc_helpers::task_cleanup::outside::Distros;
+use kangentic_ipc_helpers::task_cleanup::removed_worktrees::RemovedWorktrees;
 use tokio::sync::oneshot;
 
 use super::agents::AgentSide;

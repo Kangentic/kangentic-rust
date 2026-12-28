@@ -13,10 +13,10 @@ const COMMENT: &str = "Why two of them?";
 /// A kept message: its state, and whether it names the session that got it.
 type Kept = (String, bool);
 
-/// The answers of `gh` in the recordings of `crates/pull-requests`, and what the original made of them.
+/// The answers of `gh` in the recordings of `crates/main/pr`, and what the original made of them.
 #[cfg(unix)]
 pub(super) fn recorded(name: &str) -> (String, Value) {
-    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../pull-requests/fixtures/{name}.json"));
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../main/pr/fixtures/{name}.json"));
     let recording: Value = serde_json::from_str(&fs::read_to_string(file).unwrap()).unwrap();
     let case = &recording["cases"][0];
     let answer = case["input"][0]["answers"][0][1].as_str().unwrap().to_owned();

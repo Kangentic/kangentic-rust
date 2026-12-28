@@ -18,21 +18,21 @@ use kangentic_agent_core::adapter::{self, AgentAdapter, Feature};
 use kangentic_agent_core::registry::AgentRegistry;
 use kangentic_agent_launch::accounts::AgentAccountSupport;
 use kangentic_agent_launch::answer as launch;
-use kangentic_analytics_push::analytics::caught::Caught;
-use kangentic_app_config::outside::Later;
-use kangentic_app_messages::ipc_context::IpcContext;
-use kangentic_app_messages_sessions::app_thread::{AppThread, app_thread};
-use kangentic_app_services::app::ToolServer as _;
+use kangentic_agent_mcp_http::caller_url::append_answer_caller;
+use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::app::{
     AgentRun, AnswerAgent, AnswerAgents, BackgroundAccounts, BackgroundRunAccount, Failure,
 };
 use kangentic_automations::{BackgroundCallMeta, BackgroundCalls};
-use kangentic_search_index::answer_run::{self as search, AnswerSearch, FindAnswerSearch, PickRunAccount};
-use kangentic_search_index::app as search_app;
-use kangentic_search_index::retrieval_service::{BackgroundCall, RecordCall, RunBackgroundCall};
+use kangentic_config::outside::Later;
+use kangentic_ipc_handlers::ipc_context::IpcContext;
+use kangentic_ipc_helpers::app::ToolServer as _;
+use kangentic_ipc_session_handlers::app_thread::{AppThread, app_thread};
+use kangentic_retrieval_index::answer_run::{self as search, AnswerSearch, FindAnswerSearch, PickRunAccount};
+use kangentic_retrieval_index::app as search_app;
+use kangentic_retrieval_index::retrieval_service::{BackgroundCall, RecordCall, RunBackgroundCall};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::{AgentCallUsage, AgentCapabilities, AnswerCapabilities};
-use kangentic_tool_server::caller_url::append_answer_caller;
 
 use super::workflow_agents::{plain, secret};
 

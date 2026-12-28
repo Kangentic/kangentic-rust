@@ -1,0 +1,49 @@
+[package]
+name = "kangentic-spec-page"
+description = "The app's own page with its stores on the window, for the original's tests. No release has it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# The part of `src/renderer/App.tsx` that puts the stores on the window belongs to the crate of that file.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[features]
+# The page as a build for developers has it. `scripts/port-spec/build-page.mjs` asks for it with a development page.
+devtools = ["kangentic-app/devtools"]
+
+[dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+kangentic-devtools-screens = { path = "../../devtools/screens" }
+kangentic-shared-content = { path = "../../shared/content" }
+kangentic-shared-domain = { path = "../../shared/domain" }
+kangentic-shared-types = { path = "../../shared/types" }
+kangentic-ui-stores = { path = "../../renderer/stores/app" }
+kangentic-ui-stores-board = { path = "../../renderer/stores/board" }
+kangentic-ui-window-manager = { path = "../../renderer/window-manager" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+base64.workspace = true
+dioxus = { workspace = true, features = ["launch", "web"] }
+indexmap.workspace = true
+js-sys.workspace = true
+kangentic-artifact-viewer = { path = "../../artifact-viewer" }
+kangentic-app = { path = "../../app", features = ["spec-page"] }
+kangentic-ui-app = { path = "../../renderer/app" }
+kangentic-ui-changes = { path = "../../renderer/components/dialogs/task-detail/changes", features = ["spec-page"] }
+kangentic-ui-common = { path = "../../renderer/components/common" }
+kangentic-diff-editor = { path = "../../libraries/diff-editor" }
+kangentic-ui-utils-board = { path = "../../renderer/utils/board" }
+kangentic-ui-utils-text = { path = "../../renderer/utils/text" }
+kangentic-ui-kit.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = ["File", "Window", "console"] }

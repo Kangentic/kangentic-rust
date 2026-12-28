@@ -6,11 +6,11 @@ use std::time::Duration;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use image::ImageReader;
-use kangentic_analytics_push::analytics::caught::Caught;
-use kangentic_app_messages::register_all::messages::Answers;
-use kangentic_app_services::app::Failure;
+use kangentic_analytics::analytics::caught::Caught;
 use kangentic_browser_pane::{Pane, still_picture};
 use kangentic_browser_sessions::guests::GuestPage as _;
+use kangentic_ipc_handlers::register_all::messages::Answers;
+use kangentic_ipc_helpers::app::Failure;
 use serde_json::{Value, json};
 use tokio::time::timeout;
 

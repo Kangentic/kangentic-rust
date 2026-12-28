@@ -19,7 +19,7 @@ use kangentic_diagnostics::artifacts::outside::{
 use kangentic_shared_types::{
     AgentPermissionEntry, ExitSequenceStep, PermissionMode, ResolvedExecutionTarget, Secret,
 };
-use kangentic_transitions::transition_engine::LaunchAgent as _;
+use kangentic_transition_engine::transition_engine::LaunchAgent as _;
 
 use super::design_app::{DesignApp, Result};
 use super::workflow_agents::{plain, secret};

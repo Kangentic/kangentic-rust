@@ -11,43 +11,43 @@ use std::sync::Arc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_analytics_push::analytics::caught::Caught;
-use kangentic_analytics_push::analytics::umami::UmamiProps;
-use kangentic_analytics_push::analytics::usage::OnboardingMilestone;
-use kangentic_app_messages::git_stats_capture::GitStatsCapture;
-use kangentic_app_messages::session_metrics::SessionMetrics;
-use kangentic_app_messages::session_reconcile::{RestartRequest, SessionReconcile};
-use kangentic_app_messages::sessions_in_app::AppTaskSessions;
-use kangentic_app_messages_tasks::launches::{AgentLaunches, ConversationStart, EntryStart, TaskProject};
-use kangentic_app_messages_tasks::launches_in_app::AppLaunches;
-use kangentic_app_messages_tasks::own_call_turn_wait::OwnTurns;
-use kangentic_app_messages_tasks::task_move::outside::{
-    ColumnGroup, ColumnGroups, EarlyLaunch, MoveAnalytics, MovePush, MoveStart, MoveStarts, MoveWindow,
-    SessionNumbers, SettingsRestarts, StartTold, Work,
-};
-use kangentic_app_messages_tasks::task_move::parts_in_app::{AppBelongings, AppMoveVariables, ShellPaneEnds};
-use kangentic_app_messages_tasks::task_move::{MoveParts, TaskMover};
-use kangentic_app_messages_tasks::task_move_controllers::MovesInFlight;
-use kangentic_app_services::agent_spawn::ProjectVerifiers;
-use kangentic_app_services::app::Failure;
-use kangentic_app_services::auto_command_outcome::AutoCommandOutcomes;
-use kangentic_app_services::exit_message_carry::CarriedExitMessages;
-use kangentic_app_services::idle_restart::SettingsRestart;
-use kangentic_app_services::live_session_fate::LiveSessionFates;
-use kangentic_app_services::spawn_failure::{LaunchReports, report_move_spawn_failure};
-use kangentic_app_services::task_git::outside::EarlyStart;
-use kangentic_app_services::task_git::{CheckoutOptions, EnsureOptions, InitScriptMode, SharedTask, TaskGit};
-use kangentic_app_services::task_profile::load_task_profile;
-use kangentic_app_services::task_windows::TaskWindows;
+use kangentic_analytics::analytics::caught::Caught;
+use kangentic_analytics::analytics::umami::UmamiProps;
+use kangentic_analytics::analytics::usage::OnboardingMilestone;
 use kangentic_automations::{
     AbortSignal, AutomationFailureNotices, AutomationRunSummary, CheckConditions, ConditionsUnchecked,
     StoppedMarks,
 };
 use kangentic_database::SystemStamps;
+use kangentic_ipc_handlers::git_stats_capture::GitStatsCapture;
+use kangentic_ipc_handlers::session_metrics::SessionMetrics;
+use kangentic_ipc_handlers::session_reconcile::{RestartRequest, SessionReconcile};
+use kangentic_ipc_handlers::sessions_in_app::AppTaskSessions;
+use kangentic_ipc_helpers::agent_spawn::ProjectVerifiers;
+use kangentic_ipc_helpers::app::Failure;
+use kangentic_ipc_helpers::auto_command_outcome::AutoCommandOutcomes;
+use kangentic_ipc_helpers::exit_message_carry::CarriedExitMessages;
+use kangentic_ipc_helpers::idle_restart::SettingsRestart;
+use kangentic_ipc_helpers::live_session_fate::LiveSessionFates;
+use kangentic_ipc_helpers::spawn_failure::{LaunchReports, report_move_spawn_failure};
+use kangentic_ipc_helpers::task_git::outside::EarlyStart;
+use kangentic_ipc_helpers::task_git::{CheckoutOptions, EnsureOptions, InitScriptMode, SharedTask, TaskGit};
+use kangentic_ipc_helpers::task_profile::load_task_profile;
+use kangentic_ipc_helpers::task_windows::TaskWindows;
+use kangentic_ipc_task_handlers::launches::{AgentLaunches, ConversationStart, EntryStart, TaskProject};
+use kangentic_ipc_task_handlers::launches_in_app::AppLaunches;
+use kangentic_ipc_task_handlers::own_call_turn_wait::OwnTurns;
+use kangentic_ipc_task_handlers::task_move::outside::{
+    ColumnGroup, ColumnGroups, EarlyLaunch, MoveAnalytics, MovePush, MoveStart, MoveStarts, MoveWindow,
+    SessionNumbers, SettingsRestarts, StartTold, Work,
+};
+use kangentic_ipc_task_handlers::task_move::parts_in_app::{AppBelongings, AppMoveVariables, ShellPaneEnds};
+use kangentic_ipc_task_handlers::task_move::{MoveParts, TaskMover};
+use kangentic_ipc_task_handlers::task_move_controllers::MovesInFlight;
 use kangentic_shared_types::{BoardProfile, LaunchStartPath, Project, SessionRecord, Swimlane, Task, ipc};
-use kangentic_transitions::main_thread::MainThread;
-use kangentic_transitions::spawn_progress::SpawnPhase;
-use kangentic_transitions::transition_engine::{SpawnOutcome, SpawnOverrides};
+use kangentic_transition_engine::main_thread::MainThread;
+use kangentic_transition_engine::spawn_progress::SpawnPhase;
+use kangentic_transition_engine::transition_engine::{SpawnOutcome, SpawnOverrides};
 use serde_json::json;
 
 use super::board::BoardSide;

@@ -1,0 +1,66 @@
+[package]
+name = "kangentic-pty-sessions"
+description = "The session manager: every terminal the app has, and what runs in it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+  "src/main/pty/abandoned-launches.ts",
+  "src/main/pty/agent-launch-report.ts",
+  "src/main/pty/agent-safe-point.ts",
+  "src/main/pty/automated-keys-guard.ts",
+  "src/main/pty/history-view-report.ts",
+  "src/main/pty/hyperlink-env.ts",
+  "src/main/pty/launch-network-state.ts",
+  "src/main/pty/launch-output-class.ts",
+  "src/main/pty/output-settle.ts",
+  "src/main/pty/paste-engine.ts",
+  "src/main/pty/prompt-draft-ledger.ts",
+  "src/main/pty/session-manager-report.ts",
+  "src/main/pty/session-manager.ts",
+  "src/main/pty/session-queue.ts",
+  "src/main/pty/session-registry.ts",
+  "src/main/pty/slash-command.ts",
+  "src/main/pty/task-reap-failure-report.ts",
+  "src/main/pty/terminal-trace.ts",
+]
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+kangentic-agent-launch = { path = "../../agent/launch" }
+kangentic-activity-tracking = { path = "../../activity-engine/tracking" }
+kangentic-agent-common = { path = "../../agent/common" }
+kangentic-analytics = { path = "../../analytics" }
+kangentic-config = { path = "../../config" }
+kangentic-git-core = { path = "../../git/core" }
+kangentic-i18n = { path = "../../../shared/i18n" }
+kangentic-pty-host = { path = "../host" }
+kangentic-pty-lifecycle = { path = "../lifecycle" }
+kangentic-pty-output = { path = "../output" }
+kangentic-remote-hosts = { path = "../../remote/hosts" }
+kangentic-remote-link = { path = "../../remote/link" }
+kangentic-shared-content = { path = "../../../shared/content" }
+kangentic-shared-domain = { path = "../../../shared/domain" }
+kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-transition-engine = { path = "../../transition-engine/engine" }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+jiff.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync"] }
+tokio-util = "0.7"
+tracing.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "test-util", "time"] }

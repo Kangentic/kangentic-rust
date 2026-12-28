@@ -19,7 +19,7 @@ use kangentic_ui_backlog::manage_labels::priorities_popover::PrioritiesPopover;
 use kangentic_ui_board::open::{
     BoardOthers, CommandTerminalControl, CompletedTab, QueuedPlace, WorkflowCardStrip,
 };
-use kangentic_ui_command_terminal::use_command_terminal_control::{
+use kangentic_ui_command_bar::use_command_terminal_control::{
     CommandTerminalControlMark, use_command_terminal_control,
 };
 use kangentic_ui_common::toolbar_search_filter::ToolbarControlCollapse;
@@ -34,7 +34,7 @@ use kangentic_ui_stores_board::board::AutomationCounts;
 use kangentic_ui_stores_board::pop_out::read_descriptor::is_pop_out_window;
 use kangentic_ui_stores_board::sessions::CompletedTab as Tab;
 use kangentic_ui_task_detail::open_completed_task::open_completed_task;
-use kangentic_ui_terminals::resync_board_after_monitor_write::resync_board_after_monitor_write;
+use kangentic_ui_terminal::resync_board_after_monitor_write::resync_board_after_monitor_write;
 use kangentic_ui_workflows::workflow_graph::{can_block, can_wait, workflow_color};
 use kangentic_ui_workflows::workflow_layout::transitive_reduction;
 use kangentic_ui_workflows::workflow_origin::current_workflow_origin;

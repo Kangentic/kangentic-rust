@@ -1,0 +1,94 @@
+[package]
+name = "kangentic-ui-sidebar"
+description = "The project sidebar, the board manager and the list of completed tasks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/components/dialogs/BoardManagerDialog.tsx",
+    "src/renderer/components/dialogs/CompletedTasksDialog.tsx",
+    "src/renderer/components/dialogs/board-manager/AddAutomationPicker.tsx",
+    "src/renderer/components/dialogs/board-manager/AutomationTypePicker.tsx",
+    "src/renderer/components/dialogs/board-manager/AutomationsPane.tsx",
+    "src/renderer/components/dialogs/board-manager/ColumnRail.tsx",
+    "src/renderer/components/dialogs/board-manager/ColumnsOverview.tsx",
+    "src/renderer/components/dialogs/board-manager/ConditionList.tsx",
+    "src/renderer/components/dialogs/board-manager/EditAutomationDialog.tsx",
+    "src/renderer/components/dialogs/board-manager/PatternLinesField.tsx",
+    "src/renderer/components/dialogs/board-manager/ProfileBar.tsx",
+    "src/renderer/components/dialogs/board-manager/ProfileNameDialog.tsx",
+    "src/renderer/components/dialogs/board-manager/TextMatchPatternsTip.tsx",
+    "src/renderer/components/dialogs/board-manager/automation-drafts.ts",
+    "src/renderer/components/dialogs/board-manager/automation-icons.tsx",
+    "src/renderer/components/dialogs/board-manager/form-layout.tsx",
+    "src/renderer/components/dialogs/completed-tasks/BulkToolbar.tsx",
+    "src/renderer/components/dialogs/completed-tasks/RestorePopover.tsx",
+    "src/renderer/components/dialogs/completed-tasks/RowActions.tsx",
+    "src/renderer/components/dialogs/completed-tasks/StaleTaskWarning.tsx",
+    "src/renderer/components/dialogs/completed-tasks/tooltip.ts",
+    "src/renderer/components/dialogs/completed-tasks/useCompletedColumns.tsx",
+    "src/renderer/components/sidebar/ProjectSidebar.tsx",
+    "src/renderer/components/sidebar/project-sidebar/GroupContextMenu.tsx",
+    "src/renderer/components/sidebar/project-sidebar/GroupHeader.tsx",
+    "src/renderer/components/sidebar/project-sidebar/HostChip.tsx",
+    "src/renderer/components/sidebar/project-sidebar/ProjectContextMenu.tsx",
+    "src/renderer/components/sidebar/project-sidebar/ProjectListItem.tsx",
+    "src/renderer/components/sidebar/project-sidebar/SidebarActivityCounts.tsx",
+    "src/renderer/components/sidebar/project-sidebar/SidebarBackgroundMenu.tsx",
+    "src/renderer/components/sidebar/project-sidebar/SidebarCommandTerminalIndicator.tsx",
+    "src/renderer/components/sidebar/project-sidebar/SidebarDropSlot.tsx",
+    "src/renderer/components/sidebar/project-sidebar/SidebarFooterActions.tsx",
+    "src/renderer/components/sidebar/project-sidebar/SidebarPausedCount.tsx",
+    "src/renderer/components/sidebar/project-sidebar/command-terminal-summary-label.tsx",
+    "src/renderer/components/sidebar/project-sidebar/index.ts",
+    "src/renderer/components/sidebar/project-sidebar/sidebar-drop.ts",
+    "src/renderer/components/sidebar/project-sidebar/sidebar-project-order.ts",
+    "src/renderer/components/sidebar/project-sidebar/useSidebarDragDrop.ts",
+    "src/renderer/i18n/catalogs.ts",
+    "src/renderer/i18n/index.ts",
+]
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+indexmap.workspace = true
+jiff = { workspace = true, features = ["js"] }
+kangentic-artifact-viewer = { path = "../../../artifact-viewer" }
+kangentic-i18n = { path = "../../../shared/i18n" }
+kangentic-shared-content = { path = "../../../shared/content" }
+kangentic-shared-domain = { path = "../../../shared/domain" }
+kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-ui-backlog = { path = "../backlog" }
+kangentic-ui-board = { path = "../board" }
+kangentic-ui-common = { path = "../common" }
+kangentic-ui-dialogs = { path = "../dialogs/forms" }
+kangentic-ui-utils-board = { path = "../../utils/board" }
+kangentic-ui-utils-text = { path = "../../utils/text" }
+kangentic-ui-hooks = { path = "../../hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-settings-panel = { path = "../settings/panel" }
+kangentic-ui-stores = { path = "../../stores/app" }
+kangentic-ui-stores-board = { path = "../../stores/board" }
+serde.workspace = true
+serde_json.workspace = true
+uuid = { workspace = true, features = ["js"] }
+wasm-bindgen.workspace = true
+web-sys = { workspace = true, features = ["ClipboardEvent", "DataTransfer", "Document", "Element", "Event", "EventTarget", "HtmlElement", "HtmlInputElement", "HtmlTextAreaElement", "DomRect", "KeyboardEvent", "Node", "Window"] }
+
+[dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
+dioxus-ssr.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+js-sys.workspace = true
+kangentic-core-link.workspace = true
+kangentic-port-fixtures.workspace = true
+tracing.workspace = true
+wasm-bindgen-futures.workspace = true

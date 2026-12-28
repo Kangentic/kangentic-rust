@@ -4,7 +4,7 @@ use std::io::BufRead;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 
-use kangentic_app_config::platform::{MinimizableWindow, show_minimized_inactive};
+use kangentic_config::platform::{MinimizableWindow, show_minimized_inactive};
 use tauri::{WebviewWindow, WindowEvent};
 
 use crate::window_calls::show_without_focus;

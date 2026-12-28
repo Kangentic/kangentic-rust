@@ -1,0 +1,10 @@
+{
+  "sources": ["src/main/boards/shared/comments-section.ts","src/main/boards/shared/download-file.ts","src/main/boards/shared/html-to-markdown.ts","src/main/boards/shared/mapping.ts","src/main/boards/shared/network-error.ts","src/main/boards/shared/pkce.ts","src/main/boards/shared/rate-limit.ts","src/main/boards/shared/sealed-token.ts","src/main/boards/shared/sign-in-renewal.ts"],
+  "cases": [
+    {"input":["BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc","CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk",80],"threw":"loopback port out of range"},
+    {"input":["BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc","CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk",1023],"threw":"loopback port out of range"},
+    {"input":["BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc","CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk",1024],"output":"eyJwb3J0IjoxMDI0LCJwdWIiOiJCQjRZVXlfVWRVd0M4d1FkbkhYT3N6dURfOWdheDg1UDZJTE1zY21MeFlsdXBHd3hIRTR2OUEzWmFqWlQ1dVJVUmRNdF9raHV6dGRjZXBER29ZaUJ3S00iLCJub25jZSI6IkNRa0pDUWtKQ1FrSkNRa0pDUWtKQ1FrSkNRa0pDUWtKQ1FrSkNRa0pDUWsifQ"},
+    {"input":["BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc","CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk",51234],"output":"eyJwb3J0Ijo1MTIzNCwicHViIjoiQkI0WVV5X1VkVXdDOHdRZG5IWE9zenVEXzlnYXg4NVA2SUxNc2NtTHhZbHVwR3d4SEU0djlBM1phalpUNXVSVVJkTXRfa2h1enRkY2VwREdvWWlCd0tNIiwibm9uY2UiOiJDUWtKQ1FrSkNRa0pDUWtKQ1FrSkNRa0pDUWtKQ1FrSkNRa0pDUWtKQ1FrIn0"},
+    {"input":["BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc","CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk",65535],"output":"eyJwb3J0Ijo2NTUzNSwicHViIjoiQkI0WVV5X1VkVXdDOHdRZG5IWE9zenVEXzlnYXg4NVA2SUxNc2NtTHhZbHVwR3d4SEU0djlBM1phalpUNXVSVVJkTXRfa2h1enRkY2VwREdvWWlCd0tNIiwibm9uY2UiOiJDUWtKQ1FrSkNRa0pDUWtKQ1FrSkNRa0pDUWtKQ1FrSkNRa0pDUWtKQ1FrIn0"}
+  ]
+}

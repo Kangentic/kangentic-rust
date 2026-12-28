@@ -1,6 +1,6 @@
 // The original's half of the part `mcp-server`: what the library does with the 116 tools once they are there. A whole
 // request, with the building of the tools, is in the part `tool-server`.
-import '../../../crates/mcp-server/fixtures/no-builtin-modules';
+import '../../../crates/libraries/mcp-server/fixtures/no-builtin-modules';
 import { safeParse } from '@modelcontextprotocol/sdk/server/zod-compat.js';
 import { buildConfiguredMcpServer } from '../../../src/main/agent/mcp-http-server';
 import { RequestResolver } from '../../../src/main/agent/mcp-http/project-resolver';

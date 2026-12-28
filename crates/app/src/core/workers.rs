@@ -9,14 +9,14 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
-use kangentic_embeddings::embedder::EmbedWorkerLauncher;
-use kangentic_embeddings::embedder::worker::{open_onnx_model, run_embed_worker};
+use kangentic_retrieval_embedder::embedder::EmbedWorkerLauncher;
+use kangentic_retrieval_embedder::embedder::worker::{open_onnx_model, run_embed_worker};
+use kangentic_retrieval_index::retrieval_client::RetrievalWorkerLauncher;
+use kangentic_retrieval_worker::agents::WorkerAgents;
+use kangentic_retrieval_worker::worker::process::{WorkerSetup, run_search_worker};
 use kangentic_run_guard::RunGuard;
-use kangentic_search_index::retrieval_client::RetrievalWorkerLauncher;
-use kangentic_search_worker::agents::WorkerAgents;
-use kangentic_search_worker::worker::process::{WorkerSetup, run_search_worker};
 
-use kangentic_search_worker::worker::development::MakeDevelopmentMethods;
+use kangentic_retrieval_worker::worker::development::MakeDevelopmentMethods;
 
 use self::phones::ForPhones;
 use super::agents::{AgentSide, NothingStarts};
@@ -42,8 +42,8 @@ pub struct Workers {
 impl Workers {
     #[cfg(not(test))]
     pub fn new(desk: &Desk, starting: &Starting) -> io::Result<Self> {
-        use kangentic_embeddings::embedder::EmbedWorkerProgram;
-        use kangentic_search_worker::launcher::SearchWorkerProgram;
+        use kangentic_retrieval_embedder::embedder::EmbedWorkerProgram;
+        use kangentic_retrieval_worker::launcher::SearchWorkerProgram;
 
         use crate::command::{EMBED_WORKER, SEARCH_WORKER};
 

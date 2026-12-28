@@ -1,5 +1,5 @@
 //! The Browser panes in the windows of this program. The core opens and drives them (`core/panes/`), over the line of
-//! `kangentic-pane-link`. The page that shows one says where it goes, and says it here, because a pane that waited for
+//! `kangentic-browser-pane-link`. The page that shows one says where it goes, and says it here, because a pane that waited for
 //! the core would come behind the page as it moves.
 
 use std::collections::HashMap;
@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
 use kangentic_browser_pane::{PaneSystem, Rect, Tint, WindowHandle, WindowThread};
+use kangentic_browser_pane_link::{Back, PaneAsked, PaneNews, PaneServer, Saying, window_of_page};
 use kangentic_core_link::Request as _;
-use kangentic_pane_link::{Back, PaneAsked, PaneNews, PaneServer, Saying, window_of_page};
 use kangentic_run_guard::RunGuard;
 #[cfg(not(target_os = "macos"))]
 use raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
@@ -173,9 +173,9 @@ fn rect(place: PixelRect) -> Rect {
 
 /// The page of the main window, for the tools for developers. WebView2 alone lets its owner drive a page like this.
 #[cfg(all(windows, feature = "devtools"))]
-fn own_pages(app: &AppHandle) -> kangentic_pane_link::OwnPages {
+fn own_pages(app: &AppHandle) -> kangentic_browser_pane_link::OwnPages {
     use kangentic_browser_pane::{PaneError, Reply, WithPage, own_page};
-    use kangentic_pane_link::MAIN_WINDOW;
+    use kangentic_browser_pane_link::MAIN_WINDOW;
     use tauri::Manager as _;
 
     let app = app.clone();

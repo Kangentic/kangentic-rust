@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use futures_util::future::BoxFuture;
+use kangentic_agent_commands::MOVE_MESSAGE_MAX_CHARS;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;
 use kangentic_agent_common::clock::SystemClock;
@@ -18,30 +19,22 @@ use kangentic_agent_common::utility_process::restart_policy::{
     UtilityRestartPolicy, UtilityRestartPolicyOptions,
 };
 use kangentic_agent_launch::launch::SummarizeSlots;
-use kangentic_analytics_push::analytics::umami::UmamiProps;
-use kangentic_analytics_push::analytics::usage::{
+use kangentic_analytics::analytics::umami::UmamiProps;
+use kangentic_analytics::analytics::usage::{
     AnalyticsFeature, FlagWriter, OnboardingMilestone, UsageAnalytics, UsageEvents,
 };
-use kangentic_analytics_push::outside as analytics;
-use kangentic_app_config::outside::OpenReads;
-use kangentic_app_messages_sessions::sessions::parts::SessionCounts;
-use kangentic_app_messages_sessions::system::git::{AppProjectGit, GitMessages};
-use kangentic_app_messages_sessions::task_parts::TaskCounts;
-use kangentic_app_messages_tasks::directory_move::FolderRenames;
-use kangentic_app_messages_tasks::git_actions::{AppTargetActions, GitActionMessages};
-use kangentic_app_messages_tasks::git_diff::{AppCheckouts, GitDiffMessages, GitDiffParts};
-use kangentic_app_services::background_call_sink::BackgroundCallSink;
-use kangentic_app_services::spare_worktrees::worktree_folders_of;
+use kangentic_analytics::outside as analytics;
 use kangentic_automations::changes_comments::ChangesComments;
 use kangentic_automations::{AutomationAgent, BackgroundCalls};
-use kangentic_boards_github_linear::github::{GitHubClient, GitHubParts};
-use kangentic_boards_github_linear::outside::{self as boards, SystemHttp};
-use kangentic_boards_github_linear::shared::secrets::SecretVault;
-use kangentic_boards_github_linear::shared::service_parts::ServiceParts;
-use kangentic_boards_jira_gitlab_azure::Programs;
-use kangentic_boards_jira_gitlab_azure::azure_devops::{AzureDevOpsClient, AzureParts};
-use kangentic_boards_jira_gitlab_azure::bitbucket::BitbucketAccounts;
-use kangentic_boards_jira_gitlab_azure::gitlab::GitLabAccounts;
+use kangentic_boards_jira::Programs;
+use kangentic_boards_jira::azure_devops::{AzureDevOpsClient, AzureParts};
+use kangentic_boards_jira::bitbucket::BitbucketAccounts;
+use kangentic_boards_jira::gitlab::GitLabAccounts;
+use kangentic_boards_shared::github::{GitHubClient, GitHubParts};
+use kangentic_boards_shared::outside::{self as boards, SystemHttp};
+use kangentic_boards_shared::shared::secrets::SecretVault;
+use kangentic_boards_shared::shared::service_parts::ServiceParts;
+use kangentic_config::outside::OpenReads;
 use kangentic_database::SystemStamps;
 use kangentic_git_core::diff_watcher::DiffWatcher;
 use kangentic_git_core::diff_watcher::folder_watches::SystemFolderWatches;
@@ -63,22 +56,29 @@ use kangentic_git_worktrees::worktree_copy::worktree_copy_worker::{
     WorktreeCopyAnswer, WorktreeCopyMessage, answer_copy_message,
 };
 use kangentic_git_worktrees::worktrees::{AppFiles, Worktrees, WorktreesParts};
+use kangentic_ipc_helpers::background_call_sink::BackgroundCallSink;
+use kangentic_ipc_helpers::spare_worktrees::worktree_folders_of;
+use kangentic_ipc_session_handlers::sessions::parts::SessionCounts;
+use kangentic_ipc_session_handlers::system::git::{AppProjectGit, GitMessages};
+use kangentic_ipc_session_handlers::task_parts::TaskCounts;
+use kangentic_ipc_task_handlers::directory_move::FolderRenames;
+use kangentic_ipc_task_handlers::git_actions::{AppTargetActions, GitActionMessages};
+use kangentic_ipc_task_handlers::git_diff::{AppCheckouts, GitDiffMessages, GitDiffParts};
+use kangentic_pr::adapters::azure_devops::{AzureDevOpsConnector, AzureDevOpsConnectorParts};
+use kangentic_pr::adapters::bitbucket::{BitbucketConnector, BitbucketConnectorParts};
+use kangentic_pr::adapters::github::{GitHubConnector, GitHubConnectorParts};
+use kangentic_pr::adapters::gitlab::{GitLabConnector, GitLabConnectorParts};
+use kangentic_pr::agent_delivery::AgentDelivery;
+use kangentic_pr::git_actions::action_target::{GitActions, GitActionsParts};
+use kangentic_pr::git_actions::actions::GitActionsReporter;
+use kangentic_pr::git_actions::draft_text::DraftWriter;
+use kangentic_pr::linking::{PrLinks, PrLinksParts};
+use kangentic_pr::registry::{Platforms, PullRequestRegistry, WorktreePullRequests};
+use kangentic_pr::report::PrReporter;
 use kangentic_pty_lifecycle::spawn::shell_launch::{ShellLaunchTarget, resolve_shell_launch};
-use kangentic_pull_requests::adapters::azure_devops::{AzureDevOpsConnector, AzureDevOpsConnectorParts};
-use kangentic_pull_requests::adapters::bitbucket::{BitbucketConnector, BitbucketConnectorParts};
-use kangentic_pull_requests::adapters::github::{GitHubConnector, GitHubConnectorParts};
-use kangentic_pull_requests::adapters::gitlab::{GitLabConnector, GitLabConnectorParts};
-use kangentic_pull_requests::agent_delivery::AgentDelivery;
-use kangentic_pull_requests::git_actions::action_target::{GitActions, GitActionsParts};
-use kangentic_pull_requests::git_actions::actions::GitActionsReporter;
-use kangentic_pull_requests::git_actions::draft_text::DraftWriter;
-use kangentic_pull_requests::linking::{PrLinks, PrLinksParts};
-use kangentic_pull_requests::registry::{Platforms, PullRequestRegistry, WorktreePullRequests};
-use kangentic_pull_requests::report::PrReporter;
+use kangentic_retrieval_index::calls::RetrievalCalls;
 use kangentic_run_guard::TestBox;
-use kangentic_search_index::calls::RetrievalCalls;
 use kangentic_shared_types::ipc;
-use kangentic_tool_commands::MOVE_MESSAGE_MAX_CHARS;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
@@ -595,7 +595,7 @@ impl WorktreeCopyChild for CopiesHere {
 
 /// The files of the app that a worktree reads and writes.
 struct StateFiles {
-    writer: Arc<dyn kangentic_app_config::outside::SafeWrite>,
+    writer: Arc<dyn kangentic_config::outside::SafeWrite>,
     open_reads: Arc<dyn OpenReads>,
 }
 
@@ -623,7 +623,7 @@ impl AppFiles for StateFiles {
 
 /// The files of the saved sign-ins, in the port's own data folder.
 struct SecretsOnDisk {
-    writer: Arc<dyn kangentic_app_config::outside::SafeWrite>,
+    writer: Arc<dyn kangentic_config::outside::SafeWrite>,
 }
 
 /// The names a failed write of a sign-in is told under.
@@ -669,7 +669,7 @@ fn secret_store(
     data_folder: &Path,
     _: Option<TestBox>,
 ) -> Arc<dyn boards::SecretStore> {
-    use kangentic_boards_github_linear::windows_secret_store::WindowsSecretStore;
+    use kangentic_boards_shared::windows_secret_store::WindowsSecretStore;
     Arc::new(WindowsSecretStore::new(files, data_folder))
 }
 
@@ -681,7 +681,7 @@ fn secret_store(
     in_box: Option<TestBox>,
 ) -> Arc<dyn boards::SecretStore> {
     use super::box_secrets::BoxSecrets;
-    use kangentic_boards_github_linear::keyring_secret_store::{KeyringSecretStore, SystemKeyring};
+    use kangentic_boards_shared::keyring_secret_store::{KeyringSecretStore, SystemKeyring};
 
     if let Some(in_box) = in_box {
         return Arc::new(BoxSecrets::new(in_box));

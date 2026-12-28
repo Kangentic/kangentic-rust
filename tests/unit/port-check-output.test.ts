@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { testCount, whyItFailed } from '../../scripts/port-check-output.mjs';
 
-const COMPILER_ERROR = `   Compiling kangentic-ui-kit v0.74.0 (/repo/crates/ui-kit)
+const COMPILER_ERROR = `   Compiling kangentic-ui-kit v0.74.0 (/repo/crates/renderer/kit)
 warning: output filename collision at /repo/target/debug/examples/pages
   |
   = note: the example target \`pages\` has the same output filename
   = help: consider changing their names to be unique
 
 error[E0046]: not all trait items implemented, missing: \`join\`
-   --> crates/ui-stores-board/tests/parts.rs:198:1
+   --> crates/renderer/stores/board/tests/parts.rs:198:1
     |
 198 | impl CoreLink for FakeLink {
     | ^^^^^^^^^^^^^^^^^^^^^^^^^^ missing \`join\` in implementation
@@ -28,7 +28,7 @@ failures:
 
 ---- places stdout ----
 
-thread 'places' panicked at crates/ui-kit/tests/recorded.rs:12:5:
+thread 'places' panicked at crates/renderer/kit/tests/recorded.rs:12:5:
 assertion failed: ${'x'.repeat(5000)}
 
 test result: FAILED. 1 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out
@@ -41,7 +41,7 @@ describe('port-check output', () => {
   it('gives the reason and leaves out what was built and what passed', () => {
     const text = why([{ label: 'tests', text: FAILED_TEST }]);
     expect(text).toContain('== why it failed: tests');
-    expect(text).toContain("thread 'places' panicked at crates/ui-kit/tests/recorded.rs:12:5:");
+    expect(text).toContain("thread 'places' panicked at crates/renderer/kit/tests/recorded.rs:12:5:");
     expect(text).toContain('error: test failed, to rerun pass');
     expect(text).not.toContain('test names ... ok');
     expect(text).not.toContain('Running');

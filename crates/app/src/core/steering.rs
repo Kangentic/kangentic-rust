@@ -1,7 +1,7 @@
 //! What an agent reaches another agent with, through the tool server: `McpSteeringContext`. Only where `may_start.rs`
 //! lets agents start.
 //!
-//! The rules are in `kangentic-tool-server` and `kangentic-app-core`. The tools ask from threads of their own, and the
+//! The rules are in `kangentic-agent-mcp-http` and `kangentic-startup`. The tools ask from threads of their own, and the
 //! answers are on the desk's.
 
 use std::cell::RefCell;
@@ -13,22 +13,22 @@ use futures_util::FutureExt as _;
 use futures_util::future::BoxFuture;
 use kangentic_activity_tracking::BackgroundShellServiceOutcome;
 use kangentic_agent_core::server::{LiveApp, ServerSessions};
-use kangentic_app_core::running::tasks_of_app::{TaskParts, tasks_of_app};
-use kangentic_app_core::running::tool_server::AgentToolServer;
-use kangentic_app_messages::register_all::messages::caught;
-use kangentic_app_messages_tasks::session_resume_for_agent::{AgentResumeParts, ResumesForAgents};
+use kangentic_agent_mcp_http::agent_sessions::{AgentSessions, SessionChange};
+use kangentic_agent_mcp_http::background_shell_tools::BackgroundShellSessions;
+use kangentic_agent_mcp_http::caller_task::CallerSessions;
+use kangentic_agent_mcp_http::error::ToolError;
+use kangentic_agent_mcp_http::session_send::MessagePaste;
+use kangentic_agent_mcp_http::shell_pane_tools::ShellPanes;
+use kangentic_agent_mcp_http::steering_tools::DesignAgent;
 use kangentic_automations::turn_app::PasteOptions;
+use kangentic_ipc_handlers::register_all::messages::caught;
+use kangentic_ipc_task_handlers::session_resume_for_agent::{AgentResumeParts, ResumesForAgents};
 use kangentic_pty_lifecycle::main_thread::TokioTasks;
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_shared_types::{ActivityState, ActivityStatsSnapshotRecentTransition, Number, ShellPaneOwner};
-use kangentic_tool_server::agent_sessions::{AgentSessions, SessionChange};
-use kangentic_tool_server::background_shell_tools::BackgroundShellSessions;
-use kangentic_tool_server::caller_task::CallerSessions;
-use kangentic_tool_server::error::ToolError;
-use kangentic_tool_server::session_send::MessagePaste;
-use kangentic_tool_server::shell_pane_tools::ShellPanes;
-use kangentic_tool_server::steering_tools::DesignAgent;
+use kangentic_startup::running::tasks_of_app::{TaskParts, tasks_of_app};
+use kangentic_startup::running::tool_server::AgentToolServer;
 use tokio::sync::broadcast;
 
 use super::design_agents::DesignAgentSide;

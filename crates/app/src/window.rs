@@ -9,15 +9,15 @@ use std::{fs, io};
 #[cfg(windows)]
 use std::{thread, time::Duration};
 
-use kangentic_app_core::program::resolve_graphics_mode;
-use kangentic_app_core::running::APP_ID;
-use kangentic_app_core::windows::{DEV_PROCESS_APP_ID, saved_window_bounds, window_background_color};
 use kangentic_artifact_viewer::bridge::messages::window::FlashFrame;
 #[cfg(windows)]
 use kangentic_browser_pane::AppBrowser;
 use kangentic_core_link::{Failure, JoinFrom, Request, SnapshotOf, TerminalId};
 use kangentic_run_guard::RunGuard;
 use kangentic_shared_types::ipc;
+use kangentic_startup::program::resolve_graphics_mode;
+use kangentic_startup::running::APP_ID;
+use kangentic_startup::windows::{DEV_PROCESS_APP_ID, saved_window_bounds, window_background_color};
 use serde::Deserialize;
 use tauri::ipc::{CapabilityBuilder, Channel, Invoke, InvokeBody, InvokeError, InvokeResponseBody};
 use tauri::webview::PageLoadEvent;

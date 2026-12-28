@@ -1,0 +1,136 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>media</title>
+<body>
+<script>
+// Plays each file and tells what came out of it. The files are from scripts/port-chromium/media.mjs: every second has
+// its own color, and the tone is 440 Hz for three seconds and then 880. The tone is measured in here and never heard.
+const COLORS = ['red', 'green', 'blue', 'yellow', 'magenta', 'cyan'];
+const CODES = { red: '100', green: '010', blue: '001', yellow: '110', magenta: '101', cyan: '011' };
+const LIMIT = 8000;
+const canvas = document.createElement('canvas');
+canvas.width = canvas.height = 1;
+const brush = canvas.getContext('2d', { willReadFrequently: true });
+
+function heard(target, name) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`no ${name} in ${LIMIT} ms`)), LIMIT);
+    const fail = () => { clearTimeout(timer); reject(new Error(`${target.error?.code} ${target.error?.message}`)); };
+    if (target.error) return fail();
+    target.addEventListener('error', fail, { once: true });
+    target.addEventListener(name, () => { clearTimeout(timer); resolve(); }, { once: true });
+  });
+}
+
+function colorOf(player) {
+  brush.clearRect(0, 0, 1, 1);
+  brush.drawImage(player, player.videoWidth / 2, player.videoHeight / 2, 1, 1, 0, 0, 1, 1);
+  const [red, green, blue, alpha] = brush.getImageData(0, 0, 1, 1).data;
+  const code = [red, green, blue].map((part) => (part > 128 ? '1' : '0')).join('');
+  return (alpha && Object.keys(CODES).find((name) => CODES[name] === code)) || `none of them (${red} ${green} ${blue} ${alpha})`;
+}
+
+async function jump(player, second) {
+  const done = heard(player, 'seeked');
+  player.currentTime = second;
+  await done;
+}
+
+/** The loudest tone in Hz, while the file plays from this second on. */
+async function toneFrom(player, ear, second) {
+  await jump(player, second);
+  await player.play();
+  const until = performance.now() + LIMIT;
+  while (player.currentTime < second + 0.4 && performance.now() < until) await new Promise((resolve) => setTimeout(resolve, 20));
+  const levels = new Float32Array(ear.frequencyBinCount);
+  ear.getFloatFrequencyData(levels);
+  const color = player.videoWidth ? colorOf(player) : undefined;
+  const reached = player.currentTime;
+  player.pause();
+  const loudest = levels.reduce((best, level, at) => (level > levels[best] ? at : best), 0);
+  const hertz = levels[loudest] > -60 ? Math.round(loudest * ear.context.sampleRate / ear.fftSize) : 0;
+  return { second, hertz, moved: reached > second + 0.3, color };
+}
+
+/** The file fed to the player by the page, in two parts. */
+async function fed(name) {
+  const source = new MediaSource();
+  const player = document.createElement('video');
+  const opened = heard(source, 'sourceopen');
+  player.src = URL.createObjectURL(source);
+  await opened;
+  const buffer = source.addSourceBuffer('video/mp4; codecs="avc1.64000d,mp4a.40.2"');
+  const bytes = await (await fetch(name)).arrayBuffer();
+  const half = bytes.byteLength >> 1;
+  for (const part of [bytes.slice(0, half), bytes.slice(half)]) {
+    const done = heard(buffer, 'updateend');
+    buffer.appendBuffer(part);
+    await done;
+  }
+  source.endOfStream();
+  return player;
+}
+
+async function check(name) {
+  const hasPicture = /\.(mp4|mov|webm|ogv)$/.test(name);
+  const answer = { name, picture: hasPicture ? false : null, sound: false };
+  const context = new AudioContext();
+  try {
+    let player;
+    if (name.includes('pieces')) {
+      player = await fed(name);
+      if (player.readyState < 2) await heard(player, 'loadeddata');
+    } else {
+      player = document.createElement(hasPicture ? 'video' : 'audio');
+      player.src = name;
+      await heard(player, 'loadeddata');
+    }
+    document.body.append(player);
+    answer.length = player.duration;
+    if (hasPicture) {
+      answer.colors = [];
+      // Forwards, backwards, and to seconds that do not begin with a whole picture.
+      for (const second of [1.5, 5.5, 0.5, 3.5]) {
+        await jump(player, second);
+        answer.colors.push([second, colorOf(player)]);
+      }
+    }
+    const ear = context.createAnalyser();
+    ear.fftSize = 8192;
+    ear.smoothingTimeConstant = 0;
+    context.createMediaElementSource(player).connect(ear);
+    // An ear that leads nowhere hears nothing, so it leads to the speakers, with the sound turned off behind it.
+    const silence = context.createGain();
+    silence.gain.value = 0;
+    ear.connect(silence).connect(context.destination);
+    await context.resume();
+    answer.tones = [await toneFrom(player, ear, 4.2), await toneFrom(player, ear, 1.2)];
+    player.remove();
+  } catch (error) {
+    answer.error = String(error.message ?? error);
+  }
+  await context.close();
+  const near = (found, wanted) => Math.abs(found - wanted) < 20;
+  if (!answer.error && Math.abs(answer.length - 6) < 0.3) {
+    const isRight = (second, color) => color === COLORS[Math.floor(second)];
+    if (hasPicture) {
+      answer.picture = answer.colors.every(([second, color]) => isRight(second, color))
+        && answer.tones.every(({ moved, second, color }) => moved && isRight(second, color));
+    }
+    answer.sound = answer.tones.every(({ moved, hertz, second }) => moved && near(hertz, second < 3 ? 440 : 880));
+  }
+  answer.plays = answer.sound && answer.picture !== false;
+  return answer;
+}
+
+/** One after the other, and at the end what the browser says of itself. That part is only a note. */
+async function checkAll() {
+  const answers = [];
+  for (const name of await (await fetch('files')).json()) answers.push(await check(name));
+  const says = (type) => document.createElement('video').canPlayType(type) || 'no';
+  answers.push({ says: {
+    h264: says('video/mp4; codecs="avc1.64000d"'), aac: says('audio/mp4; codecs="mp4a.40.2"'), h265: says('video/mp4; codecs="hvc1.1.6.L93.B0"'),
+  }, agent: navigator.userAgent });
+  return answers;
+}
+</script>

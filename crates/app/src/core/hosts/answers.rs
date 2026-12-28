@@ -4,20 +4,20 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use futures_util::future::{BoxFuture, LocalBoxFuture};
-use kangentic_app_messages::register_all::messages::caught;
-use kangentic_app_services::app::Failure;
-use kangentic_app_services::project_create::RemoteProjects;
-use kangentic_app_services::remote_command_terminals::TerminalHosts;
-use kangentic_boards_github_linear::error::BoardError;
-use kangentic_boards_github_linear::import_script::{self as scripts, HostCommands, HostFolder, ScriptHosts};
+use kangentic_agent_mcp_http::ToolError;
+use kangentic_agent_mcp_http::register_project::RegistrationHosts;
+use kangentic_boards_shared::error::BoardError;
+use kangentic_boards_shared::import_script::{self as scripts, HostCommands, HostFolder, ScriptHosts};
+use kangentic_ipc_handlers::register_all::messages::caught;
+use kangentic_ipc_helpers::app::Failure;
+use kangentic_ipc_helpers::project_create::RemoteProjects;
+use kangentic_ipc_helpers::remote_command_terminals::TerminalHosts;
 use kangentic_remote_hosts::error::HostError;
 use kangentic_remote_hosts::remote_launch::{LaunchAgent, RemoteLaunch};
 use kangentic_remote_link::protocol::messages::{HelperSessionRecord, HostCommandRequest, ReadFileResult};
 use kangentic_shared_types::{
     Number, ProjectCreateInput, SpawnRemote, SshHost, SshHostConnectionState, SshRemoteFolderProbe,
 };
-use kangentic_tool_server::ToolError;
-use kangentic_tool_server::register_project::RegistrationHosts;
 
 use super::{HostsLater, no_hosting};
 

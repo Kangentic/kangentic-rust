@@ -201,7 +201,7 @@ mod tests {
             { "name": "kangentic-ui" }
         ], "target_directory": "C:/repo/target" }"#;
         let workspace: Workspace = serde_json::from_str(metadata).unwrap();
-        let tree = "kangentic-app v0.74.0 (C:\\repo\\crates\\app)\nkangentic-ui-kit v0.74.0 (C:\\repo\\crates\\ui-kit) (*)\nserde v1.0.0\n";
+        let tree = "kangentic-app v0.74.0 (C:\\repo\\crates\\app)\nkangentic-ui-kit v0.74.0 (C:\\repo\\crates\\renderer\\kit) (*)\nserde v1.0.0\n";
         assert_eq!(unused(&workspace, tree), "kangentic_ui_board,kangentic_ui");
     }
 

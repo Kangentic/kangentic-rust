@@ -1,0 +1,21 @@
+{
+  "sources": ["src/main/boards/shared/comments-section.ts","src/main/boards/shared/download-file.ts","src/main/boards/shared/html-to-markdown.ts","src/main/boards/shared/mapping.ts","src/main/boards/shared/network-error.ts","src/main/boards/shared/pkce.ts","src/main/boards/shared/rate-limit.ts","src/main/boards/shared/sealed-token.ts","src/main/boards/shared/sign-in-renewal.ts"],
+  "cases": [
+    {"input":[null,1792567620000],"output":{"$js":"undefined"}},
+    {"input":["",1792567620000],"output":{"$js":"undefined"}},
+    {"input":["0",1792567620000],"output":0},
+    {"input":["30",1792567620000],"output":30000},
+    {"input":[" 5 ",1792567620000],"output":5000},
+    {"input":["1.5",1792567620000],"output":1500},
+    {"input":["1e2",1792567620000],"output":100000},
+    {"input":["0x10",1792567620000],"output":16000},
+    {"input":["1,5",1792567620000],"output":0},
+    {"input":["-5",1792567620000],"output":0},
+    {"input":["soon",1792567620000],"output":{"$js":"undefined"}},
+    {"input":["Infinity",1792567620000],"output":{"$js":"undefined"}},
+    {"input":["NaN",1792567620000],"output":{"$js":"undefined"}},
+    {"input":["Wed, 21 Oct 2026 07:28:00 GMT",1792567620000],"output":60000},
+    {"input":["Wed, 21 Oct 2015 07:28:00 GMT",1792567620000],"output":0},
+    {"input":["2026-10-21T07:28:00Z",1792567620000],"output":60000}
+  ]
+}

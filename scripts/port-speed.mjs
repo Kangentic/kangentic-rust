@@ -8,7 +8,7 @@
 //   --mimalloc     the port with that allocator in place of the system's
 //   --save <file>  the numbers as JSON, too
 //
-// A part is crates/<part>/examples/speed-<part>.rs, scripts/port-speed/parts/<part>.ts, and what both of them read, from
+// A part is the example speed-<part> of a crate, scripts/port-speed/parts/<part>.ts, and what both of them read, from
 // scripts/port-speed/inputs.mjs. Cases pair up by name, and their answers have to be the same.
 //
 // The original runs in the app's own Electron as a plain Node program, with the real SQLite. It opens no window and
@@ -78,7 +78,9 @@ async function buildOriginal(part) {
 /** Every program of the port in one build. */
 function buildPort(names) {
   memoryGate()();
-  const packages = names.flatMap((part) => ['-p', `kangentic-${part}`, '--example', `speed-${part}`]);
+  const metadata = JSON.parse(execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1', '--offline'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 }));
+  const packageOf = (part) => metadata.packages.find(({ targets }) => targets.some(({ name }) => name === `speed-${part}`)).name;
+  const packages = names.flatMap((part) => ['-p', packageOf(part), '--example', `speed-${part}`]);
   if (mimalloc) packages.push('-p', 'kangentic-speed-kit', '--features', 'kangentic-speed-kit/mimalloc');
   const { status, stdout, stderr } = spawnSync('cargo', ['build', '--release', ...packages, '--message-format', 'json-render-diagnostics'], { cwd: root, encoding: 'utf8', maxBuffer: 1 << 28 });
   if (status !== 0) { console.error(stderr); process.exit(1); }

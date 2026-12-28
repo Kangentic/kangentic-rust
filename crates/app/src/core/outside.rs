@@ -1,4 +1,4 @@
-//! Small stand-ins for what `app-config` and `db-repositories` ask of a part of the app that the port leaves out: the
+//! Small stand-ins for what `config` and `db-repositories` ask of a part of the app that the port leaves out: the
 //! reports. The watch of the board's own files is here too.
 
 use std::cell::RefCell;
@@ -11,19 +11,19 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use kangentic_agent_common::telemetry::{HandledError, Telemetry};
-use kangentic_analytics_push::analytics::caught::Caught;
-use kangentic_analytics_push::analytics::handled_report::{self, ReportDetails};
-use kangentic_analytics_push::analytics::run_state::Tags;
-use kangentic_app_config::config::FileWatching;
-use kangentic_app_config::outside::{ErrorReports, HandledReport, ReportLevel, ReportTags};
-use kangentic_app_core::quit::ShutdownFlag;
-use kangentic_app_messages::main_thread::MainThread as DeskThread;
-use kangentic_app_services::spawn_failure::{LaunchReports, PreflightFailure};
+use kangentic_analytics::analytics::caught::Caught;
+use kangentic_analytics::analytics::handled_report::{self, ReportDetails};
+use kangentic_analytics::analytics::run_state::Tags;
+use kangentic_config::config::FileWatching;
+use kangentic_config::outside::{ErrorReports, HandledReport, ReportLevel, ReportTags};
 use kangentic_db_repositories::{FailureLog, ProjectRoots, SoftAccess};
 use kangentic_diagnostics::artifacts::domain_report::MessageReports;
+use kangentic_ipc_handlers::main_thread::MainThread as DeskThread;
+use kangentic_ipc_helpers::spawn_failure::{LaunchReports, PreflightFailure};
 use kangentic_pty_lifecycle::main_thread::MainThread;
 use kangentic_pty_lifecycle::readers::file_watcher::{FileWatcher, FileWatcherOptions};
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_startup::quit::ShutdownFlag;
 use serde_json::{Map, Value};
 
 use super::shared::OnTheDesk;

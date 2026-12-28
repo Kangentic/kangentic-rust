@@ -15,12 +15,12 @@ use kangentic_ui_app::app_window::AppStores;
 use kangentic_ui_artifacts::artifacts::artifacts_focus::open_artifacts_view;
 use kangentic_ui_common::messages::Restart;
 use kangentic_ui_conversation::app::DevBuild;
-use kangentic_ui_helpers_board::dev_restart::{DevRestart, DevRestartHost};
-use kangentic_ui_helpers_board::open::{PersistentToastInput, TimedToastInput, Toasts};
-use kangentic_ui_helpers_board::page::Spawn;
 use kangentic_ui_hooks::ipc_error::ipc_failure_toast_fields;
 use kangentic_ui_kit::link::Core;
 use kangentic_ui_stores_board::screen::ask;
+use kangentic_ui_utils_board::dev_restart::{DevRestart, DevRestartHost};
+use kangentic_ui_utils_board::open::{PersistentToastInput, TimedToastInput, Toasts};
+use kangentic_ui_utils_board::page::Spawn;
 use wasm_bindgen_futures::spawn_local;
 
 use super::app::App;

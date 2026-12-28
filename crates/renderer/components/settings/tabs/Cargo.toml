@@ -1,0 +1,93 @@
+[package]
+name = "kangentic-ui-settings-tabs"
+description = "The tabs of the settings panel"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+open = []
+sources = [
+    "src/renderer/components/settings/tabs/AccountsTab.tsx",
+    "src/renderer/components/settings/tabs/AgentTab.tsx",
+    "src/renderer/components/settings/tabs/ArtifactsTab.tsx",
+    "src/renderer/components/settings/tabs/BehaviorTab.tsx",
+    "src/renderer/components/settings/tabs/BoardPromptsTab.tsx",
+    "src/renderer/components/settings/tabs/BoardTab.tsx",
+    "src/renderer/components/settings/tabs/BrowserAutomationTab.tsx",
+    "src/renderer/components/settings/tabs/BrowserTab.tsx",
+    "src/renderer/components/settings/tabs/ChangesTab.tsx",
+    "src/renderer/components/settings/tabs/DesignGuideCard.tsx",
+    "src/renderer/components/settings/tabs/DesignGuideDialog.tsx",
+    "src/renderer/components/settings/tabs/DeveloperTab.tsx",
+    "src/renderer/components/settings/tabs/DictationTab.tsx",
+    "src/renderer/components/settings/tabs/EditPhoneDialog.tsx",
+    "src/renderer/components/settings/tabs/GeneralTab.tsx",
+    "src/renderer/components/settings/tabs/GitTab.tsx",
+    "src/renderer/components/settings/tabs/HotkeysTab.tsx",
+    "src/renderer/components/settings/tabs/KnowledgeGraphTab.tsx",
+    "src/renderer/components/settings/tabs/LanguageTab.tsx",
+    "src/renderer/components/settings/tabs/McpServerTab.tsx",
+    "src/renderer/components/settings/tabs/MobileDevicesTab.tsx",
+    "src/renderer/components/settings/tabs/NotificationSoundPicker.tsx",
+    "src/renderer/components/settings/tabs/NotificationsTab.tsx",
+    "src/renderer/components/settings/tabs/PerformanceTab.tsx",
+    "src/renderer/components/settings/tabs/PrivacyTab.tsx",
+    "src/renderer/components/settings/tabs/PromptSettingField.tsx",
+    "src/renderer/components/settings/tabs/ShortcutsTab.tsx",
+    "src/renderer/components/settings/tabs/SshTab.tsx",
+    "src/renderer/components/settings/tabs/TaskTab.tsx",
+    "src/renderer/components/settings/tabs/TerminalTab.tsx",
+    "src/renderer/components/settings/tabs/ThemeTab.tsx",
+    "src/renderer/components/settings/tabs/WorkflowsTab.tsx",
+    "src/renderer/components/settings/tabs/agent-execution-fields.tsx",
+    "src/renderer/components/settings/tabs/agent-launch-option-fields.tsx",
+    "src/renderer/components/settings/tabs/answer-agent-rows.tsx",
+    "src/renderer/components/settings/tabs/index-sources.ts",
+    "src/renderer/components/settings/tabs/mobile-permission-labels.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+indexmap.workspace = true
+jiff.workspace = true
+# What these screens ask the main process: its messages stand there, one type for each method.
+kangentic-artifact-viewer = { path = "../../../../artifact-viewer" }
+kangentic-i18n = { path = "../../../../shared/i18n" }
+kangentic-protocol = { path = "../../../../protocol" }
+kangentic-shared-content = { path = "../../../../shared/content" }
+kangentic-shared-domain = { path = "../../../../shared/domain" }
+kangentic-shared-types = { path = "../../../../shared/types" }
+kangentic-ui-artifacts = { path = "../../artifacts" }
+kangentic-ui-backlog = { path = "../../backlog" }
+kangentic-ui-common = { path = "../../common" }
+kangentic-ui-dialogs = { path = "../../dialogs/forms" }
+kangentic-ui-utils-board = { path = "../../../utils/board" }
+kangentic-ui-utils-text = { path = "../../../utils/text" }
+kangentic-ui-hooks = { path = "../../../hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-settings-panel = { path = "../panel" }
+kangentic-ui-stores = { path = "../../../stores/app" }
+kangentic-ui-stores-board = { path = "../../../stores/board" }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = ["Clipboard", "Document", "Element", "EventTarget", "HtmlElement", "HtmlInputElement", "KeyboardEvent", "Navigator", "Node", "Window"]
+
+[dev-dependencies]
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
+dioxus-ssr.workspace = true
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+js-sys.workspace = true
+kangentic-core-link.workspace = true
+kangentic-port-fixtures.workspace = true

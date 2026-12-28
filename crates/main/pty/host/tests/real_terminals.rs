@@ -1,0 +1,200 @@
+//! Terminals of the real system. Each test starts a shell, so all of them run in the VM only.
+
+use std::rc::Rc;
+use std::time::Duration;
+
+use kangentic_agent_common::shared::child_env::{Environment, process_environment};
+use kangentic_pty_host::core::terminal::{
+    StartFailure, StartedTerminal, Terminal, TerminalExit, TerminalFeed, TerminalStart,
+    TerminalStarter,
+};
+use kangentic_pty_host::protocol::RawArguments;
+use kangentic_pty_host::system_terminals::SystemTerminals;
+use tokio::task::LocalSet;
+use tokio::time::timeout;
+
+const LIMIT: Duration = Duration::from_secs(20);
+
+/// A shell that runs one line, or waits for lines when there is none.
+fn shell(line: Option<&str>) -> (&'static str, RawArguments) {
+    let (file, flag) = if cfg!(windows) {
+        ("cmd.exe", "/c")
+    } else {
+        ("sh", "-c")
+    };
+    let args = line.map(|line| vec![flag.to_owned(), line.to_owned()]);
+    (file, RawArguments::List(args.unwrap_or_default()))
+}
+
+fn start_in(folder: &str, line: Option<&str>) -> Result<StartedTerminal, StartFailure> {
+    let (file, args) = shell(line);
+    let env: Environment = process_environment();
+    SystemTerminals.start(TerminalStart {
+        file,
+        args: &args,
+        cwd: folder,
+        env: &env,
+        columns: 100,
+        rows: 30,
+        name: "xterm-256color",
+    })
+}
+
+fn start(line: Option<&str>) -> (Rc<dyn Terminal>, TerminalFeed) {
+    let folder = std::env::temp_dir();
+    let started = start_in(folder.to_str().unwrap(), line);
+    let StartedTerminal { terminal, feed } =
+        started.map_err(|failure| format!("{failure:?}")).unwrap();
+    (terminal, feed)
+}
+
+/// Reads until the text was printed.
+async fn read_until(feed: &mut TerminalFeed, text: &str) -> String {
+    let mut printed = String::new();
+    let reading = async {
+        while !printed.contains(text) {
+            let chunk = feed.output.recv().await.unwrap();
+            printed.push_str(&String::from_utf8_lossy(&chunk));
+        }
+    };
+    timeout(LIMIT, reading).await.unwrap();
+    printed
+}
+
+async fn exit_of(feed: &mut TerminalFeed) -> TerminalExit {
+    timeout(LIMIT, &mut feed.exited).await.unwrap().unwrap()
+}
+
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_program_prints_and_its_code_is_told() {
+    LocalSet::new()
+        .run_until(async {
+            let (terminal, mut feed) = start(Some("echo over-here&& exit 3"));
+            assert!(terminal.pid() > 0);
+            read_until(&mut feed, "over-here").await;
+            assert_eq!(exit_of(&mut feed).await.code, 3);
+            assert!(terminal.resize(80, 24).is_err() || cfg!(unix));
+            terminal.release();
+        })
+        .await;
+}
+
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_shell_takes_input_and_a_new_size_and_ends_when_it_is_killed() {
+    LocalSet::new()
+        .run_until(async {
+            let (terminal, mut feed) = start(None);
+            terminal.resize(132, 40).unwrap();
+            let line = if cfg!(windows) {
+                "mode con\r"
+            } else {
+                "stty size\r"
+            };
+            terminal.write(line).unwrap();
+            read_until(&mut feed, "132").await;
+            terminal.kill().unwrap();
+            let exit = exit_of(&mut feed).await;
+            assert_eq!(exit.signal, if cfg!(unix) { Some(1) } else { None });
+        })
+        .await;
+}
+
+/// An agent whose shell is gone can still be asked to exit until the input is let go of, and what the shell left
+/// running goes on in its console after that too.
+#[cfg(windows)]
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_console_takes_input_after_its_shell_has_ended_until_it_is_released() {
+    LocalSet::new()
+        .run_until(async {
+            let (terminal, mut feed) = start(Some("start /b ping -n 6 127.0.0.1"));
+            exit_of(&mut feed).await;
+            assert!(terminal.is_open());
+            terminal.write("\r").unwrap();
+            terminal.release();
+            assert!(!terminal.is_open());
+            // The last lines of the ping, some seconds after the release.
+            read_until(&mut feed, "Average").await;
+        })
+        .await;
+}
+
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_folder_that_is_not_there_is_an_exit_or_a_failed_start() {
+    LocalSet::new()
+        .run_until(async {
+            let missing = std::env::temp_dir().join("kangentic-no-such-folder");
+            match start_in(missing.to_str().unwrap(), Some("echo no")) {
+                Err(failure) => assert_eq!(failure, StartFailure::NotStarted { code: 267 }),
+                Ok(StartedTerminal { mut feed, .. }) => {
+                    assert_eq!(std::env::consts::FAMILY, "unix");
+                    assert_eq!(exit_of(&mut feed).await.code, 1);
+                }
+            }
+        })
+        .await;
+}
+
+/// `fork` copies the page tables of the whole process, so a host that grew could start terminals slowly. The numbers go
+/// past the test's captured output. A start took 0.5 ms with no other terminal open, and 1.6 ms with 80.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+#[ignore = "needs the VM"]
+async fn a_start_stays_quick_with_80_terminals_open() {
+    use std::io::Write;
+    use std::time::Instant;
+
+    const OPEN: usize = 80;
+    const TIMES: usize = 15;
+    /// Milliseconds. A quiet computer needs one or two.
+    const MOST: f64 = 25.0;
+
+    /// The middle of the call alone, and of the time until the shell's first text.
+    async fn measure(what: &str) -> f64 {
+        let mut calls = Vec::new();
+        let mut firsts = Vec::new();
+        for _ in 0..TIMES {
+            let from = Instant::now();
+            let (terminal, mut feed) = start(Some("echo here"));
+            calls.push(from.elapsed().as_secs_f64() * 1000.0);
+            read_until(&mut feed, "here").await;
+            firsts.push(from.elapsed().as_secs_f64() * 1000.0);
+            exit_of(&mut feed).await;
+            terminal.release();
+        }
+        calls.sort_by(f64::total_cmp);
+        firsts.sort_by(f64::total_cmp);
+        let (call, first) = (calls[TIMES / 2], firsts[TIMES / 2]);
+        let line = format!(
+            "\nstart of a terminal, {what}: {call:.2} ms, its first text after {first:.2} ms\n"
+        );
+        std::io::stderr().write_all(line.as_bytes()).unwrap();
+        call
+    }
+
+    LocalSet::new()
+        .run_until(async {
+            measure("no other open").await;
+            let mut open = Vec::new();
+            for _ in 0..OPEN {
+                open.push(start(Some("read line")));
+            }
+            let with_open = measure("80 open").await;
+            // As much as a host holds with long scrollbacks. Each page is written, so that it is there.
+            let held = vec![1_u8; 400_000_000];
+            let grown = measure("80 open, and 400 MB held").await;
+            assert_eq!(std::hint::black_box(&held).len(), 400_000_000);
+            for (terminal, feed) in &mut open {
+                terminal.write("\r").unwrap();
+                exit_of(feed).await;
+            }
+            assert!(
+                with_open < MOST && grown < MOST,
+                "{with_open} and {grown} ms"
+            );
+        })
+        .await;
+}

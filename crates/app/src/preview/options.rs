@@ -4,9 +4,9 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
 use kangentic_agent_common::shared::inherited_session::is_of_a_session;
-use kangentic_app_core::program::LaunchArguments;
-use kangentic_app_core::relaunch::DEV_RESTART_FILE_FLAG;
-use kangentic_app_core::start::BACKGROUND_LAUNCH_ARG;
+use kangentic_startup::program::LaunchArguments;
+use kangentic_startup::relaunch::DEV_RESTART_FILE_FLAG;
+use kangentic_startup::start::BACKGROUND_LAUNCH_ARG;
 
 use crate::core::CARRIES_ON;
 use crate::error::AppError;

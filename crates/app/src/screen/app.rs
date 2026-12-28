@@ -44,38 +44,13 @@ use kangentic_ui_board::board_page::{BoardPage, BoardParts, use_board_page_provi
 use kangentic_ui_browser::app::{BrowserApp, use_browser_app_provider};
 use kangentic_ui_changes::app::{ChangesApp, use_changes_app_provider};
 use kangentic_ui_changes_list::outside::use_outside_provider as use_changes_list_outside_provider;
-use kangentic_ui_command_terminal::command_terminal_page::{
+use kangentic_ui_command_bar::command_terminal_page::{
     CommandTerminalPage, CommandTerminalParts, command_terminal_memory, use_command_terminal_page_provider,
 };
 use kangentic_ui_common::outside::use_outside_provider;
 use kangentic_ui_common::tab_focus::PageTimers;
 use kangentic_ui_conversation::app::{LayoutApp, LayoutParts, use_layout_app_provider};
 use kangentic_ui_dialogs::app::{DialogPieces, DialogsApp, DialogsParts, use_dialogs_app_provider};
-use kangentic_ui_helpers_board::browser_navigation_registry::BrowserNavigationTargets;
-use kangentic_ui_helpers_board::escape_ownership::escape_owned_elsewhere;
-use kangentic_ui_helpers_board::focused_terminals::FocusedTerminals;
-use kangentic_ui_helpers_board::git_branches::GitBranches;
-use kangentic_ui_helpers_board::keybindings::is_mac_platform;
-use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
-use kangentic_ui_helpers_board::page::Spawn;
-use kangentic_ui_helpers_board::renderer_failure::RendererFailures;
-use kangentic_ui_helpers_board::terminal_anchor_registry::TerminalAnchors;
-use kangentic_ui_helpers_board::terminal_arrival_focus::ArrivalFocus;
-use kangentic_ui_helpers_board::terminal_grid_registry::{TerminalGrids, TerminalTrace};
-use kangentic_ui_helpers_text::icon_registry::IconRegistry;
-use kangentic_ui_helpers_text::minute_clock::MinuteClock;
-use kangentic_ui_helpers_text::page::{TimerId, Timers};
-use kangentic_ui_helpers_text::page_back_registry::PageBacks;
-use kangentic_ui_helpers_text::parked_terminals::ParkedTerminals;
-use kangentic_ui_helpers_text::project_probe::ProjectProbes;
-use kangentic_ui_helpers_text::rebind_state::RebindCapture;
-use kangentic_ui_helpers_text::scroll_latency_probe::ScrollLatencyProbe;
-use kangentic_ui_helpers_text::terminal_find_registry::TerminalFindRegistry;
-use kangentic_ui_helpers_text::terminal_init_queue::TerminalInitQueue;
-use kangentic_ui_helpers_text::terminal_layout_transition::TerminalLayouts;
-use kangentic_ui_helpers_text::terminal_mount_registry::MountedTerminals;
-use kangentic_ui_helpers_text::terminal_webgl::WebglAttachments;
-use kangentic_ui_helpers_text::window_closing::WindowClosing;
 use kangentic_ui_hooks::input::BrowserInput;
 use kangentic_ui_hooks::knowledge_graph_support::Computer;
 use kangentic_ui_hooks::session_update_coalescer::SessionUpdates;
@@ -99,11 +74,11 @@ use kangentic_ui_kit::link::{Core, CoreLink, use_core_provider};
 use kangentic_ui_knowledge_graph::app::{
     KnowledgeGraphApp, KnowledgeGraphParts, use_knowledge_graph_app_provider,
 };
-use kangentic_ui_settings::app::{SettingsTabsApp, SettingsTabsParts, use_settings_tabs_app_provider};
-use kangentic_ui_sidebar::app::{SidebarApp, SidebarParts, use_sidebar_app_provider};
-use kangentic_ui_stats_accounts::app::{
+use kangentic_ui_settings_panel::app::{
     StatsAccountsApp, StatsAccountsParts, use_stats_accounts_app_provider,
 };
+use kangentic_ui_settings_tabs::app::{SettingsTabsApp, SettingsTabsParts, use_settings_tabs_app_provider};
+use kangentic_ui_sidebar::app::{SidebarApp, SidebarParts, use_sidebar_app_provider};
 use kangentic_ui_stores_board::pop_out::app::{PopOutApp, PopOutParts, use_pop_out_app_provider};
 use kangentic_ui_stores_board::pop_out::page::{self as pop_out_page, PopOutPage};
 use kangentic_ui_stores_board::screen::{BOARD, SESSIONS, Screens, show_store};
@@ -112,12 +87,37 @@ use kangentic_ui_task_detail::app::{
 };
 use kangentic_ui_task_detail::linear::linear_setup_dialog::LinearSetupDialog;
 use kangentic_ui_task_detail::linear::linear_team_picker::LinearTeamPicker;
-use kangentic_ui_terminals::terminals_page::{TerminalsPage, TerminalsParts, use_terminals_page_provider};
-use kangentic_ui_windows::app::AppHost;
-use kangentic_ui_windows::terminal::browser::BrowserWindow;
-use kangentic_ui_windows::terminal::manager_resize_gate::ManagerResizeGate;
-use kangentic_ui_windows::terminal::resize_coalescer::WindowTerminalResizes;
-use kangentic_ui_windows::{WindowsApp, WindowsParts, use_windows_app_provider, window_managers};
+use kangentic_ui_terminal::terminals_page::{TerminalsPage, TerminalsParts, use_terminals_page_provider};
+use kangentic_ui_utils_board::browser_navigation_registry::BrowserNavigationTargets;
+use kangentic_ui_utils_board::escape_ownership::escape_owned_elsewhere;
+use kangentic_ui_utils_board::focused_terminals::FocusedTerminals;
+use kangentic_ui_utils_board::git_branches::GitBranches;
+use kangentic_ui_utils_board::keybindings::is_mac_platform;
+use kangentic_ui_utils_board::overlay_gate::OverlayGate;
+use kangentic_ui_utils_board::page::Spawn;
+use kangentic_ui_utils_board::renderer_failure::RendererFailures;
+use kangentic_ui_utils_board::terminal_anchor_registry::TerminalAnchors;
+use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocus;
+use kangentic_ui_utils_board::terminal_grid_registry::{TerminalGrids, TerminalTrace};
+use kangentic_ui_utils_text::icon_registry::IconRegistry;
+use kangentic_ui_utils_text::minute_clock::MinuteClock;
+use kangentic_ui_utils_text::page::{TimerId, Timers};
+use kangentic_ui_utils_text::page_back_registry::PageBacks;
+use kangentic_ui_utils_text::parked_terminals::ParkedTerminals;
+use kangentic_ui_utils_text::project_probe::ProjectProbes;
+use kangentic_ui_utils_text::rebind_state::RebindCapture;
+use kangentic_ui_utils_text::scroll_latency_probe::ScrollLatencyProbe;
+use kangentic_ui_utils_text::terminal_find_registry::TerminalFindRegistry;
+use kangentic_ui_utils_text::terminal_init_queue::TerminalInitQueue;
+use kangentic_ui_utils_text::terminal_layout_transition::TerminalLayouts;
+use kangentic_ui_utils_text::terminal_mount_registry::MountedTerminals;
+use kangentic_ui_utils_text::terminal_webgl::WebglAttachments;
+use kangentic_ui_utils_text::window_closing::WindowClosing;
+use kangentic_ui_window_manager::app::AppHost;
+use kangentic_ui_window_manager::terminal::browser::BrowserWindow;
+use kangentic_ui_window_manager::terminal::manager_resize_gate::ManagerResizeGate;
+use kangentic_ui_window_manager::terminal::resize_coalescer::WindowTerminalResizes;
+use kangentic_ui_window_manager::{WindowsApp, WindowsParts, use_windows_app_provider, window_managers};
 use kangentic_ui_workflows::app::{WorkflowsApp, WorkflowsParts, use_workflows_app_provider};
 use kangentic_ui_workflows::workflow_origin::current_workflow_origin;
 use wasm_bindgen::JsCast as _;
@@ -350,7 +350,7 @@ fn start_stores(ground: &Ground, arrival: &Rc<ArrivalFocus>) -> AppStores {
 /// What holds the terminals still while a window changes its size. A page has one of each.
 struct Held {
     gate: ManagerResizeGate,
-    layouts: Rc<TerminalLayouts<kangentic_ui_windows::terminal::browser::PageElement>>,
+    layouts: Rc<TerminalLayouts<kangentic_ui_window_manager::terminal::browser::PageElement>>,
     webgl: WebglAttachments,
 }
 

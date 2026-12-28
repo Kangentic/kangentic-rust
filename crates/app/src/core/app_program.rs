@@ -1,4 +1,4 @@
-//! The program of `kangentic-app-core` in this process: what the app does after its start, while it runs, and as it ends.
+//! The program of `kangentic-startup` in this process: what the app does after its start, while it runs, and as it ends.
 //!
 //! The original is one process with a window in it. Here the window's program is another one, which opens before the core
 //! and can go while the core stays. So the program takes the window that is there for the one it would make, and the next
@@ -16,39 +16,20 @@ use std::time::{Duration, Instant};
 use futures_util::future::LocalBoxFuture;
 use jiff::Timestamp;
 use kangentic_activity_tracking::Timers;
+use kangentic_agent_antigravity::pop_out::{MessageTarget, Rect, SavedBounds};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
-use kangentic_agents_antigravity_qwen::pop_out::{MessageTarget, Rect, SavedBounds};
-use kangentic_analytics_push::analytics::caught::Caught;
-use kangentic_analytics_push::analytics::crash_notice::CrashNoticeHolder;
-use kangentic_analytics_push::analytics::handled_report::ChokepointReporter;
-use kangentic_analytics_push::analytics::run_uptime::{PreviousRun, RecordedExit, RunUptime};
-use kangentic_analytics_push::analytics::umami::UmamiProps;
-use kangentic_analytics_push::outside as analytics;
-use kangentic_app_config::config::{ConfigManager, Values, app_config, atomic_write_json};
-use kangentic_app_config::disk::LocalDisk;
-#[cfg(target_os = "linux")]
-use kangentic_app_config::platform::{LoginManager, LoginNews};
-use kangentic_app_core::program::{
-    LaunchArguments, MainWindow, NewMainWindow, PopOutHooks, PowerEvent, Prepared, Program, ProgramApp,
-    ProgramFacts, ProgramParts, SessionTotals, Step, ToolServerAddress, WindowEvent, WindowEvents,
-    WindowStep, Work,
-};
-use kangentic_app_core::quit::QuitCause;
-use kangentic_app_core::quit::clean_up::{CleanUpOptions, StepError};
-use kangentic_app_core::quit::failsafe::{OwnProcess, ThisProcess, start_hard_failsafe};
-use kangentic_app_core::quit::routes::QuitAnswer;
-use kangentic_app_core::relaunch::{RelaunchApp, RelaunchContext, Restart};
-use kangentic_app_core::shell_env::ShellEnv;
-use kangentic_app_core::start::{StartupGate, StartupTimer};
-use kangentic_app_core::updater::{AutoUpdateSetting, CheckReason};
-use kangentic_app_core::windows::{MessageBox, MessageKind};
-use kangentic_app_messages::i18n::locale_argument;
-use kangentic_app_messages::register_all::messages::caught;
-use kangentic_app_messages_sessions::system::windows::AppWindow as _;
-use kangentic_app_messages_tasks::projects::ProjectMessages;
-use kangentic_app_services::task_cleanup::removed_worktrees::RemovedWorktrees;
+use kangentic_analytics::analytics::caught::Caught;
+use kangentic_analytics::analytics::crash_notice::CrashNoticeHolder;
+use kangentic_analytics::analytics::handled_report::ChokepointReporter;
+use kangentic_analytics::analytics::run_uptime::{PreviousRun, RecordedExit, RunUptime};
+use kangentic_analytics::analytics::umami::UmamiProps;
+use kangentic_analytics::outside as analytics;
 use kangentic_automations::stop_script::StopScripts;
+use kangentic_config::config::{ConfigManager, Values, app_config, atomic_write_json};
+use kangentic_config::disk::LocalDisk;
+#[cfg(target_os = "linux")]
+use kangentic_config::platform::{LoginManager, LoginNews};
 use kangentic_devtools::server::app::NativeMenuKind;
 use kangentic_diagnostics::crash_capture::CrashCapture;
 use kangentic_diagnostics::descriptor_table::{DescriptorTable, DescriptorTableProbe, SystemDescriptors};
@@ -59,15 +40,34 @@ use kangentic_diagnostics::gpu_health::{
 use kangentic_diagnostics::host_memory::{HostMemory, HostMemoryOptions, HostMemorySampler};
 use kangentic_diagnostics::process_metrics::node_arch;
 use kangentic_diagnostics::webgl_availability::WebglAvailabilityGate;
+use kangentic_ipc_handlers::i18n::locale_argument;
+use kangentic_ipc_handlers::register_all::messages::caught;
+use kangentic_ipc_helpers::task_cleanup::removed_worktrees::RemovedWorktrees;
+use kangentic_ipc_session_handlers::system::windows::AppWindow as _;
+use kangentic_ipc_task_handlers::projects::ProjectMessages;
 use kangentic_pty_lifecycle::main_thread::Tasks;
 use kangentic_pty_sessions::events::{EventKind, Subscription};
 use kangentic_pty_sessions::manager::{PtyKillReport, SessionManager};
 use kangentic_pty_sessions::reports::abandoned::report_abandoned_launches;
 use kangentic_pty_sessions::reports::launch::LaunchReporter;
 use kangentic_shared_types::{CrashNotice, HostMemorySample, Number, Project};
-use kangentic_workflow_core::Workflows;
-use kangentic_workflow_core::agent_app::Background as _;
-use kangentic_workflow_core::app::Projects as _;
+use kangentic_startup::program::{
+    LaunchArguments, MainWindow, NewMainWindow, PopOutHooks, PowerEvent, Prepared, Program, ProgramApp,
+    ProgramFacts, ProgramParts, SessionTotals, Step, ToolServerAddress, WindowEvent, WindowEvents,
+    WindowStep, Work,
+};
+use kangentic_startup::quit::QuitCause;
+use kangentic_startup::quit::clean_up::{CleanUpOptions, StepError};
+use kangentic_startup::quit::failsafe::{OwnProcess, ThisProcess, start_hard_failsafe};
+use kangentic_startup::quit::routes::QuitAnswer;
+use kangentic_startup::relaunch::{RelaunchApp, RelaunchContext, Restart};
+use kangentic_startup::shell_env::ShellEnv;
+use kangentic_startup::start::{StartupGate, StartupTimer};
+use kangentic_startup::updater::{AutoUpdateSetting, CheckReason};
+use kangentic_startup::windows::{MessageBox, MessageKind};
+use kangentic_workflows::Workflows;
+use kangentic_workflows::agent_app::Background as _;
+use kangentic_workflows::app::Projects as _;
 use serde_json::Value;
 use tokio::runtime::Handle;
 use tokio::sync::{Notify, mpsc, watch};
@@ -513,7 +513,7 @@ impl CoreApp {
         work: impl FnOnce(ProjectMessages) -> Work + 'static,
     ) -> LocalBoxFuture<'static, Result<(), Caught>>
     where
-        Work: Future<Output = Result<(), kangentic_app_services::app::Failure>> + 'static,
+        Work: Future<Output = Result<(), kangentic_ipc_helpers::app::Failure>> + 'static,
     {
         if let Err(refused) = self.may_open_all() {
             return Box::pin(std::future::ready(Err(refused)));
@@ -606,7 +606,7 @@ impl ProgramApp for CoreApp {
             }
             Step::ReportAbandonedLaunches => {
                 if let Some(agents) = &self.agents {
-                    let file = self.file_text(kangentic_app_core::running::ABANDONED_LAUNCHES_FILE);
+                    let file = self.file_text(kangentic_startup::running::ABANDONED_LAUNCHES_FILE);
                     report_abandoned_launches(&SystemFiles, &file, &agents.launches)?;
                 }
             }
@@ -796,7 +796,7 @@ impl ProgramApp for CoreApp {
     }
 
     /// Whoever asked first has taken what the shell says (`own_homes.rs`), so nothing is left for the program.
-    fn restore_shell_env(&self) -> kangentic_app_core::program::Later<ShellEnv> {
+    fn restore_shell_env(&self) -> kangentic_startup::program::Later<ShellEnv> {
         let homes = self.homes.clone();
         Box::pin(async move {
             homes.settled().await;
@@ -809,7 +809,7 @@ impl ProgramApp for CoreApp {
     }
 
     /// Without it there is no core.
-    fn ensure_global_database_readable(&self) -> kangentic_app_core::program::Later<()> {
+    fn ensure_global_database_readable(&self) -> kangentic_startup::program::Later<()> {
         done(Ok(()))
     }
 
@@ -818,7 +818,7 @@ impl ProgramApp for CoreApp {
         &self,
         _program: &Rc<Program>,
         _address: ToolServerAddress,
-    ) -> kangentic_app_core::program::Later<()> {
+    ) -> kangentic_startup::program::Later<()> {
         done(Ok(()))
     }
 
@@ -827,7 +827,7 @@ impl ProgramApp for CoreApp {
     fn track_update_outcome(&self, _version: &str, _global_database_existed: bool) {}
 
     /// Only for what is sent, and the port sends nothing. So it reads no number of this computer.
-    fn resolve_client_id(&self) -> kangentic_app_core::program::Later<String> {
+    fn resolve_client_id(&self) -> kangentic_startup::program::Later<String> {
         done(Ok(String::new()))
     }
 
@@ -921,7 +921,7 @@ impl ProgramApp for CoreApp {
         &self,
         _over: Option<&Rc<dyn MainWindow>>,
         message: MessageBox,
-    ) -> kangentic_app_core::program::Later<usize> {
+    ) -> kangentic_startup::program::Later<usize> {
         let shown = self
             .desktop
             .link
@@ -949,7 +949,7 @@ impl ProgramApp for CoreApp {
     }
 
     /// Only a preview opens one here, which is a copy that it made.
-    fn open_project(&self, path: &str) -> kangentic_app_core::program::Later<Option<Project>> {
+    fn open_project(&self, path: &str) -> kangentic_startup::program::Later<Option<Project>> {
         if let Err(refused) = self.projects.check_folder(path) {
             return done(Err(refused.to_string().into()));
         }
@@ -980,11 +980,11 @@ impl ProgramApp for CoreApp {
         self.developer.register_preview_tools(folder)
     }
 
-    fn create_preview_clone(&self, folder: &str) -> kangentic_app_core::program::Later<String> {
+    fn create_preview_clone(&self, folder: &str) -> kangentic_startup::program::Later<String> {
         self.developer.create_preview_clone(folder)
     }
 
-    fn fill_preview_clone(&self, path: &str) -> kangentic_app_core::program::Later<()> {
+    fn fill_preview_clone(&self, path: &str) -> kangentic_startup::program::Later<()> {
         self.developer.fill_preview_clone(path)
     }
 

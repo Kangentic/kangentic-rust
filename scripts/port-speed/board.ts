@@ -1,6 +1,6 @@
 // The project database that parts of the original read. The first half that runs makes board.db of the rows in
 // board.json, with its own tables, and every later run of either half copies that file. The port's half is
-// crates/database/examples/board/mod.rs.
+// crates/main/db/database/examples/board/mod.rs.
 import fs from 'node:fs';
 import path from 'node:path';
 import type Database from 'better-sqlite3';

@@ -6,24 +6,24 @@
 
 use std::rc::Rc;
 
+use kangentic_agent_commands::MOVE_MESSAGE_MAX_CHARS;
 use kangentic_agent_core::project_context::AppFiles;
 use kangentic_agent_launch::board_prompts::{BOARD_PROMPT_SUBMIT_SOURCE, resolve_saved_prompt_message};
 use kangentic_agent_launch::prompt::interpolate_task_template;
-use kangentic_app_messages::register_all::messages::Answers;
-use kangentic_app_messages_sessions::app::TaskWriteAnnouncer;
-use kangentic_app_messages_sessions::sessions::resolve_task_pull_request;
-use kangentic_app_services::app::Failure;
-use kangentic_app_services::project_repos::ProjectRepos;
 use kangentic_artifact_viewer::bridge::messages::tasks as messages;
 use kangentic_automations::changes_comments::{ChangesComments, CommentProject};
 use kangentic_automations::held_messages::{HoldOutcome, HoldTaskMessage, TaskSendTarget, task_send_target};
 use kangentic_automations::turn_app::{PasteOptions, PromptVariables};
 use kangentic_i18n::language;
-use kangentic_pull_requests::agent_delivery::AgentDelivery;
-use kangentic_pull_requests::linking::PrLinks;
+use kangentic_ipc_handlers::register_all::messages::Answers;
+use kangentic_ipc_helpers::app::Failure;
+use kangentic_ipc_helpers::project_repos::ProjectRepos;
+use kangentic_ipc_session_handlers::app::TaskWriteAnnouncer;
+use kangentic_ipc_session_handlers::sessions::resolve_task_pull_request;
+use kangentic_pr::agent_delivery::AgentDelivery;
+use kangentic_pr::linking::PrLinks;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_types::{BoardPromptSendResult, BoardPromptSendResultOutcome};
-use kangentic_tool_commands::MOVE_MESSAGE_MAX_CHARS;
 
 use super::design_store::outcome_of;
 

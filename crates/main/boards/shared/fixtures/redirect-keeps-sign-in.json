@@ -1,0 +1,13 @@
+{
+  "sources": ["src/main/boards/shared/comments-section.ts","src/main/boards/shared/download-file.ts","src/main/boards/shared/html-to-markdown.ts","src/main/boards/shared/mapping.ts","src/main/boards/shared/network-error.ts","src/main/boards/shared/pkce.ts","src/main/boards/shared/rate-limit.ts","src/main/boards/shared/sealed-token.ts","src/main/boards/shared/sign-in-renewal.ts"],
+  "cases": [
+    {"input":["https://acme.atlassian.net/a.png","https://acme.atlassian.net/b.png"],"output":true},
+    {"input":["https://acme.atlassian.net/a.png","https://media.example.com/a.png"],"output":false},
+    {"input":["https://jira.example.com/a.png","http://jira.example.com/a.png"],"output":false},
+    {"input":["https://jira.example.com/a.png","/relative/a.png"],"output":false},
+    {"input":["https://jira.example.com/a.png","https://JIRA.example.com:443/b"],"output":true},
+    {"input":["https://jira.example.com/a.png","https://jira.example.com:8443/b"],"output":false},
+    {"input":["https://user:pass@jira.example.com/a","https://jira.example.com/a"],"output":true},
+    {"input":["not a url","not a url"],"output":false}
+  ]
+}

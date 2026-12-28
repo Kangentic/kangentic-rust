@@ -1,0 +1,81 @@
+[package]
+name = "kangentic-ui-dialogs"
+description = "The dialogs for tasks and projects, and the pickers of models, branches, fonts and icons"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/components/dialogs/AddProjectDialogs.tsx",
+    "src/renderer/components/dialogs/AdvancedOverridesSection.tsx",
+    "src/renderer/components/dialogs/BranchPicker.tsx",
+    "src/renderer/components/dialogs/Combobox.tsx",
+    "src/renderer/components/dialogs/DescriptionLimitNote.tsx",
+    "src/renderer/components/dialogs/FontCombobox.tsx",
+    "src/renderer/components/dialogs/IconPickerDialog.tsx",
+    "src/renderer/components/dialogs/LeftoverProcessesDialog.tsx",
+    "src/renderer/components/dialogs/ModelCombobox.tsx",
+    "src/renderer/components/dialogs/NewTaskDialog.tsx",
+    "src/renderer/components/dialogs/ProjectPathMissingDialog.tsx",
+    "src/renderer/components/dialogs/TaskBranchRow.tsx",
+    "src/renderer/components/dialogs/TaskChangesDialog.tsx",
+    "src/renderer/components/dialogs/WorktreePlacementControl.tsx",
+    "src/renderer/components/dialogs/remote-directory.ts",
+    "src/renderer/components/dialogs/workflow-task-form.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+js-sys.workspace = true
+kangentic-i18n = { path = "../../../../shared/i18n" }
+kangentic-shared-content = { path = "../../../../shared/content" }
+kangentic-shared-domain = { path = "../../../../shared/domain" }
+kangentic-shared-types = { path = "../../../../shared/types" }
+kangentic-ui-common = { path = "../../common" }
+kangentic-ui-utils-board = { path = "../../../utils/board" }
+kangentic-ui-utils-text = { path = "../../../utils/text" }
+kangentic-ui-hooks = { path = "../../../hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../../../stores/app" }
+kangentic-ui-stores-board = { path = "../../../stores/board" }
+tracing.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "Blob",
+    "ClipboardEvent",
+    "DataTransfer",
+    "DataTransferItem",
+    "DataTransferItemList",
+    "DragEvent",
+    "Element",
+    "Event",
+    "EventTarget",
+    "File",
+    "FileList",
+    "FocusEvent",
+    "HtmlElement",
+    "HtmlFormElement",
+    "Node",
+    "Url",
+]
+
+[dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
+dioxus-ssr.workspace = true
+jiff.workspace = true
+kangentic-port-fixtures.workspace = true
+serde.workspace = true
+serde_json.workspace = true

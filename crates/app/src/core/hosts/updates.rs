@@ -7,15 +7,15 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_app_messages::command_terminals::CommandTerminals;
-use kangentic_app_messages_sessions::app_thread::AppThread;
-use kangentic_app_messages_tasks::projects::ProjectMessages;
-use kangentic_app_messages_tasks::session_pause::{PauseOptions, SessionPauses};
-use kangentic_app_services::app::Failure;
-use kangentic_app_services::program_update_sessions::{
+use kangentic_diagnostics::artifacts::design_agent::DesignAgents;
+use kangentic_ipc_handlers::command_terminals::CommandTerminals;
+use kangentic_ipc_helpers::app::Failure;
+use kangentic_ipc_helpers::program_update_sessions::{
     self as desk, HostedSessions, ProgramUpdateSessions, RestartEnd, SessionRestarts, SystemPause,
 };
-use kangentic_diagnostics::artifacts::design_agent::DesignAgents;
+use kangentic_ipc_session_handlers::app_thread::AppThread;
+use kangentic_ipc_task_handlers::projects::ProjectMessages;
+use kangentic_ipc_task_handlers::session_pause::{PauseOptions, SessionPauses};
 use kangentic_pty_sessions::events::EventKind;
 use kangentic_pty_sessions::typing::safe_point::{QuickSafePoint, quick_safe_point};
 use kangentic_remote_hosts::error::Result;
@@ -26,7 +26,7 @@ use kangentic_remote_hosts::program_update::{
 use kangentic_remote_link::Later;
 use kangentic_remote_link::protocol::messages::RemoteSessionRoute;
 use kangentic_shared_types::SuspendedBy;
-use kangentic_workflow_core::service_app::PauseOutcome;
+use kangentic_workflows::service_app::PauseOutcome;
 use tokio::sync::oneshot;
 
 use super::{app_is_gone, host_error};

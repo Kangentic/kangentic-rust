@@ -1,0 +1,171 @@
+[package]
+name = "kangentic-ui-common"
+description = "The components every screen is built from: buttons, menus, tooltips, pickers and dialogs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+open = []
+sources = [
+    "src/renderer/components/ActivityMark.tsx",
+    "src/renderer/components/BrandMark.tsx",
+    "src/renderer/components/ButtonGroup.tsx",
+    "src/renderer/components/CenteredSpinner.tsx",
+    "src/renderer/components/ChoiceCard.tsx",
+    "src/renderer/components/ColumnPicker.tsx",
+    "src/renderer/components/CountBadge.tsx",
+    "src/renderer/components/DataTable.tsx",
+    "src/renderer/components/DescriptionEditor.tsx",
+    "src/renderer/components/DescriptionMentionMenu.tsx",
+    "src/renderer/components/DisclosureSection.tsx",
+    "src/renderer/components/ErrorBoundary.tsx",
+    "src/renderer/components/ExternalLinkButton.tsx",
+    "src/renderer/components/Field.tsx",
+    "src/renderer/components/FilterPopover.tsx",
+    "src/renderer/components/GlyphPicker.tsx",
+    "src/renderer/components/HeaderActionButton.tsx",
+    "src/renderer/components/HostAddressInput.tsx",
+    "src/renderer/components/IconBadge.tsx",
+    "src/renderer/components/IconSlot.tsx",
+    "src/renderer/components/IsolatedBadge.tsx",
+    "src/renderer/components/KebabMenu.tsx",
+    "src/renderer/components/LabelInput.tsx",
+    "src/renderer/components/LaunchOverlay.tsx",
+    "src/renderer/components/LinkListMenu.tsx",
+    "src/renderer/components/MarkdownRenderer.tsx",
+    "src/renderer/components/MultiSelectDropdown.tsx",
+    "src/renderer/components/NameFromPromptButton.tsx",
+    "src/renderer/components/NumberStepper.tsx",
+    "src/renderer/components/OptionalTag.tsx",
+    "src/renderer/components/OverlayPopover.tsx",
+    "src/renderer/components/PanelErrorBoundary.tsx",
+    "src/renderer/components/Pill.tsx",
+    "src/renderer/components/PrLink.tsx",
+    "src/renderer/components/ProjectsPicker.tsx",
+    "src/renderer/components/QrImage.tsx",
+    "src/renderer/components/RootRestartFailure.tsx",
+    "src/renderer/components/SegmentedControl.tsx",
+    "src/renderer/components/SettingText.tsx",
+    "src/renderer/components/StackChevron.tsx",
+    "src/renderer/components/SuggestionMenu.tsx",
+    "src/renderer/components/Tabs.tsx",
+    "src/renderer/components/TemplateTextField.tsx",
+    "src/renderer/components/TemplateVariablePicker.tsx",
+    "src/renderer/components/ToggleCard.tsx",
+    "src/renderer/components/ToolbarSearchFilter.tsx",
+    "src/renderer/components/Tooltip.tsx",
+    "src/renderer/components/VendorMark.tsx",
+    "src/renderer/components/agent-marks.ts",
+    "src/renderer/components/artifact-platform-marks.ts",
+    "src/renderer/components/backlog/PriorityBadge.tsx",
+    "src/renderer/components/backlog/PriorityMeter.tsx",
+    "src/renderer/components/backlog/TaskPills.tsx",
+    "src/renderer/components/backlog/priority-labels.ts",
+    "src/renderer/components/dialogs/AttachmentChipStrip.tsx",
+    "src/renderer/components/dialogs/BaseDialog.tsx",
+    "src/renderer/components/dialogs/ConfirmDialog.tsx",
+    "src/renderer/components/dialogs/DialogFooterActions.tsx",
+    "src/renderer/components/dialogs/MaximizeOnDoubleClick.tsx",
+    "src/renderer/components/dialogs/PriorityLabelsRow.tsx",
+    "src/renderer/components/dialogs/attachment-utils.ts",
+    "src/renderer/components/dialogs/dialog-maximize.tsx",
+    "src/renderer/components/dialogs/image-compress.ts",
+    "src/renderer/components/field-focus-requests.ts",
+    "src/renderer/components/host-address.ts",
+    "src/renderer/components/issue-links/IssueChip.tsx",
+    "src/renderer/components/issue-links/issue-links-focus.ts",
+    "src/renderer/components/layout/app-chrome.ts",
+    "src/renderer/components/link-pill-classes.ts",
+    "src/renderer/hooks/useOverlayPhase.ts",
+    "src/renderer/i18n/catalog-cache.ts",
+    "src/renderer/i18n/host-status-copy.ts",
+    "src/renderer/i18n/translate.ts",
+    "src/renderer/utils/swimlane-icons.tsx",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+# 0.51 and later need finl_unicode, whose Unicode-DFS-2016 license is not a cleared one.
+comrak = { version = "=0.50.0", default-features = false }
+dioxus.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+js-sys.workspace = true
+kangentic-core-link = { path = "../../../shared/core-link" }
+kangentic-i18n = { path = "../../../shared/i18n" }
+kangentic-shared-content = { path = "../../../shared/content" }
+kangentic-shared-domain = { path = "../../../shared/domain" }
+kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-ui-utils-board = { path = "../../utils/board" }
+kangentic-ui-utils-text = { path = "../../utils/text" }
+kangentic-ui-kit.workspace = true
+qrcode = { version = "0.15", default-features = false, features = ["std"] }
+regex.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "AddEventListenerOptions",
+    "AnimationEvent",
+    "Blob",
+    "ClipboardEvent",
+    "Comment",
+    "CssStyleDeclaration",
+    "CustomEvent",
+    "CustomEventInit",
+    "DataTransfer",
+    "Document",
+    "DomRect",
+    "DragEvent",
+    "Element",
+    "Event",
+    "EventTarget",
+    "File",
+    "FilePropertyBag",
+    "FocusEvent",
+    "FontFaceSet",
+    "HtmlButtonElement",
+    "HtmlDocument",
+    "HtmlElement",
+    "SvgElement",
+    "HtmlTextAreaElement",
+    "ImageBitmap",
+    "ImageEncodeOptions",
+    "KeyboardEvent",
+    "Location",
+    "MouseEvent",
+    "Node",
+    "NodeList",
+    "OffscreenCanvas",
+    "OffscreenCanvasRenderingContext2d",
+    "Performance",
+    "PointerEvent",
+    "ResizeObserver",
+    "ResizeObserverEntry",
+    "ResizeObserverSize",
+    "ScrollIntoViewOptions",
+    "ScrollLogicalPosition",
+    "ScrollToOptions",
+    "UiEvent",
+    "WheelEvent",
+    "Window",
+]
+
+[dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
+dioxus-ssr.workspace = true
+kangentic-port-fixtures.workspace = true
+serde_json.workspace = true
+web-sys = { workspace = true, features = ["FileList", "HtmlInputElement"] }

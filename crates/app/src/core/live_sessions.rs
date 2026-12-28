@@ -15,17 +15,18 @@ use kangentic_activity_tracking::OpenWork;
 use kangentic_agent_common::Platform;
 use kangentic_agent_core::project_context::AgentSlotSessions;
 use kangentic_agent_launch::conversation::TranscriptAnchor;
-use kangentic_analytics_push::analytics::caught::Caught;
-use kangentic_app_config::outside::Later;
-use kangentic_app_messages_sessions::app_thread::AppThread;
-use kangentic_app_messages_sessions::sessions::in_app::AppTerminals;
-use kangentic_app_messages_tasks::own_call_turn_wait::OwnCalls;
-use kangentic_app_services::app::{ColumnSlots, Failure, QueuedStart, SessionPathContext, Sessions};
-use kangentic_app_services::command_terminal_leftovers::{LaterReapOutcome, ReapReportHold};
-use kangentic_app_services::directory_occupant::find_live_session_in_directory;
-use kangentic_app_services::task_cleanup::outside::{ReapCaller, ReapRequest, TaskSessions};
+use kangentic_analytics::analytics::caught::Caught;
 use kangentic_automations::app::{StoppedTasks, TaskStop};
+use kangentic_config::outside::Later;
 use kangentic_diagnostics::artifacts::{ArtifactError, outside as artifacts};
+use kangentic_ipc_helpers::app::{ColumnSlots, Failure, QueuedStart, SessionPathContext, Sessions};
+use kangentic_ipc_helpers::command_terminal_leftovers::{LaterReapOutcome, ReapReportHold};
+use kangentic_ipc_helpers::directory_occupant::find_live_session_in_directory;
+use kangentic_ipc_helpers::task_cleanup::outside::{ReapCaller, ReapRequest, TaskSessions};
+use kangentic_ipc_session_handlers::app_thread::AppThread;
+use kangentic_ipc_session_handlers::sessions::in_app::AppTerminals;
+use kangentic_ipc_task_handlers::own_call_turn_wait::OwnCalls;
+use kangentic_pr::git_actions::action_target::GitActionSessions;
 use kangentic_pty_host::protocol::{self, WriteOrigin};
 use kangentic_pty_lifecycle::turn_settled::SessionTurns;
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
@@ -36,18 +37,17 @@ use kangentic_pty_sessions::manager::{
 };
 use kangentic_pty_sessions::queue::{GatedInput, is_column_exempt};
 use kangentic_pty_sessions::reports::task_reap::{self, TaskReapCaller, TaskReapReportHold};
-use kangentic_pull_requests::git_actions::action_target::GitActionSessions;
-use kangentic_search_index::retrieval_service::{
+use kangentic_retrieval_index::retrieval_service::{
     IndexedSession, IndexedSessions, SessionListener, SessionNews,
 };
 use kangentic_shared_types::{
     ActivityReason, ActivityState, Number, Session, SessionStatus, SpawnSessionInput, StoredCliTarget,
 };
-use kangentic_transitions::cleanup_outside::SessionEnds;
-use kangentic_transitions::column_capacity::ColumnHolder;
-use kangentic_transitions::transition_engine::{AgentStart, LaunchAgent as _, StartSessions};
-use kangentic_workflow_core::WorkflowError;
-use kangentic_workflow_core::app as workflows;
+use kangentic_transition_engine::cleanup_outside::SessionEnds;
+use kangentic_transition_engine::column_capacity::ColumnHolder;
+use kangentic_transition_engine::transition_engine::{AgentStart, LaunchAgent as _, StartSessions};
+use kangentic_workflows::WorkflowError;
+use kangentic_workflows::app as workflows;
 use tokio_util::sync::CancellationToken;
 
 use kangentic_agent_bridge::BridgedAgents;
@@ -593,7 +593,7 @@ impl artifacts::Sessions for SessionsAfar {
             tokio::task::spawn_local(async move {
                 let read = asked.await.map_err(|error| {
                     let error: &(dyn std::error::Error + 'static) = &error;
-                    ArtifactError::from(kangentic_app_messages::register_all::messages::caught(error))
+                    ArtifactError::from(kangentic_ipc_handlers::register_all::messages::caught(error))
                 });
                 // Nobody waits any more when this fails.
                 let _ = answer.send(read);

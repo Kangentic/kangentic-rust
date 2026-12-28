@@ -17,7 +17,7 @@ const lookAt = (file) => fs.lstatSync(file, { throwIfNoEntry: false });
 
 /**
  * True only in that container, by what it is. There is no flag and no variable for it, because an agent could set one.
- * `TestBox` in `crates/run-guard` asks the same for Rust.
+ * `TestBox` in `crates/main/run-guard` asks the same for Rust.
  */
 export function isTestBox(system) {
   return hasMark(MARK, system);
@@ -48,7 +48,7 @@ export function boxEnvironment(given = {}) {
 }
 
 /**
- * Starts the port's core behind `crates/box-window`, which is built beside the program. Gives back the process and
+ * Starts the port's core behind `crates/port-tools/box-window`, which is built beside the program. Gives back the process and
  * the port of its WebSocket. It ends when its input closes, and the core goes on after it, as after a window.
  * `onAsk` gets each window the core opens or closes, and `closed` says that the page of one is gone.
  * `tools` names the DevTools of the main page, for a build with the tools for developers.

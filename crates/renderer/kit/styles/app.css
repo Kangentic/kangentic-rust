@@ -1,0 +1,60 @@
+/* The app's styles. The Tailwind program reads this file and writes built.css beside it, with every class
+   that a Rust file or an example's data under crates/ names. A class has to stand in the source as a whole word:
+   "text-fg-muted", never format!("text-{tone}"). */
+@import "tailwindcss" source(none);
+@source "../../../**/src/**/*.rs";
+@source "../../../**/examples/**/*.{rs,json}";
+
+/* src/renderer/index.css after its first line, unchanged. A test compares the two. */
+@import "./original.css";
+
+/* assets/activity/activity.css of @kangentic/branding, unchanged: how the activity marks move. */
+@import "./activity.css";
+
+/* WebKit cuts the height of a line to whole pixels, and Tailwind's calc(1 / 0.75) of 12 px is 15.99999 to it. These
+   are the same numbers rounded up, so Chromium draws what it did. */
+:root {
+  --text-xs--line-height: 1.333334;
+  --text-lg--line-height: 1.555556;
+  --text-2xl--line-height: 1.333334;
+}
+
+/* WebKit knows user-select without its prefix only from Safari 27.3 on. Tailwind's own classes have both names. These are
+   the rules of original.css that do not. */
+@layer base {
+  button {
+    -webkit-user-select: none;
+  }
+}
+.blame-gutter-annotation {
+  -webkit-user-select: none;
+}
+
+/* The two arrows of a number field show under the mouse and while the field has the keyboard, as Chromium's own rule has
+   it. WebKitGTK always shows them, in white. */
+@layer base {
+  input::-webkit-inner-spin-button {
+    opacity: 0;
+    pointer-events: none;
+  }
+  input:enabled:read-write:is(:focus, :hover)::-webkit-inner-spin-button {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* What has the keyboard gets a ring in Chromium's own orange in Electron. WebView2 gives it Edge's black and white.
+   The original names no color where it leaves the ring to the browser. The Mac draws both in the system's color. */
+@supports not (font: -apple-system-body) {
+  @layer base {
+    :focus-visible {
+      outline-color: #e59700;
+    }
+  }
+}
+
+/* A usage bar outside the picture rests until it is scrolled into it. Beside 80 agents most are outside, and each that grew
+   was drawn frame by frame. It has a fixed size, so nothing around it moves. A mark does the same, and sets it by itself. */
+.h-1.w-full.bg-surface-hover.overflow-hidden {
+  content-visibility: auto;
+}

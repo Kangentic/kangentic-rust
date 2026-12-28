@@ -5,13 +5,13 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use jiff::Timestamp;
-use kangentic_app_messages::app::OpenProject as _;
-use kangentic_browser_driver::{
+use kangentic_browser_cdp::{
     CpuSpeedLimit, DiskShotFiles, HostGapMark, Machine, PageDriver, ShotFolder, WindowState,
 };
+use kangentic_browser_pane_link::MAIN_WINDOW;
 use kangentic_browser_sessions::pane_page::own_page;
 use kangentic_devtools::server::app::MainWindow;
-use kangentic_pane_link::MAIN_WINDOW;
+use kangentic_ipc_handlers::app::OpenProject as _;
 use tokio::runtime::Handle;
 use tokio::sync::watch;
 
@@ -230,7 +230,7 @@ pub fn follow(
 mod tests {
     use std::future::Future;
 
-    use kangentic_app_messages_tasks::projects::ShownProject as _;
+    use kangentic_ipc_task_handlers::projects::ShownProject as _;
 
     use super::*;
 

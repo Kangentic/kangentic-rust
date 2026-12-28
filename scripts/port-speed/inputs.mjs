@@ -83,7 +83,7 @@ function conversation(size, lines, addTurn) {
   return { transcript: `${lines.slice(0, whole).join('\n')}\n`, more: `${lines.slice(whole, whole + 10).join('\n')}\n` };
 }
 
-/** A conversation as Claude writes it, in the shapes of crates/agent-claude/fixtures/parse-transcript.json. */
+/** A conversation as Claude writes it, in the shapes of crates/main/agent/adapters/claude/adapter/fixtures/parse-transcript.json. */
 function claudeTranscript(size) {
   const random = randomly(2);
   const lines = [];
@@ -123,7 +123,7 @@ const claudeStatuses = () => [0, 1].map((step) => JSON.stringify({
   rate_limits: { five_hour: { used_percentage: 12 + step, resets_at: 1_781_270_000 }, seven_day: { used_percentage: 33, resets_at: 1_781_700_000 } },
 }));
 
-/** A rollout as Codex writes it, in the shapes of crates/agents-codex-aider/fixtures/codex-transcript.json. */
+/** A rollout as Codex writes it, in the shapes of crates/main/agent/adapters/codex/fixtures/codex-transcript.json. */
 function codexTranscript(size) {
   const random = randomly(3);
   const lines = [];
@@ -206,7 +206,7 @@ function transcriptEntries(size) {
 
 /** The app's own settings, and what a project says differently. */
 function settings(root) {
-  const { cases } = JSON.parse(fs.readFileSync(path.join(root, 'crates/shared-types/fixtures/default-config.json'), 'utf8'));
+  const { cases } = JSON.parse(fs.readFileSync(path.join(root, 'crates/shared/types/fixtures/default-config.json'), 'utf8'));
   return {
     base: JSON.parse(cases[0].output),
     overrides: { theme: 'light', cardDensity: 'compact', terminal: { fontSize: 15 }, git: { defaultBaseBranch: 'develop' }, labelColors: { port: '#3b82f6', speed: '#22c55e' } },
@@ -364,7 +364,7 @@ function taskCalls() {
 }
 
 const MAKERS = {
-  'mcp-server': ({ write }, { root }) => { write('app-servers.json', fs.readFileSync(path.join(root, 'crates/mcp-server/fixtures/app-servers.json'), 'utf8')); write('calls.json', taskCalls()); },
+  'mcp-server': ({ write }, { root }) => { write('app-servers.json', fs.readFileSync(path.join(root, 'crates/libraries/mcp-server/fixtures/app-servers.json'), 'utf8')); write('calls.json', taskCalls()); },
   'tool-server': ({ write }) => write('projects.json', projectRows()),
   'activity-tracking': ({ write }) => write('sessions.json', sessionActivity()),
   'app-messages-sessions': ({ write }) => write('turns.json', agentTurns()),

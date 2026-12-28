@@ -10,7 +10,7 @@
 //
 // Each entry of `inputs` is the argument list of one call. `call` can be a wrapper, for example one
 // that builds an object, feeds it events and returns its state. The result goes to
-// fixtures/parse-branch.json, which crates/port-fixtures reads in a Rust test.
+// fixtures/parse-branch.json, which crates/port-tools/port-fixtures reads in a Rust test.
 //
 // A name the original does not export can be imported all the same. A recording may also set:
 //

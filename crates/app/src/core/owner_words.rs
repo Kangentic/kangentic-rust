@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use futures_util::FutureExt as _;
+use kangentic_agent_commands::app::SavedDesignGuide;
 use kangentic_agent_common::agent::agent_reply::OwnerReply;
 use kangentic_agent_core::adapter::Feature;
 use kangentic_agent_core::project_context::AppApprovals;
@@ -15,18 +16,17 @@ use kangentic_agent_launch::launch::TurnMessageReading;
 use kangentic_agent_launch::running_work::{
     ApprovalHost, ConversationAgent, ConversationFacts, ConversationSessions, OwnerApprovals,
 };
-use kangentic_analytics_push::analytics::handled_report::{ChokepointDetails, ChokepointReporter};
+use kangentic_analytics::analytics::handled_report::{ChokepointDetails, ChokepointReporter};
 use kangentic_automations::turn_end::AGENT_REPLY_TIMEOUT_MS;
 use kangentic_diagnostics::artifacts::ArtifactError;
 use kangentic_diagnostics::artifacts::design_guide_source::{DesignGuideSources, TerminalConversations};
 use kangentic_diagnostics::artifacts::design_guide_store::DesignGuideStore;
 use kangentic_diagnostics::artifacts::outside::{DesignAgentHost as _, DesignerSessions as _, Sessions as _};
-use kangentic_search_index::calls::{CallTimeout, RetrievalRequest, call};
-use kangentic_search_index::remote_targets::{RemoteTargets, collect_remote_targets};
-use kangentic_search_worker::worker::requests::{ReadLatestTurnMessages, ReadOwnerReplies, TrailFacts};
+use kangentic_retrieval_index::calls::{CallTimeout, RetrievalRequest, call};
+use kangentic_retrieval_index::remote_targets::{RemoteTargets, collect_remote_targets};
+use kangentic_retrieval_worker::worker::requests::{ReadLatestTurnMessages, ReadOwnerReplies, TrailFacts};
 use kangentic_shared_types::{Session, StoredCliTarget};
-use kangentic_tool_commands::app::SavedDesignGuide;
-use kangentic_workflow_core::app::{Databases as _, Projects};
+use kangentic_workflows::app::{Databases as _, Projects};
 use uuid::Uuid;
 
 use super::design_app::{DesignApp, Result, closing, failed};

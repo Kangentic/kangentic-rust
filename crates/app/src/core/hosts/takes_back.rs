@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_core::registry::AgentRegistry;
-use kangentic_app_messages_sessions::app_thread::{AppThread, app_thread};
+use kangentic_ipc_session_handlers::app_thread::{AppThread, app_thread};
 use kangentic_pty_sessions::manager::{RemoteAdoption, StartInput};
 use kangentic_remote_hosts::error::{HostError, Result};
 use kangentic_remote_hosts::rejoin_sessions::{
@@ -14,8 +14,8 @@ use kangentic_remote_hosts::rejoin_sessions::{
 };
 use kangentic_remote_link::Later;
 use kangentic_shared_types::{Session, SessionUsageModel};
-use kangentic_transitions::session_paths::session_output_paths;
-use kangentic_transitions::transition_engine::LaunchAgent as _;
+use kangentic_transition_engine::session_paths::session_output_paths;
+use kangentic_transition_engine::transition_engine::LaunchAgent as _;
 use tokio::sync::oneshot;
 
 use super::app_is_gone;

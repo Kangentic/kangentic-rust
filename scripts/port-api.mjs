@@ -1,6 +1,7 @@
 // Shows what a crate offers, so a task that only calls it does not read its source. `shared-types` alone is
 // about 160,000 tokens.
 //
+// <crate> is the folder of a crate below crates/, as main/git/core.
 //   node scripts/port-api.mjs <crate>                       every public name, one line for each file
 //   node scripts/port-api.mjs <crate> <Name>...             those definitions, and the methods of a type
 //   node scripts/port-api.mjs --from <branch> <crate> ...   the same, from a branch that has not landed

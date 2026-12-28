@@ -21,25 +21,25 @@ use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_pty::OffMainPtySpawner;
-use kangentic_analytics_push::analytics::run_state::{MachineReadings, RunState};
-use kangentic_analytics_push::analytics::run_uptime::{QuitBy, RunUptime};
-use kangentic_analytics_push::outside as analytics;
-use kangentic_app_config::config::atomic_write_json;
-use kangentic_app_config::disk::LocalDisk;
-use kangentic_app_core::files::{JsonFiles, WriteOptions};
-use kangentic_app_messages::accounts::{
+use kangentic_analytics::analytics::run_state::{MachineReadings, RunState};
+use kangentic_analytics::analytics::run_uptime::{QuitBy, RunUptime};
+use kangentic_analytics::outside as analytics;
+use kangentic_config::config::atomic_write_json;
+use kangentic_config::disk::LocalDisk;
+use kangentic_database::SystemStamps;
+use kangentic_ipc_handlers::accounts::{
     AccountMessages, AccountOutside, AccountParts, AccountSessions, AgentMove, AgentRestarts, KeyFilePicker,
     SavedAccounts, ThisComputer,
 };
-use kangentic_app_messages::command_terminals::CommandTerminals;
-use kangentic_app_services::app::{Failure, SessionPathContext, Sessions};
-use kangentic_database::SystemStamps;
+use kangentic_ipc_handlers::command_terminals::CommandTerminals;
+use kangentic_ipc_helpers::app::{Failure, SessionPathContext, Sessions};
 use kangentic_pty_host::scheduling_gap::HostSchedulingGap;
 use kangentic_pty_sessions::events::Events;
 use kangentic_pty_sessions::manager::AccountHome;
 use kangentic_pty_sessions::typing::safe_point::SafePointReader;
 use kangentic_shared_types::{ActivityState, ActivityStatsSnapshot, Session, StoredCliTarget};
-use kangentic_workflow_core::{self as workflows, Workflows};
+use kangentic_startup::files::{JsonFiles, WriteOptions};
+use kangentic_workflows::{self as workflows, Workflows};
 use serde_json::Value;
 use tokio::runtime::Handle;
 

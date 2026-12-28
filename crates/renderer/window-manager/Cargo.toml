@@ -1,0 +1,109 @@
+[package]
+name = "kangentic-ui-window-manager"
+description = "The windows inside the app: open, tile, focus, close and restore"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/window-manager/bridge/pane-open-action.ts",
+    "src/renderer/window-manager/bridge/retained-task-snapshots.ts",
+    "src/renderer/window-manager/bridge/useBrowserDownloadToast.ts",
+    "src/renderer/window-manager/bridge/useBrowserPaneRequestBridge.ts",
+    "src/renderer/window-manager/bridge/useClickOutsideToClose.ts",
+    "src/renderer/window-manager/bridge/useConversationWindowBridge.ts",
+    "src/renderer/window-manager/bridge/useDetailOwnershipSync.ts",
+    "src/renderer/window-manager/bridge/useTaskDetailWindowBridge.ts",
+    "src/renderer/window-manager/bridge/useWindowAutoCloseOnDone.ts",
+    "src/renderer/window-manager/bridge/useWindowFocusReconcile.ts",
+    "src/renderer/window-manager/bridge/useWindowSessionClaims.ts",
+    "src/renderer/window-manager/bridge/useWorkspacePersistence.ts",
+    "src/renderer/window-manager/bridge/window-parking.ts",
+    "src/renderer/window-manager/components/ConversationWindow.tsx",
+    "src/renderer/window-manager/components/FootprintResizer.tsx",
+    "src/renderer/window-manager/components/SnapPreview.tsx",
+    "src/renderer/window-manager/components/TaskDetailWindow.tsx",
+    "src/renderer/window-manager/components/TileSplitter.tsx",
+    "src/renderer/window-manager/components/WindowContent.tsx",
+    "src/renderer/window-manager/components/WindowFrame.tsx",
+    "src/renderer/window-manager/components/WindowLayer.tsx",
+    "src/renderer/window-manager/components/WindowResizeHandles.tsx",
+    "src/renderer/window-manager/components/WindowTitleBar.tsx",
+    "src/renderer/window-manager/context.tsx",
+    "src/renderer/window-manager/dnd/drop-zone.ts",
+    "src/renderer/window-manager/dnd/snap-preview-controller.ts",
+    "src/renderer/window-manager/dnd/snap-zones.ts",
+    "src/renderer/window-manager/dnd/snap.ts",
+    "src/renderer/window-manager/dnd/useWindowDrag.ts",
+    "src/renderer/window-manager/dnd/useWindowResize.ts",
+    "src/renderer/window-manager/hmr.ts",
+    "src/renderer/window-manager/index.ts",
+    "src/renderer/window-manager/light-dismiss/resolve-targets.ts",
+    "src/renderer/window-manager/persistence/restore-workspace.ts",
+    "src/renderer/window-manager/persistence/workspace-saver.ts",
+    "src/renderer/window-manager/persistence/workspace.ts",
+    "src/renderer/window-manager/store/geometry.ts",
+    "src/renderer/window-manager/store/layer-mount-registry.ts",
+    "src/renderer/window-manager/store/monitor-anchor.ts",
+    "src/renderer/window-manager/store/tree-invariants.ts",
+    "src/renderer/window-manager/store/types.ts",
+    "src/renderer/window-manager/store/window-close-registry.ts",
+    "src/renderer/window-manager/store/window-store.ts",
+    "src/renderer/window-manager/terminal/manager-resize-gate.ts",
+    "src/renderer/window-manager/terminal/resize-coalescer.ts",
+    "src/renderer/window-manager/tiling/host-arrangement.ts",
+    "src/renderer/window-manager/tiling/resolve-layout.ts",
+    "src/renderer/window-manager/tiling/tree-ops.ts",
+]
+# WindowViews has a method for each. The app connects them, because their crates can depend on this one.
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+indexmap.workspace = true
+js-sys.workspace = true
+kangentic-artifact-viewer = { path = "../../artifact-viewer" }
+kangentic-core-link.workspace = true
+kangentic-i18n = { path = "../../shared/i18n" }
+kangentic-shared-content = { path = "../../shared/content" }
+kangentic-shared-domain = { path = "../../shared/domain" }
+kangentic-shared-types = { path = "../../shared/types" }
+kangentic-ui-artifacts = { path = "../components/artifacts" }
+kangentic-ui-backlog = { path = "../components/backlog" }
+kangentic-ui-board = { path = "../components/board" }
+kangentic-ui-browser = { path = "../components/browser" }
+kangentic-ui-common = { path = "../components/common" }
+kangentic-ui-utils-board = { path = "../utils/board" }
+kangentic-ui-utils-text = { path = "../utils/text" }
+kangentic-ui-hooks = { path = "../hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../stores/app" }
+kangentic-ui-stores-board = { path = "../stores/board" }
+kangentic-ui-task-detail = { path = "../components/dialogs/task-detail/window" }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+wasm-bindgen.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = ["CssStyleDeclaration", "Document", "DomRect", "Element", "Event", "EventTarget", "FocusOptions", "HtmlElement", "NodeList", "PointerEvent", "Window"]
+
+[dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+# In the workspace through `dioxus`. Its `serialize` has a click that no browser made.
+dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
+dioxus-ssr.workspace = true
+jiff.workspace = true
+kangentic-port-fixtures.workspace = true
+
+# It does not build for the page, which the example pages do.
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+proptest.workspace = true

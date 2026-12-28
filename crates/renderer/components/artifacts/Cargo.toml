@@ -1,0 +1,139 @@
+[package]
+name = "kangentic-ui-artifacts"
+description = "The artifact views, the language prompts and the first steps of a new user"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/components/artifacts/ArtifactsChip.tsx",
+    "src/renderer/components/artifacts/ArtifactsField.tsx",
+    "src/renderer/components/artifacts/VersionTag.tsx",
+    "src/renderer/components/artifacts/artifact-agent-state.ts",
+    "src/renderer/components/artifacts/artifact-draft.ts",
+    "src/renderer/components/artifacts/artifacts-first-save.ts",
+    "src/renderer/components/artifacts/artifacts-focus.ts",
+    "src/renderer/components/artifacts/design-guide-toast.ts",
+    "src/renderer/components/artifacts/publish-toasts.ts",
+    "src/renderer/components/artifacts/useArtifactAccountNames.ts",
+    "src/renderer/components/artifacts/view/AgentBackButton.tsx",
+    "src/renderer/components/artifacts/view/ArtifactAgentDrawer.tsx",
+    "src/renderer/components/artifacts/view/ArtifactCard.tsx",
+    "src/renderer/components/artifacts/view/ArtifactNoAgentRow.tsx",
+    "src/renderer/components/artifacts/view/ArtifactNotesPanel.tsx",
+    "src/renderer/components/artifacts/view/ArtifactPictureMenu.tsx",
+    "src/renderer/components/artifacts/view/ArtifactPublishButton.tsx",
+    "src/renderer/components/artifacts/view/ArtifactTimeline.tsx",
+    "src/renderer/components/artifacts/view/ArtifactToolbar.tsx",
+    "src/renderer/components/artifacts/view/ArtifactVersionMenu.tsx",
+    "src/renderer/components/artifacts/view/ArtifactViewerFrame.tsx",
+    "src/renderer/components/artifacts/view/ArtifactsIntroCard.tsx",
+    "src/renderer/components/artifacts/view/ArtifactsOverview.tsx",
+    "src/renderer/components/artifacts/view/ArtifactsView.tsx",
+    "src/renderer/components/artifacts/view/FloatingPill.tsx",
+    "src/renderer/components/artifacts/view/LinkOpeningView.tsx",
+    "src/renderer/components/artifacts/view/LiveLinkPage.tsx",
+    "src/renderer/components/artifacts/view/MarkNoteField.tsx",
+    "src/renderer/components/artifacts/view/OverviewCanvas.tsx",
+    "src/renderer/components/artifacts/view/ZoomControl.tsx",
+    "src/renderer/components/artifacts/view/artifact-agent.ts",
+    "src/renderer/components/artifacts/view/artifact-notes-model.ts",
+    "src/renderer/components/artifacts/view/artifact-tool-choice.ts",
+    "src/renderer/components/artifacts/view/artifacts-view-model.ts",
+    "src/renderer/components/artifacts/view/canvas-dots.ts",
+    "src/renderer/components/artifacts/view/file-to-base64.ts",
+    "src/renderer/components/artifacts/view/floating-pill-classes.ts",
+    "src/renderer/components/artifacts/view/mark-note-place.ts",
+    "src/renderer/components/artifacts/view/message-image.ts",
+    "src/renderer/components/artifacts/view/open-artifact-link.ts",
+    "src/renderer/components/artifacts/view/open-artifacts-agent-settings.ts",
+    "src/renderer/components/artifacts/view/open-in-default-browser.ts",
+    "src/renderer/components/artifacts/view/overview-layout.ts",
+    "src/renderer/components/artifacts/view/publish-button-state.ts",
+    "src/renderer/components/artifacts/view/timeline-model.ts",
+    "src/renderer/components/artifacts/view/use-artifact-picture-menu.ts",
+    "src/renderer/components/artifacts/view/use-artifact-stills.ts",
+    "src/renderer/components/artifacts/view/use-artifact-timeline.ts",
+    "src/renderer/components/language/LanguageRestartDialog.tsx",
+    "src/renderer/components/language/LanguageSuggestion.tsx",
+    "src/renderer/components/language/language-messages.ts",
+    "src/renderer/components/language/useLanguageRestart.ts",
+    "src/renderer/components/onboarding/OverseerMascot.tsx",
+    "src/renderer/components/onboarding/WalkthroughLayer.tsx",
+    "src/renderer/components/onboarding/WelcomeChecklistDialog.tsx",
+    "src/renderer/components/onboarding/useWalkthroughActivation.ts",
+    "src/renderer/components/onboarding/walkthrough-steps.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+dioxus.workspace = true
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+indexmap.workspace = true
+js-sys.workspace = true
+kangentic-core-link.workspace = true
+kangentic-i18n = { path = "../../../shared/i18n" }
+kangentic-shared-content = { path = "../../../shared/content" }
+kangentic-shared-domain = { path = "../../../shared/domain" }
+kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-ui-board = { path = "../board" }
+kangentic-ui-common = { path = "../common" }
+kangentic-ui-utils-board = { path = "../../utils/board" }
+kangentic-ui-utils-text = { path = "../../utils/text" }
+kangentic-ui-hooks = { path = "../../hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../../stores/app" }
+kangentic-ui-stores-board = { path = "../../stores/board" }
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "Blob",
+    "CanvasRenderingContext2d",
+    "ClipboardEvent",
+    "CssStyleDeclaration",
+    "DataTransfer",
+    "DataTransferItem",
+    "DataTransferItemList",
+    "Document",
+    "DomRect",
+    "DragEvent",
+    "Element",
+    "Event",
+    "File",
+    "FileList",
+    "HtmlButtonElement",
+    "HtmlCanvasElement",
+    "HtmlCollection",
+    "HtmlElement",
+    "HtmlTextAreaElement",
+    "ImageBitmap",
+    "KeyboardEvent",
+    "MediaQueryList",
+    "MouseEvent",
+    "Node",
+    "NodeList",
+    "PointerEvent",
+    "WheelEvent",
+    "Window",
+]
+
+[dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-ssr.workspace = true
+jiff.workspace = true
+kangentic-artifact-viewer = { path = "../../../artifact-viewer" }
+kangentic-port-fixtures.workspace = true
+sha2.workspace = true
+tracing.workspace = true

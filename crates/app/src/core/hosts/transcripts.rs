@@ -18,7 +18,7 @@ use kangentic_agent_core::adapter::grok::GrokAgent;
 use kangentic_agent_core::adapter::kimi::KimiAgent;
 use kangentic_agent_core::adapter::opencode::OpenCodeAgent;
 use kangentic_agent_core::adapter::qwen::QwenAgent;
-use kangentic_agents_opencode_goose::spawn::RemoteProgramRun;
+use kangentic_agent_opencode::spawn::RemoteProgramRun;
 use kangentic_remote_hosts::error::Result;
 use kangentic_remote_hosts::remote_session_relay::{
     RemoteProgramRunner, RemoteTranscriptIndex, TranscriptParser, TranscriptRequest,

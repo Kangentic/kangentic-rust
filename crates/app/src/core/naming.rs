@@ -11,14 +11,14 @@ use std::sync::Arc;
 use kangentic_activity_tracking::Timers;
 use kangentic_agent_launch::launch::SummarizeSlots;
 use kangentic_agent_launch::terminal_namer::{CommandTerminalNamer, TerminalNamerHost};
-use kangentic_app_messages_sessions::app_thread::{AppThread, app_thread};
-use kangentic_app_messages_sessions::system::agents::{AppNamingAgent, AskForName, NamingAgent};
 use kangentic_automations::NamingCall;
+use kangentic_ipc_session_handlers::app_thread::{AppThread, app_thread};
+use kangentic_ipc_session_handlers::system::agents::{AppNamingAgent, AskForName, NamingAgent};
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_shared_types::{BackgroundCallJob, Session};
-use kangentic_workflow_core::agent_app::{Background as _, Settings as _};
-use kangentic_workflow_core::app::Projects as _;
+use kangentic_workflows::agent_app::{Background as _, Settings as _};
+use kangentic_workflows::app::Projects as _;
 use tokio::sync::oneshot;
 
 use super::desk::Desk;

@@ -3,14 +3,14 @@
 
 use std::path::PathBuf;
 
-use kangentic_app_config::config::BoardConfigManager;
+use kangentic_config::config::BoardConfigManager;
 use kangentic_shared_types::{Project, ProjectEnsureGitResult, ProjectPathProbe};
 
 use super::git_messages::{fill_repository, git};
 use super::original::until_written;
 use super::*;
 use crate::core::shared::AppProjects;
-use kangentic_workflow_core::app::Projects;
+use kangentic_workflows::app::Projects;
 
 impl Desktop {
     async fn current(&self) -> Project {

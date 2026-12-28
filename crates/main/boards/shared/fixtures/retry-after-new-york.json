@@ -1,0 +1,9 @@
+{
+  "sources": ["src/main/boards/shared/comments-section.ts","src/main/boards/shared/download-file.ts","src/main/boards/shared/html-to-markdown.ts","src/main/boards/shared/mapping.ts","src/main/boards/shared/network-error.ts","src/main/boards/shared/pkce.ts","src/main/boards/shared/rate-limit.ts","src/main/boards/shared/sealed-token.ts","src/main/boards/shared/sign-in-renewal.ts"],
+  "cases": [
+    {"input":["2026-10-21T07:28:00",1792567620000],"output":14460000},
+    {"input":["Wed, 21 Oct 2026 07:28:00",1792567620000],"output":14460000},
+    {"input":["Wed, 21 Oct 2026 07:28:00 GMT",1792567620000],"output":60000},
+    {"input":["2026-10-21",1792567620000],"output":0}
+  ]
+}

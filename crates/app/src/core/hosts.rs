@@ -25,29 +25,29 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::shared::paths::is_same_path;
 use kangentic_agent_core::agent_list::AgentList;
-use kangentic_analytics_push::analytics::handled_report::ErrorReports;
-use kangentic_app_config::config::{HostTeamFile, HostTeamFiles, HostTeamRead, HostTeamWrite};
-use kangentic_app_config::outside::Later as BoardLater;
-use kangentic_app_messages::register_all::answers::connect_hosts;
-use kangentic_app_messages::register_all::messages::{Answering, Answers};
-use kangentic_app_messages::session_reconcile::SessionReconcile;
-use kangentic_app_messages_sessions::app_thread::{AppThread, AppThreadJobs, app_thread};
-use kangentic_app_messages_sessions::ssh_hosts::{
-    AppHostProjects, HostProjects, remote_projects_root, remove_home_mirrors,
-};
-use kangentic_app_messages_tasks::directory_move::FolderRenames;
-use kangentic_app_messages_tasks::projects::ProjectMessages;
-use kangentic_app_services::app::Failure;
-use kangentic_app_services::program_update_sessions::{AppWork, ProgramUpdateSessions};
+use kangentic_analytics::analytics::handled_report::ErrorReports;
 use kangentic_artifact_viewer::bridge::messages::ssh;
 use kangentic_automations::ChokepointReports;
-use kangentic_boards_github_linear::outside::{Http, HttpRequest};
+use kangentic_boards_shared::outside::{Http, HttpRequest};
+use kangentic_config::config::{HostTeamFile, HostTeamFiles, HostTeamRead, HostTeamWrite};
+use kangentic_config::outside::Later as BoardLater;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{DevPortRepository, RepositoryError, SessionRepository};
 use kangentic_git_core::remote_git::RemoteGitResolver;
 use kangentic_git_worktrees::Worktrees;
 use kangentic_git_worktrees::remote_worktree::RemoteWorktreeResolver;
 use kangentic_git_worktrees::worktrees::DirectoryMoves as _;
+use kangentic_ipc_handlers::register_all::answers::connect_hosts;
+use kangentic_ipc_handlers::register_all::messages::{Answering, Answers};
+use kangentic_ipc_handlers::session_reconcile::SessionReconcile;
+use kangentic_ipc_helpers::app::Failure;
+use kangentic_ipc_helpers::program_update_sessions::{AppWork, ProgramUpdateSessions};
+use kangentic_ipc_session_handlers::app_thread::{AppThread, AppThreadJobs, app_thread};
+use kangentic_ipc_session_handlers::ssh_hosts::{
+    AppHostProjects, HostProjects, remote_projects_root, remove_home_mirrors,
+};
+use kangentic_ipc_task_handlers::directory_move::FolderRenames;
+use kangentic_ipc_task_handlers::projects::ProjectMessages;
 use kangentic_pty_host::entry::system::ssh_programs;
 use kangentic_pty_host::protocol::RemoteLinkState as SessionLink;
 use kangentic_pty_host::request_errors::HostRequestError;
@@ -78,7 +78,7 @@ use kangentic_shared_content::error_reporting::handled_error_copy::{CaughtError,
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_content::error_reporting::user_configuration_error::UserConfigurationError;
 use kangentic_shared_types::{Project, ProjectRemote, ipc};
-use kangentic_transitions::spawn_progress::SpawnProgress;
+use kangentic_transition_engine::spawn_progress::SpawnProgress;
 use tokio::runtime::Handle;
 use tokio::sync::oneshot;
 
@@ -744,7 +744,7 @@ impl HostSide {
         let (hosting, runtime) = (Arc::clone(&self.hosting), self.runtime.clone());
         let reports = Rc::clone(&self.reports);
         move || {
-            use kangentic_workflow_core::agent_app::Background as _;
+            use kangentic_workflows::agent_app::Background as _;
             OnTheDesk.spawn(Box::pin(async move {
                 tools_tried.wait().await;
                 // The hosting starts timers of its own, so it goes on in the runtime.

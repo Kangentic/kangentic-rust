@@ -1,0 +1,413 @@
+//! The browser's cookie jars, asked through a page of theirs.
+
+use std::sync::Arc;
+use std::time::{Duration, UNIX_EPOCH};
+
+use kangentic_browser_pane::{
+    PaneError, PaneSystem, Place, ProcessFailureReason, ProcessKind, ProfileName, Rect,
+    SavedProfile, WindowHandle,
+};
+use kangentic_browser_sessions::cookies::{
+    Cookie, CookieCopyFilter, CookieDetails, CookieJar, CookieJarError, CookieSameSite,
+    copy_cookies,
+};
+use kangentic_browser_sessions::jar_seeder::CookieJars;
+use kangentic_browser_sessions::jar_sweep::{SavedJar, SavedJars};
+use kangentic_browser_sessions::pane_jars::{PaneCookieJars, PaneSavedJars};
+use kangentic_browser_sessions::pane_page::{PaneApp, PanePage};
+use kangentic_browser_sessions::pane_pages::{HiddenPageHost, PageRequest};
+use serde_json::{Value, json};
+use tokio::time::{Instant, sleep};
+
+use crate::fake_panes::PaneWorld;
+
+const JAR: &str = "persist:kng-p1-terminals";
+
+fn jar(world: &PaneWorld) -> Arc<dyn CookieJar> {
+    let host = Arc::clone(&world.app) as Arc<dyn HiddenPageHost>;
+    PaneCookieJars::new(Arc::clone(&world.pages), host).jar(JAR)
+}
+
+async fn open_page(world: &PaneWorld) -> Arc<PanePage> {
+    let request = PageRequest {
+        jar: JAR.to_owned(),
+        place: Place {
+            window: WindowHandle(1),
+            bounds: Rect::new(0, 0, 800, 600),
+            is_shown: true,
+        },
+        app: Arc::clone(&world.app) as Arc<dyn PaneApp>,
+    };
+    world.pages.open(request).await.unwrap()
+}
+
+fn answers(world: &PaneWorld, method: &'static str, answer: Result<Value, PaneError>) {
+    world.panes.answers.lock().unwrap().insert(method, answer);
+}
+
+fn saved_cookies() -> Value {
+    json!({ "cookies": [
+        { "name": "sid", "value": "1", "domain": ".example.com", "path": "/app", "expires": 1_800_000_000.5,
+          "httpOnly": true, "secure": true, "session": false, "sameSite": "None" },
+        { "name": "theme", "value": "", "domain": "example.com", "path": "/", "expires": -1,
+          "httpOnly": false, "secure": false, "session": true },
+    ] })
+}
+
+#[tokio::test(start_paused = true)]
+async fn cookies_are_read_through_a_page_that_uses_the_jar() {
+    let world = PaneWorld::new();
+    answers(&world, "Network.getAllCookies", Ok(saved_cookies()));
+    let page = open_page(&world).await;
+    let jar = jar(&world);
+    assert!(jar.is_open());
+    let expected = [
+        Cookie {
+            name: "sid".to_owned(),
+            value: "1".to_owned(),
+            domain: Some(".example.com".to_owned()),
+            path: Some("/app".to_owned()),
+            secure: true,
+            http_only: true,
+            host_only: false,
+            same_site: CookieSameSite::NoRestriction,
+            expiration_date: Some(1_800_000_000.5),
+        },
+        Cookie {
+            name: "theme".to_owned(),
+            value: String::new(),
+            domain: Some("example.com".to_owned()),
+            path: Some("/".to_owned()),
+            secure: false,
+            http_only: false,
+            host_only: true,
+            same_site: CookieSameSite::Unspecified,
+            expiration_date: None,
+        },
+    ];
+    assert_eq!(jar.cookies().await.unwrap(), expected);
+    assert_eq!(world.panes.count(), 1);
+    page.close();
+    assert!(!jar.is_open());
+}
+
+fn details() -> CookieDetails {
+    CookieDetails {
+        url: "https://example.com/".to_owned(),
+        name: "sid".to_owned(),
+        value: "1".to_owned(),
+        path: "/".to_owned(),
+        secure: true,
+        http_only: false,
+        same_site: CookieSameSite::Unspecified,
+        domain: None,
+        expiration_date: None,
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_cookie_is_written_as_it_was() {
+    let world = PaneWorld::new();
+    answers(&world, "Network.setCookie", Ok(json!({ "success": true })));
+    let jar = jar(&world);
+    jar.set(details()).await.unwrap();
+    jar.set(CookieDetails {
+        same_site: CookieSameSite::Strict,
+        domain: Some(".example.com".to_owned()),
+        expiration_date: Some(1_800_000_000.0),
+        ..details()
+    })
+    .await
+    .unwrap();
+    // A cookie for one host only has no domain, and one for this run no end.
+    let plain = json!({ "url": "https://example.com/", "name": "sid", "value": "1", "path": "/",
+        "secure": true, "httpOnly": false });
+    let mut full = plain.clone();
+    full["sameSite"] = json!("Strict");
+    full["domain"] = json!(".example.com");
+    full["expires"] = json!(1_800_000_000.0);
+    // The browser would make this one secure at an https address, and an http site would never get it.
+    jar.set(CookieDetails {
+        secure: false,
+        ..details()
+    })
+    .await
+    .unwrap();
+    let mut insecure = plain.clone();
+    insecure["url"] = json!("http://example.com/");
+    insecure["secure"] = json!(false);
+    assert_eq!(
+        world.panes.at(0).sent("Network.setCookie"),
+        [plain, full, insecure]
+    );
+
+    world
+        .panes
+        .at(0)
+        .answer("Network.setCookie", Ok(json!({ "success": false })));
+    let refusal = CookieJarError("the browser refused the cookie".to_owned());
+    assert_eq!(jar.set(details()).await, Err(refusal));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_jar_without_a_page_gets_one_hidden_page_for_a_moment() {
+    let world = PaneWorld::new();
+    answers(&world, "Network.getAllCookies", Ok(saved_cookies()));
+    let jar = jar(&world);
+    let (first, second) = tokio::join!(jar.cookies(), jar.cookies());
+    assert_eq!((first.unwrap().len(), second.unwrap().len()), (2, 2));
+    assert!(!jar.is_open());
+    let pane = world.panes.at(0);
+    let place = Place {
+        window: WindowHandle(7),
+        bounds: Rect::new(0, 0, 1, 1),
+        is_shown: false,
+    };
+    assert_eq!((world.panes.count(), pane.place), (1, place));
+    sleep(Duration::from_secs(4)).await;
+    jar.cookies().await.unwrap();
+    sleep(Duration::from_secs(4)).await;
+    assert!(pane.did().is_empty());
+    sleep(Duration::from_secs(2)).await;
+    assert_eq!(pane.did(), ["close"]);
+    jar.cookies().await.unwrap();
+    assert_eq!(world.panes.count(), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_hidden_page_stays_while_a_command_runs() {
+    let world = PaneWorld::new();
+    answers(&world, "Network.setCookie", Ok(json!({ "success": true })));
+    let jar = jar(&world);
+    jar.set(details()).await.unwrap();
+    let pane = world.panes.at(0);
+    pane.hold("Network.getAllCookies");
+    let (slow, quick, ()) = tokio::join!(jar.cookies(), jar.set(details()), async {
+        sleep(Duration::from_secs(8)).await;
+        assert!(pane.did().is_empty());
+        pane.answer_held(&saved_cookies());
+    });
+    assert_eq!((slow.unwrap().len(), quick), (2, Ok(())));
+    // One that nobody waits for any more keeps it no longer.
+    let given_up = tokio::time::timeout(Duration::from_secs(1), jar.cookies()).await;
+    assert!(given_up.is_err());
+    sleep(Duration::from_secs(4)).await;
+    assert!(pane.did().is_empty());
+    sleep(Duration::from_secs(2)).await;
+    assert_eq!(pane.did(), ["close"]);
+}
+
+/// The browser drops a cookie with no end when the jar's last page closed. In the original it lasts as long as
+/// the app.
+#[tokio::test(start_paused = true)]
+async fn a_cookie_of_this_run_outlives_the_jars_last_page() {
+    let world = PaneWorld::new();
+    answers(&world, "Network.getAllCookies", Ok(saved_cookies()));
+    answers(&world, "Network.setCookie", Ok(json!({ "success": true })));
+    let host = Arc::clone(&world.app) as Arc<dyn HiddenPageHost>;
+    let jars = PaneCookieJars::new(Arc::clone(&world.pages), host);
+    let page = open_page(&world).await;
+    jars.jar(JAR).cookies().await.unwrap();
+    jars.jar(JAR).set(details()).await.unwrap();
+    page.close();
+    let theme = json!({ "url": "https://example.com/", "name": "theme", "value": "", "path": "/",
+        "secure": false, "httpOnly": false });
+    let mut theme_written = theme;
+    theme_written["url"] = json!("http://example.com/");
+    let written = world.panes.at(0).sent("Network.setCookie");
+
+    // The one with an end is on the disk, and one that is still there is left alone.
+    let mut left = saved_cookies();
+    left["cookies"].as_array_mut().unwrap().truncate(1);
+    answers(&world, "Network.getAllCookies", Ok(left));
+    jars.jar(JAR).cookies().await.unwrap();
+    assert_eq!(
+        world.panes.at(1).sent("Network.setCookie"),
+        [theme_written, written[0].clone()]
+    );
+
+    // What the page took out itself stays out, and so does what an emptied jar held.
+    sleep(Duration::from_secs(6)).await;
+    jars.jar(JAR).set(details()).await.unwrap();
+    assert_eq!(world.panes.at(2).sent("Network.setCookie").len(), 1);
+    jars.forget(JAR);
+    sleep(Duration::from_secs(6)).await;
+    jars.jar(JAR).cookies().await.unwrap();
+    assert!(world.panes.at(3).sent("Network.setCookie").is_empty());
+}
+
+/// The page of a task comes a moment after the first question about its jar. No hidden page is opened beside it.
+#[tokio::test(start_paused = true)]
+async fn a_jar_whose_page_is_on_its_way_is_asked_through_that_page() {
+    let world = PaneWorld::new();
+    answers(&world, "Network.getAllCookies", Ok(saved_cookies()));
+    answers(&world, "Network.setCookie", Ok(json!({ "success": true })));
+    let host = Arc::clone(&world.app) as Arc<dyn HiddenPageHost>;
+    let jars = PaneCookieJars::new(Arc::clone(&world.pages), host);
+    // An earlier page of the jar leaves a cookie of this run behind.
+    let earlier = open_page(&world).await;
+    jars.jar(JAR).set(details()).await.unwrap();
+    earlier.close();
+
+    let coming = world.pages.page_is_coming(JAR).unwrap();
+    let opens = async {
+        sleep(Duration::from_millis(100)).await;
+        let page = open_page(&world).await;
+        jars.put_back(JAR, &page).await;
+        drop(coming);
+        page
+    };
+    let jar = jars.jar(JAR);
+    let (_page, cookies) = tokio::join!(opens, jar.cookies());
+    assert_eq!(cookies.unwrap().len(), 2);
+    assert_eq!(world.panes.count(), 2);
+    let page = world.panes.at(1);
+    assert_eq!(
+        page.sent("Network.setCookie").len(),
+        1,
+        "the cookie of this run is back"
+    );
+    // Once to see what is missing, before anybody else is answered, and once for the question.
+    assert_eq!(page.sent("Network.getAllCookies").len(), 2);
+
+    // One that never comes holds nobody up for ever.
+    let _never = world.pages.page_is_coming("persist:kng-p1-other").unwrap();
+    let began = Instant::now();
+    jars.jar("persist:kng-p1-other").cookies().await.unwrap();
+    assert_eq!(
+        (world.panes.count(), began.elapsed()),
+        (3, Duration::from_secs(10))
+    );
+}
+
+/// A page made ahead and the one a person asked for can both be on their way.
+#[tokio::test(start_paused = true)]
+async fn a_jar_waits_for_every_page_on_its_way() {
+    let world = PaneWorld::new();
+    answers(&world, "Network.getAllCookies", Ok(saved_cookies()));
+    let first = world.pages.page_is_coming(JAR).unwrap();
+    let second = world.pages.page_is_coming(JAR).unwrap();
+    let opens = async {
+        drop(second);
+        sleep(Duration::from_millis(100)).await;
+        let page = open_page(&world).await;
+        drop(first);
+        page
+    };
+    let jar = jar(&world);
+    let (_page, cookies) = tokio::join!(opens, jar.cookies());
+    assert_eq!((cookies.unwrap().len(), world.panes.count()), (2, 1));
+}
+
+/// Two cookies can have one name, and the later one has to win.
+#[tokio::test(start_paused = true)]
+async fn cookies_that_wait_for_a_page_are_written_in_their_order() {
+    let world = PaneWorld::new();
+    answers(&world, "Network.setCookie", Ok(json!({ "success": true })));
+    let names: Vec<_> = (0..200).map(|number| format!("sign-in-{number}")).collect();
+    let cookies: Vec<_> = names
+        .iter()
+        .map(|name| json!({ "name": name, "value": "", "domain": ".example.com", "path": "/", "secure": true }))
+        .collect();
+    answers(
+        &world,
+        "Network.getAllCookies",
+        Ok(json!({ "cookies": cookies })),
+    );
+    let host = Arc::clone(&world.app) as Arc<dyn HiddenPageHost>;
+    let jars = PaneCookieJars::new(Arc::clone(&world.pages), host);
+    let source = jars.jar("persist:kng-p1-identity");
+    let coming = world.pages.page_is_coming(JAR).unwrap();
+    let opens = async {
+        sleep(Duration::from_millis(100)).await;
+        let page = open_page(&world).await;
+        drop(coming);
+        page
+    };
+    let (target, filter) = (jars.jar(JAR), CookieCopyFilter::default());
+    let (_page, copied) = tokio::join!(opens, copy_cookies(&*source, &*target, &filter, 0));
+    assert_eq!(copied.unwrap().copied, 200);
+    let written = world.panes.at(1).sent("Network.setCookie");
+    let written: Vec<_> = written
+        .iter()
+        .map(|cookie| cookie["name"].clone())
+        .collect();
+    assert_eq!(written, names);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_hidden_page_that_crashed_is_replaced() {
+    let world = PaneWorld::new();
+    answers(&world, "Network.getAllCookies", Ok(saved_cookies()));
+    let jar = jar(&world);
+    jar.cookies().await.unwrap();
+    let crashed = world.panes.at(0);
+    crashed.fails(ProcessKind::Page, ProcessFailureReason::Crashed);
+    crashed.answer("Network.getAllCookies", Err(PaneError::PageCrashed));
+    assert_eq!(jar.cookies().await.unwrap().len(), 2);
+    assert_eq!(
+        (world.panes.count(), crashed.did()),
+        (2, vec!["close".to_owned()])
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_jar_that_does_not_answer_says_so() {
+    let world = PaneWorld::new();
+    let _page = open_page(&world).await;
+    world.panes.at(0).hold("Network.getAllCookies");
+    let began = Instant::now();
+    let error = jar(&world).cookies().await.unwrap_err();
+    assert_eq!(error, CookieJarError("no answer in 10000 ms".to_owned()));
+    assert_eq!(began.elapsed(), Duration::from_secs(10));
+
+    let host = Arc::clone(&world.app) as Arc<dyn HiddenPageHost>;
+    let unknown = PaneCookieJars::new(Arc::clone(&world.pages), host).jar("persist:../elsewhere");
+    assert!(!unknown.is_open() && unknown.cookies().await.is_err());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_page_that_closes_just_then_does_not_lose_the_answer() {
+    let world = PaneWorld::new();
+    answers(&world, "Network.getAllCookies", Ok(saved_cookies()));
+    let _page = open_page(&world).await;
+    world
+        .panes
+        .at(0)
+        .answer("Network.getAllCookies", Err(PaneError::Closed));
+    assert_eq!(jar(&world).cookies().await.unwrap().len(), 2);
+    assert_eq!(world.panes.count(), 2);
+    // Nor does the question whose answer nobody waits for at first.
+    let asked = jar(&world).ask_cookies().await.unwrap();
+    assert_eq!(asked.await.unwrap().len(), 2);
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_jars_on_disk_are_the_browsers_profiles() {
+    let world = PaneWorld::new();
+    let name = ProfileName::from_jar("kng-p1-terminals").unwrap();
+    *world.panes.saved.lock().unwrap() = vec![
+        SavedProfile {
+            name: name.clone(),
+            modified: Some(UNIX_EPOCH + Duration::from_millis(1_767_225_600_123)),
+        },
+        SavedProfile {
+            name,
+            modified: None,
+        },
+    ];
+    let jars = PaneSavedJars(Arc::clone(&world.panes) as Arc<dyn PaneSystem>);
+    let named = |modified_at| SavedJar {
+        name: "kng-p1-terminals".to_owned(),
+        modified_at,
+    };
+    assert_eq!(
+        jars.saved().unwrap(),
+        [named(Some(1_767_225_600_123)), named(None)]
+    );
+    jars.delete("kng-p1-terminals").await.unwrap();
+    assert!(jars.delete("../elsewhere").await.is_err());
+    assert_eq!(*world.panes.deleted.lock().unwrap(), ["kng-p1-terminals"]);
+    *world.panes.refuses.lock().unwrap() = Some(PaneError::Unavailable);
+    assert!(jars.saved().is_err());
+}

@@ -2,7 +2,7 @@
 
 use kangentic_agent_core::transcripts::ResolvedTaskTranscript;
 use kangentic_mobile_bridge::handlers::transcript_sync::{TranscriptSync, slice_transcript_window};
-use kangentic_search_worker::worker::phones::{PhoneSync, PhoneTranscripts};
+use kangentic_retrieval_worker::worker::phones::{PhoneSync, PhoneTranscripts};
 use kangentic_shared_types::Number;
 use serde_json::{Value, json};
 

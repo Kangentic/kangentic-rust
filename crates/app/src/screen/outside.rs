@@ -29,11 +29,6 @@ use kangentic_ui_common::outside::{
 use kangentic_ui_common::page::{self, ElementRef};
 use kangentic_ui_common::popover_position::{PopoverOptions, PopoverPlacement};
 use kangentic_ui_common::tooltip::TooltipRow;
-use kangentic_ui_helpers_board::keybindings::ClickModifiers;
-use kangentic_ui_helpers_board::open::{FailureFields, TimedToastInput, Toasts as _};
-use kangentic_ui_helpers_board::overlay_gate::OverlayGate;
-use kangentic_ui_helpers_text::icon_registry::{ICON_CATALOG_TEXT, IconCatalogSource};
-use kangentic_ui_helpers_text::link_open::LinkTarget;
 use kangentic_ui_hooks::input::{BrowserInput, InputEvent, InputTarget};
 use kangentic_ui_hooks::pr_pill_fit::{self, PrPillFitInput};
 use kangentic_ui_hooks::use_all_existing_labels::all_existing_labels;
@@ -42,15 +37,20 @@ use kangentic_ui_hooks::use_description_mentions::{
 };
 use kangentic_ui_hooks::use_label_usage::LabelledItems;
 use kangentic_ui_hooks::{ipc_error, pr_state, use_device_pixel_ratio, use_keybinding, use_link_opener};
+use kangentic_ui_settings_panel::settings::settings_card::InfoTip;
+use kangentic_ui_settings_panel::settings::shared::INPUT_CLASS;
 use kangentic_ui_sidebar::board_manager::automation_drafts;
-use kangentic_ui_stats_accounts::settings::settings_card::InfoTip;
-use kangentic_ui_stats_accounts::settings::shared::INPUT_CLASS;
 use kangentic_ui_stores::backlog::BacklogState;
 use kangentic_ui_stores::pr_sign_in::PrSignInState;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::screen::{BOARD, Screens, show_store};
 use kangentic_ui_stores_board::window::Window;
-use kangentic_ui_windows::terminal::browser::BrowserWindow;
+use kangentic_ui_utils_board::keybindings::ClickModifiers;
+use kangentic_ui_utils_board::open::{FailureFields, TimedToastInput, Toasts as _};
+use kangentic_ui_utils_board::overlay_gate::OverlayGate;
+use kangentic_ui_utils_text::icon_registry::{ICON_CATALOG_TEXT, IconCatalogSource};
+use kangentic_ui_utils_text::link_open::LinkTarget;
+use kangentic_ui_window_manager::terminal::browser::BrowserWindow;
 use wasm_bindgen::JsCast as _;
 use web_sys::HtmlTextAreaElement;
 

@@ -5,7 +5,7 @@
 
 /**
  * Runs in the page: note every question to the core and when its answer came. Only the port has this link, and
- * its page asks through `window.__TAURI__.core.invoke` (`crates/ui-kit/src/link/window.rs`), looked up at each call.
+ * its page asks through `window.__TAURI__.core.invoke` (`crates/renderer/kit/src/link/window.rs`), looked up at each call.
  */
 function watchCore() {
   const core = window.__TAURI__?.core;

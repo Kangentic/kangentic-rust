@@ -1,0 +1,116 @@
+[package]
+name = "kangentic-devtools-screens"
+description = "The developer tools' own screens, and the tools an agent inspects a preview with"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/devtools/index.ts",
+    "src/devtools/install.ts",
+    "src/devtools/mcp/preview-tools.ts",
+    "src/devtools/mcp/register.ts",
+    "src/devtools/preload/install-globals.ts",
+    "src/devtools/preload/mutation-observer.ts",
+    "src/devtools/preload/react-fiber-walker.ts",
+    "src/devtools/renderer/DevToolsSections.tsx",
+    "src/devtools/renderer/TestHarness.tsx",
+    "src/devtools/renderer/install.tsx",
+    "src/devtools/renderer/lag-recorder.ts",
+    "src/devtools/renderer/state-mirror.ts",
+    "src/devtools/renderer/store-state.ts",
+    "src/devtools/shared/types.ts",
+    "src/devtools/worker/dev-index-methods.ts",
+]
+
+[lints]
+workspace = true
+
+# One package for two programs. The app's own program has the tools and the start of the inspection server.
+# Its page has the screens, and what the server reads in it.
+[dependencies]
+dioxus.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+jiff.workspace = true
+js-sys.workspace = true
+kangentic-core-link = { path = "../../shared/core-link" }
+kangentic-shared-content = { path = "../../shared/content" }
+kangentic-shared-domain = { path = "../../shared/domain" }
+kangentic-shared-types = { path = "../../shared/types" }
+kangentic-ui-common = { path = "../../renderer/components/common" }
+kangentic-ui-utils-board = { path = "../../renderer/utils/board" }
+kangentic-ui-utils-text = { path = "../../renderer/utils/text" }
+kangentic-ui-hooks = { path = "../../renderer/hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-settings-panel = { path = "../../renderer/components/settings/panel" }
+kangentic-ui-stores = { path = "../../renderer/stores/app" }
+kangentic-ui-stores-board = { path = "../../renderer/stores/board" }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+wasm-bindgen.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "CanvasRenderingContext2d",
+    "Document",
+    "DomRect",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlCanvasElement",
+    "HtmlElement",
+    "MouseEvent",
+    "MutationObserver",
+    "MutationObserverInit",
+    "MutationRecord",
+    "Node",
+    "NodeList",
+    "Performance",
+    "PerformanceObserver",
+    "PerformanceObserverEntryList",
+    "PerformanceObserverInit",
+    "PointerEvent",
+    "Storage",
+    "Window",
+    "console",
+]
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+async-trait = "0.1"
+kangentic-agent-common = { path = "../../main/agent/common" }
+kangentic-analytics = { path = "../../main/analytics" }
+kangentic-browser-cdp = { path = "../../main/browser/cdp" }
+kangentic-database = { path = "../../main/db/database" }
+kangentic-devtools = { path = "../main" }
+kangentic-diagnostics = { path = "../../main/diagnostics" }
+kangentic-mcp-server = { path = "../../libraries/mcp-server" }
+kangentic-protocol = { path = "../../protocol" }
+kangentic-run-guard.workspace = true
+kangentic-retrieval-index = { path = "../../main/retrieval/index" }
+kangentic-agent-mcp-http = { path = "../../main/agent/mcp-http" }
+reqwest.workspace = true
+rusqlite.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+# In the workspace through `dioxus`. Its `serialize` has clicks that no browser made.
+dioxus-html = { version = "=0.7.10", default-features = false, features = ["serialize"] }
+dioxus-ssr.workspace = true
+kangentic-port-fixtures.workspace = true
+
+[dev-dependencies.web-sys]
+workspace = true
+features = ["DomTokenList", "Location"]
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+kangentic-remote-hosts = { path = "../../main/remote/hosts" }
+tempfile.workspace = true

@@ -8,8 +8,8 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use kangentic_app_core::windows::{saved_window_bounds, window_background_color};
 use kangentic_run_guard::RunGuard;
+use kangentic_startup::windows::{saved_window_bounds, window_background_color};
 use tauri::{Manager as _, Theme, WebviewWindow};
 use tokio::sync::watch;
 

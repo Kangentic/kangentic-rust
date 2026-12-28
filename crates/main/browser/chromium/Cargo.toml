@@ -1,0 +1,118 @@
+[package]
+name = "kangentic-chromium-pane"
+description = "The browser pane drawn by a Chromium of the app's own, for macOS and Linux"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# No original is ported here: Electron's own <webview> did this job, as for `browser-pane`.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[features]
+# The helper program that holds Chromium. Off, so nobody who builds the workspace downloads 180 MB or needs CMake.
+engine = ["dep:cef", "dep:kangentic-run-guard"]
+# The same code with nothing to link, to check its types for a system this computer cannot build for.
+types-only = ["engine", "cef/dox"]
+
+# On Windows the helper is a DLL that Chromium's own starter program (`bootstrap.exe`) loads, which is what gives it
+# the sandbox. The starter carries the name of the DLL.
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+# The helper everywhere else.
+[[bin]]
+name = "kangentic-chromium"
+path = "src/bin/kangentic-chromium.rs"
+required-features = ["engine"]
+
+[[example]]
+name = "chromium_pane_check"
+path = "examples/pane_check/main.rs"
+
+[[example]]
+name = "chromium_session_check"
+path = "examples/session_check/main.rs"
+
+[[example]]
+name = "chromium_media_check"
+path = "examples/media_check/main.rs"
+
+[[example]]
+name = "chromium_off_screen"
+path = "examples/off_screen.rs"
+required-features = ["engine"]
+
+[dependencies]
+kangentic-browser-pane = { path = "../pane" }
+serde.workspace = true
+# raw_value: a DevTools answer is passed on as the text it came as.
+serde_json = { workspace = true, features = ["raw_value"] }
+
+cef = { version = "=156.7.0", default-features = false, optional = true }
+
+[build-dependencies]
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Wdk_System_Threading",
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_Security",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Threading",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# The sandbox is off in the test container, and nowhere else.
+kangentic-run-guard = { workspace = true, optional = true }
+# X11 without a C library, so without unsafe code here.
+x11rb = { version = "0.14", features = ["shape"] }
+
+# Chromium runs inside the app there, and its view is a child of the app's window.
+[target.'cfg(target_os = "macos")'.dependencies]
+# Its reader of the processes of a Mac.
+kangentic-pty-output = { path = "../../pty/output" }
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSEvent", "NSGraphics", "NSMenu", "NSResponder", "NSView", "NSWindow", "objc2-quartz-core", "objc2-core-foundation"] }
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFCGTypes", "CFDate", "CFRunLoop"] }
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGPath"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSGeometry", "NSString", "NSThread", "objc2-core-foundation"] }
+objc2-quartz-core = { version = "0.3", default-features = false, features = ["std", "CALayer", "CAShapeLayer", "objc2-core-foundation", "objc2-core-graphics"] }
+
+[dev-dependencies]
+kangentic-browser-cdp = { path = "../cdp" }
+kangentic-browser-sessions = { path = "../sessions" }
+kangentic-run-guard.workspace = true
+kangentic-shared-domain = { path = "../../../shared/domain" }
+kangentic-shared-types = { path = "../../../shared/types" }
+base64.workspace = true
+jiff.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+
+# For the examples, which nothing starts by itself.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+raw-window-handle = "0.6"
+tauri = { version = "2.13", default-features = false, features = ["test", "wry", "x11"] }
+x11rb = { version = "0.14", features = ["shape", "xtest"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+tauri = { version = "2.13", default-features = false, features = ["test", "wry"] }
+webview2-com = "0.39"
+windows = { version = "0.62", features = [
+  "Win32_Storage_Xps",
+  "Win32_System_ProcessStatus",
+] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSGraphicsContext"] }
+tauri = { version = "2.13", default-features = false, features = ["test", "wry"] }

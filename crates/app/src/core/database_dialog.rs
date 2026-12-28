@@ -4,7 +4,7 @@ use std::error::Error;
 use std::sync::Arc;
 use std::time::Duration;
 
-use kangentic_app_config::databases::{DialogWindows, GlobalDatabaseDialog, MessageBox};
+use kangentic_config::databases::{DialogWindows, GlobalDatabaseDialog, MessageBox};
 use kangentic_shared_types::ipc;
 use serde_json::Value;
 use tokio::runtime::Handle;
@@ -110,7 +110,7 @@ mod tests {
     use super::*;
     use crate::window_messages::{Standing, WindowAnswer, WindowAsks, WindowStands};
 
-    /// What the dialog says and when it comes is recorded in `app-config`. This is the way to the window and back.
+    /// What the dialog says and when it comes is recorded in `config`. This is the way to the window and back.
     #[tokio::test(flavor = "multi_thread")]
     async fn the_window_asks_and_goes_before_the_core_ends() {
         let folder = tempfile::tempdir().unwrap();

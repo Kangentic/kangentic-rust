@@ -1,11 +1,11 @@
 //! What the first board asks for, so that one message can answer all of it.
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_app_messages::register_all::messages::Answering;
 use kangentic_artifact_viewer::bridge::messages::{
     app, automations, board_config, config, project_groups, projects, swimlanes, tasks,
 };
 use kangentic_core_link::Request;
+use kangentic_ipc_handlers::register_all::messages::Answering;
 
 use crate::messages::Ready;
 use crate::start_list::FINISHED_ON_FIRST_BOARD;

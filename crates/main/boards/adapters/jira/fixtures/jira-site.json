@@ -1,0 +1,24 @@
+{
+  "sources": ["src/main/analytics/crash-notice.ts","src/main/analytics/error-reporting.ts","src/main/analytics/focus-clock.ts","src/main/analytics/handled-report.ts","src/main/analytics/native-crash-event.ts","src/main/analytics/redact-event-paths.ts","src/main/analytics/renderer-classification.ts","src/main/analytics/reportable-module-name.ts","src/main/analytics/run-state-tags.ts","src/main/analytics/run-uptime.ts","src/main/boards/adapters/jira/adapter.ts","src/main/boards/adapters/jira/client.ts","src/main/boards/adapters/jira/constants.ts","src/main/boards/adapters/jira/credential-store.ts","src/main/boards/adapters/jira/ipc-handlers.ts","src/main/boards/adapters/jira/jql.ts","src/main/boards/adapters/jira/mapper.ts","src/main/boards/adapters/jira/oauth-tokens.ts","src/main/boards/adapters/jira/oauth.ts","src/main/boards/adapters/jira/site.ts","src/main/boards/adapters/jira/url-parser.ts","src/main/boards/shared/auth.ts","src/main/boards/shared/comments-section.ts","src/main/boards/shared/connect-messages.ts","src/main/boards/shared/download-file.ts","src/main/boards/shared/encrypted-secret-file.ts","src/main/boards/shared/html-to-markdown.ts","src/main/boards/shared/index.ts","src/main/boards/shared/loopback-sign-in.ts","src/main/boards/shared/mapping.ts","src/main/boards/shared/network-error.ts","src/main/boards/shared/rate-limit.ts","src/main/boards/shared/sealed-token.ts","src/main/boards/shared/sign-in-renewal.ts","src/main/boards/shared/site-credential-store.ts","src/main/boards/shared/source-store.ts","src/main/boards/shared/types.ts","src/main/browser/cpu-speed-limit.ts","src/main/browser/wake-clock.ts","src/main/config/board-config/atomic-write.ts","src/main/config/data-dir-failure.ts","src/main/config/paths.ts","src/main/config/write-failure-notice.ts","src/main/diagnostics/descriptor-table.ts","src/main/diagnostics/sqlite-busy-holders.ts","src/main/i18n/main-i18n.ts","src/main/quit-cause.ts","src/main/safe-write.ts","src/main/shared/abort-utils.ts","src/main/shared/git-file-pointer.ts","src/main/shared/project-roots.ts","src/main/shutdown-deadline.ts","src/main/shutdown-state.ts","src/main/utility-process/stderr-tail.ts","src/shared/docs-links.ts","src/shared/error-reporting/benign-renderer-errors.ts","src/shared/error-reporting/handled-error-copy.ts","src/shared/error-reporting/ipc-rejection.ts","src/shared/error-reporting/refusal.ts","src/shared/error-reporting/sentry-breadcrumbs.ts","src/shared/error-reporting/sentry-data-collection.ts","src/shared/error-reporting/user-configuration-error.ts","src/shared/i18n/english.ts","src/shared/i18n/locales.ts","src/shared/i18n/text.ts","src/shared/ipc-channels.ts"],
+  "cases": [
+    {"input":["Acme.atlassian.net"],"output":["https://acme.atlassian.net","acme.atlassian.net"]},
+    {"input":[" https://jira.example.com:8443/jira/browse/ENG "],"output":["https://jira.example.com:8443/jira","jira.example.com:8443/jira"]},
+    {"input":["http://jira:8080/browse/ENG-1"],"output":["http://jira:8080","http://jira:8080"]},
+    {"input":["http://10.0.0.5:8080/jira/browse/ENG-1"],"output":["http://10.0.0.5:8080/jira","http://10.0.0.5:8080/jira"]},
+    {"input":["jira:8080"],"output":["https://jira:8080","jira:8080"]},
+    {"input":["http://acme.atlassian.net"],"output":["https://acme.atlassian.net","acme.atlassian.net"]},
+    {"input":["http://jira.example.com:8080"],"output":["http://jira.example.com:8080","http://jira.example.com:8080"]},
+    {"input":["example.com/jira"],"output":["https://example.com/jira","example.com/jira"]},
+    {"input":["https://example.com/jira/"],"output":["https://example.com/jira","example.com/jira"]},
+    {"input":["example.com//jira//"],"output":["https://example.com//jira","example.com//jira"]},
+    {"input":["acme.atlassian.net:8443/x"],"output":["https://acme.atlassian.net:8443","acme.atlassian.net:8443"]},
+    {"input":["x.JIRA.com/y"],"output":["https://x.jira.com","x.jira.com"]},
+    {"input":["https://example.com/a/login.jsp?x"],"output":["https://example.com/a","example.com/a"]},
+    {"input":["https://example.com/a/rest/browse/"],"output":["https://example.com/a","example.com/a"]},
+    {"input":["example.com?x=1"],"output":["https://example.com","example.com"]},
+    {"input":["https://"],"threw":"Not a Jira site: https://"},
+    {"input":["not a site"],"threw":"Not a Jira site: not a site"},
+    {"input":[""],"threw":"Enter your Jira site."},
+    {"input":[" "],"threw":"Enter your Jira site."}
+  ]
+}

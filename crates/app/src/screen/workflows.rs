@@ -9,13 +9,13 @@ use kangentic_ui_app::hooks::use_terminal_file_drop::DropTarget;
 use kangentic_ui_app::hooks::use_terminal_refit::{RefitOptions, RefitTerminal, use_terminal_refit};
 use kangentic_ui_app::hooks::use_workflow_agent_working::{select_agent_session, use_workflow_agent_working};
 use kangentic_ui_common::page::ElementRef;
-use kangentic_ui_helpers_board::terminal_arrival_focus::ArrivalFocusSite;
-use kangentic_ui_helpers_text::terminal_find::TerminalFind;
 use kangentic_ui_stores_board::Shared;
-use kangentic_ui_terminals::file_drop_overlay::FileDropOverlay;
-use kangentic_ui_terminals::monitor_detail_layer::MonitorDetailContent;
-use kangentic_ui_terminals::terminal_find_bar::TerminalFindBar;
-use kangentic_ui_windows::TaskDetailRenderInput;
+use kangentic_ui_terminal::file_drop_overlay::FileDropOverlay;
+use kangentic_ui_terminal::monitor_detail_layer::MonitorDetailContent;
+use kangentic_ui_terminal::terminal_find_bar::TerminalFindBar;
+use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
+use kangentic_ui_utils_text::terminal_find::TerminalFind;
+use kangentic_ui_window_manager::TaskDetailRenderInput;
 use kangentic_ui_workflows::open::{
     TerminalFileDrop, TerminalHandle, TerminalOptions, TerminalRefit, WorkflowsOthers,
 };
@@ -42,7 +42,7 @@ fn FindBar(session_id: String, pane: ElementRef, find: Callback<(), Rc<dyn Termi
     // One for as long as the terminal is there, as the bar follows the terminal it got first.
     let terminal = use_hook(|| {
         let terminal = FoundTerminal(find.call(()));
-        kangentic_ui_terminals::open::TerminalHandle::new(terminal)
+        kangentic_ui_terminal::open::TerminalHandle::new(terminal)
     });
     rsx! {
         TerminalFindBar { terminal, session_id, pane }

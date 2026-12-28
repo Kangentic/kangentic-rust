@@ -7,7 +7,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use kangentic_app_config::config::AppPaths;
+use kangentic_config::config::AppPaths;
 use kangentic_run_guard::RunRefused;
 use serde_json::Value;
 

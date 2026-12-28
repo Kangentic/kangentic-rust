@@ -7,19 +7,19 @@ use std::sync::Arc;
 use kangentic_agent_launch::issue_links::{
     IssueLinkHost, IssueLinkStage, IssueLinkTitles, IssueRemote, IssueTitleRefresher,
 };
-use kangentic_analytics_push::analytics::handled_report::{ErrorReports as _, ReportDetails};
-use kangentic_app_config::databases::Databases;
-use kangentic_app_messages::register_all::messages::caught;
-use kangentic_app_messages_tasks::projects::IssueTitles;
-use kangentic_boards_github_linear::board_registry::BoardRegistry;
-use kangentic_boards_github_linear::error::BoardError;
-use kangentic_boards_github_linear::shared::adapter::IssueLookupResult;
-use kangentic_boards_jira_gitlab_azure::gitlab::GitLabAccounts;
+use kangentic_analytics::analytics::handled_report::{ErrorReports as _, ReportDetails};
+use kangentic_boards_jira::gitlab::GitLabAccounts;
+use kangentic_boards_shared::board_registry::BoardRegistry;
+use kangentic_boards_shared::error::BoardError;
+use kangentic_boards_shared::shared::adapter::IssueLookupResult;
+use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{IssueLinkRepository, RepositoryError};
 use kangentic_git_worktrees::Worktrees;
-use kangentic_pull_requests::adapters::azure_devops::remote::AzureRemote;
-use kangentic_pull_requests::adapters::github::remote::GitHubRemote;
+use kangentic_ipc_handlers::register_all::messages::caught;
+use kangentic_ipc_task_handlers::projects::IssueTitles;
+use kangentic_pr::adapters::azure_devops::remote::AzureRemote;
+use kangentic_pr::adapters::github::remote::GitHubRemote;
 use kangentic_shared_domain::issue_links::ParsedIssueLink;
 use kangentic_shared_types::ExternalSource;
 
@@ -160,7 +160,7 @@ pub fn issue_titles(host: IssueHost, databases: Arc<Databases>) -> IssueTitles {
 
 #[cfg(test)]
 mod tests {
-    use kangentic_app_services::app::OpenProject as _;
+    use kangentic_ipc_helpers::app::OpenProject as _;
     use kangentic_run_guard::RunGuard;
     use tokio::runtime::Handle;
 

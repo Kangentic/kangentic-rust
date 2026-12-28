@@ -9,8 +9,8 @@ use kangentic_ui_app::hooks::use_project_board_prompts::use_project_board_prompt
 use kangentic_ui_app::hooks::use_project_relocation::use_project_relocation;
 use kangentic_ui_app::hooks::use_terminal::theme::TERMINAL_DEFAULT_COLORS;
 use kangentic_ui_changes_list::changes_scope;
-use kangentic_ui_settings::app::{OpenTabParts, ProjectRelocation};
-use kangentic_ui_settings::terminal_tab::TerminalColorKey;
+use kangentic_ui_settings_tabs::app::{OpenTabParts, ProjectRelocation};
+use kangentic_ui_settings_tabs::terminal_tab::TerminalColorKey;
 use kangentic_ui_stores_board::Shared;
 
 use super::app::Links;

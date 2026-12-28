@@ -17,13 +17,8 @@ use kangentic_agent_bridge::BridgedAgents;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::cli_target::CliPlace;
 use kangentic_agent_core::registry::AgentRegistry;
-use kangentic_app_messages::ipc_context::IpcContext;
-use kangentic_app_messages::register_all::messages::caught;
-use kangentic_app_messages_sessions::app_thread::AppThread;
-use kangentic_app_services::agent_spawn::StartServices;
-use kangentic_app_services::app::ToolServer as _;
-use kangentic_app_services::session_file_delivery::{RemoveSessionFile, SessionFiles};
-use kangentic_artifact_store::service::LocalArtifacts;
+use kangentic_agent_mcp_http::caller_url::append_caller_session;
+use kangentic_artifacts::service::LocalArtifacts;
 use kangentic_automations::app::PasteErrors;
 use kangentic_automations::turn_app::{AgentSessions, TerminalPaste};
 use kangentic_automations::turn_end::{OwnerTurns, TypedMessages};
@@ -36,22 +31,27 @@ use kangentic_diagnostics::artifacts::outside::{
     SessionOutputs, Sessions, SpawnCli, SpawnPlaces, ToolServer, TurnWrite,
 };
 use kangentic_git_worktrees::worktrees::Worktrees;
+use kangentic_ipc_handlers::ipc_context::IpcContext;
+use kangentic_ipc_handlers::register_all::messages::caught;
+use kangentic_ipc_helpers::agent_spawn::StartServices;
+use kangentic_ipc_helpers::app::ToolServer as _;
+use kangentic_ipc_helpers::session_file_delivery::{RemoveSessionFile, SessionFiles};
+use kangentic_ipc_session_handlers::app_thread::AppThread;
 use kangentic_pty_sessions::manager::{DataTapHold, SessionManager, StartInput};
 use kangentic_pty_sessions::reports::launch::{LaunchReporter, PreflightFailure};
 use kangentic_remote_hosts::remote_host_service::EndSessions;
-use kangentic_search_index::calls::{CallTimeout, RetrievalCalls, call};
-use kangentic_search_index::remote_targets::collect_remote_targets;
-use kangentic_search_worker::agents::WorkerAgents;
-use kangentic_search_worker::conversation::indexer::OffTaskRun;
-use kangentic_search_worker::worker::requests::RecordOffTaskAgentTurns;
+use kangentic_retrieval_index::calls::{CallTimeout, RetrievalCalls, call};
+use kangentic_retrieval_index::remote_targets::collect_remote_targets;
+use kangentic_retrieval_worker::agents::WorkerAgents;
+use kangentic_retrieval_worker::conversation::indexer::OffTaskRun;
+use kangentic_retrieval_worker::worker::requests::RecordOffTaskAgentTurns;
 use kangentic_shared_types::{
     ActivityState, AppConfigBrowserAutomation, LaunchStartPath, Number, OrUnknown, Session, SessionUsage,
     SpawnSessionInput, StoredCliTarget, Task,
 };
-use kangentic_tool_server::caller_url::append_caller_session;
-use kangentic_transitions::session_paths::session_output_paths;
-use kangentic_transitions::transition_engine::{LaunchAgent as _, PulledFiles, ResumedConversation};
-use kangentic_workflow_core::Workflows;
+use kangentic_transition_engine::session_paths::session_output_paths;
+use kangentic_transition_engine::transition_engine::{LaunchAgent as _, PulledFiles, ResumedConversation};
+use kangentic_workflows::Workflows;
 use tokio::runtime::Handle;
 use tokio_util::sync::CancellationToken;
 

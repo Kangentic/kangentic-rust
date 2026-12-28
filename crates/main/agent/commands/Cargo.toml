@@ -1,0 +1,95 @@
+[package]
+name = "kangentic-agent-commands"
+description = "What each tool an agent calls does on a board"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+  "src/main/agent/commands/account-commands.ts",
+  "src/main/agent/commands/activity-interval-commands.ts",
+  "src/main/agent/commands/analytics-commands.ts",
+  "src/main/agent/commands/artifact-commands.ts",
+  "src/main/agent/commands/artifact-params.ts",
+  "src/main/agent/commands/attachment-input.ts",
+  "src/main/agent/commands/automation-commands.ts",
+  "src/main/agent/commands/backlog-commands.ts",
+  "src/main/agent/commands/bounded-tail-read.ts",
+  "src/main/agent/commands/column-commands.ts",
+  "src/main/agent/commands/column-enums.ts",
+  "src/main/agent/commands/column-resolver.ts",
+  "src/main/agent/commands/column-task-order.ts",
+  "src/main/agent/commands/design-guide-commands.ts",
+  "src/main/agent/commands/dev-port-commands.ts",
+  "src/main/agent/commands/handoff-commands.ts",
+  "src/main/agent/commands/index.ts",
+  "src/main/agent/commands/inspect-commands.ts",
+  "src/main/agent/commands/inventory-commands.ts",
+  "src/main/agent/commands/label-and-priority.ts",
+  "src/main/agent/commands/move-message-limit.ts",
+  "src/main/agent/commands/profile-commands.ts",
+  "src/main/agent/commands/prompt-commands.ts",
+  "src/main/agent/commands/running-work-guard.ts",
+  "src/main/agent/commands/search-commands.ts",
+  "src/main/agent/commands/session-files-commands.ts",
+  "src/main/agent/commands/structured-transcript.ts",
+  "src/main/agent/commands/task-commands.ts",
+  "src/main/agent/commands/task-edit-note.ts",
+  "src/main/agent/commands/task-knowledge-lines.ts",
+  "src/main/agent/commands/task-ordering.ts",
+  "src/main/agent/commands/task-report-commands.ts",
+  "src/main/agent/commands/task-resolver.ts",
+  "src/main/agent/commands/types.ts",
+  "src/main/agent/commands/usage-commands.ts",
+  "src/main/agent/commands/workflow-commands.ts",
+]
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait = "0.1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-accounts = { path = "../../accounts" }
+kangentic-activity-tracking = { path = "../../activity-engine/tracking" }
+kangentic-agent-common = { path = "../common" }
+kangentic-agent-launch = { path = "../launch" }
+kangentic-config = { path = "../../config" }
+kangentic-artifacts = { path = "../../artifacts" }
+kangentic-automations = { path = "../../automations" }
+kangentic-database = { path = "../../db/database" }
+kangentic-db-repositories = { path = "../../db/repositories" }
+kangentic-diagnostics = { path = "../../diagnostics" }
+kangentic-git-core = { path = "../../git/core" }
+kangentic-git-worktrees = { path = "../../git/worktrees" }
+kangentic-i18n = { path = "../../../shared/i18n" }
+kangentic-protocol = { path = "../../../protocol" }
+kangentic-pty-host = { path = "../../pty/host" }
+kangentic-pr = { path = "../../pr" }
+kangentic-remote-hosts = { path = "../../remote/hosts" }
+kangentic-remote-link = { path = "../../remote/link" }
+kangentic-retrieval-index = { path = "../../retrieval/index" }
+kangentic-shared-content = { path = "../../../shared/content" }
+kangentic-shared-domain = { path = "../../../shared/domain" }
+kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-transition-engine = { path = "../../transition-engine/engine" }
+kangentic-workflows = { path = "../../workflows" }
+regex.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+base64.workspace = true
+kangentic-analytics = { path = "../../analytics" }
+kangentic-port-fixtures.workspace = true
+tempfile.workspace = true

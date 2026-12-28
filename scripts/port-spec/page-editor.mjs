@@ -1,6 +1,6 @@
 /**
  * `window.__monaco` for the specs that read the diff editor through it. The port has an editor of its own, so this
- * says in monaco's words what that editor answers. `crates/spec-page/src/on_window/editor.rs` puts the answers on
+ * says in monaco's words what that editor answers. `crates/port-tools/spec-page/src/on_window/editor.rs` puts the answers on
  * `window.__portDiffViewers`.
  *
  * Nothing here works out what the editor should show. Focus, sizes and elements come from the page. Where it is

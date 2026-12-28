@@ -1,0 +1,102 @@
+[package]
+name = "kangentic-pty-host"
+description = "The process that owns every terminal, and the ports terminals talk through"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+  "src/main/dev-ports/dev-port-allocator.ts",
+  "src/main/pty/host/agent-process-presence.ts",
+  "src/main/pty/host/dead-root-orphans.ts",
+  "src/main/pty/host/exited-root-wait.ts",
+  "src/main/pty/host/history-view.ts",
+  "src/main/pty/host/host-cli-processes.ts",
+  "src/main/pty/host/host-exec.ts",
+  "src/main/pty/host/host-handled-error.ts",
+  "src/main/pty/host/host-process-table.ts",
+  "src/main/pty/host/host-process-tree-probe.ts",
+  "src/main/pty/host/host-scheduling-gap.ts",
+  "src/main/pty/host/host-spawn-service.ts",
+  "src/main/pty/host/host-transcript-sink.ts",
+  "src/main/pty/host/protocol.ts",
+  "src/main/pty/host/pty-host-client.ts",
+  "src/main/pty/host/pty-host-core.ts",
+  "src/main/pty/host/pty-host-entry.ts",
+  "src/main/pty/host/pty-host-report.ts",
+  "src/main/pty/host/pty-host-request-errors.ts",
+  "src/main/pty/host/root-pid-gate.ts",
+  "src/main/pty/host/shutdown-wait.ts",
+  "src/main/pty/host/spawn-worker/protocol.ts",
+  "src/main/pty/host/spawn-worker/spawn-worker-entry.ts",
+  "src/main/pty/host/spawn-worker/spawn-worker-handler.ts",
+  "src/main/pty/host/transcript-worker/protocol.ts",
+  "src/main/pty/host/transcript-worker/transcript-store.ts",
+  "src/main/pty/host/transcript-worker/transcript-worker-entry.ts",
+  "src/main/pty/host/utility-pty-host-transport.ts",
+  "src/main/pty/host/worker-spawn-service.ts",
+]
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+kangentic-activity-tracking = { path = "../../activity-engine/tracking" }
+kangentic-agent-common = { path = "../../agent/common" }
+kangentic-analytics = { path = "../../analytics" }
+kangentic-config = { path = "../../config" }
+kangentic-core-link.workspace = true
+kangentic-database = { path = "../../db/database" }
+kangentic-db-repositories = { path = "../../db/repositories" }
+kangentic-diagnostics = { path = "../../diagnostics" }
+kangentic-pty-lifecycle = { path = "../lifecycle" }
+kangentic-pty-output = { path = "../output" }
+kangentic-remote-hosts = { path = "../../remote/hosts" }
+kangentic-remote-link = { path = "../../remote/link" }
+kangentic-run-guard = { path = "../../run-guard" }
+kangentic-shared-content = { path = "../../../shared/content" }
+kangentic-shared-domain = { path = "../../../shared/domain" }
+kangentic-shared-types = { path = "../../../shared/types" }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+regex.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
+thiserror.workspace = true
+tokio = { workspace = true, features = ["net", "rt", "sync", "time"] }
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"] }
+
+[target."cfg(windows)".dependencies]
+windows = { version = "0.101", features = [
+  "Win32_Foundation",
+  "Win32_Networking_WinSock",
+  "Win32_Security",
+  "Win32_Storage_FileSystem",
+  "Win32_System_Console",
+  "Win32_System_IO",
+  "Win32_System_LibraryLoader",
+  "Win32_System_Pipes",
+  "Win32_System_Threading",
+] }
+
+[target."cfg(unix)".dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+kangentic-speed-kit = { path = "../../../port-tools/speed-kit" }
+bytes = "1"
+kangentic-port-fixtures.workspace = true
+kangentic-pty-screen-grid = { path = "../screen-grid" }
+kangentic-terminal-view = { path = "../../../libraries/terminal-view" }
+proptest.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "test-util"] }
+
+# For `examples/host_replay.rs`, which asks Windows for its own memory.
+[target."cfg(windows)".dev-dependencies]
+windows = { version = "0.101", features = ["Win32_System_ProcessStatus"] }

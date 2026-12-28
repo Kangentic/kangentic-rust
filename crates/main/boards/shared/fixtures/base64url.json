@@ -1,0 +1,19 @@
+{
+  "sources": ["src/main/boards/shared/comments-section.ts","src/main/boards/shared/download-file.ts","src/main/boards/shared/html-to-markdown.ts","src/main/boards/shared/mapping.ts","src/main/boards/shared/network-error.ts","src/main/boards/shared/pkce.ts","src/main/boards/shared/rate-limit.ts","src/main/boards/shared/sealed-token.ts","src/main/boards/shared/sign-in-renewal.ts"],
+  "cases": [
+    {"input":[""],"output":null},
+    {"input":["="],"output":null},
+    {"input":["AA"],"output":[0]},
+    {"input":["AA=="],"output":[0]},
+    {"input":["AA="],"output":[0]},
+    {"input":["AA==="],"output":null},
+    {"input":["AAA"],"output":[0,0]},
+    {"input":["AAAA"],"output":[0,0,0]},
+    {"input":["AAAAA"],"output":null},
+    {"input":["AB"],"output":[0]},
+    {"input":["-_-_"],"output":[251,255,191]},
+    {"input":["+/+/"],"output":null},
+    {"input":["A A"],"output":null},
+    {"input":["AAAA\n"],"output":null}
+  ]
+}

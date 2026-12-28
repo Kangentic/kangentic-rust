@@ -6,7 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use kangentic_agent_common::files::{FileIdentity, FileStat, Files, SystemFiles};
-use kangentic_boards_github_linear::obsidian::{SystemVaultFiles, VaultEntry, VaultFileStats, VaultFiles};
+use kangentic_boards_shared::obsidian::{SystemVaultFiles, VaultEntry, VaultFileStats, VaultFiles};
 use kangentic_db_repositories::{AttachmentFiles, LocalAttachmentFiles};
 use kangentic_remote_hosts::disk::{Disk, DiskFile, WritableFile};
 use kangentic_run_guard::RunGuard;

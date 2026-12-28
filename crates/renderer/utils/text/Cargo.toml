@@ -1,0 +1,112 @@
+[package]
+name = "kangentic-ui-utils-text"
+description = "What the screens share for markdown, terminal links, terminal fonts, tooltips and layout"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+open = []
+sources = [
+    "src/renderer/addons/fit-addon.ts",
+    "src/renderer/utils/hmr-resync-scheduler.ts",
+    "src/renderer/utils/icon-catalog.ts",
+    "src/renderer/utils/icon-registry.ts",
+    "src/renderer/utils/idle-toast.ts",
+    "src/renderer/utils/incoming-write-queue.ts",
+    "src/renderer/utils/intent-keyboard-sensor.ts",
+    "src/renderer/utils/link-open.ts",
+    "src/renderer/utils/markdown-alert-kinds.ts",
+    "src/renderer/utils/markdown-document-pipeline.ts",
+    "src/renderer/utils/markdown-document-plugins.ts",
+    "src/renderer/utils/markdown-editing.ts",
+    "src/renderer/utils/markdown-paste-html.ts",
+    "src/renderer/utils/markdown-repo-link.ts",
+    "src/renderer/utils/minute-clock.ts",
+    "src/renderer/utils/mono-font-family.ts",
+    "src/renderer/utils/motion-reduced.ts",
+    "src/renderer/utils/native-terminal-defaults.ts",
+    "src/renderer/utils/next-project.ts",
+    "src/renderer/utils/on-idle.ts",
+    "src/renderer/utils/open-task-from-notification.ts",
+    "src/renderer/utils/page-back-registry.ts",
+    "src/renderer/utils/pane-focus.ts",
+    "src/renderer/utils/panel-sessions.ts",
+    "src/renderer/utils/parked-terminals.ts",
+    "src/renderer/utils/pill-provenance.ts",
+    "src/renderer/utils/pop-out-link-browser.ts",
+    "src/renderer/utils/progress-color.ts",
+    "src/renderer/utils/project-folder-toast.ts",
+    "src/renderer/utils/project-probe.ts",
+    "src/renderer/utils/push-to-talk-buttons.ts",
+    "src/renderer/utils/rate-limit-window.ts",
+    "src/renderer/utils/readable-text.ts",
+    "src/renderer/utils/rebind-state.ts",
+    "src/renderer/utils/run-order-slide.ts",
+    "src/renderer/utils/scroll-latency-probe.ts",
+    "src/renderer/utils/send-to-backlog-confirm.ts",
+    "src/renderer/utils/session-toggle.ts",
+    "src/renderer/utils/shared-resize-observer.ts",
+    "src/renderer/utils/shell-display-name.ts",
+    "src/renderer/utils/slugify.ts",
+    "src/renderer/utils/spinner-wait.ts",
+    "src/renderer/utils/strip-markdown.ts",
+    "src/renderer/utils/tab-focus.ts",
+    "src/renderer/utils/task-automations.ts",
+    "src/renderer/utils/task-link-browser.ts",
+    "src/renderer/utils/template-vars.ts",
+    "src/renderer/utils/terminal-clipboard.ts",
+    "src/renderer/utils/terminal-file-place.ts",
+    "src/renderer/utils/terminal-find-registry.ts",
+    "src/renderer/utils/terminal-find.ts",
+    "src/renderer/utils/terminal-font-apply.ts",
+    "src/renderer/utils/terminal-font-size.ts",
+    "src/renderer/utils/terminal-force-collapse.ts",
+    "src/renderer/utils/terminal-init-queue.ts",
+    "src/renderer/utils/terminal-layout-transition.ts",
+    "src/renderer/utils/terminal-link-handler.ts",
+    "src/renderer/utils/terminal-links/buffer-line-text.ts",
+    "src/renderer/utils/terminal-links/link-gesture.ts",
+    "src/renderer/utils/terminal-links/link-path-cache.ts",
+    "src/renderer/utils/terminal-links/link-providers.ts",
+    "src/renderer/utils/terminal-links/link-targets.ts",
+    "src/renderer/utils/terminal-links/link-tip.ts",
+    "src/renderer/utils/terminal-links/parse-links.ts",
+    "src/renderer/utils/terminal-links/register-terminal-links.ts",
+    "src/renderer/utils/terminal-mount-registry.ts",
+    "src/renderer/utils/terminal-query-replies.ts",
+    "src/renderer/utils/terminal-repaint-wait.ts",
+    "src/renderer/utils/terminal-typing.ts",
+    "src/renderer/utils/terminal-visibility.ts",
+    "src/renderer/utils/terminal-webgl.ts",
+    "src/renderer/utils/text-measure.ts",
+    "src/renderer/utils/tooltip.ts",
+    "src/renderer/utils/window-closing.ts",
+    "src/renderer/utils/workflow-refusal.ts",
+    "src/renderer/utils/worktree-placement.tsx",
+    "src/renderer/utils/write-batcher.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+html5ever = "0.40"
+indexmap.workspace = true
+kangentic-i18n = { path = "../../../shared/i18n" }
+kangentic-shared-content = { path = "../../../shared/content" }
+kangentic-shared-domain = { path = "../../../shared/domain" }
+kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-ui-utils-board = { path = "../board" }
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true

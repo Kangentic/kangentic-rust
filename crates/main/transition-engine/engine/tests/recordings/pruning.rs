@@ -1,0 +1,570 @@
+//! Which folders of a project cleanup takes away. The recorder cannot run the original past a removal, so these are
+//! cases of its own tests: `resource-cleanup`, `prune-orphaned-dirs`, `orphan-sweep-refusal-report`,
+//! `project-folder-sweep` and `task-session-folder-cleanup`. Three have no test there and follow its code:
+//! `a_file_among_the_folders_stays`, `a_link_among_the_folders_stays_and_does_not_count` and
+//! `a_project_is_cleaned_in_order`.
+
+use std::collections::{BTreeMap, HashSet};
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use kangentic_analytics::analytics::handled_report::ReportLevel;
+use kangentic_shared_types::Session;
+use serde_json::{Value, json};
+
+use crate::cleanup_world::{NOW_MS, PROJECT, World, owned};
+use crate::harness::wait_for;
+
+const HOUR_MS: u64 = 60 * 60_000;
+const DAY_MS: u64 = 24 * HOUR_MS;
+const FIVE: [&str; 5] = ["a", "b", "c", "d", "e"];
+
+fn path_of(kind: &str, name: &str) -> String {
+    format!("{PROJECT}/.kangentic/{kind}/{name}")
+}
+
+/// A task that is being worked on. `values` are more columns, as SQL.
+fn task(id: &str, columns: &str, values: &str) -> String {
+    format!(
+        "INSERT INTO tasks (id, display_id, title, position, created_at, updated_at, swimlane_id{columns}) \
+         VALUES ('{id}', (SELECT COALESCE(MAX(display_id), 100) + 1 FROM tasks), 'Task {id}', 0, 't', 't', \
+         (SELECT id FROM swimlanes WHERE role IS NULL LIMIT 1){values})"
+    )
+}
+
+/// Task 5, in To Do.
+fn to_do(id: &str, columns: &str, values: &str) -> String {
+    format!(
+        "INSERT INTO tasks (id, display_id, title, position, created_at, updated_at, swimlane_id{columns}) \
+         VALUES ('{id}', 5, 'Task {id}', 0, 't', 't', (SELECT id FROM swimlanes WHERE role = 'todo'){values})"
+    )
+}
+
+fn world_with(rows: &[String], kind: &str, names: &[&str]) -> Rc<World> {
+    let world = World::with_rows(rows);
+    add_folders(&world, kind, names, DAY_MS);
+    world
+}
+
+fn add_folders(world: &World, kind: &str, names: &[&str], age_ms: u64) {
+    for name in names {
+        world.disk.add_folder(&path_of(kind, name), NOW_MS - age_ms);
+    }
+}
+
+fn prune(world: &Rc<World>) -> Vec<Value> {
+    wait_for(world.cleanup().prune_orphaned_folders(PROJECT, &HashSet::new())).unwrap();
+    world.log.take()
+}
+
+fn set_aside(kind: &str, name: &str) -> Value {
+    json!(["set-aside", kind, path_of(kind, name)])
+}
+
+fn cleared(name: &str) -> Value {
+    json!(["clear-links", path_of("worktrees", name)])
+}
+
+fn deleted(name: &str) -> Value {
+    json!(["delete", path_of("sessions", name)])
+}
+
+fn session(id: &str, task_id: &str) -> Session {
+    serde_json::from_value(json!({
+        "id": id, "taskId": task_id, "projectId": "p", "pid": null, "status": "running", "shell": "bash",
+        "cwd": PROJECT, "startedAt": "t", "exitCode": null, "resuming": false, "agentSessionId": null,
+    }))
+    .unwrap()
+}
+
+#[test]
+fn each_kind_of_orphan_goes_its_own_way() {
+    let world = World::with_rows(&[]);
+    for kind in ["worktrees", "sessions", "tasks", "artifacts"] {
+        add_folders(&world, kind, &["old"], DAY_MS);
+    }
+    let expected = [
+        cleared("old"),
+        set_aside("worktrees", "old"),
+        deleted("old"),
+        set_aside("tasks", "old"),
+        set_aside("artifacts", "old"),
+    ];
+    assert_eq!(prune(&world), expected);
+    // There is nothing to read the second time.
+    assert_eq!(prune(&world), Vec::<Value>::new());
+}
+
+#[test]
+fn a_folder_that_cannot_be_moved_is_not_deleted() {
+    let world = world_with(&[], "worktrees", &["held-open"]);
+    world.is_move_refused.set(true);
+    assert_eq!(
+        prune(&world),
+        [cleared("held-open"), set_aside("worktrees", "held-open")]
+    );
+    assert!(world.disk.holds(&path_of("worktrees", "held-open")));
+}
+
+#[test]
+fn a_file_among_the_folders_stays() {
+    let world = world_with(&[], "tasks", &["old"]);
+    let file = path_of("tasks", "notes.txt");
+    world
+        .disk
+        .add_files(&BTreeMap::from([(file.clone(), String::new())]));
+    assert_eq!(prune(&world), [set_aside("tasks", "old")]);
+    assert!(world.disk.holds(&file));
+}
+
+#[test]
+fn a_link_among_the_folders_stays_and_does_not_count() {
+    for kind in ["worktrees", "sessions"] {
+        let world = World::with_rows(&[]);
+        for name in FIVE {
+            world.disk.link(&path_of(kind, name));
+        }
+        // Five orphans would be refused and reported.
+        assert_eq!(prune(&world), Vec::<Value>::new());
+        assert!(world.reports.take().is_empty());
+        assert!(world.disk.holds(&path_of(kind, "a")));
+    }
+}
+
+#[test]
+fn a_sweep_of_most_of_a_folder_is_refused() {
+    let rows = [task(
+        "kept-task",
+        ", worktree_path",
+        ", '/repo/.kangentic/worktrees/kept'",
+    )];
+    let world = world_with(&rows, "tasks", &["kept-task", "a", "b", "c", "d", "e"]);
+    add_folders(&world, "sessions", &["dead-session"], DAY_MS);
+    assert_eq!(prune(&world), [deleted("dead-session")]);
+    assert_eq!(world.reports.take().len(), 1);
+
+    let world = world_with(&[], "tasks", &["a", "b", "c", "d"]);
+    assert_eq!(prune(&world).len(), 4);
+    assert!(world.reports.take().is_empty());
+
+    let rows = FIVE.map(|id| task(id, "", ""));
+    let world = world_with(&rows, "tasks", &FIVE);
+    add_folders(&world, "tasks", &["v", "w", "x", "y", "z"], DAY_MS);
+    assert_eq!(prune(&world).len(), 5);
+    assert!(world.reports.take().is_empty());
+}
+
+#[test]
+fn a_refusal_is_reported_once_for_each_kind_of_folder() {
+    let world = world_with(&[], "tasks", &FIVE);
+    add_folders(&world, "worktrees", &FIVE, DAY_MS);
+    let cleanup = world.cleanup();
+    for _ in 0..2 {
+        wait_for(cleanup.prune_orphaned_folders(PROJECT, &HashSet::new())).unwrap();
+    }
+    // The counts are worked out for the one report only.
+    assert_eq!(
+        world.log.take(),
+        [json!(["git", "worktree", "list", "--porcelain"])]
+    );
+    let reports = world.reports.take();
+    let folders: Vec<&String> = reports
+        .iter()
+        .map(|(_, details)| &details.tags["folder"])
+        .collect();
+    assert_eq!(folders, ["worktree", "task"]);
+    let (message, details) = &reports[1];
+    assert_eq!(message, "Refused an orphan sweep of most of a task folder");
+    assert_eq!(
+        json!(details.tags),
+        json!({ "source": "orphan_sweep_refused", "folder": "task" })
+    );
+    let fingerprint = details.fingerprint.as_deref().unwrap();
+    assert_eq!(fingerprint, ["orphan-sweep-refused", "task"]);
+    assert_eq!(details.level, ReportLevel::Warning);
+    // A new run of the app reports it again.
+    prune(&world);
+    assert_eq!(world.reports.take().len(), 2);
+}
+
+fn reported_sweep(world: &Rc<World>) -> Value {
+    prune(world);
+    let reports = world.reports.take();
+    assert_eq!(reports.len(), 1);
+    json!(reports[0].1.contexts["orphan_sweep"])
+}
+
+#[test]
+fn a_report_says_how_old_the_newest_orphan_is() {
+    let ages = [
+        (HOUR_MS / 2, "<1h"),
+        (2 * HOUR_MS, "1-24h"),
+        (23 * HOUR_MS, "1-24h"),
+        (25 * HOUR_MS, "1-7d"),
+        (8 * DAY_MS, "7-30d"),
+        (31 * DAY_MS, ">30d"),
+    ];
+    for (age_ms, bucket) in ages {
+        let world = World::with_rows(&[]);
+        add_folders(&world, "tasks", &FIVE, age_ms);
+        let expected = json!({ "orphans": 5, "directories": 5, "newest_orphan_age": bucket, "tasks": "0" });
+        assert_eq!(reported_sweep(&world), expected);
+    }
+    let world = World::with_rows(&[]);
+    add_folders(&world, "tasks", &FIVE, 40 * DAY_MS);
+    add_folders(&world, "tasks", &["c"], 2 * HOUR_MS);
+    assert_eq!(reported_sweep(&world)["newest_orphan_age"], "1-24h");
+}
+
+#[test]
+fn a_report_says_how_many_tasks_there_are() {
+    let counts = [
+        (0, "0"),
+        (1, "1-4"),
+        (4, "1-4"),
+        (5, "5-19"),
+        (19, "5-19"),
+        (20, "20-99"),
+        (99, "20-99"),
+        (100, ">=100"),
+    ];
+    for (count, bucket) in counts {
+        for kind in ["worktrees", "sessions", "tasks", "artifacts"] {
+            let rows: Vec<String> = (0..count)
+                .map(|index| {
+                    let archived_at = if index < count / 2 { "'t'" } else { "NULL" };
+                    task(
+                        &format!("row-{index}"),
+                        ", archived_at",
+                        &format!(", {archived_at}"),
+                    )
+                })
+                .collect();
+            let world = world_with(&rows, kind, &FIVE);
+            assert_eq!(reported_sweep(&world)["tasks"], bucket);
+        }
+    }
+}
+
+/// A folder's `.git` file and the mark it leads to.
+fn mark(world: &World, name: &str, mark: &str) {
+    let admin = format!("{PROJECT}/.git/worktrees/{name}");
+    world.disk.add_files(&BTreeMap::from([
+        (
+            format!("{}/.git", path_of("worktrees", name)),
+            format!("gitdir: {admin}\n"),
+        ),
+        (format!("{admin}/kangentic-task"), format!("{mark}\n")),
+    ]));
+}
+
+#[test]
+fn a_report_says_what_the_orphaned_worktrees_are() {
+    let rows = [
+        task(
+            "task-live",
+            ", worktree_path",
+            ", '/repo/.kangentic/worktrees/900'",
+        ),
+        task("task-unnamed", ", worktree_path", ", '/'"),
+        task("task-known", ", worktree_folder", ", '1'"),
+    ];
+    let names = [
+        "1",
+        "2",
+        "3",
+        "fix-acme-billing-1a2b3c4d",
+        "fix-acme-invoices-5e6f7a8b",
+        "4",
+        "900",
+    ];
+    let world = world_with(&rows, "worktrees", &names);
+    mark(&world, "2", "task-known");
+    mark(&world, "4", "task-of-another-board");
+    let listed = ["1", "2", "4"].map(|name| format!("worktree {}\n", path_of("worktrees", name)));
+    world.listing.replace(Some(listed.concat()));
+    let expected = json!({
+        "orphans": 5, "directories": 7, "newest_orphan_age": "1-7d", "tasks": "1-4", "rows_with_path": 2,
+        "rows_unnamed": 1, "orphans_in_worktree_folder": 1, "orphans_numbered": 3, "orphans_named": 2,
+        "orphans_listed_by_git": 2, "orphans_marked": 1, "kept_marked_elsewhere": 1, "kept_mark_unreadable": 0,
+    });
+    assert_eq!(reported_sweep(&world).to_string(), expected.to_string());
+    for name in names {
+        assert!(world.disk.holds(&path_of("worktrees", name)));
+    }
+}
+
+#[test]
+fn worktrees_marked_for_another_board_count_on_neither_side() {
+    let world = world_with(&[], "worktrees", &FIVE);
+    for index in 0..6 {
+        let name = format!("other-{index}");
+        add_folders(&world, "worktrees", &[&name], DAY_MS);
+        mark(&world, &name, &format!("task-of-another-board-{index}"));
+    }
+    let sweep = reported_sweep(&world);
+    assert_eq!(
+        (&sweep["orphans"], &sweep["directories"]),
+        (&json!(5), &json!(11))
+    );
+    assert_eq!(
+        (&sweep["kept_marked_elsewhere"], &sweep["kept_mark_unreadable"]),
+        (&json!(6), &json!(0))
+    );
+
+    // With no more of them than that, the marked ones stay and the rest goes.
+    let world = world_with(&[], "worktrees", &["mine", "theirs"]);
+    mark(&world, "theirs", "task-of-another-board");
+    assert_eq!(prune(&world), [cleared("mine"), set_aside("worktrees", "mine")]);
+}
+
+#[test]
+fn a_folder_that_something_names_stays() {
+    let rows = [
+        task(
+            "task-1",
+            ", worktree_path, session_id",
+            ", '/repo/.kangentic/worktrees/my-task-abcd1234', 'pty-session-1'",
+        ),
+        task(
+            "task-2",
+            ", worktree_path",
+            ", '\\REPO\\.kangentic\\worktrees\\spelled-differently'",
+        ),
+        task(
+            "archived",
+            ", worktree_path, archived_at",
+            ", '/repo/.kangentic/worktrees/archived-task', 't'",
+        ),
+        // Only a recorded folder does not keep it.
+        task("task-3", ", worktree_folder", ", 'left-behind'"),
+        "INSERT INTO sessions (id, task_id, session_type, command, cwd, started_at) \
+         VALUES ('recorded', 'task-1', 'claude_agent', 'claude', '/repo', 't')"
+            .to_owned(),
+    ];
+    let world = World::with_rows(&rows);
+    let worktrees = [
+        "42",
+        "archived-task",
+        "left-behind",
+        "my-task-abcd1234",
+        "spare_0a1b2c3d",
+        "spelled-differently",
+    ];
+    add_folders(&world, "worktrees", &worktrees, DAY_MS);
+    world.held.borrow_mut().insert(path_of("worktrees", "42"));
+    let sessions = [
+        "dead",
+        "kept-on-host",
+        "live",
+        "pty-session-1",
+        "recorded",
+        "task-1",
+        "workflow",
+    ];
+    add_folders(&world, "sessions", &sessions, DAY_MS);
+    world.sessions.replace(vec![session("live", "workflow")]);
+    add_folders(&world, "tasks", &["archived", "gone", "task-1"], DAY_MS);
+    add_folders(&world, "artifacts", &["archived", "gone", "task-1"], DAY_MS);
+    let keep = HashSet::from(["kept-on-host".to_owned()]);
+    wait_for(world.cleanup().prune_orphaned_folders(PROJECT, &keep)).unwrap();
+    let expected = [
+        cleared("left-behind"),
+        set_aside("worktrees", "left-behind"),
+        deleted("dead"),
+        set_aside("tasks", "gone"),
+        set_aside("artifacts", "gone"),
+    ];
+    assert_eq!(world.log.take(), expected);
+}
+
+#[test]
+fn a_worktree_that_is_claimed_or_linked_stays() {
+    let world = world_with(&[], "worktrees", &["claimed", "other", "stuck"]);
+    let claimed = path_of("worktrees", "claimed");
+    world.held_while_clearing.borrow_mut().insert(claimed);
+    world
+        .stuck_links
+        .borrow_mut()
+        .insert(path_of("worktrees", "stuck"));
+    let expected = [
+        cleared("claimed"),
+        cleared("other"),
+        set_aside("worktrees", "other"),
+        cleared("stuck"),
+    ];
+    assert_eq!(prune(&world), expected);
+}
+
+#[test]
+fn a_fresh_folder_and_one_that_cannot_be_read_stay() {
+    let world = world_with(&[], "sessions", &["stale", "vanished"]);
+    add_folders(&world, "sessions", &["fresh"], 10 * 60_000 - 1);
+    add_folders(&world, "sessions", &["just-old-enough"], 10 * 60_000);
+    world.disk.refuse_stat(&path_of("sessions", "vanished"));
+    assert_eq!(prune(&world), [deleted("just-old-enough"), deleted("stale")]);
+}
+
+#[test]
+fn a_folder_that_cannot_be_deleted_does_not_stop_the_rest() {
+    let world = world_with(&[], "sessions", &["locked", "other"]);
+    world
+        .undeletable
+        .borrow_mut()
+        .insert(path_of("sessions", "locked"));
+    assert_eq!(prune(&world), [deleted("locked"), deleted("other")]);
+}
+
+fn clean_to_do(world: &Rc<World>) -> Vec<Value> {
+    wait_for(world.cleanup().clean_to_do_tasks(PROJECT)).unwrap();
+    world.log.take()
+}
+
+fn removed_by_git(name: &str) -> Value {
+    json!(["git", "worktree", "remove", "--force", path_of("worktrees", name)])
+}
+
+/// The end of a pass over the task `one`, which recorded no branch.
+fn branch_deletion() -> [Value; 2] {
+    [
+        json!(["git", "worktree", "prune"]),
+        json!(["git", "branch", "-D", "task-one-one"]),
+    ]
+}
+
+#[test]
+fn the_worktree_folders_of_a_reset_task_go() {
+    let branch_check = json!(["git", "rev-parse", "--verify", "task-one-one"]);
+    let churn = json!(["churn", path_of("worktrees", "5")]);
+    let by_hand = json!(["delete", path_of("worktrees", "5")]);
+    // Its row records nothing, but the folder of its number is there.
+    let rows = [to_do("one", "", "")];
+    let world = world_with(&rows, "worktrees", &["5"]);
+    let mut expected = vec![branch_check, churn, cleared("5"), removed_by_git("5")];
+    let after_git = expected.len();
+    expected.extend(branch_deletion());
+    assert_eq!(clean_to_do(&world), expected);
+    assert!(!world.disk.holds(&path_of("worktrees", "5")));
+
+    // Git will not, so it is deleted by hand, and the branch goes whether that works or not.
+    expected.insert(after_git, by_hand);
+    for is_undeletable in [false, true] {
+        let world = world_with(&rows, "worktrees", &["5"]);
+        world.failing_git.replace(vec!["remove"]);
+        if is_undeletable {
+            let folder = path_of("worktrees", "5");
+            world.undeletable.borrow_mut().insert(folder);
+        }
+        assert_eq!(clean_to_do(&world), expected);
+        assert_eq!(world.disk.holds(&path_of("worktrees", "5")), is_undeletable);
+    }
+}
+
+fn whole_task() -> [String; 2] {
+    [
+        to_do(
+            "one",
+            ", session_id, worktree_path",
+            ", 's', '/repo/.kangentic/worktrees/5'",
+        ),
+        "INSERT INTO sessions (id, task_id, session_type, command, cwd, started_at) \
+         VALUES ('s', 'one', 'claude_agent', 'claude', '/repo', 't')"
+            .to_owned(),
+    ]
+}
+
+#[test]
+fn a_worktree_whose_link_stays_is_left_but_the_task_is_reset() {
+    let world = world_with(&whole_task(), "worktrees", &["5"]);
+    world.stuck_links.borrow_mut().insert(path_of("worktrees", "5"));
+    let log = clean_to_do(&world);
+    assert!(log.contains(&cleared("5")));
+    assert!(!log.contains(&removed_by_git("5")));
+    assert_eq!(log[log.len() - 2..], branch_deletion());
+    assert!(world.disk.holds(&path_of("worktrees", "5")));
+    assert_eq!(world.tasks_left()[0]["worktree_path"], Value::Null);
+}
+
+#[test]
+fn a_setup_that_starts_while_links_come_out_stops_the_reset() {
+    let world = world_with(&whole_task(), "worktrees", &["5"]);
+    add_folders(&world, "sessions", &["s"], DAY_MS);
+    let folder = path_of("worktrees", "5");
+    world.held_while_clearing.borrow_mut().insert(folder.clone());
+    let log = clean_to_do(&world);
+    assert_eq!(log[log.len() - 2..], [cleared("5"), json!(["remove-folders"])]);
+    assert!(world.disk.holds(&folder));
+    // The session's row had gone by then, so its folder goes too.
+    assert!(world.ids_left("sessions").is_empty());
+    assert!(!world.disk.holds(&path_of("sessions", "s")));
+    assert_eq!(world.tasks_left()[0]["worktree_path"], folder);
+}
+
+#[test]
+fn a_task_is_read_again_once_it_is_locked() {
+    let world = world_with(&whole_task(), "worktrees", &["5"]);
+    let left_to_do = "UPDATE tasks SET swimlane_id = (SELECT id FROM swimlanes WHERE role IS NULL LIMIT 1)";
+    world.before_lock.replace(Some(left_to_do.to_owned()));
+    assert_eq!(clean_to_do(&world), Vec::<Value>::new());
+    assert_eq!(world.ids_left("sessions"), ["s"]);
+
+    let world = world_with(&whole_task(), "worktrees", &["5"]);
+    let deleted = "DELETE FROM sessions; DELETE FROM tasks";
+    world.before_lock.replace(Some(deleted.to_owned()));
+    assert_eq!(clean_to_do(&world), Vec::<Value>::new());
+
+    // The session it has now is the one that ends.
+    let world = World::with_rows(&whole_task());
+    let restarted = "UPDATE tasks SET session_id = 'newer'";
+    world.before_lock.replace(Some(restarted.to_owned()));
+    let log = clean_to_do(&world);
+    assert!(log.contains(&json!(["kill", "newer"])));
+    assert!(!log.contains(&json!(["kill", "s"])));
+}
+
+#[test]
+fn a_project_is_cleaned_in_order() {
+    let run = "INSERT INTO automation_runs (id, automation_id, automation_name, type, task_id, swimlane_id, trigger, status, started_at) \
+               SELECT 'cut-short', 'auto', 'Auto', 'send_message', 'done', id, 'enter', 'running', '2026-01-01T00:00:00.000Z' FROM swimlanes WHERE role = 'done'";
+    let done = task(
+        "done",
+        ", archived_at, worktree_path",
+        ", 't', '/repo/.kangentic/worktrees/9'",
+    );
+    let into_done =
+        "UPDATE tasks SET swimlane_id = (SELECT id FROM swimlanes WHERE role = 'done') WHERE id = 'done'";
+    let rows = [
+        to_do("one", ", branch_name", ", 'b'"),
+        done,
+        into_done.to_owned(),
+        run.to_owned(),
+    ];
+    let world = world_with(&rows, "sessions", &["kept", "old"]);
+    world.is_stopping_enabled.set(true);
+    world.removals.borrow_mut().insert(
+        "done".to_owned(),
+        crate::cleanup_world::RemovalAnswers {
+            aside: json!(true),
+            ..Default::default()
+        },
+    );
+    let keep = HashSet::from(["kept".to_owned()]);
+    let interrupted = wait_for(world.cleanup().clean(&owned(), &keep)).unwrap();
+    assert_eq!(interrupted, 1);
+    let steps: Vec<Value> = world.log.take().iter().map(|entry| entry[0].clone()).collect();
+    let expected = [
+        "distros",
+        "reap",
+        "git",
+        "git",
+        "git",
+        "in-turn",
+        "aside",
+        "schedule-deletion",
+        "delete",
+        "purge-set-aside",
+    ];
+    assert_eq!(steps, expected);
+    let uploads = PathBuf::from(PROJECT).join(".kangentic").join("uploads");
+    assert_eq!(*world.uploads.asked.lock().unwrap(), [uploads]);
+}

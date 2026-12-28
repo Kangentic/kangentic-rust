@@ -1,0 +1,91 @@
+[package]
+name = "kangentic-pr"
+description = "Pull requests: their state, checks and creation on each platform, and commit and push"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/main/git-actions/action-target.ts",
+    "src/main/git-actions/commit-and-push.ts",
+    "src/main/git-actions/draft-prompt.ts",
+    "src/main/git-actions/draft-text.ts",
+    "src/main/git-actions/failure-delivery.ts",
+    "src/main/git-actions/failure.ts",
+    "src/main/git-actions/git-actions.ts",
+    "src/main/git-actions/prompt-text.ts",
+    "src/main/git-actions/run-git-captured.ts",
+    "src/main/git-actions/stage-files.ts",
+    "src/main/pr/adapters/azure-devops/azure-devops-connector.ts",
+    "src/main/pr/adapters/azure-devops/azure-remote.ts",
+    "src/main/pr/adapters/bitbucket/bitbucket-connector.ts",
+    "src/main/pr/adapters/bitbucket/bitbucket-remote.ts",
+    "src/main/pr/adapters/github/github-connector.ts",
+    "src/main/pr/adapters/github/github-remote.ts",
+    "src/main/pr/adapters/gitlab/gitlab-connector.ts",
+    "src/main/pr/adapters/gitlab/gitlab-remote.ts",
+    "src/main/pr/failed-checks-delivery.ts",
+    "src/main/pr/pr-identity.ts",
+    "src/main/pr/pr-link-reset.ts",
+    "src/main/pr/pr-linking.ts",
+    "src/main/pr/pr-readiness-note.ts",
+    "src/main/pr/pr-refresh-scheduler.ts",
+    "src/main/pr/pr-refresh.ts",
+    "src/main/pr/pr-registry.ts",
+    "src/main/pr/pr-report.ts",
+    "src/main/pr/promoted-pull-request.ts",
+    "src/main/pr/shared/ci-log-tail.ts",
+    "src/main/pr/shared/pr-base-history.ts",
+    "src/main/pr/shared/pr-connector.ts",
+    "src/main/pr/shared/pr-disambiguate.ts",
+    "src/main/pr/shared/pr-dispatch.ts",
+    "src/main/pr/shared/pr-errors.ts",
+    "src/main/pr/shared/refused-sign-ins.ts",
+    "src/main/pr/shared/remote-url-path.ts",
+]
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-agent-common = { path = "../agent/common" }
+kangentic-analytics = { path = "../analytics" }
+kangentic-automations = { path = "../automations" }
+kangentic-boards-shared = { path = "../boards/shared" }
+kangentic-boards-jira = { path = "../boards/adapters/jira" }
+kangentic-database = { path = "../db/database" }
+kangentic-db-repositories = { path = "../db/repositories" }
+kangentic-diagnostics = { path = "../diagnostics" }
+kangentic-git-core = { path = "../git/core" }
+kangentic-git-worktrees = { path = "../git/worktrees" }
+kangentic-i18n = { path = "../../shared/i18n" }
+kangentic-protocol = { path = "../../protocol" }
+kangentic-pty-lifecycle = { path = "../pty/lifecycle" }
+kangentic-shared-content = { path = "../../shared/content" }
+kangentic-shared-domain = { path = "../../shared/domain" }
+kangentic-shared-types = { path = "../../shared/types" }
+kangentic-workflows = { path = "../workflows" }
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+async-trait = "0.1"
+base64.workspace = true
+kangentic-activity-tracking = { path = "../activity-engine/tracking" }
+kangentic-agent-launch = { path = "../agent/launch" }
+kangentic-port-fixtures.workspace = true
+parking_lot = { version = "0.12", features = ["arc_lock"] }
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }

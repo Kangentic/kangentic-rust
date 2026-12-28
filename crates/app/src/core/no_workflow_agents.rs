@@ -10,23 +10,23 @@ use kangentic_agent_common::agent::agent_reply::AgentReply;
 use kangentic_agent_common::agent::cli_target::CliTarget;
 use kangentic_agent_launch::conversation::TranscriptAnchor;
 use kangentic_agent_launch::launch::{FreshAgentSessionId, ShimLaunch, ShimLaunchStrategy};
-use kangentic_app_messages::session_reconcile::SessionReconcile;
-use kangentic_app_messages::task_lifecycle_lock::TaskLifecycleLocks;
+use kangentic_ipc_handlers::session_reconcile::SessionReconcile;
+use kangentic_ipc_handlers::task_lifecycle_lock::TaskLifecycleLocks;
 use kangentic_shared_types::{
     ActivityReason, AgentDetectionInfo, ExitSequenceStep, OrUnknown, Project, Secret, Session,
     SpawnSessionInput, StoredCliTarget, SuspendedBy, Task,
 };
-use kangentic_transitions::held_pause::is_held_pause_source;
-use kangentic_workflow_core::WorkflowError;
-use kangentic_workflow_core::agent_app::{
+use kangentic_transition_engine::held_pause::is_held_pause_source;
+use kangentic_workflows::WorkflowError;
+use kangentic_workflows::agent_app::{
     AccountResume, Accounts, AgentAdapters, AgentCommand, AgentFacts, AgentLogin, AgentMessage, BuiltCommand,
     HistoryOf, HostFileSync, Hosts, LaunchRules, McpConnection, McpServer, Messages, OffTaskAgentTurns,
     PromptLaunch, SpawnCli, Spending,
 };
-use kangentic_workflow_core::app::{Deliveries, Sessions};
-use kangentic_workflow_core::engine_app::TaskStarts;
-use kangentic_workflow_core::service_app::{Held, PauseOutcome, TaskAgents};
-use kangentic_workflow_core::turn_app::{
+use kangentic_workflows::app::{Deliveries, Sessions};
+use kangentic_workflows::engine_app::TaskStarts;
+use kangentic_workflows::service_app::{Held, PauseOutcome, TaskAgents};
+use kangentic_workflows::turn_app::{
     ConditionAnswers, ConditionGap, ConditionGapCause, EndedTaskTurn, HungTurn, Judge, MovedMessage, Nudge,
     Nudges, Replies, StepQuestions, TaskMove, TaskMoves, UndeliveredNudge, UnreadReply,
 };

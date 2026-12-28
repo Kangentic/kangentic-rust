@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Instant;
 
-use kangentic_app_config::disk::{Disk, DiskError, FileStamp, LocalDisk};
-use kangentic_app_core::files::{JsonDisk, LocalJsonDisk};
+use kangentic_config::disk::{Disk, DiskError, FileStamp, LocalDisk};
+use kangentic_startup::files::{JsonDisk, LocalJsonDisk};
 
 use super::*;
 use crate::core::desk::Disks;

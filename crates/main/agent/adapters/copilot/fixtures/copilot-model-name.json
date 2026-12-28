@@ -1,0 +1,23 @@
+{
+  "sources": ["src/main/activity-engine/background-shell/background-hold-id.ts","src/main/agent/adapters/copilot/answer-stream.ts","src/main/agent/adapters/copilot/capability-discovery.ts","src/main/agent/adapters/copilot/command-builder.ts","src/main/agent/adapters/copilot/command-injection-verifier.ts","src/main/agent/adapters/copilot/copilot-adapter.ts","src/main/agent/adapters/copilot/copilot-home.ts","src/main/agent/adapters/copilot/detector.ts","src/main/agent/adapters/copilot/hook-manager.ts","src/main/agent/adapters/copilot/project-relocation.ts","src/main/agent/adapters/copilot/session-state.ts","src/main/agent/adapters/copilot/startup-failure.ts","src/main/agent/adapters/copilot/status-parser.ts","src/main/agent/adapters/copilot/stream-parser.ts","src/main/agent/adapters/copilot/transcript-parser.ts","src/main/agent/background-shell-hint-bridge.js","src/main/agent/browser-policy-bridge.js","src/main/agent/design-edit-bridge.js","src/main/agent/event-bridge.js","src/main/agent/mcp-http/caller-url.ts","src/main/agent/plan-approval-bridge.js","src/main/agent/shared/agent-detector.ts","src/main/agent/shared/agent-probe-store.ts","src/main/agent/shared/answer-run-directory.ts","src/main/agent/shared/auto-name.ts","src/main/agent/shared/background-command-hooks.ts","src/main/agent/shared/background-shell-hint-hook.ts","src/main/agent/shared/bridge-utils.ts","src/main/agent/shared/cli-answer.ts","src/main/agent/shared/cli-identity.ts","src/main/agent/shared/cli-print.ts","src/main/agent/shared/cli-target.ts","src/main/agent/shared/directive-builders.ts","src/main/agent/shared/exec-version.ts","src/main/agent/shared/fallback-paths.ts","src/main/agent/shared/git-for-windows.ts","src/main/agent/shared/history-scan.ts","src/main/agent/shared/hook-node.ts","src/main/agent/shared/hook-utils.ts","src/main/agent/shared/jsonl-history-page.ts","src/main/agent/shared/kangentic-mcp-server.ts","src/main/agent/shared/mcp-relay-env.ts","src/main/agent/shared/npm-shim-target.ts","src/main/agent/shared/plan-approval-hook.ts","src/main/agent/shared/relocation-utils.ts","src/main/agent/shared/shared-folder-holds.ts","src/main/agent/shared/template-utils.ts","src/main/agent/shared/transcript-truncation.ts","src/main/agent/shared/user-setup-failure.ts","src/main/agent/shared/wsl-distro.ts","src/main/agent/shared/wsl-hook-transport.ts","src/main/diagnostics/event-loop-lag.ts","src/main/diagnostics/spawn-caller.ts","src/main/open-reads.ts","src/main/pty/host/pty-host-request-errors.ts","src/main/pty/process-tag/task-process-tag.ts","src/main/pty/readers/file-watcher.ts","src/main/pty/readers/wsl-hook-inbox.ts","src/main/pty/readers/wsl-mcp-relay.ts","src/main/pty/readers/wsl-transport-report.ts","src/main/remote/protocol/messages.ts","src/main/shared/child-env.ts","src/main/shared/child-tree-stop.ts","src/main/shared/path-containment.ts","src/main/shared/paths.ts","src/main/utility-process/off-main-cli.ts","src/main/utility-process/off-main-exec.ts","src/shared/activity-engine/background-shell-hold.ts","src/shared/agent/agent-accounts.ts","src/shared/command-terminal/command-terminal-rail.ts","src/shared/conversation/conversation-history.ts","src/shared/git/git-utils.ts","src/shared/templates/task-template-vars.ts","src/shared/terminal/ansi-strip.ts","src/shared/terminal/terminal-native-defaults.ts","src/shared/types.ts","src/shared/utils/shell-quote.ts"],
+  "cases": [
+    {"input":["gpt-5"],"output":["GPT-5","GPT-5"]},
+    {"input":["gpt-5-mini"],"output":["GPT-5 mini","GPT-5 mini"]},
+    {"input":["GPT-5.3-codex-max"],"output":["GPT-5.3 codex-max","GPT-5.3 codex-max"]},
+    {"input":["gpt-"],"output":["GPT-","GPT-"]},
+    {"input":["gpt-x-y"],"output":["GPT-x-y","GPT-x-y"]},
+    {"input":["gpt-4.1"],"output":["GPT-4.1","GPT-4.1"]},
+    {"input":["claude-"],"output":["Claude ","Claude "]},
+    {"input":["claude-opus"],"output":["Claude Opus","Claude Opus"]},
+    {"input":["claude-sonnet-4.6"],"output":["Claude Sonnet 4.6","Claude Sonnet 4.6"]},
+    {"input":["Claude-opus-4.6-fast"],"output":["Claude Opus 4.6 Fast","Claude Opus 4.6 Fast"]},
+    {"input":["claude-éclair-x"],"output":["Claude éClair X","Claude éClair X"]},
+    {"input":["claude-a_b-c"],"output":["Claude A_b C","Claude A_b C"]},
+    {"input":["o4-mini"],"output":["o4-mini","o4-mini"]},
+    {"input":[""],"output":["",null]},
+    {"input":["Gpt-5-"],"output":["GPT-5 ","GPT-5 "]},
+    {"input":["gpt-5--mini"],"output":["GPT-5 -mini","GPT-5 -mini"]},
+    {"input":["gemini-3-pro"],"output":["gemini-3-pro","gemini-3-pro"]},
+    {"input":["İgpt-5"],"output":["İgpt-5","İgpt-5"]}
+  ]
+}

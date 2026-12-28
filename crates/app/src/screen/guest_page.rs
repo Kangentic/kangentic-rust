@@ -13,7 +13,7 @@ use kangentic_ui_browser::page_place::{PagePictureView, PlaceInput, PlacedPage, 
 use kangentic_ui_browser::webview_element::{Attributes, drawn};
 use kangentic_ui_browser::webview_types::{Webview, WebviewSetup};
 use kangentic_ui_common::page::{ElementRef, mounted};
-use kangentic_ui_helpers_text::page::Timers;
+use kangentic_ui_utils_text::page::Timers;
 use serde_json::Value;
 
 use super::app::App;

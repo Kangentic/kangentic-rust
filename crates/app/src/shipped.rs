@@ -248,8 +248,8 @@ mod tests {
     use kangentic_agent_common::Platform;
     use kangentic_agent_common::agent::bridge_utils::{agent_hook_program, resolve_plugin_script};
     use kangentic_agent_common::files::SystemFiles;
-    use kangentic_agents_opencode_goose::opencode::{OPENCODE_1_PLUGIN, OPENCODE_2_PLUGIN};
-    use kangentic_app_core::windows::icon_path;
+    use kangentic_agent_opencode::opencode::{OPENCODE_1_PLUGIN, OPENCODE_2_PLUGIN};
+    use kangentic_startup::windows::icon_path;
     use sha2::{Digest, Sha256};
 
     const SYSTEMS: [(&str, Platform); 3] = [
@@ -276,7 +276,7 @@ mod tests {
                 let plugin = resolve_plugin_script(&SystemFiles, platform, "/app", "/work", "opencode", name);
                 assert!(holds(&plugin), "{plugin}");
             }
-            let viewer = kangentic_artifact_store::server::ARTIFACT_VIEWER_FOLDER;
+            let viewer = kangentic_artifacts::server::ARTIFACT_VIEWER_FOLDER;
             assert!(holds(&format!("/app/{viewer}/index.html")));
             let icon = icon_path(platform, Some("/app"), "/work");
             assert!(holds(&icon), "{icon}");
@@ -288,8 +288,8 @@ mod tests {
     fn has_the_libraries_under_the_names_the_app_opens() {
         let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
         let openers = [
-            (SPEECH_FOLDER, "dictation/src/speech/sherpa.rs"),
-            (SEARCH_FOLDER, "embeddings/src/embedder/model.rs"),
+            (SPEECH_FOLDER, "main/transcription/src/speech/sherpa.rs"),
+            (SEARCH_FOLDER, "main/retrieval/embedder/src/embedder/model.rs"),
         ];
         for (folder, opener) in openers {
             let source = std::fs::read_to_string(crates.join(opener)).unwrap();
@@ -462,7 +462,7 @@ mod tests {
         let settings = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
         let main = settings(include_str!("../tauri.conf.json"));
         assert_eq!(main["productName"], PRODUCT);
-        assert_eq!(main["identifier"], kangentic_app_core::running::APP_ID);
+        assert_eq!(main["identifier"], kangentic_startup::running::APP_ID);
         let systems = [
             include_str!("../tauri.macos.conf.json"),
             include_str!("../tauri.linux.conf.json"),

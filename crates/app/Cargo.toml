@@ -15,16 +15,16 @@ sources = []
 workspace = true
 
 [features]
-# Lets `crates/spec-page` draw the root, for the original's tests. Never on in a build of the app.
+# Lets `crates/port-tools/spec-page` draw the root, for the original's tests. Never on in a build of the app.
 spec-page = []
 # The tools for developers: the inspection server, its tools for agents, and what they need in the page. The original has
 # them behind `__KANGENTIC_DEV__`, which its package leaves out, and so does this one's. `cargo run -p kangentic-app
 # --features devtools -- screens` builds the page for a program that has them.
 devtools = [
     "dep:tracing-subscriber",
-    "kangentic-app-messages/devtools",
+    "kangentic-ipc-handlers/devtools",
     "kangentic-artifact-viewer/devtools",
-    "kangentic-ui-stats-accounts/devtools",
+    "kangentic-ui-settings-panel/devtools",
 ]
 # Chromium inside the app, on macOS alone. `package` turns it on. Off, so nobody who builds the workspace downloads
 # Chromium, and an app outside of a bundle has no use for it.
@@ -35,10 +35,10 @@ chromium-in-app = ["kangentic-chromium-pane/engine"]
 indexmap.workspace = true
 kangentic-artifact-viewer = { path = "../artifact-viewer" }
 kangentic-core-link.workspace = true
-kangentic-i18n = { path = "../i18n" }
-kangentic-shared-content = { path = "../shared-content" }
-kangentic-shared-domain = { path = "../shared-domain" }
-kangentic-shared-types = { path = "../shared-types" }
+kangentic-i18n = { path = "../shared/i18n" }
+kangentic-shared-content = { path = "../shared/content" }
+kangentic-shared-domain = { path = "../shared/domain" }
+kangentic-shared-types = { path = "../shared/types" }
 serde.workspace = true
 serde_json.workspace = true
 
@@ -46,34 +46,34 @@ serde_json.workspace = true
 dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
 futures-channel = "0.3"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
-kangentic-devtools-screens = { path = "../devtools-screens" }
-kangentic-terminal-view = { path = "../terminal-view" }
-kangentic-ui-app = { path = "../ui-app" }
-kangentic-ui-artifacts = { path = "../ui-artifacts" }
-kangentic-ui-backlog = { path = "../ui-backlog" }
-kangentic-ui-board = { path = "../ui-board" }
-kangentic-ui-browser = { path = "../ui-browser" }
-kangentic-ui-changes = { path = "../ui-changes" }
-kangentic-ui-changes-list = { path = "../ui-changes-list" }
-kangentic-ui-command-terminal = { path = "../ui-command-terminal" }
-kangentic-ui-common = { path = "../ui-common" }
-kangentic-ui-conversation = { path = "../ui-conversation" }
-kangentic-ui-dialogs = { path = "../ui-dialogs" }
-kangentic-ui-diff-editor = { path = "../ui-diff-editor" }
-kangentic-ui-helpers-board = { path = "../ui-helpers-board" }
-kangentic-ui-helpers-text = { path = "../ui-helpers-text" }
-kangentic-ui-hooks = { path = "../ui-hooks" }
+kangentic-devtools-screens = { path = "../devtools/screens" }
+kangentic-terminal-view = { path = "../libraries/terminal-view" }
+kangentic-ui-app = { path = "../renderer/app" }
+kangentic-ui-artifacts = { path = "../renderer/components/artifacts" }
+kangentic-ui-backlog = { path = "../renderer/components/backlog" }
+kangentic-ui-board = { path = "../renderer/components/board" }
+kangentic-ui-browser = { path = "../renderer/components/browser" }
+kangentic-ui-changes = { path = "../renderer/components/dialogs/task-detail/changes" }
+kangentic-ui-changes-list = { path = "../renderer/components/dialogs/task-detail/changes-list" }
+kangentic-ui-command-bar = { path = "../renderer/components/command-bar" }
+kangentic-ui-common = { path = "../renderer/components/common" }
+kangentic-ui-conversation = { path = "../renderer/components/conversation" }
+kangentic-ui-dialogs = { path = "../renderer/components/dialogs/forms" }
+kangentic-diff-editor = { path = "../libraries/diff-editor" }
+kangentic-ui-utils-board = { path = "../renderer/utils/board" }
+kangentic-ui-utils-text = { path = "../renderer/utils/text" }
+kangentic-ui-hooks = { path = "../renderer/hooks" }
 kangentic-ui-kit.workspace = true
-kangentic-ui-knowledge-graph = { path = "../ui-knowledge-graph" }
-kangentic-ui-settings = { path = "../ui-settings" }
-kangentic-ui-sidebar = { path = "../ui-sidebar" }
-kangentic-ui-stats-accounts = { path = "../ui-stats-accounts" }
-kangentic-ui-stores = { path = "../ui-stores" }
-kangentic-ui-stores-board = { path = "../ui-stores-board" }
-kangentic-ui-task-detail = { path = "../ui-task-detail" }
-kangentic-ui-terminals = { path = "../ui-terminals" }
-kangentic-ui-windows = { path = "../ui-windows" }
-kangentic-ui-workflows = { path = "../ui-workflows" }
+kangentic-ui-knowledge-graph = { path = "../renderer/components/knowledge-graph/page" }
+kangentic-ui-settings-tabs = { path = "../renderer/components/settings/tabs" }
+kangentic-ui-sidebar = { path = "../renderer/components/sidebar" }
+kangentic-ui-settings-panel = { path = "../renderer/components/settings/panel" }
+kangentic-ui-stores = { path = "../renderer/stores/app" }
+kangentic-ui-stores-board = { path = "../renderer/stores/board" }
+kangentic-ui-task-detail = { path = "../renderer/components/dialogs/task-detail/window" }
+kangentic-ui-terminal = { path = "../renderer/components/terminal/panes" }
+kangentic-ui-window-manager = { path = "../renderer/window-manager" }
+kangentic-ui-workflows = { path = "../renderer/components/workflows" }
 js-sys.workspace = true
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", default-features = false, features = ["registry", "std"], optional = true }
@@ -123,60 +123,60 @@ async-trait = "0.1"
 base64.workspace = true
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 jiff.workspace = true
-kangentic-accounts = { path = "../accounts" }
-kangentic-activity-tracking = { path = "../activity-tracking" }
-kangentic-agent-bridge = { path = "../agent-bridge" }
-kangentic-agent-claude = { path = "../agent-claude" }
-kangentic-agent-claude-sessions = { path = "../agent-claude-sessions" }
-kangentic-agent-common = { path = "../agent-common" }
-kangentic-agent-core = { path = "../agent-core" }
-kangentic-agent-launch = { path = "../agent-launch" }
-kangentic-agents-antigravity-qwen = { path = "../agents-antigravity-qwen" }
-kangentic-agents-codex-aider = { path = "../agents-codex-aider" }
-kangentic-agents-copilot-kimi-cursor = { path = "../agents-copilot-kimi-cursor" }
-kangentic-agents-gemini-grok = { path = "../agents-gemini-grok" }
-kangentic-agents-opencode-goose = { path = "../agents-opencode-goose" }
-kangentic-analytics-push = { path = "../analytics-push" }
-kangentic-app-config = { path = "../app-config" }
-kangentic-app-core = { path = "../app-core" }
-kangentic-app-messages = { path = "../app-messages" }
-kangentic-app-messages-sessions = { path = "../app-messages-sessions" }
-kangentic-app-messages-tasks = { path = "../app-messages-tasks" }
-kangentic-app-services = { path = "../app-services" }
-kangentic-artifact-store = { path = "../artifact-store" }
-kangentic-automations = { path = "../automations" }
-kangentic-boards-github-linear = { path = "../boards-github-linear" }
-kangentic-boards-jira-gitlab-azure = { path = "../boards-jira-gitlab-azure" }
-kangentic-browser-driver = { path = "../browser-driver" }
-kangentic-browser-pane = { path = "../browser-pane" }
-kangentic-browser-sessions = { path = "../browser-sessions" }
-kangentic-devtools = { path = "../devtools" }
-kangentic-database = { path = "../database" }
-kangentic-db-repositories = { path = "../db-repositories" }
-kangentic-devtools-screens = { path = "../devtools-screens" }
-kangentic-diagnostics = { path = "../diagnostics" }
-kangentic-dictation = { path = "../dictation" }
-kangentic-embeddings = { path = "../embeddings" }
-kangentic-git-core = { path = "../git-core" }
-kangentic-git-worktrees = { path = "../git-worktrees" }
-kangentic-mobile-bridge = { path = "../mobile-bridge" }
-kangentic-mobile-protocol = { path = "../mobile-protocol" }
-kangentic-pane-link = { path = "../pane-link" }
-kangentic-pty-host = { path = "../pty-host" }
-kangentic-pty-lifecycle = { path = "../pty-lifecycle" }
-kangentic-pty-output = { path = "../pty-output" }
-kangentic-pty-sessions = { path = "../pty-sessions" }
-kangentic-pull-requests = { path = "../pull-requests" }
-kangentic-remote-hosts = { path = "../remote-hosts" }
-kangentic-remote-link = { path = "../remote-link" }
+kangentic-accounts = { path = "../main/accounts" }
+kangentic-activity-tracking = { path = "../main/activity-engine/tracking" }
+kangentic-agent-bridge = { path = "../main/agent/bridge" }
+kangentic-agent-claude = { path = "../main/agent/adapters/claude/adapter" }
+kangentic-agent-claude-sessions = { path = "../main/agent/adapters/claude/sessions" }
+kangentic-agent-common = { path = "../main/agent/common" }
+kangentic-agent-core = { path = "../main/agent/core" }
+kangentic-agent-launch = { path = "../main/agent/launch" }
+kangentic-agent-antigravity = { path = "../main/agent/adapters/antigravity" }
+kangentic-agent-codex = { path = "../main/agent/adapters/codex" }
+kangentic-agent-copilot = { path = "../main/agent/adapters/copilot" }
+kangentic-agent-gemini = { path = "../main/agent/adapters/gemini" }
+kangentic-agent-opencode = { path = "../main/agent/adapters/opencode" }
+kangentic-analytics = { path = "../main/analytics" }
+kangentic-config = { path = "../main/config" }
+kangentic-startup = { path = "../main/startup" }
+kangentic-ipc-handlers = { path = "../main/ipc/handlers" }
+kangentic-ipc-session-handlers = { path = "../main/ipc/session-handlers" }
+kangentic-ipc-task-handlers = { path = "../main/ipc/task-handlers" }
+kangentic-ipc-helpers = { path = "../main/ipc/helpers" }
+kangentic-artifacts = { path = "../main/artifacts" }
+kangentic-automations = { path = "../main/automations" }
+kangentic-boards-shared = { path = "../main/boards/shared" }
+kangentic-boards-jira = { path = "../main/boards/adapters/jira" }
+kangentic-browser-cdp = { path = "../main/browser/cdp" }
+kangentic-browser-pane = { path = "../main/browser/pane" }
+kangentic-browser-sessions = { path = "../main/browser/sessions" }
+kangentic-devtools = { path = "../devtools/main" }
+kangentic-database = { path = "../main/db/database" }
+kangentic-db-repositories = { path = "../main/db/repositories" }
+kangentic-devtools-screens = { path = "../devtools/screens" }
+kangentic-diagnostics = { path = "../main/diagnostics" }
+kangentic-transcription = { path = "../main/transcription" }
+kangentic-retrieval-embedder = { path = "../main/retrieval/embedder" }
+kangentic-git-core = { path = "../main/git/core" }
+kangentic-git-worktrees = { path = "../main/git/worktrees" }
+kangentic-mobile-bridge = { path = "../main/mobile-bridge/bridge" }
+kangentic-protocol = { path = "../protocol" }
+kangentic-browser-pane-link = { path = "../main/browser/pane-link" }
+kangentic-pty-host = { path = "../main/pty/host" }
+kangentic-pty-lifecycle = { path = "../main/pty/lifecycle" }
+kangentic-pty-output = { path = "../main/pty/output" }
+kangentic-pty-sessions = { path = "../main/pty/sessions" }
+kangentic-pr = { path = "../main/pr" }
+kangentic-remote-hosts = { path = "../main/remote/hosts" }
+kangentic-remote-link = { path = "../main/remote/link" }
 kangentic-run-guard.workspace = true
-kangentic-screen-grid = { path = "../screen-grid" }
-kangentic-search-index = { path = "../search-index" }
-kangentic-search-worker = { path = "../search-worker" }
-kangentic-tool-commands = { path = "../tool-commands" }
-kangentic-tool-server = { path = "../tool-server" }
-kangentic-transitions = { path = "../transitions" }
-kangentic-workflow-core = { path = "../workflow-core" }
+kangentic-pty-screen-grid = { path = "../main/pty/screen-grid" }
+kangentic-retrieval-index = { path = "../main/retrieval/index" }
+kangentic-retrieval-worker = { path = "../main/retrieval/worker" }
+kangentic-agent-commands = { path = "../main/agent/commands" }
+kangentic-agent-mcp-http = { path = "../main/agent/mcp-http" }
+kangentic-transition-engine = { path = "../main/transition-engine/engine" }
+kangentic-workflows = { path = "../main/workflows" }
 global-hotkey = "0.11"
 dirs = "7"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
@@ -212,13 +212,13 @@ tokio = { workspace = true, features = ["signal"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 # The versions of Tauri. They tell that a page has crashed, draw a picture of it, and give the files of a drop.
 gtk = "0.19"
-kangentic-chromium-pane = { path = "../chromium-pane" }
+kangentic-chromium-pane = { path = "../main/browser/chromium" }
 webkit2gtk = { version = "3", features = ["v2_38"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The versions of Tauri.
 block2 = "0.6"
-kangentic-chromium-pane = { path = "../chromium-pane" }
+kangentic-chromium-pane = { path = "../main/browser/chromium" }
 objc2 = "0.6"
 objc2-app-kit = "0.3"
 objc2-foundation = "0.3"
@@ -230,13 +230,13 @@ tauri-build = { version = "2.8", features = [] }
 
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 # The names under which the app looks for what a package holds.
-kangentic-agent-common = { path = "../agent-common" }
-kangentic-agents-opencode-goose = { path = "../agents-opencode-goose" }
-kangentic-app-core = { path = "../app-core" }
-kangentic-artifact-store = { path = "../artifact-store" }
+kangentic-agent-common = { path = "../main/agent/common" }
+kangentic-agent-opencode = { path = "../main/agent/adapters/opencode" }
+kangentic-startup = { path = "../main/startup" }
+kangentic-artifacts = { path = "../main/artifacts" }
 # The page's link to the core is tested without a browser.
 kangentic-ui-kit.workspace = true
-kangentic-ui-stores-board = { path = "../ui-stores-board" }
+kangentic-ui-stores-board = { path = "../renderer/stores/board" }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 

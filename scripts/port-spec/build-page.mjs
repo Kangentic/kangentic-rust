@@ -1,5 +1,5 @@
 /**
- * Builds the pages the screen specs play against: `crates/spec-page` for the port, and the original's own bundle.
+ * Builds the pages the screen specs play against: `crates/port-tools/spec-page` for the port, and the original's own bundle.
  *
  * The tools are the ones of `crates/app/src/live.rs`, at the same place and in the same versions.
  */
@@ -78,7 +78,7 @@ export function buildPortPage(root, targetFolder) {
     if (!fs.existsSync(tool)) throw new Error(`${tool} is missing. \`cargo run -p kangentic-app -- screens\` says how to get it.`);
   }
   const began = new Date();
-  const styles = path.join('crates', 'ui-kit', 'styles');
+  const styles = path.join('crates', 'renderer', 'kit', 'styles');
   run(tailwind, ['-i', path.join(styles, 'app.css'), '-o', path.join(styles, 'built.css')], root);
   // `dx` leaves the files of earlier builds there.
   fs.rmSync(built, { recursive: true, force: true });

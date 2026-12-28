@@ -1,0 +1,21 @@
+{
+  "sources": ["src/main/boards/shared/comments-section.ts","src/main/boards/shared/download-file.ts","src/main/boards/shared/html-to-markdown.ts","src/main/boards/shared/mapping.ts","src/main/boards/shared/network-error.ts","src/main/boards/shared/pkce.ts","src/main/boards/shared/rate-limit.ts","src/main/boards/shared/sealed-token.ts","src/main/boards/shared/sign-in-renewal.ts"],
+  "cases": [
+    {"input":["a.png"],"output":"image/png"},
+    {"input":["a.JPG"],"output":"image/jpeg"},
+    {"input":["a.jpeg"],"output":"image/jpeg"},
+    {"input":["a.gif"],"output":"image/gif"},
+    {"input":["a.webp"],"output":"image/webp"},
+    {"input":["a.svg"],"output":"image/svg+xml"},
+    {"input":["a.bmp"],"output":"image/bmp"},
+    {"input":["a.ico"],"output":"image/x-icon"},
+    {"input":["a.pdf"],"output":"application/pdf"},
+    {"input":["a.txt"],"output":"application/octet-stream"},
+    {"input":["a.png.txt"],"output":"application/octet-stream"},
+    {"input":["png"],"output":"image/png"},
+    {"input":["none"],"output":"application/octet-stream"},
+    {"input":[""],"output":"application/octet-stream"},
+    {"input":["a."],"output":"application/octet-stream"},
+    {"input":[".png"],"output":"image/png"}
+  ]
+}

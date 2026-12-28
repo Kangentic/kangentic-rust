@@ -19,28 +19,28 @@ use kangentic_accounts::startup::{
 use kangentic_activity_tracking::IntervalSweep;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_core::registry::AgentRegistry;
-use kangentic_analytics_push::analytics::caught::Caught;
-use kangentic_analytics_push::analytics::handled_report::ErrorReports;
-use kangentic_app_config::config::app_config;
-use kangentic_app_messages::ipc_context::IpcContext;
-use kangentic_app_messages::task_lifecycle_lock::TaskLifecycleLocks;
-use kangentic_app_messages_tasks::projects::{AgentPasses, AppAgentPasses, AppStartup, HostAdopter};
-use kangentic_app_messages_tasks::session_resume_controllers::ResumesInFlight;
-use kangentic_app_messages_tasks::task_move::TaskMover;
-use kangentic_app_services::app::{AppState as _, TaskLocks as _};
+use kangentic_agent_mcp_http::caller_url::append_caller_session;
+use kangentic_analytics::analytics::caught::Caught;
+use kangentic_analytics::analytics::handled_report::ErrorReports;
 use kangentic_automations::turn_end::CarriedTurns;
+use kangentic_config::config::app_config;
 use kangentic_database::SystemStamps;
+use kangentic_ipc_handlers::ipc_context::IpcContext;
+use kangentic_ipc_handlers::task_lifecycle_lock::TaskLifecycleLocks;
+use kangentic_ipc_helpers::app::{AppState as _, TaskLocks as _};
+use kangentic_ipc_task_handlers::projects::{AgentPasses, AppAgentPasses, AppStartup, HostAdopter};
+use kangentic_ipc_task_handlers::session_resume_controllers::ResumesInFlight;
+use kangentic_ipc_task_handlers::task_move::TaskMover;
 use kangentic_pty_lifecycle::spawn::spawn_failure_handler::SpawnRequest;
 use kangentic_pty_sessions::manager::StartInput;
 use kangentic_pty_sessions::registry::SuspendedPlaceholderInput;
 use kangentic_pty_sessions::reports::launch::{self, LaunchReporter};
 use kangentic_remote_hosts::report::RemoteReporters;
-use kangentic_search_index::calls::RetrievalCalls;
+use kangentic_retrieval_index::calls::RetrievalCalls;
 use kangentic_shared_types::{AppConfig, LaunchStartPath, OrUnknown, Session};
-use kangentic_tool_server::caller_url::append_caller_session;
-use kangentic_transitions::cleanup_outside::TaskLock;
-use kangentic_transitions::expired_recap_sources::ExpiredRecapSources;
-use kangentic_transitions::transition_engine::LaunchAgent;
+use kangentic_transition_engine::cleanup_outside::TaskLock;
+use kangentic_transition_engine::expired_recap_sources::ExpiredRecapSources;
+use kangentic_transition_engine::transition_engine::LaunchAgent;
 
 use super::git::{GitSide, NoUsage};
 use super::hosts::{HostsLater, TakesBack};
@@ -72,7 +72,7 @@ pub fn agent_passes(shared: &Shared, from: &PassesFrom<'_>) -> Rc<dyn AgentPasse
         startup: AppStartup {
             parts_of: parts_of(shared, from),
             mcp_of: Rc::new(move |project_id| {
-                use kangentic_app_services::app::ToolServer as _;
+                use kangentic_ipc_helpers::app::ToolServer as _;
                 let (server, tried) = (Rc::clone(&server), tried.clone());
                 let project_id = project_id.to_owned();
                 async move {

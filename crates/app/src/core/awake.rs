@@ -5,18 +5,18 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_app_config::outside::Later;
-use kangentic_app_config::platform::{
+use kangentic_config::outside::Later;
+use kangentic_config::platform::{
     AppNapActivity, AppNapHolder, AppNapReporter, AppNapSelfChecks, MirroredAppNap, StayAwake,
     StayAwakeHolder, TAIL, app_nap_reporter, attach_app_nap, stay_awake_reporter, system_app_nap,
     system_stay_awake_blocker,
 };
-use kangentic_app_core::running::sessions::SessionMirror;
 use kangentic_pty_host::client::transport::HostTransport;
 use kangentic_pty_sessions::events::Subscription;
 use kangentic_pty_sessions::manager::SessionManager;
-use kangentic_search_index::retrieval_client::RetrievalClient;
+use kangentic_retrieval_index::retrieval_client::RetrievalClient;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
+use kangentic_startup::running::sessions::SessionMirror;
 use tokio::runtime::Handle;
 
 use super::desk::Desk;

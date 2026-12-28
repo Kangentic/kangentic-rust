@@ -280,7 +280,7 @@ async function toolsAddress(context: BrowserContext, page: Page, port: number): 
   return `ws://127.0.0.1:${port}/devtools/page/${targetInfo.targetId}`;
 }
 
-/** The port's real core and its real page, with `crates/box-window` and Chromium where its window stands. */
+/** The port's real core and its real page, with `crates/port-tools/box-window` and Chromium where its window stands. */
 async function launchPortInBox(options: LaunchOptions, home: Home, executable: string, spec: string): Promise<ElectronApplication> {
   let window: Awaited<ReturnType<typeof startBoxWindow>> | undefined;
   let closePage = async (): Promise<void> => {};
@@ -330,7 +330,7 @@ async function launchPortInBox(options: LaunchOptions, home: Home, executable: s
 }
 
 /**
- * The port opens only a project inside `test-projects` of its data folder (`crates/run-guard`), and the specs make
+ * The port opens only a project inside `test-projects` of its data folder (`crates/main/run-guard`), and the specs make
  * theirs in `tests/.tmp`. So the folder moves in there, and a link stays where it was: the spec still finds its files.
  * Only a folder of the specs is ever moved.
  */

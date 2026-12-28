@@ -5,7 +5,7 @@
  *
  *   node scripts/port-box.mjs window agent
  *
- * The window of the specs (`crates/box-window`) opens no page, so these cases of `tests/e2e/browser-send-roundtrip`,
+ * The window of the specs (`crates/port-tools/box-window`) opens no page, so these cases of `tests/e2e/browser-send-roundtrip`,
  * `browser-evidence-retry`, `browser-page-self-close`, `browser-parked-capture` and `local-artifacts-view` cannot play
  * there. The original plays the first list of steps through
  * `port/e2e/session-page-tools.spec.ts`. It starts agents, so it runs in the test container only.

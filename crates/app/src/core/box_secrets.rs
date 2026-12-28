@@ -2,8 +2,8 @@
 //! a [`TestBox`], where every sign-in and every key is made up.
 
 use async_trait::async_trait;
-use kangentic_boards_github_linear::error::BoardError;
-use kangentic_boards_github_linear::outside::{DecryptedText, SecretStore};
+use kangentic_boards_shared::error::BoardError;
+use kangentic_boards_shared::outside::{DecryptedText, SecretStore};
 use kangentic_run_guard::TestBox;
 
 /// Three bytes that no store of the original begins with.

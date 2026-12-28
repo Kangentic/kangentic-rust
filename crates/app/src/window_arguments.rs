@@ -99,7 +99,7 @@ pub fn script_with(arguments: &[String]) -> String {
 /// the file itself, because the core may still be starting.
 #[cfg(not(target_family = "wasm"))]
 pub fn locale_argument(guard: &kangentic_run_guard::RunGuard) -> String {
-    use kangentic_mobile_protocol::wire::json_value::parse_json;
+    use kangentic_protocol::wire::json_value::parse_json;
     use kangentic_shared_domain::i18n::{LOCALE_ARGUMENT_PREFIX, SHIPPED_LOCALES, resolve_active_locale};
 
     let settings = std::fs::read(guard.data_dir().join("config.json"));

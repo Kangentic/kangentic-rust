@@ -10,11 +10,13 @@ use kangentic_devtools_screens::worker::{
     TurnUsageOwner as SeededOwner,
 };
 use kangentic_diagnostics::event_loop_lag::LagMonitor;
-use kangentic_search_index::connection::IndexError;
-use kangentic_search_index::store::EmbeddingSignature;
-use kangentic_search_worker::conversation::usage::{ConversationUsageStore, TurnUsageInput, TurnUsageOwner};
-use kangentic_search_worker::error::WorkerError;
-use kangentic_search_worker::worker::development::{DevelopmentMethods, DevelopmentParts};
+use kangentic_retrieval_index::connection::IndexError;
+use kangentic_retrieval_index::store::EmbeddingSignature;
+use kangentic_retrieval_worker::conversation::usage::{
+    ConversationUsageStore, TurnUsageInput, TurnUsageOwner,
+};
+use kangentic_retrieval_worker::error::WorkerError;
+use kangentic_retrieval_worker::worker::development::{DevelopmentMethods, DevelopmentParts};
 use kangentic_shared_types::KnowledgeGraphProjection;
 use rusqlite::Connection;
 use serde_json::Value;

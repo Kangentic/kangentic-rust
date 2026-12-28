@@ -1,5 +1,5 @@
 /**
- * The port's window in the test container: its real core behind `crates/box-window`, and its page in Chromium, because
+ * The port's window in the test container: its real core behind `crates/port-tools/box-window`, and its page in Chromium, because
  * the web view there has no debugging port. No Playwright drives this browser, so both programs are driven alike.
  */
 import { spawn } from 'node:child_process';

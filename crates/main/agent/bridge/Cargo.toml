@@ -1,0 +1,47 @@
+[package]
+name = "kangentic-agent-bridge"
+description = "One agent adapter as the terminals, the starts and the messages of the app each ask for it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# In the original there is one `AgentAdapter` that everybody holds. The crates here ask for it by traits of their own,
+# so this one ports no file.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[dependencies]
+kangentic-accounts = { path = "../../accounts" }
+kangentic-activity-tracking = { path = "../../activity-engine/tracking" }
+kangentic-agent-claude = { path = "../adapters/claude/adapter" }
+kangentic-agent-claude-sessions = { path = "../adapters/claude/sessions" }
+kangentic-agent-common = { path = "../common" }
+kangentic-agent-core = { path = "../core" }
+kangentic-agent-launch = { path = "../launch" }
+kangentic-agent-antigravity = { path = "../adapters/antigravity" }
+kangentic-agent-codex = { path = "../adapters/codex" }
+kangentic-agent-copilot = { path = "../adapters/copilot" }
+kangentic-agent-gemini = { path = "../adapters/gemini" }
+kangentic-agent-opencode = { path = "../adapters/opencode" }
+kangentic-analytics = { path = "../../analytics" }
+kangentic-ipc-handlers = { path = "../../ipc/handlers" }
+kangentic-ipc-helpers = { path = "../../ipc/helpers" }
+kangentic-pty-host = { path = "../../pty/host" }
+kangentic-pty-lifecycle = { path = "../../pty/lifecycle" }
+kangentic-pty-sessions = { path = "../../pty/sessions" }
+kangentic-shared-content = { path = "../../../shared/content" }
+kangentic-shared-types = { path = "../../../shared/types" }
+kangentic-transition-engine = { path = "../../transition-engine/engine" }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+regex.workspace = true
+tokio = { workspace = true, features = ["rt", "sync"] }
+
+[dev-dependencies]
+jiff.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "time"] }

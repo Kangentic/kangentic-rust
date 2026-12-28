@@ -12,10 +12,10 @@ use kangentic_ui_artifacts::artifacts::artifacts_first_save::handle_artifacts_ch
 use kangentic_ui_browser::browser_pane::BrowserPane as BrowserPaneScreen;
 use kangentic_ui_changes::diff_error_boundary::DiffErrorBoundary;
 use kangentic_ui_changes::{changes_panel, diff_content, diff_viewer, open_file_window};
-use kangentic_ui_command_terminal::command_terminal_browser_host::{
+use kangentic_ui_command_bar::command_terminal_browser_host::{
     CommandTerminalBrowserBridge, CommandTerminalBrowserHost,
 };
-use kangentic_ui_command_terminal::command_terminal_layer::{
+use kangentic_ui_command_bar::command_terminal_layer::{
     CommandTerminalHost, CommandTerminalLayer, use_close_command_window_on_removal,
 };
 use kangentic_ui_common::Tooltip;
@@ -26,7 +26,7 @@ use kangentic_ui_common::panel_error_boundary::PanelErrorBoundary;
 use kangentic_ui_conversation::layout::toast_container::ToastContainer;
 use kangentic_ui_knowledge_graph::knowledge_graph_detail_layer::KnowledgeGraphDetailLayer;
 use kangentic_ui_knowledge_graph::lazy_knowledge_graph::LazyKnowledgeGraph;
-use kangentic_ui_stats_accounts::stats::lazy_stats_dashboard::LazyStatsDashboard;
+use kangentic_ui_settings_panel::stats::lazy_stats_dashboard::LazyStatsDashboard;
 use kangentic_ui_stores::config::ConfigState;
 use kangentic_ui_stores::pop_out::PopOutState;
 use kangentic_ui_stores::projects::ProjectsState;
@@ -42,16 +42,18 @@ use kangentic_ui_stores_board::{Ids, Shared, Subscription};
 use kangentic_ui_task_detail::completed::completed_changes_empty::CompletedChangesEmpty;
 use kangentic_ui_task_detail::completed::completed_changes_tab;
 use kangentic_ui_task_detail::completed::use_task_report;
-use kangentic_ui_terminals::lazy_monitor::LazyMonitor;
-use kangentic_ui_terminals::monitor_detail_layer::MonitorDetailLayer;
-use kangentic_ui_terminals::shell_pane::ShellPane;
-use kangentic_ui_terminals::use_monitor_detail_ownership::use_monitor_detail_ownership;
-use kangentic_ui_windows::bridge::use_detail_ownership_sync::{DetailOwnership, use_detail_ownership_sync};
-use kangentic_ui_windows::dnd::use_window_resize::{DEFAULT_MIN_HEIGHT_PX, DEFAULT_MIN_WIDTH_PX};
-use kangentic_ui_windows::store::geometry::ContainerSize;
-use kangentic_ui_windows::store::monitor_anchor::{monitor_detail_anchor, parse_monitor_anchor};
-use kangentic_ui_windows::store::window_store::{OpenWindow, WindowStoreState};
-use kangentic_ui_windows::{TaskDetailRenderInput, WindowManagerLayer, WindowManagerLayerOptions};
+use kangentic_ui_terminal::lazy_monitor::LazyMonitor;
+use kangentic_ui_terminal::monitor_detail_layer::MonitorDetailLayer;
+use kangentic_ui_terminal::shell_pane::ShellPane;
+use kangentic_ui_terminal::use_monitor_detail_ownership::use_monitor_detail_ownership;
+use kangentic_ui_window_manager::bridge::use_detail_ownership_sync::{
+    DetailOwnership, use_detail_ownership_sync,
+};
+use kangentic_ui_window_manager::dnd::use_window_resize::{DEFAULT_MIN_HEIGHT_PX, DEFAULT_MIN_WIDTH_PX};
+use kangentic_ui_window_manager::store::geometry::ContainerSize;
+use kangentic_ui_window_manager::store::monitor_anchor::{monitor_detail_anchor, parse_monitor_anchor};
+use kangentic_ui_window_manager::store::window_store::{OpenWindow, WindowStoreState};
+use kangentic_ui_window_manager::{TaskDetailRenderInput, WindowManagerLayer, WindowManagerLayerOptions};
 use kangentic_ui_workflows::use_workflows_detail_ownership::use_workflows_detail_ownership;
 use kangentic_ui_workflows::workflows_detail_layer::WorkflowsDetailLayer;
 use kangentic_ui_workflows::workflows_page_body::WorkflowsPageBody;

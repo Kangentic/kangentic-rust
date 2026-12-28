@@ -26,29 +26,31 @@ use kangentic_agent_common::utility_process::restart_policy::{
     UtilityCrashCause, UtilityCrashDetail, UtilityRestartPolicy, UtilityRestartPolicyOptions,
 };
 use kangentic_agent_common::utility_process::stderr_tail::{StderrTail, capture_worker_stderr};
-use kangentic_analytics_push::analytics::caught::{Caught, Facts};
-use kangentic_analytics_push::analytics::handled_report::{
+use kangentic_analytics::analytics::caught::{Caught, Facts};
+use kangentic_analytics::analytics::handled_report::{
     ChokepointDetails, ChokepointReporter, is_network_failure,
 };
-use kangentic_app_messages_sessions::transcription::{
+use kangentic_ipc_helpers::app::Failure;
+use kangentic_ipc_helpers::task_write_announce::SenderPage;
+use kangentic_ipc_session_handlers::transcription::{
     DictatedInput, DictationText, MicrophoneAccess, TranscriptionMessages, TranscriptionParts,
 };
-use kangentic_app_services::app::Failure;
-use kangentic_app_services::task_write_announce::SenderPage;
-use kangentic_dictation::client::{
-    ClientParts, DictationClient, RestartPolicy, WorkerLauncher, WorkerMemory, WorkerRun, WorkerStderr,
-};
-use kangentic_dictation::engines::{EngineParts, HttpCloud};
-use kangentic_dictation::hardware::{HardwareDetector, RunProgram, SystemComputer};
-#[cfg(not(test))]
-use kangentic_dictation::models::NodeHttp;
-use kangentic_dictation::models::{DownloadHttp, Downloader, ModelStore, SystemDisk};
-use kangentic_dictation::owners::DictationWindow;
-use kangentic_dictation::service::{FailureReport, ServiceParts, ServiceReports, Tags, TranscriptionService};
-use kangentic_dictation::speech::SherpaOnnx;
-use kangentic_dictation::worker::run_worker;
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_types::ipc;
+use kangentic_transcription::client::{
+    ClientParts, DictationClient, RestartPolicy, WorkerLauncher, WorkerMemory, WorkerRun, WorkerStderr,
+};
+use kangentic_transcription::engines::{EngineParts, HttpCloud};
+use kangentic_transcription::hardware::{HardwareDetector, RunProgram, SystemComputer};
+#[cfg(not(test))]
+use kangentic_transcription::models::NodeHttp;
+use kangentic_transcription::models::{DownloadHttp, Downloader, ModelStore, SystemDisk};
+use kangentic_transcription::owners::DictationWindow;
+use kangentic_transcription::service::{
+    FailureReport, ServiceParts, ServiceReports, Tags, TranscriptionService,
+};
+use kangentic_transcription::speech::SherpaOnnx;
+use kangentic_transcription::worker::run_worker;
 use serde_json::json;
 
 use super::desk::Desk;
@@ -158,7 +160,7 @@ impl DictationSide {
 
 #[cfg(not(test))]
 fn launcher(starting: &Starting) -> io::Result<Arc<dyn WorkerLauncher>> {
-    Ok(Arc::new(kangentic_dictation::client::WorkerProgram {
+    Ok(Arc::new(kangentic_transcription::client::WorkerProgram {
         program: std::env::current_exe()?,
         arguments: vec![crate::command::DICTATION_WORKER.into()],
         kills: starting.may_start.is_some(),
@@ -177,7 +179,7 @@ struct NoWorker;
 
 #[cfg(test)]
 impl WorkerLauncher for NoWorker {
-    fn launch(&self) -> io::Result<kangentic_dictation::client::StartedWorker> {
+    fn launch(&self) -> io::Result<kangentic_transcription::client::StartedWorker> {
         Err(io::ErrorKind::Unsupported.into())
     }
 }
@@ -195,9 +197,9 @@ fn network() -> Arc<dyn DownloadHttp> {
 
 #[cfg(test)]
 mod no_network {
-    use kangentic_dictation::engines::BoxFuture;
-    use kangentic_dictation::models::{DownloadHttp, HttpAnswer, HttpBody, NextBytes};
-    use kangentic_dictation::node_error::NodeError;
+    use kangentic_transcription::engines::BoxFuture;
+    use kangentic_transcription::models::{DownloadHttp, HttpAnswer, HttpBody, NextBytes};
+    use kangentic_transcription::node_error::NodeError;
 
     pub struct EmptyFiles;
 
@@ -513,8 +515,8 @@ impl PagesOfDictation {
 mod tests {
     use std::convert::Infallible;
 
-    use kangentic_dictation::owners::{DictationSessions, SessionOwners};
     use kangentic_shared_types::{DictationEngineId, DictationStartResult};
+    use kangentic_transcription::owners::{DictationSessions, SessionOwners};
 
     use super::super::desktop::PageNumbers;
     use super::super::window_link::WindowLink;

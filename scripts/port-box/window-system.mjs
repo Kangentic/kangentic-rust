@@ -763,7 +763,7 @@ await check('the page hears the microphone', async () => {
     if (said === 'late') throw new Error(`no answer within 20 s: ${name}`);
     return said;
   };
-  // As `crates/ui-hooks/src/audio_capture.rs` does it, with the same script on the thread of the sound.
+  // As `crates/renderer/hooks/src/audio_capture.rs` does it, with the same script on the thread of the sound.
   assert.ok(await step('is there one', () => Boolean(navigator.mediaDevices)), 'the page has no navigator.mediaDevices');
   const label = await step('getUserMedia', async () => {
     const audio = { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true };
@@ -774,7 +774,7 @@ await check('the page hears the microphone', async () => {
   await step('addModule', (script) => {
     const address = URL.createObjectURL(new Blob([script], { type: 'application/javascript' }));
     return window.hearing.context.audioWorklet.addModule(address);
-  }, fs.readFileSync('crates/ui-hooks/src/pcm-worklet.js', 'utf8'));
+  }, fs.readFileSync('crates/renderer/hooks/src/pcm-worklet.js', 'utf8'));
   await step('connect', () => {
     const { context, stream, frames } = window.hearing;
     const listens = new AudioWorkletNode(context, 'pcm-downsampler');

@@ -5,11 +5,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use kangentic_agent_core::server::DevtoolsRegister;
-use kangentic_agents_opencode_goose::task_detail::DetailOwnerRegistry;
-use kangentic_app_core::program::{Later, Program};
-use kangentic_app_core::quit::clean_up::StepError;
-use kangentic_app_core::start::StartupTimer;
-use kangentic_app_services::task_cleanup::outside::WorktreePreviews;
+use kangentic_agent_opencode::task_detail::DetailOwnerRegistry;
+use kangentic_ipc_helpers::task_cleanup::outside::WorktreePreviews;
+use kangentic_startup::program::{Later, Program};
+use kangentic_startup::quit::clean_up::StepError;
+use kangentic_startup::start::StartupTimer;
 use tokio::sync::Notify;
 
 use super::{DeveloperFrom, StartsPrograms, TracesOfSessions};

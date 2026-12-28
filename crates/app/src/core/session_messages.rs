@@ -11,46 +11,46 @@ use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::terminal_links::link_path_service::LiveLinkPaths;
 use kangentic_agent_core::project_context::AppAgents;
 use kangentic_agent_core::transcripts::MessageTrailTracker;
-use kangentic_app_config::config::apply_runtime_config;
-use kangentic_app_messages::browser_payload::CaptureRules;
-use kangentic_app_messages::register_all::answers::{ClosedProjects, RecordsInApp};
-use kangentic_app_messages::register_all::messages::SessionMessages;
-use kangentic_app_messages::session_reconcile::SessionReconcile;
-use kangentic_app_messages::sessions_in_app::{AppRunMetrics, AppTaskSessions};
-use kangentic_app_messages_sessions::app_thread::app_thread;
-use kangentic_app_messages_sessions::sessions::in_app::{
-    AppArtifactNews, AppLaunchAccounts, AppLinkPaths, AppQueue,
-};
-use kangentic_app_messages_sessions::sessions::parts::{IdleTasks, PagePorts, SessionWindows};
-use kangentic_app_messages_sessions::sessions::tasks_in_app::{
-    AppKeptOfSessions, AppTaskResumes, AppTaskSessionRefs,
-};
-use kangentic_app_messages_sessions::sessions::trail::TrailHost;
-use kangentic_app_messages_sessions::sessions::{AppSessions, SessionParts};
-use kangentic_app_messages_tasks::launches_in_app::AppLaunches;
-use kangentic_app_messages_tasks::session_grid_persistence::{TerminalGridParts, TerminalGrids};
-use kangentic_app_messages_tasks::session_pause::SessionPauses;
-use kangentic_app_messages_tasks::session_resume::SessionResumes;
-use kangentic_app_messages_tasks::session_resume_on_open::ResumesOnOpen;
-use kangentic_app_messages_tasks::session_transcript_path::TranscriptPaths;
-use kangentic_app_messages_tasks::task_move::TaskMover;
-use kangentic_app_services::app::Failure;
-use kangentic_app_services::command_terminal_history::CommandTerminalHistory;
-use kangentic_app_services::idle_pause_lift::WorkflowHolds;
-use kangentic_app_services::resume_miss::{LaunchOutputs, ResumeMisses};
-use kangentic_app_services::session_file_delivery::SessionFiles;
-use kangentic_app_services::task_report::TaskReports;
 use kangentic_automations::stop_script::StopScripts;
 use kangentic_automations::turn_end::TurnEndPasses;
+use kangentic_config::config::apply_runtime_config;
 use kangentic_database::SystemStamps;
 use kangentic_diagnostics::artifacts::detection::ArtifactDetection;
+use kangentic_ipc_handlers::browser_payload::CaptureRules;
+use kangentic_ipc_handlers::register_all::answers::{ClosedProjects, RecordsInApp};
+use kangentic_ipc_handlers::register_all::messages::SessionMessages;
+use kangentic_ipc_handlers::session_reconcile::SessionReconcile;
+use kangentic_ipc_handlers::sessions_in_app::{AppRunMetrics, AppTaskSessions};
+use kangentic_ipc_helpers::app::Failure;
+use kangentic_ipc_helpers::command_terminal_history::CommandTerminalHistory;
+use kangentic_ipc_helpers::idle_pause_lift::WorkflowHolds;
+use kangentic_ipc_helpers::resume_miss::{LaunchOutputs, ResumeMisses};
+use kangentic_ipc_helpers::session_file_delivery::SessionFiles;
+use kangentic_ipc_helpers::task_report::TaskReports;
+use kangentic_ipc_session_handlers::app_thread::app_thread;
+use kangentic_ipc_session_handlers::sessions::in_app::{
+    AppArtifactNews, AppLaunchAccounts, AppLinkPaths, AppQueue,
+};
+use kangentic_ipc_session_handlers::sessions::parts::{IdleTasks, PagePorts, SessionWindows};
+use kangentic_ipc_session_handlers::sessions::tasks_in_app::{
+    AppKeptOfSessions, AppTaskResumes, AppTaskSessionRefs,
+};
+use kangentic_ipc_session_handlers::sessions::trail::TrailHost;
+use kangentic_ipc_session_handlers::sessions::{AppSessions, SessionParts};
+use kangentic_ipc_task_handlers::launches_in_app::AppLaunches;
+use kangentic_ipc_task_handlers::session_grid_persistence::{TerminalGridParts, TerminalGrids};
+use kangentic_ipc_task_handlers::session_pause::SessionPauses;
+use kangentic_ipc_task_handlers::session_resume::SessionResumes;
+use kangentic_ipc_task_handlers::session_resume_on_open::ResumesOnOpen;
+use kangentic_ipc_task_handlers::session_transcript_path::TranscriptPaths;
+use kangentic_ipc_task_handlers::task_move::TaskMover;
 use kangentic_pty_sessions::events::Subscription;
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_pty_sessions::reports::output_class::LaunchOutputClass;
-use kangentic_search_index::calls::RetrievalCalls;
-use kangentic_transitions::session_disk::SessionDisk;
-use kangentic_transitions::terminal_submit_scheduler::TerminalSubmitScheduler;
-use kangentic_workflow_core::SessionRefresh;
+use kangentic_retrieval_index::calls::RetrievalCalls;
+use kangentic_transition_engine::session_disk::SessionDisk;
+use kangentic_transition_engine::terminal_submit_scheduler::TerminalSubmitScheduler;
+use kangentic_workflows::SessionRefresh;
 use serde_json::Value;
 
 use super::artifacts::ArtifactSide;

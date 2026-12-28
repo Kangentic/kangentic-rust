@@ -11,7 +11,7 @@ use kangentic_activity_tracking::{
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_shared_types::{ActivityReason, ActivityStatsSnapshotRecentTransition, Session};
-use kangentic_workflow_core::app::Databases;
+use kangentic_workflows::app::Databases;
 
 use super::live::LiveAgents;
 use super::shared::{AppProjects, Shared};

@@ -12,45 +12,45 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use futures_util::future::LocalBoxFuture;
-use kangentic_agents_antigravity_qwen::pop_out::PopOutWindowManager;
-use kangentic_analytics_push::analytics::caught::Caught;
-use kangentic_analytics_push::mobile_bridge::push::notifier::BoardChanged;
-use kangentic_app_config::config::{BoardConfigManager, ConfigManager, app_config};
-use kangentic_app_config::databases::Databases;
-use kangentic_app_core::quit::ShutdownFlag;
-use kangentic_app_messages::app::Windows;
-use kangentic_app_messages::ipc_context::{AppWindow, IpcContext};
-use kangentic_app_messages::register_all::messages::caught;
-use kangentic_app_messages::send_to_renderer::Renderer;
-use kangentic_app_messages::task_lifecycle_lock::TaskLifecycleLocks;
-use kangentic_app_messages_sessions::task_parts::BulkDeletePage;
-use kangentic_app_messages_tasks::projects::{ProjectWindow, ShownProject};
-use kangentic_app_messages_tasks::session_resume_controllers::ResumesInFlight;
-use kangentic_app_services::agent_spawn::OpenBoard;
-use kangentic_app_services::app::{AppState, Failure, MainWindow, OpenProject};
-use kangentic_app_services::default_base_branch::resolve_project_default_base_branch;
-use kangentic_app_services::pending_conversation_expired::PendingConversationExpired;
-use kangentic_app_services::project_repos::ProjectRepos;
-use kangentic_app_services::task_write_announce::{BoardEvents, TaskBoardChange, TaskWriteAnnouncer};
+use kangentic_agent_antigravity::pop_out::PopOutWindowManager;
+use kangentic_analytics::analytics::caught::Caught;
+use kangentic_analytics::mobile_bridge::push::notifier::BoardChanged;
 use kangentic_automations::app::ErrorFacts;
 use kangentic_automations::held_messages::{HeldMessages, HeldParts};
 use kangentic_automations::turn_end::{
     AbandonedTurns, AgentMessages, MessageParts, RecapTurns, TurnEndPasses,
 };
 use kangentic_automations::{ChokepointReports, FailureWindow, SentMessageRuns};
+use kangentic_config::config::{BoardConfigManager, ConfigManager, app_config};
+use kangentic_config::databases::Databases;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{DevPortListeners, LocalAttachmentFiles, ProjectRepository, RepositoryError};
 use kangentic_diagnostics::artifacts::{ArtifactError, outside as artifacts};
-use kangentic_pull_requests::linking::ProjectContext;
-use kangentic_search_index::app as index;
+use kangentic_ipc_handlers::app::Windows;
+use kangentic_ipc_handlers::ipc_context::{AppWindow, IpcContext};
+use kangentic_ipc_handlers::register_all::messages::caught;
+use kangentic_ipc_handlers::send_to_renderer::Renderer;
+use kangentic_ipc_handlers::task_lifecycle_lock::TaskLifecycleLocks;
+use kangentic_ipc_helpers::agent_spawn::OpenBoard;
+use kangentic_ipc_helpers::app::{AppState, Failure, MainWindow, OpenProject};
+use kangentic_ipc_helpers::default_base_branch::resolve_project_default_base_branch;
+use kangentic_ipc_helpers::pending_conversation_expired::PendingConversationExpired;
+use kangentic_ipc_helpers::project_repos::ProjectRepos;
+use kangentic_ipc_helpers::task_write_announce::{BoardEvents, TaskBoardChange, TaskWriteAnnouncer};
+use kangentic_ipc_session_handlers::task_parts::BulkDeletePage;
+use kangentic_ipc_task_handlers::projects::{ProjectWindow, ShownProject};
+use kangentic_ipc_task_handlers::session_resume_controllers::ResumesInFlight;
+use kangentic_pr::linking::ProjectContext;
+use kangentic_retrieval_index::app as index;
 use kangentic_shared_types::{
     AppConfig, ArtifactsConfig, AutoCommandResultNotice, AutomationInterruptedSummary, AutomationRunFailure,
     ConversationExpiredNotice, LeftoverProcessReport, Number, Project, SpawnWarningKind,
     StopScriptFailedEvent, TaskBulkDeleteProgress, ipc,
 };
-use kangentic_workflow_core::WorkflowError;
-use kangentic_workflow_core::agent_app::{Background, Settings};
-use kangentic_workflow_core::app::{self as workflows, Database, Projects};
+use kangentic_startup::quit::ShutdownFlag;
+use kangentic_workflows::WorkflowError;
+use kangentic_workflows::agent_app::{Background, Settings};
+use kangentic_workflows::app::{self as workflows, Database, Projects};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 use tokio::sync::mpsc::{self, UnboundedSender};

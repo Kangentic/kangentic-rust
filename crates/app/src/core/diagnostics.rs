@@ -8,39 +8,39 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_agents_antigravity_qwen::pop_out::MessageTarget as _;
-use kangentic_analytics_push::analytics::umami::UmamiProps;
-use kangentic_analytics_push::analytics::usage::AnalyticsFeature;
-use kangentic_app_config::config::app_config;
-use kangentic_app_messages::main_thread::MainThread;
-use kangentic_app_messages::register_all::renderer_reports::UsageCounts;
-use kangentic_app_messages::task_detail_ownership::{self as details, DetailPages, TaskDetails};
-use kangentic_app_messages_sessions::system::windows::AppWindow as _;
-use kangentic_app_messages_tasks::app::PageEvent;
-use kangentic_app_messages_tasks::leftover_processes::{
-    LeftoverProcessMessages, LeftoverProcessParts, OnLateOutcome, ReportedProcesses,
-};
-use kangentic_app_messages_tasks::monitor::{
-    AppMonitorReads, MonitorMessages, MonitorParts, MonitorPushes, track_peeks,
-};
-use kangentic_app_services::app::Failure;
-use kangentic_boards_github_linear::error::BoardError;
-use kangentic_boards_github_linear::monitor::{
+use kangentic_agent_antigravity::pop_out::MessageTarget as _;
+use kangentic_analytics::analytics::umami::UmamiProps;
+use kangentic_analytics::analytics::usage::AnalyticsFeature;
+use kangentic_boards_shared::error::BoardError;
+use kangentic_boards_shared::monitor::{
     ManagedSession, MonitorProjects, MonitorSessions, ProjectSettings, SessionSignal,
 };
-use kangentic_boards_github_linear::outside::SystemClock;
+use kangentic_boards_shared::outside::SystemClock;
 use kangentic_browser_sessions::registry::MembershipSubscription;
+use kangentic_config::config::app_config;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{
     RepositoryError, SessionRepository, SwimlaneRepository, TaskRepository, WorkflowRepository,
+};
+use kangentic_ipc_handlers::main_thread::MainThread;
+use kangentic_ipc_handlers::register_all::renderer_reports::UsageCounts;
+use kangentic_ipc_handlers::task_detail_ownership::{self as details, DetailPages, TaskDetails};
+use kangentic_ipc_helpers::app::Failure;
+use kangentic_ipc_session_handlers::system::windows::AppWindow as _;
+use kangentic_ipc_task_handlers::app::PageEvent;
+use kangentic_ipc_task_handlers::leftover_processes::{
+    LeftoverProcessMessages, LeftoverProcessParts, OnLateOutcome, ReportedProcesses,
+};
+use kangentic_ipc_task_handlers::monitor::{
+    AppMonitorReads, MonitorMessages, MonitorParts, MonitorPushes, track_peeks,
 };
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_shared_types::{
     ActivityReason, ActivityState, AppConfig, LeftoverStopOutcome, MonitorSnapshot, Number, Project,
     SessionEvent, SessionRecord, SessionUsage, Swimlane, Task, TaskDetailBundleShortcut, Workflow, ipc,
 };
-use kangentic_workflow_core::WorkflowError;
-use kangentic_workflow_core::app::{Databases, Projects};
+use kangentic_workflows::WorkflowError;
+use kangentic_workflows::app::{Databases, Projects};
 use rusqlite::Connection;
 use serde_json::{Value, json};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};

@@ -197,7 +197,7 @@ fn worked_on(checkout: &Path, main: &str) -> Option<BTreeSet<String>> {
         saved.is_ok_and(|saved| !is_older(saved, now, WORKED_ON))
     };
     let files = changed.lines().chain(new.lines()).filter(was_saved_lately);
-    let folders: BTreeSet<&str> = files.filter_map(folder_of_crate).collect();
+    let folders: BTreeSet<&str> = files.filter_map(|file| folder_of_crate(checkout, file)).collect();
     Some(
         folders
             .into_iter()
@@ -207,9 +207,13 @@ fn worked_on(checkout: &Path, main: &str) -> Option<BTreeSet<String>> {
 }
 
 /// A task that joins crates changes the `Cargo.toml` of most, and works on few.
-fn folder_of_crate(file: &str) -> Option<&str> {
-    let (folder, file) = file.strip_prefix("crates/")?.split_once('/')?;
-    (file != "Cargo.toml").then_some(folder)
+fn folder_of_crate<'a>(checkout: &Path, file: &'a str) -> Option<&'a str> {
+    let (mut folder, mut name) = file.strip_prefix("crates/")?.rsplit_once('/')?;
+    let is_manifest = name == "Cargo.toml";
+    while !checkout.join("crates").join(folder).join("Cargo.toml").is_file() {
+        (folder, name) = folder.rsplit_once('/')?;
+    }
+    (!is_manifest || name != "Cargo.toml").then_some(folder)
 }
 
 fn name_of_crate(checkout: &Path, folder: &str) -> Option<String> {

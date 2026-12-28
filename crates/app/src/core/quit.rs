@@ -13,27 +13,27 @@ use kangentic_activity_tracking::Timers;
 use kangentic_agent_common::agent::cli_print::CliRuns;
 use kangentic_agent_common::process::{Processes, SystemProcesses};
 use kangentic_agent_common::shared::process_liveness::is_process_alive;
-use kangentic_analytics_push::analytics::run_state::Tags;
-use kangentic_app_config::config::{BoardConfigManager, ConfigManager};
-use kangentic_app_config::disk::LocalDisk;
-use kangentic_app_core::program::Program;
-use kangentic_app_core::quit::QuitCause;
-use kangentic_app_core::quit::clean_up::{
-    CleanUpApp, CleanUpOptions, CleanUpParts, CleanUpStep, EndingSessions, LastUsage, StepError, clean_up,
-};
-use kangentic_app_core::quit::exit_drain::drain_pty_exits;
-use kangentic_app_core::running::ABANDONED_LAUNCHES_FILE;
-use kangentic_app_messages::session_metrics::SessionMetrics;
-use kangentic_app_messages_tasks::search::AnswerSessions;
-use kangentic_app_services::app::OpenProject as _;
+use kangentic_analytics::analytics::run_state::Tags;
+use kangentic_config::config::{BoardConfigManager, ConfigManager};
+use kangentic_config::disk::LocalDisk;
 use kangentic_database::SystemStamps;
 use kangentic_diagnostics::artifacts::design_agent_usage::DesignAgentUsage;
 use kangentic_git_worktrees::spare_worktree::SpareWorktreePool;
+use kangentic_ipc_handlers::session_metrics::SessionMetrics;
+use kangentic_ipc_helpers::app::OpenProject as _;
+use kangentic_ipc_task_handlers::search::AnswerSessions;
 use kangentic_pty_sessions::manager::PtyKillReport;
 use kangentic_pty_sessions::reports::abandoned::record_abandoned_launches;
 use kangentic_shared_types::{Session, SessionRecord};
-use kangentic_transitions::session_lifecycle::BrowserHolds;
-use kangentic_transitions::terminal_submit_scheduler::TerminalSubmitScheduler;
+use kangentic_startup::program::Program;
+use kangentic_startup::quit::QuitCause;
+use kangentic_startup::quit::clean_up::{
+    CleanUpApp, CleanUpOptions, CleanUpParts, CleanUpStep, EndingSessions, LastUsage, StepError, clean_up,
+};
+use kangentic_startup::quit::exit_drain::drain_pty_exits;
+use kangentic_startup::running::ABANDONED_LAUNCHES_FILE;
+use kangentic_transition_engine::session_lifecycle::BrowserHolds;
+use kangentic_transition_engine::terminal_submit_scheduler::TerminalSubmitScheduler;
 use rusqlite::Connection;
 
 use super::app_program::facts;
@@ -222,7 +222,7 @@ impl CleanUpApp for CoreParts {
     }
 }
 
-/// `AppUsage` of `app-core` for a core that may have no Design agents.
+/// `AppUsage` of `startup` for a core that may have no Design agents.
 pub struct LastNumbers {
     pub metrics: Rc<SessionMetrics>,
     pub design_agents: Option<Arc<DesignAgentUsage>>,

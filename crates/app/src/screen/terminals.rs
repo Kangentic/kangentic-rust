@@ -13,19 +13,19 @@ use kangentic_ui_app::hooks::use_terminal_file_drop::{DropTarget, use_terminal_f
 use kangentic_ui_app::hooks::use_terminal_refit::{RefitOptions, RefitTerminal, use_terminal_refit};
 use kangentic_ui_app::hooks::use_value_pulse::{PulseLook, ValuePulse};
 use kangentic_ui_app::use_frame;
-use kangentic_ui_command_terminal::elsewhere as command;
+use kangentic_ui_command_bar::elsewhere as command;
 use kangentic_ui_common::page::ElementRef;
-use kangentic_ui_helpers_board::terminal_arrival_focus::ArrivalFocusSite;
-use kangentic_ui_helpers_text::terminal_find::TerminalFind;
 use kangentic_ui_hooks::use_deferred_terminal_init::{TerminalInitCallbacks, use_deferred_terminal_init};
 use kangentic_ui_stores_board::screen::{Life, use_effect_on};
-use kangentic_ui_terminals::file_drop_overlay::FileDropOverlay;
-use kangentic_ui_terminals::open::{
+use kangentic_ui_terminal::file_drop_overlay::FileDropOverlay;
+use kangentic_ui_terminal::open::{
     FileDrop, TerminalControl, TerminalHandle, TerminalOptions, TerminalRefit, TerminalsOthers, UsedTerminal,
 };
-use kangentic_ui_terminals::terminal_find_bar::TerminalFindBar;
-use kangentic_ui_terminals::terminal_look::{use_may_focus_on_arrival, use_pane_element, use_terminal_look};
-use kangentic_ui_terminals::terminals_page::use_terminals_page;
+use kangentic_ui_terminal::terminal_find_bar::TerminalFindBar;
+use kangentic_ui_terminal::terminal_look::{use_may_focus_on_arrival, use_pane_element, use_terminal_look};
+use kangentic_ui_terminal::terminals_page::use_terminals_page;
+use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
+use kangentic_ui_utils_text::terminal_find::TerminalFind;
 use kangentic_ui_workflows::workflow_strip::{ProjectStripLabel, WorkflowStepTrack, WorkflowStripLabel};
 use web_sys::HtmlElement;
 
@@ -123,7 +123,7 @@ impl command::PaneTerminal for Pane {
     }
 }
 
-/// A terminal of the Command Terminal, for the find bar of `ui-terminals`.
+/// A terminal of the Command Terminal, for the find bar of `ui-terminal`.
 pub struct PaneOfCommandTerminal(pub command::TerminalHandle);
 
 impl TerminalControl for PaneOfCommandTerminal {
@@ -165,7 +165,7 @@ impl TerminalControl for PaneOfCommandTerminal {
     }
 }
 
-/// A terminal the find bar of `ui-terminals` only searches, for a screen that has all its other parts.
+/// A terminal the find bar of `ui-terminal` only searches, for a screen that has all its other parts.
 pub struct FoundTerminal(pub Rc<dyn TerminalFind>);
 
 impl TerminalControl for FoundTerminal {

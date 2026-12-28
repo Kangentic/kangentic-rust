@@ -117,7 +117,7 @@ pub fn run(place: &Place, without_runtime: bool, built_screens: bool) -> Result<
     let mut told = resources(&files, &expected);
     if let Some(chromium) = chromium.as_ref().filter(|_| cfg!(target_os = "macos")) {
         let built = target.join(PROFILE).join(shipped::CHROMIUM_PROGRAM);
-        let mut parts = chromium.parts_of_mac(&made, &built, kangentic_app_core::running::APP_ID)?;
+        let mut parts = chromium.parts_of_mac(&made, &built, kangentic_startup::running::APP_ID)?;
         // For this Mac alone. An app with parts of Chromium does not start unsigned.
         parts["signingIdentity"] = json!("-");
         told["bundle"]["macOS"] = parts;

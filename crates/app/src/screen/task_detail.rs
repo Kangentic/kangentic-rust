@@ -32,11 +32,10 @@ use kangentic_ui_dialogs::branch_picker::{BranchPicker, BranchPickerVariant};
 use kangentic_ui_dialogs::description_limit_note::DescriptionLimitNote;
 use kangentic_ui_dialogs::new_task_dialog::drawn_hint;
 use kangentic_ui_dialogs::task_branch_row;
-use kangentic_ui_helpers_text::terminal_links::link_targets::TerminalLinkBrowser;
 use kangentic_ui_knowledge_graph::open_knowledge_graph_settings::open_knowledge_graph_settings;
-use kangentic_ui_settings::index_sources::{SourceRequirementInput, source_requirements};
+use kangentic_ui_settings_panel::settings::shared as settings;
+use kangentic_ui_settings_tabs::index_sources::{SourceRequirementInput, source_requirements};
 use kangentic_ui_sidebar::board_manager::automation_icons::AutomationIcon;
-use kangentic_ui_stats_accounts::settings::shared as settings;
 use kangentic_ui_stores::{Shared, Subscription};
 use kangentic_ui_task_detail::elsewhere::{
     AdvancedOverrides, ArtifactsField, BranchName, CompletedConversation, DesignerState, Elsewhere,
@@ -44,12 +43,13 @@ use kangentic_ui_task_detail::elsewhere::{
     TaskBranchRow, TaskBrowserPane, TaskChangesPanel, TaskOverrides, TaskShellPane, TaskSplitResize,
     TaskTerminal, ToggleSwitch, ToolBreakdown,
 };
-use kangentic_ui_terminals::context_bar::ContextBar;
-use kangentic_ui_terminals::pre_spawn_context_bar::PreSpawnContextBar;
-use kangentic_ui_terminals::queued_context_bar::QueuedContextBar;
-use kangentic_ui_terminals::shell_pane::ShellPane;
-use kangentic_ui_terminals::terminal_tab::{LinkBrowser, TerminalTab};
-use kangentic_ui_terminals::tool_breakdown_popover::{ToolBreakdownPopover, ToolBreakdownSource};
+use kangentic_ui_terminal::context_bar::ContextBar;
+use kangentic_ui_terminal::pre_spawn_context_bar::PreSpawnContextBar;
+use kangentic_ui_terminal::queued_context_bar::QueuedContextBar;
+use kangentic_ui_terminal::shell_pane::ShellPane;
+use kangentic_ui_terminal::terminal_tab::{LinkBrowser, TerminalTab};
+use kangentic_ui_terminal::tool_breakdown_popover::{ToolBreakdownPopover, ToolBreakdownSource};
+use kangentic_ui_utils_text::terminal_links::link_targets::TerminalLinkBrowser;
 
 use super::app::Links;
 use super::browser::expect_browser;

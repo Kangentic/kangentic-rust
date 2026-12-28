@@ -1,4 +1,4 @@
-// The original's half of scripts/port-speed.mjs. crates/speed-kit is the port's, and the two measure in the
+// The original's half of scripts/port-speed.mjs. crates/port-tools/speed-kit is the port's, and the two measure in the
 // same steps. This half warms up for longer, because V8 compiles what runs often while it runs.
 import fs from 'node:fs';
 import path from 'node:path';

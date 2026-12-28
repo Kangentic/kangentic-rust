@@ -1,7 +1,7 @@
 /**
  * The core of a page the original's screen specs play in: `tests/ui/mock-electron-api.js`, behind the two things
  * the port's page knows of its window (`invoke` and `Channel` of `window.__TAURI__.core`, which
- * `crates/ui-kit/src/link/window.rs` calls).
+ * `crates/renderer/kit/src/link/window.rs` calls).
  *
  * JavaScript, because the mock it answers from is, and because it stands where Tauri's own script stands.
  * The page loads it as text, so `installCore` uses nothing from outside itself.
@@ -61,7 +61,7 @@ function installCore(table, shapes, makeFill) {
 
   const filled = makeFill(shapes, note);
 
-  /** For what a spec writes into a store, or gives one of its actions. `crates/spec-page` asks for it. */
+  /** For what a spec writes into a store, or gives one of its actions. `crates/port-tools/spec-page` asks for it. */
   window.__portSpecFill = {
     field: (store, name, value) => filled(value, shapes.stores[store]?.fields[name]),
     argument: (store, action, place, value) => filled(value, shapes.stores[store]?.actions[action]?.[place]),
@@ -134,7 +134,7 @@ function installCore(table, shapes, makeFill) {
     return known >= 0 ? known : terminalSessions.push(sessionId) - 1;
   }
 
-  /** What only the port asks for. `crates/app/src/messages.rs` and `crates/core-link/src/snapshot.rs` have them. */
+  /** What only the port asks for. `crates/app/src/messages.rs` and `crates/shared/core-link/src/snapshot.rs` have them. */
   const OWN_REQUESTS = {
     'firstApp.build': () => 'spec-page',
     'firstApp.stop': () => null,

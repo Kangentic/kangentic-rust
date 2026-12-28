@@ -1,0 +1,108 @@
+[package]
+name = "kangentic-ui-terminal"
+description = "The bottom panel's terminals, the bar under a terminal, the shell pane and the monitor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/components/monitor/LazyMonitor.tsx",
+    "src/renderer/components/monitor/MonitorBody.tsx",
+    "src/renderer/components/monitor/MonitorCard.tsx",
+    "src/renderer/components/monitor/MonitorDetailLayer.tsx",
+    "src/renderer/components/monitor/MonitorPage.tsx",
+    "src/renderer/components/monitor/MonitorRowContextMenu.tsx",
+    "src/renderer/components/monitor/MonitorSummaryCards.tsx",
+    "src/renderer/components/monitor/MonitorTable.tsx",
+    "src/renderer/components/monitor/MonitorTaskDetailHost.tsx",
+    "src/renderer/components/monitor/MonitorToolbar.tsx",
+    "src/renderer/components/monitor/monitor-view-model.ts",
+    "src/renderer/components/monitor/monitor-workspace-restore.ts",
+    "src/renderer/components/monitor/resync-board-after-monitor-write.ts",
+    "src/renderer/components/monitor/useMonitorActivityLine.ts",
+    "src/renderer/components/monitor/useMonitorDetailOwnership.ts",
+    "src/renderer/components/monitor/useMonitorPeekSubscription.ts",
+    "src/renderer/components/shared/ByToolTable.tsx",
+    "src/renderer/components/shell-pane/ShellPane.tsx",
+    "src/renderer/components/terminal/ActivityLog.tsx",
+    "src/renderer/components/terminal/ContextBar.tsx",
+    "src/renderer/components/terminal/ContextBarOverflow.tsx",
+    "src/renderer/components/terminal/ContextBarPopover.tsx",
+    "src/renderer/components/terminal/ElapsedTime.tsx",
+    "src/renderer/components/terminal/FileDropOverlay.tsx",
+    "src/renderer/components/terminal/ModelEffortPicker.tsx",
+    "src/renderer/components/terminal/PreSpawnContextBar.tsx",
+    "src/renderer/components/terminal/ProfilePicker.tsx",
+    "src/renderer/components/terminal/QueuedContextBar.tsx",
+    "src/renderer/components/terminal/TerminalFindBar.tsx",
+    "src/renderer/components/terminal/TerminalPanel.tsx",
+    "src/renderer/components/terminal/TerminalTab.tsx",
+    "src/renderer/components/terminal/ToolBreakdownPopover.tsx",
+    "src/renderer/components/terminal/context-bar-fold.ts",
+    "src/renderer/components/terminal/context-bar-pill.ts",
+    "src/renderer/components/terminal/rate-limit-meter.tsx",
+    "src/renderer/components/terminal/useContextBarFold.ts",
+]
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+indexmap.workspace = true
+jiff.workspace = true
+kangentic-artifact-viewer = { path = "../../../../artifact-viewer" }
+kangentic-i18n = { path = "../../../../shared/i18n" }
+kangentic-shared-content = { path = "../../../../shared/content" }
+kangentic-shared-domain = { path = "../../../../shared/domain" }
+kangentic-shared-types = { path = "../../../../shared/types" }
+kangentic-ui-board = { path = "../../board" }
+kangentic-ui-common = { path = "../../common" }
+kangentic-ui-utils-board = { path = "../../../utils/board" }
+kangentic-ui-utils-text = { path = "../../../utils/text" }
+kangentic-ui-hooks = { path = "../../../hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-settings-panel = { path = "../../settings/panel" }
+kangentic-ui-task-detail = { path = "../../dialogs/task-detail/window" }
+kangentic-ui-stores = { path = "../../../stores/app" }
+kangentic-ui-stores-board = { path = "../../../stores/board" }
+kangentic-ui-window-manager = { path = "../../../window-manager" }
+serde_json.workspace = true
+tracing.workspace = true
+wasm-bindgen.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "CssStyleDeclaration",
+    "Document",
+    "DomRect",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlElement",
+    "HtmlInputElement",
+    "KeyboardEvent",
+    "MutationObserver",
+    "MutationObserverInit",
+    "Node",
+    "ScrollBehavior",
+    "ScrollToOptions",
+    "Window",
+]
+
+[dev-dependencies]
+# What an example page needs to run by itself, and what the app around the board does, which it shares.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-ssr.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+js-sys.workspace = true
+kangentic-core-link = { path = "../../../../shared/core-link" }
+kangentic-port-fixtures.workspace = true
+kangentic-terminal-view = { path = "../../../../libraries/terminal-view" }
+serde.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = ["MouseEventInit", "PointerEventInit"] }

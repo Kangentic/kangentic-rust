@@ -2,7 +2,7 @@
 //
 //   electron   Electron 0.74.0
 //   webkit     the port as a person gets it, in WebKitGTK
-//   chromium   the port's page and core in Playwright's Chromium (crates/box-window). It tells a slow WebKit from a slow port
+//   chromium   the port's page and core in Playwright's Chromium (crates/port-tools/box-window). It tells a slow WebKit from a slow port
 //
 // For window-speed.mjs and window-look.mjs, in the container only.
 import { execFileSync, spawn } from 'node:child_process';

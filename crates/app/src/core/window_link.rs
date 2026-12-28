@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use kangentic_browser_pane::PaneSystem;
+use kangentic_browser_pane_link::{Line, PaneAsked, RemotePanes};
 use kangentic_core_link::{LinkError, Services, SharedState, WindowId};
-use kangentic_pane_link::{Line, PaneAsked, RemotePanes};
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 use tokio::runtime::{Handle, RuntimeFlavor};

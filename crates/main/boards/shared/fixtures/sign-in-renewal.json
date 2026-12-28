@@ -1,0 +1,11 @@
+{
+  "sources": ["src/main/boards/shared/comments-section.ts","src/main/boards/shared/download-file.ts","src/main/boards/shared/html-to-markdown.ts","src/main/boards/shared/mapping.ts","src/main/boards/shared/network-error.ts","src/main/boards/shared/pkce.ts","src/main/boards/shared/rate-limit.ts","src/main/boards/shared/sealed-token.ts","src/main/boards/shared/sign-in-renewal.ts"],
+  "cases": [
+    {"input":["2026-11-01T00:00:00.000Z",1793491200000],"output":false},
+    {"input":["2026-11-01T00:00:00.000Z",1794095999999],"output":false},
+    {"input":["2026-11-01T00:00:00.000Z",1794096000000],"output":true},
+    {"input":["",1793491200000],"output":true},
+    {"input":["not a date",1793491200000],"output":true},
+    {"input":["2026-12-01T00:00:00.000Z",1793491200000],"output":false}
+  ]
+}

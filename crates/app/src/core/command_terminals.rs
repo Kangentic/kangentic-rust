@@ -1,7 +1,7 @@
 //! The Command Terminals: their slots, the conversations they had, what they leave running, and their names. Only
 //! where `may_start.rs` lets agents start.
 //!
-//! The rules are in `kangentic-app-messages` and `kangentic-app-services`. Here their parts are made in the order of the
+//! The rules are in `kangentic-ipc-handlers` and `kangentic-ipc-helpers`. Here their parts are made in the order of the
 //! original, and hear the session manager.
 
 use std::cell::{OnceCell, RefCell};
@@ -15,54 +15,54 @@ use kangentic_agent_core::project_context::AppFiles;
 use kangentic_agent_launch::board_prompts::{
     BOARD_PROMPT_SUBMIT_SOURCE, interpolate_prompt_without_task, resolve_saved_prompt_message,
 };
-use kangentic_app_messages::app::Windows;
-use kangentic_app_messages::command_terminals::{
-    AppGit, CliSearch, CommandTerminalParts, CommandTerminalSlots, CommandTerminals, LostCommandTerminal,
-    OpeningPrompts, SavedPrompts, TerminalClis,
-};
-use kangentic_app_messages::ipc_context::IpcContext;
-use kangentic_app_messages::register_all::answers::{
-    HistoryAnswers, HistoryPlaces, LeftoverAnswers, TaskReaps, TerminalIndex, TerminalReaps,
-};
-use kangentic_app_messages::register_all::listeners::{
-    HostLosses, HostRecovery, LostToHost, RemoteRows, RemoteTerminalRows, RowsOfHosts,
-};
-use kangentic_app_messages::sessions_in_app::{AppSessionManager, AppTerminalRestores};
-use kangentic_app_messages_tasks::projects::{HostedTerminals, ProjectMessages, TerminalRestores};
-use kangentic_app_services::app::SessionListener;
-use kangentic_app_services::app::{AgentSessionReport, EventListener, Failure, SessionEvents, UsageListener};
-use kangentic_app_services::command_terminal_background_session::EndedCommandTerminals;
-use kangentic_app_services::command_terminal_browser::{
-    CommandTerminalBrowserCleanup, CommandTerminalBrowserParts, SlotBrowsers,
-};
-use kangentic_app_services::command_terminal_history::{CommandTerminalHistory, CommandTerminalHistoryParts};
-use kangentic_app_services::command_terminal_leftovers::{
-    CommandTerminalLeftoverParts, CommandTerminalLeftoverReaper, ReapReportHold,
-};
-use kangentic_app_services::project_repos::ProjectRepos;
-use kangentic_app_services::remote_command_terminals::{RemoteCommandTerminalParts, RemoteCommandTerminals};
-use kangentic_app_services::spawn_failure::LaunchReports;
-use kangentic_app_services::task_cleanup::AccountStops;
-use kangentic_app_services::task_cleanup::outside::ReapCaller;
 use kangentic_automations::app::PasteErrors;
 use kangentic_automations::turn_app::{AgentMessage, AgentSessions, PasteOptions, TerminalPaste};
 use kangentic_automations::turn_end::{AgentMessages, OpeningPrompt};
 use kangentic_automations::{AbortController, ChokepointReports};
 use kangentic_database::SystemStamps;
 use kangentic_i18n::language;
+use kangentic_ipc_handlers::app::Windows;
+use kangentic_ipc_handlers::command_terminals::{
+    AppGit, CliSearch, CommandTerminalParts, CommandTerminalSlots, CommandTerminals, LostCommandTerminal,
+    OpeningPrompts, SavedPrompts, TerminalClis,
+};
+use kangentic_ipc_handlers::ipc_context::IpcContext;
+use kangentic_ipc_handlers::register_all::answers::{
+    HistoryAnswers, HistoryPlaces, LeftoverAnswers, TaskReaps, TerminalIndex, TerminalReaps,
+};
+use kangentic_ipc_handlers::register_all::listeners::{
+    HostLosses, HostRecovery, LostToHost, RemoteRows, RemoteTerminalRows, RowsOfHosts,
+};
+use kangentic_ipc_handlers::sessions_in_app::{AppSessionManager, AppTerminalRestores};
+use kangentic_ipc_helpers::app::SessionListener;
+use kangentic_ipc_helpers::app::{AgentSessionReport, EventListener, Failure, SessionEvents, UsageListener};
+use kangentic_ipc_helpers::command_terminal_background_session::EndedCommandTerminals;
+use kangentic_ipc_helpers::command_terminal_browser::{
+    CommandTerminalBrowserCleanup, CommandTerminalBrowserParts, SlotBrowsers,
+};
+use kangentic_ipc_helpers::command_terminal_history::{CommandTerminalHistory, CommandTerminalHistoryParts};
+use kangentic_ipc_helpers::command_terminal_leftovers::{
+    CommandTerminalLeftoverParts, CommandTerminalLeftoverReaper, ReapReportHold,
+};
+use kangentic_ipc_helpers::project_repos::ProjectRepos;
+use kangentic_ipc_helpers::remote_command_terminals::{RemoteCommandTerminalParts, RemoteCommandTerminals};
+use kangentic_ipc_helpers::spawn_failure::LaunchReports;
+use kangentic_ipc_helpers::task_cleanup::AccountStops;
+use kangentic_ipc_helpers::task_cleanup::outside::ReapCaller;
+use kangentic_ipc_task_handlers::projects::{HostedTerminals, ProjectMessages, TerminalRestores};
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent, Subscription};
 use kangentic_pty_sessions::manager::SessionManager;
 use kangentic_pty_sessions::reports::task_reap::TaskReapReportHold;
-use kangentic_search_index::retrieval_service::RetrievalService;
+use kangentic_retrieval_index::retrieval_service::RetrievalService;
 use kangentic_shared_content::error_reporting::refusal::RefusalError;
 use kangentic_shared_domain::sessions::is_command_terminal_session;
 use kangentic_shared_types::{
     AutoCommandMode, BoardPromptSendResult, BoardPromptSendResultOutcome, CommandTerminalHistorySearchResult,
     Project, Session, SshHostConnectionState,
 };
-use kangentic_transitions::main_thread::Listening;
-use kangentic_transitions::transition_engine::{StartCli, StartHosts};
-use kangentic_workflow_core::agent_app::Background as _;
+use kangentic_transition_engine::main_thread::Listening;
+use kangentic_transition_engine::transition_engine::{StartCli, StartHosts};
+use kangentic_workflows::agent_app::Background as _;
 
 use super::agents::AgentSide;
 use super::board::BoardSide;

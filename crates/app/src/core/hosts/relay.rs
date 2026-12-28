@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use futures_util::FutureExt as _;
 use futures_util::future::LocalBoxFuture;
-use kangentic_app_messages_sessions::app_thread::app_thread;
+use kangentic_ipc_session_handlers::app_thread::app_thread;
 use kangentic_pty_host::protocol;
 use kangentic_pty_lifecycle::remote_sessions::{
     LiveRefusalInput, LiveRefusals, RemoteRegistration, RemoteSessions, SiblingHostRemoval,

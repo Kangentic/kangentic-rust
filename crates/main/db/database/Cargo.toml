@@ -1,0 +1,38 @@
+[package]
+name = "kangentic-database"
+description = "The global database and a project's database, created and opened as 0.74.0 leaves them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+  "src/main/db/migrations.ts",
+  "src/main/db/migrations/automations-migration.ts",
+  "src/main/db/migrations/default-data.ts",
+  "src/main/db/migrations/global-schema.ts",
+  "src/main/db/migrations/project-schema.ts",
+  "src/main/db/migrations/spawn-agent-config-migration.ts",
+]
+open = []
+
+[lints]
+workspace = true
+
+[dependencies]
+jiff.workspace = true
+kangentic-run-guard.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true
+kangentic-speed-kit = { path = "../../../port-tools/speed-kit" }
+tempfile.workspace = true
+
+[target.'cfg(windows)'.dev-dependencies]
+junction = "1"

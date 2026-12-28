@@ -1,0 +1,64 @@
+[package]
+name = "kangentic-ui-kit"
+description = "What the screens share: the look, the icons, dragging, and the way to the core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# No original does this. It stands in for `@dnd-kit` and `lucide-react`, and holds a copy of
+# `src/renderer/index.css` that a test compares with it.
+[package.metadata.port]
+sources = []
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+indexmap.workspace = true
+js-sys.workspace = true
+kangentic-core-link.workspace = true
+kangentic-shared-domain = { path = "../../shared/domain" }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "AddEventListenerOptions",
+    "CssStyleDeclaration",
+    "Document",
+    "DomRect",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlCollection",
+    "FocusOptions",
+    "HtmlElement",
+    "KeyboardEvent",
+    "Location",
+    "Node",
+    "PointerEvent",
+    "ResizeObserver",
+    "ResizeObserverEntry",
+    "ScrollBehavior",
+    "ScrollIntoViewOptions",
+    "ScrollLogicalPosition",
+    "ScrollToOptions",
+    "Selection",
+    "Window",
+]
+
+[dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-ssr.workspace = true
+kangentic-port-fixtures.workspace = true
+kangentic-ui-utils-board = { path = "../utils/board" }
+png = "0.18"
+sha2.workspace = true
+web-sys = { workspace = true, features = ["DomTokenList", "NodeList"] }

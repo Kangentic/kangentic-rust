@@ -1,0 +1,153 @@
+//! What went wrong, from the words of one crate to those of the next.
+
+use std::error::Error;
+
+use kangentic_accounts::report::caught_of as caught_of_app;
+use kangentic_agent_commands::CommandError;
+use kangentic_agent_mcp_http::error::ToolError;
+use kangentic_analytics::analytics::caught::Caught;
+use kangentic_artifacts::error::ArtifactError;
+use kangentic_config::config::BoardFileError;
+use kangentic_db_repositories::RepositoryError;
+use kangentic_git_core::GitError;
+use kangentic_git_worktrees::WorktreeError;
+use kangentic_git_worktrees::error::caught as caught_of_git;
+use kangentic_retrieval_index::calls::CallError;
+use kangentic_workflows::WorkflowError;
+
+use super::ContextError;
+
+impl From<ContextError> for CommandError {
+    fn from(error: ContextError) -> Self {
+        match error {
+            ContextError::BoardFile(BoardFileError::Unreadable(refusal)) => {
+                Self::Refused(refusal.to_string())
+            }
+            ContextError::BoardFile(error) => Self::App(Box::new(error)),
+            ContextError::Artifact(error) => error.into(),
+            ContextError::Index(error) => Self::App(Box::new(error)),
+            ContextError::App(error) => Self::App(error),
+        }
+    }
+}
+
+/// The error of a command, as the tools' server reads and reports it.
+#[track_caller]
+pub(super) fn tool_error(error: &CommandError) -> ToolError {
+    ToolError(caught_of(error))
+}
+
+/// The error object the original has for an error of any crate behind the tools.
+#[track_caller]
+pub(super) fn caught_of(error: &(dyn Error + 'static)) -> Caught {
+    if let Some(error) = error.downcast_ref::<CommandError>() {
+        return match error {
+            CommandError::Declined(message) => Caught::named("Error", message),
+            CommandError::Refused(message) => refused(message),
+            CommandError::Repository(error) => caught_of(error),
+            CommandError::Workflow(error) => caught_of(error),
+            CommandError::App(error) => caught_of(&**error),
+        };
+    }
+    if let Some(error) = error.downcast_ref::<WorkflowError>() {
+        return match error {
+            WorkflowError::Request(message) => Caught::named("WorkflowRequestError", message),
+            WorkflowError::Refused(message) => refused(message),
+            WorkflowError::Repository(error) => caught_of(error),
+            WorkflowError::Database(error) => caught_of(error),
+            WorkflowError::DatabaseClosed => Caught::named("TypeError", &error.to_string()),
+            WorkflowError::Shared(error) => caught_of(&**error),
+            WorkflowError::PartlyReset { cause, .. } => {
+                let reset = Caught::named("Error", &error.to_string());
+                Caught::new(reset.facts().clone(), Some(caught_of(&**cause)))
+            }
+            WorkflowError::App(error) => caught_of(&**error),
+        };
+    }
+    if let Some(RepositoryError::Refused(message)) = error.downcast_ref() {
+        return refused(message);
+    }
+    if let Some(ToolError(caught)) = error.downcast_ref() {
+        return caught.clone();
+    }
+    if let Some(error) = error.downcast_ref::<ArtifactError>() {
+        return error.caught();
+    }
+    if let Some(error) = error.downcast_ref::<CallError>() {
+        return ToolError::from(error.clone()).0;
+    }
+    if error.is::<WorktreeError>() || error.is::<GitError>() {
+        return caught_of_git(error);
+    }
+    caught_of_app(error)
+}
+
+#[track_caller]
+fn refused(message: &str) -> Caught {
+    ArtifactError::Refused(message.to_owned()).caught()
+}
+
+#[cfg(test)]
+mod tests {
+    use std::rc::Rc;
+
+    use kangentic_retrieval_index::calls::WorkerFailure;
+
+    use super::*;
+
+    /// The class and the text that a report and an agent get, by the class each error has in the original.
+    #[test]
+    fn an_error_keeps_the_class_it_had() {
+        let no = || "No.".to_owned();
+        let request = || WorkflowError::Request(no());
+        let failed = CallError::Failed(WorkerFailure {
+            name: Some("SqliteError".to_owned()),
+            message: no(),
+            code: None,
+        });
+        let errors: [(CommandError, &str); 9] = [
+            (CommandError::Declined(no()), "Error"),
+            (CommandError::Refused(no()), "RefusalError"),
+            (RepositoryError::Refused(no()).into(), "RefusalError"),
+            (request().into(), "WorkflowRequestError"),
+            (WorkflowError::Refused(no()).into(), "RefusalError"),
+            (
+                WorkflowError::Shared(Rc::new(request())).into(),
+                "WorkflowRequestError",
+            ),
+            (
+                WorkflowError::App(Box::new(ArtifactError::Refused(no()))).into(),
+                "RefusalError",
+            ),
+            (
+                ContextError::Index(CallError::Unavailable(no())).into(),
+                "RetrievalUnavailableError",
+            ),
+            (ContextError::Index(failed).into(), "SqliteError"),
+        ];
+        for (error, name) in errors {
+            let ToolError(caught) = tool_error(&error);
+            let found = caught.error();
+            assert_eq!(
+                (found.name.as_deref(), &*found.message),
+                (Some(name), "No."),
+                "{error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_start_that_failed_halfway_names_its_cause() {
+        let error = WorkflowError::PartlyReset {
+            cause: Box::new(WorkflowError::Request("The column is gone.".to_owned())),
+            done: "#4".to_owned(),
+        };
+        let caught = caught_of(&error);
+        assert_eq!(
+            caught.error().message,
+            "The column is gone. Already reset to To Do: #4."
+        );
+        let cause = caught.cause().unwrap();
+        assert_eq!(cause.error().name.as_deref(), Some("WorkflowRequestError"));
+    }
+}

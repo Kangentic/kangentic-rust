@@ -6,16 +6,16 @@ use std::sync::Arc;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_core::registry::AgentRegistry;
-use kangentic_analytics_push::analytics::caught::Caught;
-use kangentic_analytics_push::analytics::run_state::Tags;
-use kangentic_app_config::databases::Databases;
-use kangentic_app_messages::register_all::messages::caught;
+use kangentic_analytics::analytics::caught::Caught;
+use kangentic_analytics::analytics::run_state::Tags;
+use kangentic_config::databases::Databases;
 use kangentic_diagnostics::clock::SystemMeasuringClock;
 use kangentic_diagnostics::host_memory_census::{
     CensusReports, CensusTaskStanding, HostMemoryCensusOptions, HostMemoryCensusRequester,
     HostMemoryCensusSendRecord, HostMemoryCensusTaker, classify_task_across_open_projects,
 };
 use kangentic_diagnostics::process_metrics::AppProcesses;
+use kangentic_ipc_handlers::register_all::messages::caught;
 use kangentic_pty_host::client::transport::HostTransport;
 use kangentic_shared_types::ProcessMetricsProcess;
 

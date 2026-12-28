@@ -6,8 +6,8 @@ use kangentic_shared_types::{AutomationWriteInput, BoardProfile, Project, Projec
 use super::*;
 use crate::core::pushes::Pushes;
 use crate::core::shared::OnTheDesk;
-use kangentic_app_config::config::BoardWindow as _;
-use kangentic_workflow_core::agent_app::Background as _;
+use kangentic_config::config::BoardWindow as _;
+use kangentic_workflows::agent_app::Background as _;
 
 /// The least the page sends for one automation.
 fn automation(name: &str, filter: Value) -> Value {

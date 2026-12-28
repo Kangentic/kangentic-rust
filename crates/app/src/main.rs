@@ -28,7 +28,7 @@ mod menu_click;
 mod messages;
 mod opened_later;
 mod page_logged;
-// As in `lib.rs`. The app is never built with the feature, but a check of it together with `crates/spec-page` turns it on.
+// As in `lib.rs`. The app is never built with the feature, but a check of it together with `crates/port-tools/spec-page` turns it on.
 #[cfg_attr(
     feature = "spec-page",
     allow(

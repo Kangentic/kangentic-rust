@@ -14,8 +14,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
-use kangentic_app_core::start::DEV_RESTART_BACKGROUND_LINE;
 use kangentic_run_guard::RunGuard;
+use kangentic_startup::start::DEV_RESTART_BACKGROUND_LINE;
 
 use super::agents::{PreviewAgents, write_mock_agent};
 use super::children::Builder;
@@ -652,13 +652,22 @@ fn restart_asked(file: &Path) -> std::io::Result<Option<bool>> {
     ))
 }
 
+/// The manifests below a folder. No crate lies inside another.
+fn manifests(folder: &Path) -> Vec<PathBuf> {
+    let own = folder.join("Cargo.toml");
+    if own.is_file() {
+        return vec![own];
+    }
+    let inside = fs::read_dir(folder).into_iter().flatten().flatten();
+    inside
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .flat_map(|entry| manifests(&entry.path()))
+        .collect()
+}
+
 /// `dx` reads what a crate depends on only when it starts.
 fn has_newer_manifest(checkout: &Path, since: SystemTime) -> bool {
-    let crates = fs::read_dir(checkout.join("crates"))
-        .into_iter()
-        .flatten()
-        .flatten()
-        .map(|entry| entry.path().join("Cargo.toml"));
+    let crates = manifests(&checkout.join("crates"));
     ["Cargo.toml", "Cargo.lock"]
         .map(|name| checkout.join(name))
         .into_iter()

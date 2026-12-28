@@ -3,12 +3,12 @@
 
 use std::rc::Rc;
 
-use kangentic_app_core::updater::CheckReason;
-use kangentic_app_messages::register_all::messages::{Answering, Answers};
-use kangentic_app_services::app::Failure;
 use kangentic_artifact_viewer::bridge::messages::{
     announcements, app, crash_notice, gpu_health, language, updater,
 };
+use kangentic_ipc_handlers::register_all::messages::{Answering, Answers};
+use kangentic_ipc_helpers::app::Failure;
+use kangentic_startup::updater::CheckReason;
 use serde_json::json;
 
 use super::app_program::AppProgram;

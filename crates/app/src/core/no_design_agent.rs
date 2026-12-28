@@ -6,11 +6,11 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use kangentic_agent_common::agent::artifact_publishing::ArtifactPublishing;
 use kangentic_agent_launch::board_prompts::{PasteFailure, TaskSendTarget};
-use kangentic_app_messages_tasks::local_artifacts::TaskDesigner;
-use kangentic_artifact_store::error::{ArtifactError, Result};
-use kangentic_artifact_store::outside::{
+use kangentic_artifacts::error::{ArtifactError, Result};
+use kangentic_artifacts::outside::{
     AgentPaste, AgentTerminals, DeliveredFile, SessionFile, SessionFileTarget, SessionFiles, TaskAgents,
 };
+use kangentic_ipc_task_handlers::local_artifacts::TaskDesigner;
 use kangentic_shared_types::BoardPromptSendResultOutcome;
 
 use super::no_agents::NO_SESSION;

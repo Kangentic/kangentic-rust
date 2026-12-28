@@ -12,28 +12,28 @@ use kangentic_activity_tracking::Timers;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::utility_process::restart_policy::UtilityCrashRun;
-use kangentic_app_config::config::{
+use kangentic_automations::unique_name;
+use kangentic_config::config::{
     AppPaths, BoardConfigManager, BoardConfigOutside, BoardFileError, ConfigManager, LaunchEnvironment,
     PriorityLevelLookup, SettingsOutside, WriteFailureNotices, app_config, platform_name,
 };
-use kangentic_app_config::databases::{Databases, OpenError, ProjectAccess, SoftDatabase};
-use kangentic_app_config::disk::{Disk, LocalDisk};
-use kangentic_app_config::platform::StayAwake;
-use kangentic_app_core::files::{JsonDisk, JsonFiles, LocalJsonDisk, LocalReads, OpenReads};
-use kangentic_app_core::quit::ShutdownFlag;
-use kangentic_app_core::start::BootSettle;
-use kangentic_app_core::updater::AutoUpdateSetting;
-use kangentic_app_messages::i18n::init_language;
-use kangentic_automations::unique_name;
+use kangentic_config::databases::{Databases, OpenError, ProjectAccess, SoftDatabase};
+use kangentic_config::disk::{Disk, LocalDisk};
+use kangentic_config::platform::StayAwake;
 use kangentic_core_link::Failure;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{DevPortListeners, ProjectRepository, RepositoryError, WorkflowHomeLinks};
+use kangentic_ipc_handlers::i18n::init_language;
 use kangentic_pty_lifecycle::main_thread::{MainThread, TokioTasks};
 use kangentic_pty_lifecycle::readers::system_watches::SystemWatches;
 use kangentic_remote_hosts::remote_hosting::system_host_name;
 use kangentic_remote_hosts::ssh_setup::system_user_name;
 use kangentic_run_guard::{RunGuard, RunRefused};
 use kangentic_shared_types::{Project, ProjectCreateInput};
+use kangentic_startup::files::{JsonDisk, JsonFiles, LocalJsonDisk, LocalReads, OpenReads};
+use kangentic_startup::quit::ShutdownFlag;
+use kangentic_startup::start::BootSettle;
+use kangentic_startup::updater::AutoUpdateSetting;
 use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedReceiver;
 

@@ -13,24 +13,24 @@ use jiff::tz::TimeZone;
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOptions, ExecOutput};
-use kangentic_analytics_push::analytics::caught::Caught;
-use kangentic_app_config::config::app_config;
-use kangentic_app_config::disk::LocalDisk;
-use kangentic_app_core::announcements::{
+use kangentic_analytics::analytics::caught::Caught;
+use kangentic_boards_shared::error::BoardError;
+use kangentic_boards_shared::outside::{Http, HttpRequest, fetch};
+use kangentic_config::config::app_config;
+use kangentic_config::disk::LocalDisk;
+use kangentic_ipc_handlers::register_all::messages::caught;
+use kangentic_pty_sessions::manager::SessionManager;
+use kangentic_startup::announcements::{
     ANNOUNCEMENTS_URL_VARIABLE, Announcements, AnnouncementsOutside, AnnouncementsSettings, FETCH_TIMEOUT,
 };
-use kangentic_app_core::quit::QuitCause;
-use kangentic_app_core::running::updates::updater_deps;
-use kangentic_app_core::updater::{
+use kangentic_startup::quit::QuitCause;
+use kangentic_startup::running::updates::updater_deps;
+use kangentic_startup::updater::{
     AgentActivitySource, RELEASE_HISTORY_HEADERS, UpdateEngine, UpdateEvent, Updater, UpdaterDeps,
     UpdaterOutside, UpdaterParts, UpdaterSettings,
 };
-use kangentic_app_core::web::JsonAnswer;
-use kangentic_app_messages::register_all::messages::caught;
-use kangentic_boards_github_linear::error::BoardError;
-use kangentic_boards_github_linear::outside::{Http, HttpRequest, fetch};
-use kangentic_pty_sessions::manager::SessionManager;
-use kangentic_transitions::spawn_progress::SpawnProgress;
+use kangentic_startup::web::JsonAnswer;
+use kangentic_transition_engine::spawn_progress::SpawnProgress;
 
 use super::app_program::{DeskTasks, is_test};
 use super::desk::Desk;

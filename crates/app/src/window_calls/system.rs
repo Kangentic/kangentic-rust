@@ -309,7 +309,7 @@ mod tests {
     // runs-here: it goes to the list of Windows without a sound or a popup, and is taken out again
     #[test]
     fn windows_takes_a_notice_of_an_app_that_no_shortcut_names() {
-        use kangentic_app_core::windows::DEV_PROCESS_APP_ID;
+        use kangentic_startup::windows::DEV_PROCESS_APP_ID;
         use windows::UI::Notifications::ToastNotificationManager;
         use windows::core::HSTRING;
 

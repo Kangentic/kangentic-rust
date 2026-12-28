@@ -18,7 +18,7 @@ use kangentic_pty_host::dev_ports::{self, DevPortRange, LoopbackProbe};
 use kangentic_pty_sessions::events::{EventKind, ManagerEvent};
 use kangentic_remote_hosts::host_transfer::{HostAccess as _, ServiceAccess};
 use kangentic_shared_types::{AppConfigDevServer, BoardServeConfig, SpawnRemote, SpawnSessionInput};
-use kangentic_workflow_core::app::{Databases, Projects};
+use kangentic_workflows::app::{Databases, Projects};
 
 use super::design_app::DesignApp;
 

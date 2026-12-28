@@ -12,7 +12,7 @@ use kangentic_agent_common::agent::wsl_distro::WslExec;
 use kangentic_agent_common::shared::child_env::{Environment, child_process_env};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
 use kangentic_agent_common::utility_process::off_main_exec::ExecOptions;
-use kangentic_analytics_push::analytics::handled_report::ChokepointReporter;
+use kangentic_analytics::analytics::handled_report::ChokepointReporter;
 use kangentic_pty_lifecycle::main_thread::MainThread;
 use kangentic_pty_lifecycle::readers::wsl_hook_inbox::{WslHookInbox, WslHookInboxOptions, WslHooks};
 use kangentic_pty_output::process_tag::tag::{list_in_wslenv, parse_wsl_shell_spec};

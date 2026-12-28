@@ -8,7 +8,7 @@
  * - `examples/original/index.html` and `main.tsx` draw the originals and put a `Stage` in `window.stage`.
  *   `node scripts/port-walk-serve.mjs <free port>` serves them.
  * - `examples/pages/stage.rs` does the same with the port's components.
- * Each draws a walk inside one element with `data-walk`. `crates/ui-dialogs/examples` is the one to look at.
+ * Each draws a walk inside one element with `data-walk`. `crates/renderer/components/dialogs/forms/examples` is the one to look at.
  *
  * In either page, at the same size:
  * 1. `kangentic_browser_eval` of this. It answers at once, because the tool gives up on a call after 20 seconds.

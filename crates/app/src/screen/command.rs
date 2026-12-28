@@ -9,7 +9,7 @@ use kangentic_ui_browser::browser_badge_kind::browser_badge_kind;
 use kangentic_ui_browser::browser_pane::BrowserPane;
 use kangentic_ui_browser::close_browser::close_browser_for_task;
 use kangentic_ui_changes::changes_panel::{ChangesGitTarget, ChangesPanel};
-use kangentic_ui_command_terminal::elsewhere::{
+use kangentic_ui_command_bar::elsewhere::{
     CommandPalette, CommandTerminalBrowserPane, CommandTerminalChanges, CommandTerminalCheckout,
     CommandTerminalGit, CommandTerminalOthers, CommandTerminalShell, HeaderParts, HeaderPill, SplitResize,
     TerminalHandle, TerminalOptions, TerminalRefit, UsedTerminal,
@@ -17,7 +17,6 @@ use kangentic_ui_command_terminal::elsewhere::{
 use kangentic_ui_common::icon_badge::IconBadgeKind;
 use kangentic_ui_common::page::ElementRef;
 use kangentic_ui_common::portal::Draw;
-use kangentic_ui_helpers_board::terminal_arrival_focus::ArrivalFocusSite;
 use kangentic_ui_sidebar::sidebar::project_sidebar::command_terminal_summary_label::command_terminal_summary_label;
 use kangentic_ui_stores_board::Subscription;
 use kangentic_ui_stores_board::sessions::CommandTerminalTone;
@@ -28,11 +27,12 @@ use kangentic_ui_task_detail::git::use_git_actions::{GitCheckout, use_git_action
 use kangentic_ui_task_detail::use_header_pill_overflow::{
     HeaderPillSpec, HeaderRefs, use_header_pill_overflow,
 };
-use kangentic_ui_terminals::context_bar::ContextBar;
-use kangentic_ui_terminals::file_drop_overlay::FileDropOverlay;
-use kangentic_ui_terminals::open as terminals;
-use kangentic_ui_terminals::shell_pane::ShellPane;
-use kangentic_ui_terminals::terminal_find_bar::TerminalFindBar;
+use kangentic_ui_terminal::context_bar::ContextBar;
+use kangentic_ui_terminal::file_drop_overlay::FileDropOverlay;
+use kangentic_ui_terminal::open as terminals;
+use kangentic_ui_terminal::shell_pane::ShellPane;
+use kangentic_ui_terminal::terminal_find_bar::TerminalFindBar;
+use kangentic_ui_utils_board::terminal_arrival_focus::ArrivalFocusSite;
 use web_sys::HtmlElement;
 
 use super::app::Links;

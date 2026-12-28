@@ -3,11 +3,11 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use kangentic_app_core::windows::{
-    ImageMenuAction, ImageMenuEntry, TextMenuAction, TextMenuEntry, TextMenuPage, image_menu, text_menu,
-};
 use kangentic_i18n::{Locale, set_language};
 use kangentic_shared_types::Number;
+use kangentic_startup::windows::{
+    ImageMenuAction, ImageMenuEntry, TextMenuAction, TextMenuEntry, TextMenuPage, image_menu, text_menu,
+};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::{AppHandle, Manager as _, WebviewWindow};
 

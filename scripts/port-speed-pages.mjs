@@ -48,7 +48,7 @@ function buildPort(outDir) {
     if (status !== 0) throw error ?? new Error(`${program} ended with ${status}`);
   };
   memoryGate()();
-  run('tailwindcss-4.3.5/tailwindcss', ['-i', 'crates/ui-kit/styles/app.css', '-o', 'crates/ui-kit/styles/built.css']);
+  run('tailwindcss-4.3.5/tailwindcss', ['-i', 'crates/renderer/kit/styles/app.css', '-o', 'crates/renderer/kit/styles/built.css']);
   run('bin/dx', ['build', '--web', '--package', 'kangentic-speed-pages', '--release', '--profile', 'wasm-release']);
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.cpSync(path.join(root, 'target/dx/kangentic-speed-pages/release/web/public'), outDir, { recursive: true });
@@ -85,7 +85,7 @@ function serve(name, inputs) {
 if (!flags.has('--keep-original')) await buildOriginal(path.join(folder, 'original'));
 if (!flags.has('--keep-port')) buildPort(path.join(folder, 'port'));
 if (!flags.has('--only-build')) {
-  const demo = JSON.parse(fs.readFileSync(path.join(root, 'crates/ui-board/examples/pages/board.json'), 'utf8'));
+  const demo = JSON.parse(fs.readFileSync(path.join(root, 'crates/renderer/components/board/examples/pages/board.json'), 'utf8'));
   const inputs = Object.fromEntries(Object.entries(pageInputs(demo)).map(([name, input]) => [name, JSON.stringify(input)]));
   for (const name of ['original', 'port']) serve(name, inputs);
 }

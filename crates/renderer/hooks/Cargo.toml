@@ -1,0 +1,135 @@
+[package]
+name = "kangentic-ui-hooks"
+description = "The behavior screens share: drag and drop, shortcuts, dictation, dates and the words of toasts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+open = []
+sources = [
+    "src/renderer/audio/audio-capture.ts",
+    "src/renderer/audio/pcm-worklet.js",
+    "src/renderer/hooks/git-work-state-key.ts",
+    "src/renderer/hooks/panel-drag.ts",
+    "src/renderer/hooks/task-split-ratio.ts",
+    "src/renderer/hooks/useAddProject.ts",
+    "src/renderer/hooks/useAgentCapabilityResolution.ts",
+    "src/renderer/hooks/useAgentDriveVeil.ts",
+    "src/renderer/hooks/useAgentDrivenInvalidation.ts",
+    "src/renderer/hooks/useAllExistingLabels.ts",
+    "src/renderer/hooks/useBacklogDragDrop.ts",
+    "src/renderer/hooks/useBaseRefKind.ts",
+    "src/renderer/hooks/useBoardDragDrop.ts",
+    "src/renderer/hooks/useBranchSettings.ts",
+    "src/renderer/hooks/useBrowserMouseNavigation.ts",
+    "src/renderer/hooks/useCommandBar.ts",
+    "src/renderer/hooks/useCrossProjectPage.ts",
+    "src/renderer/hooks/useCycleShortcuts.ts",
+    "src/renderer/hooks/useDeferredTerminalInit.ts",
+    "src/renderer/hooks/useDescriptionMentions.ts",
+    "src/renderer/hooks/useDevicePixelRatio.ts",
+    "src/renderer/hooks/useDictation.ts",
+    "src/renderer/hooks/useDictationChipPosition.ts",
+    "src/renderer/hooks/useFocusedSessionsSync.ts",
+    "src/renderer/hooks/useGitWorkState.ts",
+    "src/renderer/hooks/useKeybinding.ts",
+    "src/renderer/hooks/useKnownModels.ts",
+    "src/renderer/hooks/useLabelUsage.ts",
+    "src/renderer/hooks/useLeftoverRecheck.ts",
+    "src/renderer/hooks/useLinkOpener.ts",
+    "src/renderer/hooks/useLiveUsageAggregate.ts",
+    "src/renderer/hooks/useMobileTerminalStreamsSync.ts",
+    "src/renderer/hooks/useTerminalResize.ts",
+    "src/renderer/lib/account-toasts.ts",
+    "src/renderer/lib/auto-name-scheduler.ts",
+    "src/renderer/lib/baked-release-notes.ts",
+    "src/renderer/lib/commit-graph-layout.ts",
+    "src/renderer/lib/conversation-expired-toast.ts",
+    "src/renderer/lib/conversation-expired.ts",
+    "src/renderer/lib/datetime.ts",
+    "src/renderer/lib/format-bytes.ts",
+    "src/renderer/lib/ipc-error.ts",
+    "src/renderer/lib/knowledge-graph-support.ts",
+    "src/renderer/lib/leftover-processes.ts",
+    "src/renderer/lib/placeholder-title.ts",
+    "src/renderer/lib/pr-pill-fit.ts",
+    "src/renderer/lib/pr-state.ts",
+    "src/renderer/lib/read-as-data-url.ts",
+    "src/renderer/lib/session-update-coalescer.ts",
+    "src/renderer/lib/stop-script-toast.ts",
+    "src/renderer/lib/update-notices.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+dioxus.workspace = true
+futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
+indexmap.workspace = true
+# js: in the page, the clock and the time zone come from the browser. It changes nothing elsewhere.
+jiff = { workspace = true, features = ["js"] }
+js-sys.workspace = true
+kangentic-i18n = { path = "../../shared/i18n" }
+kangentic-shared-content = { path = "../../shared/content" }
+kangentic-shared-domain = { path = "../../shared/domain" }
+kangentic-shared-types = { path = "../../shared/types" }
+kangentic-ui-utils-board = { path = "../utils/board" }
+kangentic-ui-utils-text = { path = "../utils/text" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../stores/app" }
+kangentic-ui-stores-board = { path = "../stores/board" }
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = [
+    "AddEventListenerOptions",
+    "AudioContext",
+    "AudioContextOptions",
+    "AudioDestinationNode",
+    "AudioNode",
+    "AudioWorklet",
+    "AudioWorkletNode",
+    "BaseAudioContext",
+    "Blob",
+    "BlobPropertyBag",
+    "CssStyleDeclaration",
+    "Document",
+    "DomRect",
+    "DomRectReadOnly",
+    "Element",
+    "Event",
+    "EventTarget",
+    "HtmlElement",
+    "KeyboardEvent",
+    "MediaDevices",
+    "MediaQueryList",
+    "MediaStream",
+    "MediaStreamAudioSourceNode",
+    "MediaStreamConstraints",
+    "MediaStreamTrack",
+    "MediaTrackConstraints",
+    "MessageEvent",
+    "MessagePort",
+    "MouseEvent",
+    "Navigator",
+    "PointerEvent",
+    "ResizeObserver",
+    "ResizeObserverEntry",
+    "Url",
+    "Window",
+    "Worklet",
+]
+
+[dev-dependencies]
+dioxus-ssr.workspace = true
+kangentic-port-fixtures.workspace = true

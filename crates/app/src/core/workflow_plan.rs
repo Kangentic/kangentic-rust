@@ -1,4 +1,4 @@
-//! The engine's plan of one pass, between the two crates that each have its plain data: `kangentic-workflow-core` reads
+//! The engine's plan of one pass, between the two crates that each have its plain data: `kangentic-workflows` reads
 //! the workflows, and `kangentic-remote-hosts` decides.
 
 use std::cell::RefCell;
@@ -6,8 +6,8 @@ use std::collections::HashSet;
 
 use kangentic_remote_hosts::workflow_engine_core as rules;
 use kangentic_shared_types::WorkflowReopenedTask;
-use kangentic_workflow_core::WorkflowError;
-use kangentic_workflow_core::engine_app::{
+use kangentic_workflows::WorkflowError;
+use kangentic_workflows::engine_app::{
     ColumnRoom, CoreIntent, CoreLink, CorePlace, CoreTask, CoreWorkflow, PassInput, StartIntent,
 };
 
@@ -155,7 +155,7 @@ fn intent(intent: rules::CoreIntent) -> CoreIntent {
 #[cfg(test)]
 mod tests {
     use kangentic_shared_types::{Number, OrUnknown, WorkflowState};
-    use kangentic_workflow_core::engine_app::TaskKey;
+    use kangentic_workflows::engine_app::TaskKey;
 
     use super::*;
 

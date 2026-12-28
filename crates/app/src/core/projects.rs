@@ -12,44 +12,14 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::clock::SystemClock;
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_core::project_context::AppAgents;
-use kangentic_analytics_push::analytics::usage::OnboardingMilestone;
-use kangentic_analytics_push::outside as analytics;
-use kangentic_app_config::config::{
-    BoardConfigManager, ConfigManager, DiscoveredContextWindow, RuntimeSettings, app_config,
-};
-use kangentic_app_config::platform::StayAwake;
-use kangentic_app_core::updater::AutoUpdateSetting;
-use kangentic_app_messages::command_terminals::CommandTerminals;
-use kangentic_app_messages::ipc_context::IpcContext;
-use kangentic_app_messages::register_all::messages::caught;
-use kangentic_app_messages::sessions_in_app::AppTaskSessions;
-use kangentic_app_messages_sessions::ssh_hosts::{AppHostedProjects, HostProjects};
-use kangentic_app_messages_tasks::app::MainThread;
-use kangentic_app_messages_tasks::directory_move::{DirectoryMover, FolderRenames};
-use kangentic_app_messages_tasks::project_paused_tasks::{PausedTaskMessages, PausedTaskParts};
-use kangentic_app_messages_tasks::project_relocate::{AppRelocatedFolders, ProjectRelocation, RelocatingApp};
-use kangentic_app_messages_tasks::projects::{
-    AppDeletedParts, AppHosts, AppOpenedParts, AppProjectBoard, AppProjectGit, AppRecovery, OpenedProjects,
-    ProjectHosts, ProjectMessages, ProjectParts, ProjectRows, ProjectSweeps, ShownProject as _,
-    ToolBreakdownReplays,
-};
-use kangentic_app_services::agent_spawn::ProjectVerifiers;
-use kangentic_app_services::app::{Failure, FixedTags, OpenProject as _};
-use kangentic_app_services::auto_command_outcome::AutoCommandOutcomes;
-use kangentic_app_services::hide_project::{HideProject, ProjectWork};
-use kangentic_app_services::owed_message_delivery::OwedMessages;
-use kangentic_app_services::project_create::{
-    InstalledDesignAgent, NewProjects, ProjectCreation, ProjectMcpConfig, RemoteProjects, UsageCounts,
-};
-use kangentic_app_services::project_entry_search::{
-    DiskFolders, EntrySearchParts, OffMainGit, ProjectEntrySearch,
-};
-use kangentic_app_services::project_folder_removal::{
-    ProjectDeletions, ProjectFolderRemover, SentReports, WorktreeFolders,
-};
-use kangentic_app_services::spare_worktrees::SpareSweeps;
+use kangentic_analytics::analytics::usage::OnboardingMilestone;
+use kangentic_analytics::outside as analytics;
 use kangentic_automations::ChokepointReports;
 use kangentic_automations::app::Reports as _;
+use kangentic_config::config::{
+    BoardConfigManager, ConfigManager, DiscoveredContextWindow, RuntimeSettings, app_config,
+};
+use kangentic_config::platform::StayAwake;
 use kangentic_database::Stamps as _;
 use kangentic_database::SystemStamps;
 use kangentic_db_repositories::{ProjectGroupRepository, RepositoryError, WorkflowRepository};
@@ -57,18 +27,48 @@ use kangentic_diagnostics::artifacts::design_agent::DesignAgents;
 use kangentic_git_core::error::Cause;
 use kangentic_git_worktrees::git_fetch_scheduler::{AutoFetchApp, GitFetchScheduler};
 use kangentic_i18n::Text;
-use kangentic_pull_requests::refresh_scheduler::PrRefreshScheduler;
-use kangentic_search_index::calls::{CallTimeout, call};
-use kangentic_search_index::retrieval_client::RetrievalClient;
-use kangentic_search_index::retrieval_service::RetrievalService;
-use kangentic_search_worker::worker::requests::ReplayToolBreakdowns;
+use kangentic_ipc_handlers::command_terminals::CommandTerminals;
+use kangentic_ipc_handlers::ipc_context::IpcContext;
+use kangentic_ipc_handlers::register_all::messages::caught;
+use kangentic_ipc_handlers::sessions_in_app::AppTaskSessions;
+use kangentic_ipc_helpers::agent_spawn::ProjectVerifiers;
+use kangentic_ipc_helpers::app::{Failure, FixedTags, OpenProject as _};
+use kangentic_ipc_helpers::auto_command_outcome::AutoCommandOutcomes;
+use kangentic_ipc_helpers::hide_project::{HideProject, ProjectWork};
+use kangentic_ipc_helpers::owed_message_delivery::OwedMessages;
+use kangentic_ipc_helpers::project_create::{
+    InstalledDesignAgent, NewProjects, ProjectCreation, ProjectMcpConfig, RemoteProjects, UsageCounts,
+};
+use kangentic_ipc_helpers::project_entry_search::{
+    DiskFolders, EntrySearchParts, OffMainGit, ProjectEntrySearch,
+};
+use kangentic_ipc_helpers::project_folder_removal::{
+    ProjectDeletions, ProjectFolderRemover, SentReports, WorktreeFolders,
+};
+use kangentic_ipc_helpers::spare_worktrees::SpareSweeps;
+use kangentic_ipc_session_handlers::ssh_hosts::{AppHostedProjects, HostProjects};
+use kangentic_ipc_task_handlers::app::MainThread;
+use kangentic_ipc_task_handlers::directory_move::{DirectoryMover, FolderRenames};
+use kangentic_ipc_task_handlers::project_paused_tasks::{PausedTaskMessages, PausedTaskParts};
+use kangentic_ipc_task_handlers::project_relocate::{AppRelocatedFolders, ProjectRelocation, RelocatingApp};
+use kangentic_ipc_task_handlers::projects::{
+    AppDeletedParts, AppHosts, AppOpenedParts, AppProjectBoard, AppProjectGit, AppRecovery, OpenedProjects,
+    ProjectHosts, ProjectMessages, ProjectParts, ProjectRows, ProjectSweeps, ShownProject as _,
+    ToolBreakdownReplays,
+};
+use kangentic_pr::refresh_scheduler::PrRefreshScheduler;
+use kangentic_retrieval_index::calls::{CallTimeout, call};
+use kangentic_retrieval_index::retrieval_client::RetrievalClient;
+use kangentic_retrieval_index::retrieval_service::RetrievalService;
+use kangentic_retrieval_worker::worker::requests::ReplayToolBreakdowns;
 use kangentic_shared_types::{
     Number, Project, ProjectCreateInput, ProjectGroup, ProjectGroupCreateInput, ProjectMoveProgress,
     ProjectRelocateMode, ipc,
 };
-use kangentic_transitions::cleanup_worktrees::ProjectWorktrees;
-use kangentic_transitions::resource_cleanup::{CleanupMemory, ReadWorkflow, Uploads};
-use kangentic_workflow_core::Workflows;
+use kangentic_startup::updater::AutoUpdateSetting;
+use kangentic_transition_engine::cleanup_worktrees::ProjectWorktrees;
+use kangentic_transition_engine::resource_cleanup::{CleanupMemory, ReadWorkflow, Uploads};
+use kangentic_workflows::Workflows;
 use serde_json::json;
 
 use super::agents::AgentSide;
@@ -81,7 +81,7 @@ use super::parts::Sides;
 use super::pushes::Pushes;
 use super::session_messages::{pauses, task_sessions};
 use super::shared::{AppProjects, Found, OnTheDesk, OpenNow, Shared, ShownEverywhere};
-use kangentic_app_messages_tasks::session_pause::{PauseOptions, SessionPauses};
+use kangentic_ipc_task_handlers::session_pause::{PauseOptions, SessionPauses};
 use kangentic_shared_types::SuspendedBy;
 
 /// The projects, made once for the whole app.

@@ -1,0 +1,71 @@
+[package]
+name = "kangentic-ui-changes-list"
+description = "The parts around a diff: the changed files, the commit graph, the sections beside it, and dictation's chip"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[package.metadata.port]
+sources = [
+    "src/renderer/components/dialogs/task-detail/changes/BaseKindIcon.tsx",
+    "src/renderer/components/dialogs/task-detail/changes/BranchContextParts.tsx",
+    "src/renderer/components/dialogs/task-detail/changes/ChangesHistorySection.tsx",
+    "src/renderer/components/dialogs/task-detail/changes/ChangesNextStep.tsx",
+    "src/renderer/components/dialogs/task-detail/changes/ChangesPanelSkeleton.tsx",
+    "src/renderer/components/dialogs/task-detail/changes/ChangesPullRequestSection.tsx",
+    "src/renderer/components/dialogs/task-detail/changes/ChangesRailSection.tsx",
+    "src/renderer/components/dialogs/task-detail/changes/CommitSelectionBar.tsx",
+    "src/renderer/components/dialogs/task-detail/changes/FileTreePanel.tsx",
+    "src/renderer/components/dialogs/task-detail/changes/changes-scope.ts",
+    "src/renderer/components/dialogs/task-detail/changes/file-status.ts",
+    "src/renderer/components/dialogs/task-detail/graph/CommitGraphPanel.tsx",
+    "src/renderer/components/dialogs/task-detail/graph/CommitGraphSvg.tsx",
+    "src/renderer/components/dictation/BrowserMouseNavigation.tsx",
+    "src/renderer/components/dictation/DictationHost.tsx",
+    "src/renderer/components/dictation/DictationSurface.tsx",
+    "src/renderer/components/dictation/LiveDictationChip.tsx",
+    "src/renderer/components/dictation/WindowDictation.tsx",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+dioxus.workspace = true
+indexmap.workspace = true
+kangentic-artifact-viewer = { path = "../../../../../artifact-viewer" }
+kangentic-i18n = { path = "../../../../../shared/i18n" }
+kangentic-shared-domain = { path = "../../../../../shared/domain" }
+kangentic-shared-types = { path = "../../../../../shared/types" }
+kangentic-ui-app = { path = "../../../../app" }
+kangentic-ui-common = { path = "../../../common" }
+kangentic-ui-utils-board = { path = "../../../../utils/board" }
+kangentic-ui-utils-text = { path = "../../../../utils/text" }
+kangentic-ui-hooks = { path = "../../../../hooks" }
+kangentic-ui-kit.workspace = true
+kangentic-ui-stores = { path = "../../../../stores/app" }
+kangentic-ui-stores-board = { path = "../../../../stores/board" }
+kangentic-ui-task-detail = { path = "../window" }
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen.workspace = true
+
+[dependencies.web-sys]
+workspace = true
+features = ["Event", "HtmlElement"]
+
+[dev-dependencies]
+# What an example page needs to run by itself.
+dioxus = { workspace = true, features = ["devtools", "launch", "logger", "web"] }
+dioxus-ssr.workspace = true
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+jiff.workspace = true
+js-sys.workspace = true
+kangentic-core-link = { path = "../../../../../shared/core-link" }
+kangentic-port-fixtures.workspace = true
+kangentic-shared-content = { path = "../../../../../shared/content" }
+kangentic-ui-board = { path = "../../../board" }
+tracing.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = ["HtmlTextAreaElement", "KeyboardEvent", "Location", "Window"] }
