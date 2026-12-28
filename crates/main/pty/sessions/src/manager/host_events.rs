@@ -198,6 +198,9 @@ impl SessionManager {
                     self.bracketed_paste
                         .borrow_mut()
                         .insert(session_id, bracketed);
+                    if bracketed {
+                        self.may_take_input.notify_waiters();
+                    }
                 }
             }
             HostEvent::PtyIdle { session_id } => {

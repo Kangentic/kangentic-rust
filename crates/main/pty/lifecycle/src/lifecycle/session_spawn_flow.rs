@@ -68,7 +68,7 @@ use crate::spawn::typed_launch_input::TypedLaunchSource;
 
 /// How long a start waits to learn whether there is a `node` for the agent's hooks.
 const HOOK_NODE_WAIT: Duration = Duration::from_secs(5);
-/// How long after its start a shell gets its first line.
+/// How long after its start a shell gets its first line, unless it says before that it reads.
 const TYPE_AFTER: Duration = Duration::from_millis(100);
 /// How long after the line that changes the folder the command follows.
 const TYPE_COMMAND_AFTER_FOLDER: Duration = Duration::from_millis(200);
@@ -1147,7 +1147,7 @@ impl SpawnFlow {
             }
         };
         let timers = self.main.timers.clone();
-        self.main.timers.after(TYPE_AFTER, move || {
+        let type_lines = move || {
             if let Some(folder) = &folder {
                 write(folder);
             }
@@ -1158,6 +1158,19 @@ impl SpawnFlow {
                 Some(command) => write(&command),
                 None => {}
             }
+        };
+        if self.platform() == Platform::Windows || start.remote.is_some() {
+            self.main.timers.after(TYPE_AFTER, type_lines);
+            return;
+        }
+        // The original always waits the whole time.
+        let (main, reads) = (self.main.clone(), self.sessions.shell_reads(&start.id));
+        self.main.spawn(async move {
+            tokio::select! {
+                () = reads => {}
+                () = main.sleep(TYPE_AFTER) => {}
+            }
+            type_lines();
         });
     }
 }

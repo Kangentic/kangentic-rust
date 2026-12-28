@@ -108,6 +108,10 @@ pub trait SpawnSessions {
     fn on_launch_ended(&self, row: &Rc<dyn SessionRow>, exit: PtyExit, intentional: bool);
     fn on_pty_exited(&self, session_id: &str);
 
+    /// Ends when the line editor of the session's shell reads what is typed. bash, zsh and fish say so, by asking that
+    /// pasted text is marked. It never ends for a shell that does not.
+    fn shell_reads(&self, session_id: &str) -> LocalBoxFuture<'static, ()>;
+
     /// `isShuttingDown()`
     fn is_shutting_down(&self) -> bool;
     /// `traceTerminal(id, 'deferred-write-skipped', { bytes })`: a line was not typed, because the session no

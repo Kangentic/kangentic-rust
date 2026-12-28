@@ -8,6 +8,7 @@ use std::rc::Rc;
 use futures_util::future::LocalBoxFuture;
 use kangentic_shared_types::{Number, SessionStatus};
 use serde_json::{Value, json};
+use tokio::sync::Notify;
 
 use super::log::StoryLog;
 use super::pty::FakePty;
@@ -130,6 +131,8 @@ pub struct FakeSessions {
     pub pauses_at_end: Cell<bool>,
     /// The ends of cancelled terminals that somebody waits for.
     pub abandoned: RefCell<Vec<(String, LocalBoxFuture<'static, ()>)>>,
+    /// Says that the shell reads what is typed.
+    pub shell_reads: Rc<Notify>,
 }
 
 impl FakeSessions {
@@ -145,6 +148,7 @@ impl FakeSessions {
             is_shutting_down: Rc::default(),
             pauses_at_end: Cell::default(),
             abandoned: RefCell::default(),
+            shell_reads: Rc::default(),
         }
     }
 }
@@ -251,6 +255,11 @@ impl SpawnSessions for FakeSessions {
 
     fn on_pty_exited(&self, session_id: &str) {
         self.log.push(json!(["ptyExited", session_id]));
+    }
+
+    fn shell_reads(&self, _session_id: &str) -> LocalBoxFuture<'static, ()> {
+        let reads = self.shell_reads.clone();
+        Box::pin(async move { reads.notified().await })
     }
 
     fn is_shutting_down(&self) -> bool {

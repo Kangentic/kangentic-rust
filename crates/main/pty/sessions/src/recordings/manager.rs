@@ -763,17 +763,50 @@ fn outputs_of(name: &str) -> Vec<Value> {
     cases.map(|case| case["output"].clone()).collect()
 }
 
-/// Takes out when a wait for the agent's whole screen, or for its input, ended well. The original looks for either every
+/// Whether a wait for the agent's whole screen, or for its input, ended well here. The original looks for either every
 /// 100 ms, and here the news ends the wait.
-fn take_ready_answers(entries: &mut Vec<Value>) -> Vec<f64> {
-    let answers = ["awaitAltScreen", "awaitInputReady"]
-        .map(|name| [json!("settled"), json!(name), json!(true)]);
-    let taken = entries.extract_if(.., |entry| {
-        entry
-            .as_array()
-            .is_some_and(|entry| answers.iter().any(|answer| entry[1..] == *answer))
-    });
-    taken.map(|entry| entry[0].as_f64().unwrap()).collect()
+fn is_ready_answer(entry: &Value) -> bool {
+    ["awaitAltScreen", "awaitInputReady"]
+        .iter()
+        .any(|name| entry[1] == "settled" && entry[2] == *name && entry[3] == true)
+}
+
+/// Whether the line that starts an agent is typed here. The original waits 100 ms before it, and here a shell that says
+/// it reads gets it at once.
+fn is_first_line(entry: &Value) -> bool {
+    let line = entry[2]["data"].as_str().unwrap_or_default();
+    entry[1] == "post"
+        && entry[2]["type"] == "write"
+        && line.starts_with("clear; ")
+        && line.ends_with('\r')
+}
+
+/// Checks that what the news may bring sooner here than in the original did not come later, and not without the news.
+fn assert_not_later(label: &str, played: &[Value], came: &[Value], recorded: &[Value]) {
+    assert_eq!(came.len(), recorded.len(), "{label}");
+    for (came, recorded) in came.iter().zip(recorded) {
+        assert_eq!(
+            came.as_array().unwrap()[1..],
+            recorded.as_array().unwrap()[1..],
+            "{label}"
+        );
+        let (at, recorded_at) = (came[0].as_f64().unwrap(), recorded[0].as_f64().unwrap());
+        let sooner = recorded_at - at;
+        assert!(
+            (0.0..=100.0).contains(&sooner),
+            "{label}: at {at} ms, recorded at {recorded_at} ms"
+        );
+        // Not at the next look, which is up to 100 ms later: in the step that brought the news, or that asked.
+        let is_its_step = |entry: &Value| {
+            entry[0].as_f64() == Some(at)
+                && entry[1] == "step"
+                && matches!(entry[2].as_str(), Some("host" | "call"))
+        };
+        assert!(
+            sooner == 0.0 || played.iter().any(is_its_step),
+            "{label}: no news at {at} ms"
+        );
+    }
 }
 
 fn assert_plays(label: &str, case: &Case, recorded: &Value, platform: Platform) {
@@ -813,28 +846,25 @@ fn assert_plays(label: &str, case: &Case, recorded: &Value, platform: Platform) 
         std::mem::forget(shown);
         with_reports_last(with_numbered_ids(player.fake.log.take()), are_lists)
     });
-    let (came, recorded) = (
-        take_ready_answers(&mut played),
-        take_ready_answers(&mut expected),
-    );
-    assert_eq!(came.len(), recorded.len(), "{label}");
-    for (came, recorded) in came.iter().zip(&recorded) {
-        let sooner = recorded - came;
-        assert!(
-            (0.0..=100.0).contains(&sooner),
-            "{label}: at {came} ms, recorded at {recorded} ms"
-        );
-        // Not at the next look, which is up to 100 ms later: in the step that brought the news, or that asked.
-        let is_its_step = |entry: &Value| {
-            entry[0].as_f64() == Some(*came)
-                && entry[1] == "step"
-                && matches!(entry[2].as_str(), Some("host" | "call"))
-        };
-        assert!(
-            played.iter().any(is_its_step),
-            "{label}: no news at {came} ms"
-        );
+    let mut take = |is_wanted: fn(&Value) -> bool| {
+        [&mut played, &mut expected].map(|entries| -> Vec<Value> {
+            entries.extract_if(.., |entry| is_wanted(entry)).collect()
+        })
+    };
+    let ([answers, recorded_answers], [mut lines, recorded_lines]) =
+        (take(is_ready_answer), take(is_first_line));
+    if recorded_lines.is_empty() {
+        // The original comes too late for a terminal that ended in its 100 ms.
+        lines.retain(|line| {
+            let until = line[0].as_f64().unwrap() + 100.0;
+            let ends = |entry: &Value| {
+                entry[0].as_f64() < Some(until) && entry[1] == "event" && entry[2] == "exit"
+            };
+            !expected.iter().any(ends)
+        });
     }
+    assert_not_later(label, &played, &answers, &recorded_answers);
+    assert_not_later(label, &played, &lines, &recorded_lines);
     for (index, (played, expected)) in played.iter().zip(&expected).enumerate() {
         let difference = first_difference(played, expected, "");
         assert!(

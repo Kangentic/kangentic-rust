@@ -1026,6 +1026,22 @@ impl SpawnSessions for Link {
         });
     }
 
+    fn shell_reads(&self, session_id: &str) -> LocalBoxFuture<'static, ()> {
+        let Some(manager) = self.manager() else {
+            return Box::pin(std::future::pending());
+        };
+        let session_id = session_id.to_owned();
+        Box::pin(async move {
+            loop {
+                let told = manager.may_take_input.notified();
+                if manager.bracketed_paste_mode(&session_id) == Some(true) {
+                    return;
+                }
+                told.await;
+            }
+        })
+    }
+
     fn shell(&self) -> LocalBoxFuture<'static, Result<String, String>> {
         match self.manager() {
             Some(manager) => Box::pin(manager.shell().map(Ok)),

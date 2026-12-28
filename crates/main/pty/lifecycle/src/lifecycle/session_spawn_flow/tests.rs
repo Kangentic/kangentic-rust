@@ -589,6 +589,24 @@ fn a_line_whose_terminal_is_gone_is_only_traced() {
     );
 }
 
+/// The original always waits 100 ms. No recording can hold this.
+#[test]
+fn a_shell_that_reads_gets_its_line_at_once() {
+    let fakes = fakes();
+    fakes
+        .start(request(&json!({ "command": "claude" })), None)
+        .unwrap();
+    fakes.main.advance(7);
+    assert!(fakes.calls_of(&["pty.write"]).is_empty());
+    fakes.sessions.shell_reads.notify_one();
+    fakes.main.settle();
+    let typed = [json!(["pty.write", 1, "clear; claude\r"])];
+    assert_eq!(fakes.calls_of(&["pty.write"]), typed);
+    // Nothing types it again when the time is over.
+    fakes.main.advance(200);
+    assert!(fakes.calls_of(&["pty.write"]).len() <= 1);
+}
+
 #[test]
 fn a_failed_shell_lookup_ends_the_start() {
     let fakes = fakes();
