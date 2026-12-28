@@ -23,6 +23,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 const INSIDE: &str = "PORT_STAND_IN_INSIDE";
 /// `MARKS` in `launch-page.mjs` has the same colors.
 const SHELL_MARK: &str = "\x1b[48;2;0;90;255m        \x1b[0m";
+/// bash, zsh and fish ask that pasted text is marked while their line editor reads, and take it back before a line runs.
+const READS: &str = "\x1b[?2004h";
+const READS_NO_MORE: &str = "\x1b[?2004l";
 /// The agent's whole screen: the alternate one, no cursor, cleared, and its mark on two lines.
 const AGENT_FRAME: &str = "\x1b[?1049h\x1b[?25l\x1b[2J\x1b[1;1H\x1b[48;2;255;140;0m        \x1b[0m\x1b[2;1H\x1b[48;2;255;140;0m        \x1b[0m";
 /// Long enough that a terminal which comes on the screen late still shows the mark, before the mock agent draws over it.
@@ -127,11 +130,12 @@ fn shell(log: &Log, program: &Path) {
     // Ctrl+C is for what runs in the shell. A handler, because a program would inherit that it is ignored.
     // SAFETY: the handler does nothing, so it may run at any time.
     unsafe { signal(SIGINT, stay) };
-    say(&format!("{SHELL_MARK}\r\n{SHELL_MARK}\r\n$ "));
+    say(&format!("{SHELL_MARK}\r\n{SHELL_MARK}\r\n{READS}$ "));
     log.note("drew");
     let mut lines = io::stdin().lock().lines();
     while let Some(Ok(line)) = lines.next() {
         log.note("line");
+        say(READS_NO_MORE);
         let line = line.trim();
         if line == "exit" {
             break;
@@ -139,7 +143,7 @@ fn shell(log: &Log, program: &Path) {
         if !line.is_empty() {
             let _ = Command::new(program).args(["--norc", "--noprofile", "-c", line]).status();
         }
-        say("$ ");
+        say(&format!("{READS}$ "));
     }
     log.note("end");
 }

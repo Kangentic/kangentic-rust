@@ -4,7 +4,10 @@
  */
 import fs from 'node:fs';
 
-/** The wait on purpose between a shell's start and the command typed into it. Both programs have it (`TYPE_AFTER`). */
+/**
+ * The longest wait on purpose between a shell's start and the command typed into it (`TYPE_AFTER`). Electron always
+ * takes all of it. The port ends it when the shell says that it reads.
+ */
 const TYPING_WAIT_MS = 100;
 
 /** Every event of the log from `offset` on, and where the next reading starts. A line that is still being written waits. */

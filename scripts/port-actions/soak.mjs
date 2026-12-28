@@ -67,8 +67,12 @@ function takeSample(running, home) {
   const { program, agents } = programProcesses(readProcesses(), running.root, running.options);
   const values = {};
   const add = (name, value) => { values[name] = (values[name] ?? 0) + value; };
+  const browserFolders = new Set();
   for (const entry of program) {
-    const kind = kindOfProcess(entry.name, commandLineOf(entry.pid));
+    const commandLine = commandLineOf(entry.pid);
+    const kind = kindOfProcess(entry.name, commandLine);
+    const browserFolder = /--user-data-dir=([^\s\0]+)/.exec(commandLine)?.[1];
+    if (browserFolder) browserFolders.add(browserFolder);
     add(`${kind}: MB`, entry.privateBytes / 1024 / 1024);
     add(`${kind}: threads`, entry.threads);
     add(`${kind}: open files`, openFilesOf(entry.pid));
@@ -78,6 +82,8 @@ function takeSample(running, home) {
   return {
     ...values,
     'processes of agents': agents.length,
+    // Every file of it: the browser can store the page's program again and again.
+    'files of the browser: MB': [...browserFolders].reduce((sum, folder) => sum + bytesOf(folder, ['']), 0) / 1024 / 1024,
     'databases: MB': bytesOf(data, ['.db', '.db-wal']) / 1024 / 1024,
     'logs: MB': (bytesOf(path.join(data, 'logs'), ['.log']) + bytesOf(path.join(project, '.kangentic', 'logs'), ['.log'])) / 1024 / 1024,
   };
