@@ -14,7 +14,7 @@ import aiderHelp from '../../../../../../../tests/fixtures/aider-help-0.86.2.txt
 import sessionHistory from '../../../../../../../tests/fixtures/aider-chat-history-session.md' with { type: 'text' };
 import olderHistory from '../../../../../../../tests/fixtures/aider-chat-history.md' with { type: 'text' };
 import publishedHistory from '../../../../../../../tests/fixtures/aider-published-chat-history.md' with { type: 'text' };
-import { each, inTypeOrder, onDisk, put, withLast } from './disk';
+import { each, inTypeOrder, onDisk, put, withLast } from '../../../codex/fixtures/record/disk';
 
 const ID = '3f1c2b7e-1d2a-4c55-9a7e-0b5e1c9d8f00';
 const CWD = '/home/dev/project';

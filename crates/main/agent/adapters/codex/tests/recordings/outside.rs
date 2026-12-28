@@ -431,7 +431,9 @@ impl Visit for Message<'_> {
 
 impl Subscriber for Log {
     fn enabled(&self, metadata: &Metadata<'_>) -> bool {
-        metadata.target().starts_with("kangentic_agent_codex")
+        metadata
+            .target()
+            .starts_with(&env!("CARGO_PKG_NAME").replace('-', "_"))
     }
 
     fn new_span(&self, _span: &Attributes<'_>) -> Id {

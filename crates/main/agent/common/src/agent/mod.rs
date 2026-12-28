@@ -20,6 +20,7 @@ pub mod directive_builders;
 pub mod exec_version;
 #[cfg(test)]
 pub(crate) mod fake_wsl;
+pub mod handoff;
 pub mod hook_utils;
 pub mod host_files;
 pub mod mcp_relay_env;

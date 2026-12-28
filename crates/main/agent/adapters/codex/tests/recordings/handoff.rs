@@ -1,4 +1,4 @@
-use kangentic_agent_codex::aider::clean_aider_transcript;
+use kangentic_agent_aider::clean_aider_transcript;
 use kangentic_agent_codex::codex::clean_codex_transcript;
 use kangentic_agent_codex::handoff::*;
 use kangentic_agent_common::js_regex::JsRegex;

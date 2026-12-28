@@ -41,6 +41,7 @@ kangentic-agent-launch = { path = "../launch" }
 kangentic-agent-antigravity = { path = "../adapters/antigravity" }
 kangentic-agent-qwen-code = { path = "../adapters/qwen-code" }
 kangentic-agent-codex = { path = "../adapters/codex" }
+kangentic-agent-aider = { path = "../adapters/aider" }
 kangentic-agent-copilot = { path = "../adapters/copilot" }
 kangentic-agent-gemini = { path = "../adapters/gemini" }
 kangentic-agent-opencode = { path = "../adapters/opencode" }

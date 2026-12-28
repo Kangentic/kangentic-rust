@@ -136,6 +136,7 @@ kangentic-agent-launch = { path = "../main/agent/launch" }
 kangentic-agent-antigravity = { path = "../main/agent/adapters/antigravity" }
 kangentic-pop-out = { path = "../main/pop-out" }
 kangentic-agent-codex = { path = "../main/agent/adapters/codex" }
+kangentic-agent-aider = { path = "../main/agent/adapters/aider" }
 kangentic-agent-copilot = { path = "../main/agent/adapters/copilot" }
 kangentic-agent-gemini = { path = "../main/agent/adapters/gemini" }
 kangentic-agent-opencode = { path = "../main/agent/adapters/opencode" }

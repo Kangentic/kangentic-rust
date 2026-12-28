@@ -123,6 +123,19 @@ impl JsRegex {
     }
 }
 
+/// A pattern of the original, made once.
+#[macro_export]
+macro_rules! js_regex {
+    ($source:expr) => {
+        $crate::js_regex!($source, "")
+    };
+    ($source:expr, $flags:expr) => {{
+        static PATTERN: std::sync::LazyLock<$crate::js_regex::JsRegex> =
+            std::sync::LazyLock::new(|| $crate::js_regex::JsRegex::new($source, $flags));
+        &*PATTERN
+    }};
+}
+
 /// `text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')`: a text as a pattern for itself.
 #[must_use]
 pub fn escape(text: &str) -> String {

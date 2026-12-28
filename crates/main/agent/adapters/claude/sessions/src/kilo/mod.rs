@@ -11,7 +11,7 @@ mod session_id;
 mod startup_failure;
 mod version;
 
-use kangentic_agent_codex::handoff::{filter_noise_lines, finalize_transcript};
+use kangentic_agent_common::agent::handoff::{filter_noise_lines, finalize_transcript};
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_opencode::handoff::HandoffText;
 use kangentic_agent_opencode::opencode::clean_open_code_transcript;

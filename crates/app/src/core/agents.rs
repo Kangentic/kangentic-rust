@@ -13,6 +13,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use jiff::tz::TimeZone;
+use kangentic_agent_aider::AiderServices;
 use kangentic_agent_antigravity::spawn as antigravity_qwen;
 use kangentic_agent_bridge::KnownAdapters;
 use kangentic_agent_claude::claude::accounts::ClaudeAccounts;
@@ -26,7 +27,7 @@ use kangentic_agent_claude::warp::WarpAdapter;
 use kangentic_agent_claude_sessions::claude::ClaudeServices;
 use kangentic_agent_claude_sessions::claude::model_picker_probe::{LAST_SCAN_FILE_NAME, ProbeTimings};
 use kangentic_agent_claude_sessions::ollama::OllamaAdapter;
-use kangentic_agent_codex::{self as codex_aider, aider::AiderServices, codex::CodexServices};
+use kangentic_agent_codex::{self as codex_aider, codex::CodexServices};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectionServices;
 use kangentic_agent_common::agent::answer_run_directory::AnswerDirectories;

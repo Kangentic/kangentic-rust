@@ -43,7 +43,7 @@ impl Machine {
     }
 
     /// Does work that waits for the disk on a thread for that.
-    pub(crate) async fn blocking<Answer: Send + 'static>(
+    pub async fn blocking<Answer: Send + 'static>(
         &self,
         work: impl FnOnce(&Self) -> Answer + Send + 'static,
     ) -> Answer {

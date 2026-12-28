@@ -20,6 +20,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use kangentic_agent_aider::AiderAdapter;
 use kangentic_agent_antigravity::antigravity::AntigravityAdapter;
 use kangentic_agent_claude::droid::DroidAdapter;
 use kangentic_agent_claude::droid::droid_adapter::DROID;
@@ -27,7 +28,6 @@ use kangentic_agent_claude::warp::warp_adapter::WARP;
 use kangentic_agent_claude_sessions::claude::ClaudeAdapter;
 use kangentic_agent_claude_sessions::kilo::KiloAdapter;
 use kangentic_agent_claude_sessions::ollama::OllamaAdapter;
-use kangentic_agent_codex::aider::AiderAdapter;
 use kangentic_agent_codex::codex::CodexAdapter;
 use kangentic_agent_codex::launch::HistoryParse;
 use kangentic_agent_copilot::copilot::CopilotAdapter;

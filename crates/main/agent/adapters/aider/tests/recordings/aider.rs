@@ -2,16 +2,16 @@ use std::io::ErrorKind;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use kangentic_agent_codex::aider::chat_history_markdown::*;
-use kangentic_agent_codex::aider::command_injection_verifier::extract_last_aider_user_prompt;
-use kangentic_agent_codex::aider::history_paths::aider_history_path;
-use kangentic_agent_codex::aider::session_history_parser::parse_aider_history;
-use kangentic_agent_codex::aider::transcript_parser::*;
-use kangentic_agent_codex::aider::{
+use kangentic_agent_aider::chat_history_markdown::*;
+use kangentic_agent_aider::command_injection_verifier::extract_last_aider_user_prompt;
+use kangentic_agent_aider::history_paths::aider_history_path;
+use kangentic_agent_aider::launch::{HistoryParse, SettingsChangeSpec, SpawnCommandOptions};
+use kangentic_agent_aider::session_history_parser::parse_aider_history;
+use kangentic_agent_aider::transcript_parser::*;
+use kangentic_agent_aider::{
     AiderAdapter, AiderServices, aider_answer_usage, capability_discovery::help_lists_model_flag,
     extract_aider_answer,
 };
-use kangentic_agent_codex::launch::{HistoryParse, SettingsChangeSpec, SpawnCommandOptions};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::agent_detector::DetectOptions;
 use kangentic_agent_common::agent::cli_print::CliRuns;

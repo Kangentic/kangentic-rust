@@ -53,7 +53,6 @@ workspace = true
 kangentic-agent-claude = { path = "../adapter" }
 kangentic-agent-common = { path = "../../../common" }
 kangentic-agent-launch = { path = "../../../launch" }
-kangentic-agent-codex = { path = "../../codex" }
 kangentic-agent-opencode = { path = "../../opencode" }
 kangentic-config = { path = "../../../../config" }
 kangentic-boards-shared = { path = "../../../../boards/shared" }

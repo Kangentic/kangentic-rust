@@ -4111,6 +4111,8 @@ dependencies = [
 name = "kangentic-agent-adapters-shared"
 version = "0.74.0"
 dependencies = [
+ "futures-util",
+ "indexmap",
  "jiff",
  "kangentic-agent-common",
  "kangentic-agent-launch",
@@ -4120,6 +4122,26 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.24",
+ "tokio",
+]
+
+[[package]]
+name = "kangentic-agent-aider"
+version = "0.74.0"
+dependencies = [
+ "futures-util",
+ "indexmap",
+ "jiff",
+ "kangentic-agent-adapters-shared",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -4152,6 +4174,7 @@ dependencies = [
  "jiff",
  "kangentic-accounts",
  "kangentic-activity-tracking",
+ "kangentic-agent-aider",
  "kangentic-agent-antigravity",
  "kangentic-agent-claude",
  "kangentic-agent-claude-sessions",
@@ -4212,7 +4235,6 @@ dependencies = [
  "indexmap",
  "jiff",
  "kangentic-agent-claude",
- "kangentic-agent-codex",
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-agent-opencode",
@@ -4241,6 +4263,8 @@ dependencies = [
  "futures-util",
  "indexmap",
  "jiff",
+ "kangentic-agent-adapters-shared",
+ "kangentic-agent-aider",
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-i18n",
@@ -4365,6 +4389,7 @@ dependencies = [
  "jiff",
  "kangentic-accounts",
  "kangentic-activity-tracking",
+ "kangentic-agent-aider",
  "kangentic-agent-antigravity",
  "kangentic-agent-claude",
  "kangentic-agent-claude-sessions",
@@ -4425,7 +4450,6 @@ version = "0.74.0"
 dependencies = [
  "indexmap",
  "jiff",
- "kangentic-agent-codex",
  "kangentic-agent-common",
  "kangentic-agent-copilot",
  "kangentic-agent-launch",
@@ -4609,6 +4633,7 @@ dependencies = [
  "kangentic-accounts",
  "kangentic-activity-engine",
  "kangentic-activity-tracking",
+ "kangentic-agent-aider",
  "kangentic-agent-antigravity",
  "kangentic-agent-bridge",
  "kangentic-agent-claude",

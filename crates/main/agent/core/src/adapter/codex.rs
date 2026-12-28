@@ -122,7 +122,7 @@ impl CodexAgent {
     }
 }
 
-/// The options as the crate of Codex and Aider has them.
+/// The options as the adapters of Codex and Aider have them.
 pub(super) fn spawn_options(options: &SpawnCommandOptions) -> launch::SpawnCommandOptions {
     let permission_mode = options.known_permission_mode();
     let options = options.clone();

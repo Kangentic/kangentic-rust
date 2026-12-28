@@ -1,6 +1,6 @@
 [package]
 name = "kangentic-agent-codex"
-description = "The Codex and Aider adapters, and handing a task from one agent to another"
+description = "The Codex adapter, and handing a task from one agent to another"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,15 +8,6 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
-    "src/main/agent/adapters/aider/aider-adapter.ts",
-    "src/main/agent/adapters/aider/capability-discovery.ts",
-    "src/main/agent/adapters/aider/chat-history-markdown.ts",
-    "src/main/agent/adapters/aider/command-injection-verifier.ts",
-    "src/main/agent/adapters/aider/history-paths.ts",
-    "src/main/agent/adapters/aider/index.ts",
-    "src/main/agent/adapters/aider/session-history-parser.ts",
-    "src/main/agent/adapters/aider/transcript-cleanup.ts",
-    "src/main/agent/adapters/aider/transcript-parser.ts",
     "src/main/agent/adapters/codex/accounts.ts",
     "src/main/agent/adapters/codex/app-server-rpc.ts",
     "src/main/agent/adapters/codex/capability-discovery.ts",
@@ -53,6 +44,8 @@ open = []
 workspace = true
 
 [dependencies]
+kangentic-agent-aider = { path = "../aider" }
+kangentic-agent-adapters-shared = { path = "../shared" }
 kangentic-agent-common = { path = "../../common" }
 kangentic-agent-launch = { path = "../../launch" }
 kangentic-i18n = { path = "../../../../shared/i18n" }

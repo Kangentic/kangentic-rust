@@ -55,7 +55,6 @@ workspace = true
 [dependencies]
 kangentic-agent-common = { path = "../../common" }
 kangentic-agent-launch = { path = "../../launch" }
-kangentic-agent-codex = { path = "../codex" }
 kangentic-agent-copilot = { path = "../copilot" }
 kangentic-i18n = { path = "../../../../shared/i18n" }
 kangentic-shared-content = { path = "../../../../shared/content" }

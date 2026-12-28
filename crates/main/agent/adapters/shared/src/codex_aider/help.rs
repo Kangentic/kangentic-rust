@@ -14,7 +14,7 @@ const HELP_MAX_BUFFER: usize = 1024 * 1024;
 /// Runs a CLI for its help: in its distro when it is in one, through the shell on Windows, and as a program
 /// elsewhere.
 #[derive(Clone)]
-pub(crate) struct HelpRuns {
+pub struct HelpRuns {
     pub off_main: Arc<OffMain>,
     pub targets: Arc<CliTargets>,
     pub platform: Platform,
@@ -22,8 +22,8 @@ pub(crate) struct HelpRuns {
 }
 
 impl HelpRuns {
-    /// What `<cli_path> [subcommand] --help` prints. `subcommand` holds plain words of this crate.
-    pub(crate) async fn read(
+    /// What `<cli_path> [subcommand] --help` prints. `subcommand` holds plain words the adapter writes itself.
+    pub async fn read(
         &self,
         cli_path: &str,
         target: Option<&CliTarget>,
@@ -55,7 +55,7 @@ impl HelpRuns {
     }
 }
 
-pub(crate) fn help_args(subcommand: &[&str]) -> Vec<String> {
+pub fn help_args(subcommand: &[&str]) -> Vec<String> {
     let words = subcommand.iter().chain(&["--help"]);
     words.map(|word| (*word).to_owned()).collect()
 }

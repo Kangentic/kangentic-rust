@@ -20,7 +20,10 @@ kangentic-shared-content = { path = "../../../../shared/content" }
 kangentic-shared-domain = { path = "../../../../shared/domain" }
 kangentic-shared-types = { path = "../../../../shared/types" }
 
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+indexmap.workspace = true
 jiff.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+tokio.workspace = true

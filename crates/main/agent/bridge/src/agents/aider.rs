@@ -3,9 +3,9 @@
 use std::rc::Rc;
 
 use kangentic_activity_tracking::ActivitySource;
-use kangentic_agent_codex::Machine;
-use kangentic_agent_codex::aider::AiderAdapter;
-use kangentic_agent_codex::aider::session_history_parser::locate_aider_history;
+use kangentic_agent_aider::AiderAdapter;
+use kangentic_agent_aider::Machine;
+use kangentic_agent_aider::session_history_parser::locate_aider_history;
 use kangentic_pty_host::core::agent::TerminalAgent;
 
 use super::reading_of_launch;
