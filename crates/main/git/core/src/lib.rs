@@ -26,6 +26,7 @@ pub mod git_read_queue;
 pub mod git_spawn;
 pub mod git_version;
 pub mod git_worktree_report;
+pub mod half_made_worktree;
 pub mod kangentic_worktree_path;
 pub mod line_count;
 pub mod push_command;

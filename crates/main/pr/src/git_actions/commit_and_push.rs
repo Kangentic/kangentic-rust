@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use kangentic_agent_common::shared::temp_text_file::with_temp_text_file;
 use kangentic_git_core::base_ref::is_option_shaped_ref;
+use kangentic_git_core::half_made_worktree::{met_half_made_worktree, past_half_made_worktrees};
 use kangentic_git_core::push_command::is_safe_branch_name;
 use kangentic_git_core::worktree_head::is_sha_shaped;
 use kangentic_git_worktrees::work_state::GitWorkDetail;
@@ -194,9 +195,13 @@ impl GitActions {
             return Ok(Some(for_user(step, message)));
         }
         let reference = format!("refs/heads/{branch}");
-        let fetched = self
-            .action_run(directory, &["fetch", "--no-tags", source, &reference])
-            .await?;
+        let args = ["fetch", "--no-tags", source, &reference];
+        let met = |run: &Result<CapturedGitRun, GitActionError>| {
+            run.as_ref()
+                .is_ok_and(|run| !run.worked() && met_half_made_worktree(&run.stderr))
+        };
+        let fetched =
+            past_half_made_worktrees(None, met, || self.action_run(directory, &args)).await?;
         if !fetched.worked() {
             return Ok(Some(match failure_of(step, &fetched) {
                 GitActionFailure::Agent { .. } => for_user(step, failure_line(&fetched)),

@@ -216,10 +216,7 @@ impl Git {
             ..GitSpawnOptions::within(self.fetch_timeout())
         };
         let args = ["fetch", "--no-auto-gc", "origin", branch];
-        match self
-            .run_git_with_timeout(project_path, &args, run_options)
-            .await
-        {
+        match self.run_fetch(project_path, &args, run_options).await {
             Ok(_) => {
                 self.fetches().lock().fetched_at.insert(key, clock.now_ms());
                 on_origin(FetchIfStaleOutcome::Fetched)
@@ -275,7 +272,7 @@ impl Git {
             env,
             ..GitSpawnOptions::within(PROBE_FETCH_TIMEOUT)
         };
-        let result = self.run_git_with_timeout(&check_path, &args, options).await;
+        let result = self.run_fetch(&check_path, &args, options).await;
         let now = self.parts().clock.now_ms();
         let mut state = self.fetches().lock();
         state.in_flight.remove(&key);

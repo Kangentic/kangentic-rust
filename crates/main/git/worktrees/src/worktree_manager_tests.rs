@@ -345,7 +345,7 @@ async fn cuts_from_origin_unless_the_local_base_is_ahead() {
         .ensure_worktree(&task(5), &config(true, "main"), options)
         .await;
     assert_eq!(created(made.unwrap()).fork_point_sha, Some(newest));
-    assert_eq!(outcomes.lock().unwrap().len(), 1);
+    assert_eq!(*outcomes.lock().unwrap(), [FetchIfStaleOutcome::Fetched]);
 
     project
         .repository
@@ -597,7 +597,19 @@ async fn a_start_that_was_called_off_during_the_fetch_can_be_made_again() {
     assert!(!project.manager.local_branch_exists(BRANCH).await);
     project.repository.write("let-go", "");
     let newest = origin.commit_file("on origin");
-    let made = project.create(&task(5)).await;
+    let outcomes = Mutex::new(Vec::new());
+    let on_fetch_outcome =
+        |outcome: &FetchIfStaleOutcome| outcomes.lock().unwrap().push(outcome.clone());
+    let options = CreationOptions {
+        on_fetch_outcome: Some(&on_fetch_outcome),
+        ..CreationOptions::default()
+    };
+    let made = project
+        .manager
+        .ensure_worktree(&task(5), &on, options)
+        .await;
+    let made = created(made.unwrap());
+    assert_eq!(*outcomes.lock().unwrap(), [FetchIfStaleOutcome::Fetched]);
     assert_eq!(made.fork_point_sha, Some(newest));
     assert_eq!(made.base_branch.as_deref(), Some("main"));
 }

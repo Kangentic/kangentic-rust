@@ -241,9 +241,7 @@ impl Git {
             signal: signal.cloned(),
             ..GitSpawnOptions::within(TAG_FETCH_TIMEOUT)
         };
-        self.run_git_with_timeout(project_path, &args, options)
-            .await
-            .is_ok()
+        self.run_fetch(project_path, &args, options).await.is_ok()
             && self.peel_to_commit(project_path, &tag_ref).await.is_some()
     }
 
