@@ -13,6 +13,7 @@ use std::rc::Rc;
 use dioxus::core::NoOpMutations;
 use dioxus::prelude::*;
 use indexmap::IndexMap;
+use kangentic_color_picker::HexColorPicker;
 use kangentic_port_fixtures::load;
 use kangentic_shared_types::{IssueTracker, TaskIssueLink, TaskIssueLinkChanges};
 use kangentic_ui_backlog::connect::connect_parts::{
@@ -20,7 +21,6 @@ use kangentic_ui_backlog::connect::connect_parts::{
     ConnectOpenLink, ConnectStep, ConnectStepText, ConnectSteps, ConnectWaiting,
 };
 use kangentic_ui_backlog::github_icon::GitHubIcon;
-use kangentic_color_picker::HexColorPicker;
 use kangentic_ui_backlog::import_submenu::{ImportSubmenuBack, ImportSubmenuHeader};
 use kangentic_ui_backlog::issue_links::issue_kebab_items::IssueKebabItems;
 use kangentic_ui_backlog::issue_links::issues_field::IssuesField;

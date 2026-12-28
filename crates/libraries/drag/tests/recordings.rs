@@ -1,16 +1,14 @@
 //! Dragging answers what `@dnd-kit` answers. The recordings are in `fixtures/`.
 
-use kangentic_port_fixtures::load;
 use kangentic_drag::collision::{
     Collision, CollisionInput, Target, closest_center, closest_corners, pointer_within,
     rect_intersection,
 };
 use kangentic_drag::keyboard::{Arrow, DragKey, KeyboardInput, ListPlace, step_to};
-use kangentic_drag::scrolling::{
-    Intent, KeyStep, Scroller, edge_scroll, follow_with_scroll,
-};
+use kangentic_drag::scrolling::{Intent, KeyStep, Scroller, edge_scroll, follow_with_scroll};
 use kangentic_drag::sorting::displacement;
 use kangentic_drag::{AutoScroll, Direction, DragId, Point, Rect, scaled_transform_text};
+use kangentic_port_fixtures::load;
 use serde::Deserialize;
 use serde_json::json;
 

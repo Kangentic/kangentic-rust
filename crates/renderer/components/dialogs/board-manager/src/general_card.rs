@@ -1,9 +1,9 @@
 //! The General card of a column: its name, description, icon and color.
 
 use dioxus::prelude::*;
+use kangentic_color_picker::HexColorPicker;
 use kangentic_i18n::t;
 use kangentic_shared_types::Swimlane;
-use kangentic_color_picker::HexColorPicker;
 use kangentic_ui_common::Tooltip;
 use kangentic_ui_common::page::{ElementRef, use_element_ref};
 use kangentic_ui_common::swimlane_icons::{SwimlaneIcon, use_icon_registry};
