@@ -38,7 +38,7 @@ export function passedAt(root, { files, mergeBase }) {
 
 /**
  * The files it passed on last, when that was, and what is different now, or undefined when nobody can say. `owed` names the
- * crates whose tests failed then, or that changed while it ran.
+ * crates whose tests failed then, or that changed while it ran, and the steps that failed without saying anything of a crate.
  */
 export function lastGood(root, { files }) {
   if (files === undefined) return undefined;
@@ -62,7 +62,7 @@ export function changedBetween(root, before, after) {
   }
 }
 
-/** Keeps a pass on the files as they were when the check began. `owed` names the crates it does not hold for. */
+/** Keeps a pass on the files as they were when the check began. `owed` names the crates and steps it does not hold for. */
 export function rememberPass(root, { files, mergeBase }, owed) {
   if (files === undefined) return;
   fs.writeFileSync(path.join(root, NOTE), JSON.stringify({ files, mergeBase, at: new Date().toISOString(), owed }));

@@ -20,12 +20,16 @@ export function closest(candidates) {
 }
 
 /**
- * The crates whose tests failed, when nothing else did, or undefined. All other crates are good then, so the next check
- * owes only these.
+ * What the next check owes: the crates whose tests failed, and the names of the steps that say nothing about a crate
+ * (`runsAgain`). All other crates are good then. Undefined when another step failed, and then it owes everything.
  */
 export function owedAfter(failures) {
   const owed = new Set();
-  for (const { isTests, text } of failures) {
+  for (const { label, isTests, runsAgain, text } of failures) {
+    if (runsAgain) {
+      owed.add(label);
+      continue;
+    }
     // Cargo ends with this list when everything compiled and some tests failed.
     const list = isTests ? /^error: (\d+) targets? failed:\r?\n((?: +`.*`\r?\n?)+)/m.exec(text) : null;
     if (!list) return undefined;
