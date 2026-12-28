@@ -374,6 +374,7 @@ impl ProjectRelocation {
                 }
             }
         }
+        exits.push(self.sessions.end_ready_shells(project_id));
         all_ended(&*self.background, exits).await?;
         for session in sessions.iter().filter(|session| is_of_task(session)) {
             self.resumes.abort(&session.task_id);

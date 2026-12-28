@@ -550,6 +550,62 @@ async fn a_spare_that_git_does_not_move_stays_and_is_the_tasks() {
     assert!(std::fs::exists(&packages).unwrap());
 }
 
+/// A hook of git installs the packages of a workspace, each beside its own `package.json`.
+#[tokio::test]
+async fn a_spare_with_packages_further_down_stays_where_it_is() {
+    let fixture = Fixture::new();
+    fixture.repository.write("web/package.json", "{}");
+    fixture.repository.commit("a package");
+    let hook = ".git/hooks/post-checkout";
+    fixture.repository.write(
+        hook,
+        "#!/bin/sh\nmkdir -p web/node_modules/left-pad\ntouch web/node_modules/left-pad/index.js\n",
+    );
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let hook = fixture.repository.at(hook);
+        std::fs::set_permissions(hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let mut plain = inputs();
+    plain.init_script.clear();
+    let spare = fixture.build(&plain).await;
+    let claim = |id: &str| SpareClaim {
+        task_id: id.to_owned(),
+        inputs: plain.clone(),
+        ..fixture.claim_of()
+    };
+    let claimed = fixture.pool.claim(claim(TASK)).await.unwrap().unwrap();
+    assert_eq!(claimed.result.worktree_folder, spare);
+
+    // A hook that installs nothing is no reason to stay.
+    fixture.repository.write(hook, "#!/bin/sh\nexit 0\n");
+    fixture.build(&plain).await;
+    let claimed = fixture.pool.claim(claim("bbbb2222")).await.unwrap().unwrap();
+    assert_eq!(claimed.result.worktree_folder, "7");
+}
+
+/// The link to the project's packages names no folder of the spare.
+#[tokio::test]
+async fn a_spare_with_a_link_to_the_projects_packages_moves() {
+    let fixture = Fixture::new();
+    fixture.repository.write("node_modules/left-pad/index.js", "");
+    let linked = SpareInputs {
+        init_script: String::new(),
+        link_node_modules: true,
+        ..inputs()
+    };
+    fixture.build(&linked).await;
+    let claim = SpareClaim {
+        inputs: linked,
+        ..fixture.claim_of()
+    };
+    let claimed = fixture.pool.claim(claim).await.unwrap().unwrap().result;
+    assert_eq!(claimed.worktree_folder, "7");
+    let package = format!("{}/node_modules/left-pad/index.js", claimed.worktree_path);
+    assert!(std::fs::exists(package).unwrap());
+}
+
 #[tokio::test]
 async fn a_claim_takes_the_newest_that_nobody_has() {
     let fixture = Fixture::new();
@@ -959,6 +1015,59 @@ async fn a_spare_that_cannot_move_to_what_origin_brings_leaves_no_branch() {
     assert!(fixture.pool.claim(claim).await.unwrap().is_none());
     assert_eq!((fixture.spares().len(), fixture.records().len()), (0, 0));
     assert_eq!(fixture.repository.git(&["branch", "--list", BRANCH]), "");
+}
+
+/// 0.74.0 asks origin before it touches the spare, so there a start that is called off meanwhile costs no spare.
+#[tokio::test]
+async fn a_claim_that_is_called_off_during_the_fetch_leaves_the_spare_for_the_next() {
+    let origin = Repository::new();
+    origin.write(".gitignore", ".kangentic/\n.env\nruns.txt\n");
+    origin.commit_file("first");
+    let mut fixture = Fixture::new();
+    fixture.repository = origin.clone_here();
+    fixture.repository.write(".env", "secret");
+    let spare = fixture.build(&inputs()).await;
+    let record = || {
+        let names = fixture.records();
+        assert_eq!(names.len(), 1);
+        let path = format!(".kangentic/spare-worktrees/{}", names[0]);
+        std::fs::read_to_string(fixture.repository.at(&path)).unwrap()
+    };
+    let before = record();
+    let waits = "until [ -e let-go ]; do sleep 0.02; done; git-upload-pack";
+    fixture
+        .repository
+        .git(&["config", "remote.origin.uploadpack", waits]);
+    fixture.fake.clock.advance(60_000);
+
+    let signal = CancellationToken::new();
+    let claim = SpareClaim {
+        signal: Some(signal.clone()),
+        ..fixture.claim_of()
+    };
+    let call_off = async {
+        while git_in(&fixture.path_of(&spare), &["branch", "--show-current"]).trim() != BRANCH {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        signal.cancel();
+    };
+    let limit = std::time::Duration::from_secs(60);
+    let both = async { tokio::join!(fixture.pool.claim(claim), call_off) };
+    let (claimed, ()) = tokio::time::timeout(limit, both).await.unwrap();
+    fixture.repository.write("let-go", "");
+    let Err(error) = claimed else {
+        panic!("it was called off")
+    };
+    assert!(error.is_abort());
+    assert_eq!(fixture.repository.git(&["branch", "--list", BRANCH]), "");
+    assert_eq!(fixture.spares(), std::slice::from_ref(&spare));
+    assert_eq!(record(), before);
+
+    fixture.fake.clock.advance(60_000);
+    let claimed = fixture.pool.claim(fixture.claim_of()).await.unwrap().unwrap();
+    assert_eq!(claimed.result.worktree_folder, spare);
+    let branch = git_in(&fixture.path_of(&spare), &["branch", "--show-current"]);
+    assert_eq!(branch.trim(), BRANCH);
 }
 
 /// 0.74.0 asks origin first. Then this would wait for ever, and the fetch would end after 15 seconds.

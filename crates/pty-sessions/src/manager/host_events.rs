@@ -442,7 +442,8 @@ impl SessionManager {
 
     /// `closeProjectInPtyHost(projectId)`: the host lets go of the project's database.
     pub fn close_project_in_host(self: &Rc<Self>, project_id: &str) -> impl Future<Output = ()> + 'static {
-        self.ready.end_of_project(project_id);
+        // They end now, and nothing here has to wait for it.
+        drop(self.end_ready_shells_of(project_id));
         let request = HostRequest::CloseProject {
             project_id: project_id.to_owned(),
         };

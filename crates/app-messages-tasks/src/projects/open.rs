@@ -31,6 +31,11 @@ impl ProjectParts {
         report_recovery_pass_failure(&*self.reports, pass, &**error);
     }
 
+    fn cold_open_failed(&self, error: &Failure) {
+        tracing::error!("[PROJECT_OPEN] Cold open failed: {error}");
+        self.report_pass(RecoveryPass::ColdOpen, error);
+    }
+
     /// Goes on with work that nobody waits for.
     pub(super) fn go_on(&self, project: &Project, work: impl Future<Output = ()> + 'static) {
         self.background
@@ -456,26 +461,36 @@ impl ProjectMessages {
     /// written.
     pub fn open(&self, project_id: &str) -> Result<(), Failure> {
         let parts = Rc::clone(&self.parts);
-        self.open_with(project_id, move |project, work| parts.go_on(project, work))
+        self.open_with(
+            project_id,
+            move |project, work| parts.go_on(project, work),
+            // Kept from the original: nothing catches a failure here, as `openProjectByPath` does.
+            |parts, error| parts.started.uncaught(error),
+        )
     }
 
     /// The project that is open when the app starts. As in `openProjectByPath`, the launch has not settled before
-    /// its agents are back.
+    /// its agents are back, and a failure on the way is reported as such.
     ///
     /// # Errors
     /// As [`open`](Self::open).
     pub fn open_at_start(&self, project_id: &str) -> Result<(), Failure> {
         let parts = Rc::clone(&self.parts);
-        self.open_with(project_id, move |project, work| {
-            let work = with_project_log(log_of(project), work);
-            parts.started.run_boot_work(Box::pin(work));
-        })
+        self.open_with(
+            project_id,
+            move |project, work| {
+                let work = with_project_log(log_of(project), work);
+                parts.started.run_boot_work(Box::pin(work));
+            },
+            ProjectParts::cold_open_failed,
+        )
     }
 
     fn open_with(
         &self,
         project_id: &str,
         run: impl FnOnce(&Project, LocalBoxFuture<'static, ()>),
+        failed: impl FnOnce(&ProjectParts, &Failure) + 'static,
     ) -> Result<(), Failure> {
         let parts = &self.parts;
         let project = self.to_open(project_id)?;
@@ -500,9 +515,8 @@ impl ProjectMessages {
                 messages.start_breakdown_repair(&opened);
                 Ok(())
             };
-            // Kept from the original: nothing catches a failure here, as `openProjectByPath` does.
             if let Err(error) = opening.await {
-                parts.started.uncaught(&error);
+                failed(parts, &error);
             }
         };
         run(&project, Box::pin(work));
@@ -552,10 +566,7 @@ impl ProjectMessages {
         let work = async move {
             match opening.await {
                 Ok(()) => messages.start_breakdown_repair(&opened),
-                Err(error) => {
-                    tracing::error!("[PROJECT_OPEN] Cold open failed: {error}");
-                    messages.parts.report_pass(RecoveryPass::ColdOpen, &error);
-                }
+                Err(error) => messages.parts.cold_open_failed(&error),
             }
         };
         parts

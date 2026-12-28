@@ -86,6 +86,9 @@ pub trait SessionManager: Sessions {
 
     /// `awaitExit`: until the process is gone. It listens from this call on.
     fn await_exit(&self, session_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>>;
+
+    /// Ends the shells of the project that no session has yet, and waits until they are gone. 0.74.0 has none.
+    fn end_ready_shells(&self, project_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>>;
 }
 
 /// A task's own session: `task-lifecycle-lock.ts` and `session-reconcile.ts`.

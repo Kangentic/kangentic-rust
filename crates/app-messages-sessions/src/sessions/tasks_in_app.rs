@@ -212,6 +212,10 @@ impl SessionManager for AppTerminals {
     fn await_exit(&self, session_id: &str) -> Work<'static, ()> {
         done(self.0.await_exit(session_id))
     }
+
+    fn end_ready_shells(&self, project_id: &str) -> Work<'static, ()> {
+        done(self.0.end_ready_shells_of(project_id))
+    }
 }
 
 impl ProjectSessions for AppTerminals {

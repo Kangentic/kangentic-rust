@@ -58,6 +58,10 @@ async fn kept_by(program: &str, own_handler: &str, folder: &Path) -> Option<Vec<
     read_until(&mut feed, "of-a-person").await;
     type_line(&format!("{UP}{UP}"));
     read_until(&mut feed, "of-the-agent").await;
+    // An agent's line can also be in a file that the shell reads.
+    std::fs::write(folder.join("launch.ps1"), "Write-Output ('of-the-' + 'file')").unwrap();
+    type_line("Clear-Host; . './launch.ps1'");
+    read_until(&mut feed, "of-the-file").await;
     type_line("exit");
     timeout(LIMIT, &mut feed.exited).await.unwrap().unwrap();
     terminal.release();
@@ -66,7 +70,7 @@ async fn kept_by(program: &str, own_handler: &str, folder: &Path) -> Option<Vec<
 }
 
 /// Better than the original, which leaves some 800 letters in the user's history for each agent.
-// runs-here: each shell runs two lines that print a word, and ends by itself.
+// runs-here: each shell runs lines that print a word, and ends by itself.
 #[tokio::test]
 async fn an_agents_line_stays_out_of_the_history_file_and_on_the_arrow_keys() {
     let folder = tempfile::tempdir().unwrap();

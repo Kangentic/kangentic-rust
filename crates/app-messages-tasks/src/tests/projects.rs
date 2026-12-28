@@ -545,11 +545,32 @@ impl OpenedProjectParts for Desk {
     }
 
     fn uncaught(&self, error: &Failure) {
+        assert!(self.at_start.borrow().is_none(), "the start reports it");
         self.fake.bench.log(json!(["uncaught", error.to_string()]));
     }
 
     fn count_board(&self, snapshot: &BoardSnapshot) {
         self.fake.tell("track-event", json!(["board_snapshot", snapshot]))
+    }
+}
+
+/// The start of the app opens its project as `openProjectByPath` does, which reports a failed pass. The recording it is
+/// compared with is that of `PROJECT_OPEN`, where nobody catches the same failure.
+impl Reports for Desk {
+    fn report(
+        &self,
+        source: &'static str,
+        error: &(dyn Error + 'static),
+        tags: FixedTags<'_>,
+        detail_tags: FixedTags<'_>,
+    ) {
+        let is_cold_open = tags.iter().any(|(_, value)| *value == "cold_open");
+        if is_cold_open && self.at_start.borrow().is_some() {
+            assert_eq!(source, "project_recovery");
+            self.fake.bench.log(json!(["uncaught", error.to_string()]));
+        } else {
+            self.fake.report(source, error, tags, detail_tags);
+        }
     }
 }
 
@@ -1162,7 +1183,7 @@ fn app(bench: &Rc<Bench>, given: ProjectWorld) -> App {
         }),
         app: fake.clone(),
         background: bench.clone(),
-        reports: fake.clone(),
+        reports: desk.clone(),
         sent_reports: fake,
         translate: Text::english,
     };

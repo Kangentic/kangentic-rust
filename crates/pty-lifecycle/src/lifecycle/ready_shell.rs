@@ -72,10 +72,19 @@ impl Shell {
     }
 
     fn end(&self) {
-        self.is_unwanted.set(true);
+        if !self.is_unwanted.replace(true) {
+            self.kill();
+        }
+    }
+
+    fn kill(&self) {
         if let Some(pty) = self.pty() {
             safe_kill_pty(&*pty);
         }
+    }
+
+    fn is_of(&self, session_id: &str) -> bool {
+        self.params.session_id == session_id
     }
 
     async fn until(&self, is_done: impl Fn(&Self) -> bool) {
@@ -89,12 +98,18 @@ impl Shell {
     }
 }
 
+/// A shell, and the timer that ends it.
+type Kept = (Rc<Shell>, TimerId);
+
 /// The terminal host, with at most one shell that is ready.
 pub struct ReadyShells {
     this: Weak<Self>,
     host: Rc<dyn SessionHost>,
     main: MainThread,
-    ready: RefCell<Option<(Rc<Shell>, TimerId)>>,
+    ready: RefCell<Option<Kept>>,
+    /// The shells of the starts that are on their way to them. The next hint leaves them alone. One that was ended stays
+    /// here, so that its start waits for the end: the host knows both terminals by the one session.
+    claimed: RefCell<Vec<Kept>>,
     /// The session that got the shell last.
     taken_by: RefCell<Option<String>>,
 }
@@ -107,6 +122,7 @@ impl ReadyShells {
             host,
             main,
             ready: RefCell::default(),
+            claimed: RefCell::default(),
             taken_by: RefCell::default(),
         })
     }
@@ -152,39 +168,95 @@ impl ReadyShells {
             }
             shell.set(Opening::Open(pty));
             if shell.is_unwanted.get() {
-                shell.end();
+                shell.kill();
             }
         });
     }
 
-    /// Whether the shell of this session is still there to be taken.
+    /// Whether the shell of this session is still there to be taken. One that was told to end is not.
     #[must_use]
     pub fn is_ready(&self, session_id: &str) -> bool {
         let ready = self.ready.borrow();
         let shell = ready.as_ref().map(|(shell, _)| shell);
-        shell.is_some_and(|shell| shell.params.session_id == session_id && !shell.is_gone())
+        shell.is_some_and(|shell| shell.is_of(session_id) && !shell.is_unwanted.get() && !shell.is_gone())
     }
 
-    /// The shell that waits, for whoever ends all terminals of the app.
+    /// Keeps the shell for the start of this session, which has work to do before it opens its terminal. Whether it was
+    /// there. A start that fails before then calls [`Self::end_of_session`].
+    pub fn claim(&self, session_id: &str) -> bool {
+        if !self.is_ready(session_id) {
+            return false;
+        }
+        let Some(shell) = self.take(session_id) else {
+            return false;
+        };
+        let claimed = Rc::downgrade(&shell);
+        let too_old = self.main.timers.after(READY_SHELL_KEPT, move || {
+            if let Some(shell) = claimed.upgrade() {
+                shell.end();
+            }
+        });
+        self.claimed.borrow_mut().push((shell, too_old));
+        true
+    }
+
+    /// Whether a start is on its way to this shell.
     #[must_use]
-    pub fn pid(&self) -> Option<u32> {
-        self.ready.borrow().as_ref()?.0.pty()?.pid()
+    pub fn is_claimed(&self, session_id: &str) -> bool {
+        let claimed = self.claimed.borrow();
+        claimed.iter().any(|(shell, _)| shell.is_of(session_id))
     }
 
-    /// Ends the shell that waits, if there is one.
-    pub fn end(&self) {
+    fn all(&self) -> Vec<Rc<Shell>> {
+        let (ready, claimed) = (self.ready.borrow(), self.claimed.borrow());
+        let kept = ready.iter().chain(claimed.iter());
+        kept.map(|(shell, _)| Rc::clone(shell)).collect()
+    }
+
+    /// The shells without a session, for whoever ends all terminals of the app.
+    #[must_use]
+    pub fn pids(&self) -> Vec<u32> {
+        let shells = self.all().into_iter();
+        shells.filter_map(|shell| shell.pty()?.pid()).collect()
+    }
+
+    /// Ends every shell without a session: the app quits.
+    pub fn end_all(&self) {
+        for shell in self.all() {
+            shell.end();
+        }
+    }
+
+    /// Ends the shell of this session, which no start takes any longer.
+    pub fn end_of_session(&self, session_id: &str) {
+        if let Some(shell) = self.take(session_id) {
+            shell.end();
+        }
+    }
+
+    /// Ends the shell that waits, if there is one. One that a start is on its way to stays.
+    fn end(&self) {
         if let Some((shell, too_old)) = self.ready.take() {
             self.main.timers.clear(too_old);
             shell.end();
         }
     }
 
-    /// The same, when it is one of this project.
-    pub fn end_of_project(&self, project_id: &str) {
-        let is_its = |ready: &(Rc<Shell>, TimerId)| ready.0.params.project_id == project_id;
-        if self.ready.borrow().as_ref().is_some_and(is_its) {
-            self.end();
+    /// Ends the shells of this project now. What comes back waits until they are gone, two seconds at most.
+    pub fn end_of_project(&self, project_id: &str) -> LocalBoxFuture<'static, ()> {
+        let mut shells = self.all();
+        shells.retain(|shell| shell.params.project_id == project_id);
+        for shell in &shells {
+            shell.end();
         }
+        let ready = self.this.upgrade();
+        Box::pin(async move {
+            for shell in shells {
+                if let Some(ready) = &ready {
+                    ready.until_gone(&shell).await;
+                }
+            }
+        })
     }
 
     /// Whether this session got the shell that was ready. It is answered once.
@@ -194,22 +266,36 @@ impl ReadyShells {
     }
 
     fn take(&self, session_id: &str) -> Option<Rc<Shell>> {
-        let is_its = |ready: &mut (Rc<Shell>, TimerId)| ready.0.params.session_id == session_id;
-        let (shell, too_old) = self.ready.borrow_mut().take_if(is_its)?;
+        let is_its = |(shell, _): &mut Kept| shell.is_of(session_id);
+        let ready = self.ready.borrow_mut().take_if(is_its);
+        let (shell, too_old) = ready.or_else(|| {
+            let mut claimed = self.claimed.borrow_mut();
+            let place = claimed.iter().position(|(shell, _)| shell.is_of(session_id))?;
+            Some(claimed.remove(place))
+        })?;
         self.main.timers.clear(too_old);
         Some(shell)
+    }
+
+    /// Waits for the end of a shell that was told to end, for as long as a start would.
+    async fn until_gone(&self, shell: &Rc<Shell>) {
+        let is_late = Rc::new(Cell::new(false));
+        let (late, waiting) = (Rc::clone(&is_late), Rc::clone(shell));
+        let limit = self.main.timers.after(END_WAIT, move || {
+            tracing::warn!("[PTY] a shell that was ready did not end in time");
+            late.set(true);
+            waiting.changed.notify_waiters();
+        });
+        shell.until(|shell| shell.is_gone() || is_late.get()).await;
+        self.main.timers.clear(limit);
     }
 
     /// Waits for a shell that has a session's id and is not the one it needs.
     async fn clear_away(&self, shell: &Rc<Shell>) {
         shell.end();
-        let ended = Rc::clone(shell);
-        let limit = self.main.timers.after(END_WAIT, move || {
-            tracing::warn!("[PTY] a shell that was ready did not end in time");
-            ended.set(Opening::Gone);
-        });
-        shell.until(Shell::is_gone).await;
-        self.main.timers.clear(limit);
+        self.until_gone(shell).await;
+        // The session belongs to the start from here on, also when the shell still runs.
+        shell.set(Opening::Gone);
     }
 }
 
@@ -220,7 +306,7 @@ impl SessionHost for ReadyShells {
             return self.host.spawn(params);
         };
         Box::pin(async move {
-            if shell.is_same(&params) {
+            if shell.is_same(&params) && !shell.is_unwanted.get() {
                 shell.until(|shell| !shell.is_pending()).await;
             } else {
                 tracing::info!("[PTY] the shell that was ready is not the one this start needs");

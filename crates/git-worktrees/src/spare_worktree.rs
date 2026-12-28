@@ -1,12 +1,12 @@
 //! `spare-worktree.ts`: one worktree per project that is made before a task needs it, with the Post-Worktree
 //! Script already run.
 //!
-//! A task takes it where it is and never moves it: pnpm links packages with absolute targets, so a moved one
-//! has every link dangling.
+//! A task takes one with a script where it is and never moves it: pnpm links packages with absolute targets, so a
+//! moved one has every link dangling.
 //!
 //! 0.74.0 makes one only for a project with a Post-Worktree Script. Here every project that uses worktrees has
-//! one, which saves the checkout. With no script nothing was installed, so there the spare moves to the folder
-//! that the task's own worktree would have.
+//! one, which saves the checkout. Without a script it moves to the folder that the task's own worktree would have,
+//! unless a git hook installed packages in it.
 
 use std::collections::{HashMap, HashSet};
 use std::error::Error;
@@ -575,7 +575,13 @@ impl SpareWorktreePool {
                 *is_spent = true;
                 let (switched, start_point) = tokio::join!(switch_to(&known.name), fetching);
                 switched?;
-                let start_point = start_point?;
+                let start_point = match start_point {
+                    Ok(start_point) => start_point,
+                    Err(called_off) => {
+                        *is_spent = !self.give_back(manager, spare, &branch_name).await;
+                        return Err(called_off);
+                    }
+                };
                 manager
                     .move_to_start(
                         &spare.path,
@@ -595,16 +601,19 @@ impl SpareWorktreePool {
                 start_point
             }
         };
-        let fork_point_sha = manager
-            .finish_spare(&spare.path, &branch_name, &base_branch)
-            .await?;
+        let has_script = !claim.inputs.init_script.is_empty();
+        let (fork_point_sha, has_packages) = tokio::join!(
+            manager.finish_spare(&spare.path, &branch_name, &base_branch),
+            async { !has_script && self.has_packages(&spare.path).await }
+        );
+        let fork_point_sha = fork_point_sha?;
         let short_id = js::first_units(&claim.task_id, 8);
         tracing::info!("[SPARE] task {short_id} took {folder} on {branch_name} at {start_point}");
-        let worktree_path = if claim.inputs.init_script.is_empty() {
-            self.move_to_task(manager, &spare.path, &claim.worktree_path)
-                .await
-        } else {
+        let worktree_path = if has_script {
             spare.path.clone()
+        } else {
+            self.move_to_task(manager, &spare.path, &claim.worktree_path, has_packages)
+                .await
         };
         Ok(Taken::Spare(WorktreeCreateResult {
             worktree_folder: self.worktrees.platform().basename(&worktree_path).to_owned(),
@@ -615,26 +624,79 @@ impl SpareWorktreePool {
         }))
     }
 
-    /// Whether `node_modules` is there and is no link to the project's.
+    /// Makes the spare one again that the next task can take, as if this claim had not been. The start was called off
+    /// before anybody saw the folder. Whether that worked. The record comes last, because it is what makes it a spare.
+    async fn give_back(&self, manager: &WorktreeManager, spare: &ReadySpare, branch_name: &str) -> bool {
+        let given_back = async {
+            manager.undo_new_branch(&spare.path, branch_name).await?;
+            self.worktrees
+                .write_spare_record(&manager.project_path, &spare.record)
+                .await
+        };
+        let given_back = given_back.await;
+        if let Err(error) = &given_back {
+            let (folder, reason) = (&spare.folder, first_line_of(error));
+            tracing::warn!("[SPARE] {folder} cannot be a spare again: {reason}");
+        }
+        given_back.is_ok()
+    }
+
+    /// Whether a `node_modules` that is no link to the project's is in the spare. Without a script only a hook of git can
+    /// have installed one, so the folders below are looked through only when there is a hook.
     async fn has_packages(&self, spare_path: &str) -> bool {
-        let folder = spare_path.to_owned();
-        let entries = self.worktrees.on_disk(move |disk| disk.entries_in(&folder)).await;
-        // What cannot be read may have some.
-        entries.map_or(true, |entries| {
+        let platform = self.worktrees.platform();
+        if self.has_folder_of_packages(vec![spare_path.to_owned()]).await {
+            return true;
+        }
+        let hook = ["rev-parse", "--git-path", "hooks/post-checkout"];
+        let Ok(hook) = self.worktrees.raw(spare_path, &hook).await else {
+            return true;
+        };
+        let hook = platform.resolve(&[spare_path, js::trim(&hook)]);
+        if !self.worktrees.exists(&hook).await {
+            return false;
+        }
+        // Git names a folder it does not know as one line, and does not go into it.
+        let unknown = ["ls-files", "--others", "--directory", "-z"];
+        let Ok(unknown) = self.worktrees.raw(spare_path, &unknown).await else {
+            return true;
+        };
+        let paths = unknown.split('\0').map(|path| path.trim_end_matches('/'));
+        let parents = paths.filter_map(|path| path.strip_suffix("/node_modules"));
+        let parents = parents.map(|parent| platform.join(&[spare_path, parent]));
+        self.has_folder_of_packages(parents.collect()).await
+    }
+
+    /// Whether a `node_modules` in one of these folders is a folder itself, and no link.
+    async fn has_folder_of_packages(&self, parents: Vec<String>) -> bool {
+        let is_in = |entries: Vec<(String, EntryKind)>| {
             entries
                 .iter()
                 .any(|(name, kind)| name == "node_modules" && *kind == EntryKind::Directory)
-        })
+        };
+        // What cannot be read may have one.
+        let look = move |disk: &dyn WorktreeDisk| {
+            parents
+                .iter()
+                .any(|parent| disk.entries_in(parent).map_or(true, is_in))
+        };
+        self.worktrees.on_disk(look).await
     }
 
     /// Moves a spare to the folder the task's worktree would have, and answers where it is now. It stays when that
     /// folder is taken, when a git hook installed packages, whose links name the folder, or when git or the system
     /// refuses: git moves no worktree with submodules, and Windows no folder with an open file in it.
-    async fn move_to_task(&self, manager: &WorktreeManager, spare_path: &str, worktree_path: &str) -> String {
+    async fn move_to_task(
+        &self,
+        manager: &WorktreeManager,
+        spare_path: &str,
+        worktree_path: &str,
+        has_packages: bool,
+    ) -> String {
         // Git would move it into a folder that is there.
         let refused = if self.worktrees.exists(worktree_path).await {
             "the folder is taken".to_owned()
-        } else if self.has_packages(spare_path).await {
+        } else if has_packages {
             "it has packages of its own".to_owned()
         } else {
             let project_path = &manager.project_path;

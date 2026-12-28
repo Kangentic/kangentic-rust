@@ -15,6 +15,7 @@ use kangentic_artifact_viewer::bridge::messages::browser::{
 };
 use kangentic_artifact_viewer::bridge::messages::config::GetGlobal;
 use kangentic_artifact_viewer::bridge::messages::git::{SubscribeDiff, UnsubscribeDiff};
+use kangentic_artifact_viewer::bridge::messages::own::ReadyTransient;
 use kangentic_artifact_viewer::bridge::messages::pop_out::{Focus, Open};
 use kangentic_artifact_viewer::bridge::messages::sessions::{
     ListCommandTerminalHistory, RemoveCommandTerminalHistory, RenameCommandTerminalHistory, RenameTransient,
@@ -120,6 +121,10 @@ struct Link(Rc<dyn Outside>);
 
 impl CoreLink for Link {
     fn request(&self, name: &'static str, params: Value) -> RawAnswer {
+        if name == <ReadyTransient as Request>::NAME {
+            // 0.74.0 does not say it, so no walk writes it down.
+            return Box::pin(async { Ok(Value::Null) });
+        }
         let known = METHODS.iter().find(|(channel, _)| *channel == name);
         let Some((_, method)) = known else {
             panic!("{name} is not in METHODS");

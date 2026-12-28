@@ -3,6 +3,7 @@
 
 use std::rc::Rc;
 
+use futures_util::future::LocalBoxFuture;
 use kangentic_pty_host::protocol::HostEvent;
 use kangentic_pty_output::process_tag::tag::parse_wsl_shell_spec;
 
@@ -32,14 +33,17 @@ impl SessionManager {
         if self.is_shutting_down() || is_elsewhere {
             return Ok(());
         }
+        let ended = self.ready_ended.get();
         let params = self.spawn_flow().params_ahead(&start.request()).await?;
-        // The app can have begun to quit meanwhile.
-        if self.is_shutting_down() {
+        // The app can have begun to quit meanwhile, and a project to go or to move.
+        if self.is_shutting_down() || self.ready_ended.get() != ended {
             return Ok(());
         }
         {
             let mut events = self.ready_events.borrow_mut();
-            events.retain(|session_id, _| self.in_flight_spawn(session_id).is_some());
+            events.retain(|session_id, _| {
+                self.in_flight_spawn(session_id).is_some() || self.ready.is_claimed(session_id)
+            });
             events.insert(params.session_id.clone(), Vec::new());
         }
         self.ready.open(params);
@@ -52,9 +56,22 @@ impl SessionManager {
         self.ready.is_ready(session_id)
     }
 
-    /// Ends the shell that waits, if there is one.
-    pub fn end_ready_shell(&self) {
-        self.ready.end();
+    /// Keeps the shell for the start of this session, which comes soon. Whether it was there. A start that does not
+    /// come calls [`Self::end_ready_shell`].
+    pub fn claim_ready_shell(&self, session_id: &str) -> bool {
+        self.ready.claim(session_id)
+    }
+
+    /// Ends the shell for this session, when no start has taken it.
+    pub fn end_ready_shell(&self, session_id: &str) {
+        self.ready.end_of_session(session_id);
+    }
+
+    /// Ends the shells of a project that wait, because its folder goes or moves. One that is still looked for does not
+    /// open. What comes back waits until they have ended.
+    pub fn end_ready_shells_of(&self, project_id: &str) -> LocalBoxFuture<'static, ()> {
+        self.ready_ended.set(self.ready_ended.get() + 1);
+        self.ready.end_of_project(project_id)
     }
 
     /// Keeps what the host tells once of a shell that no session has yet. Whether it was kept.

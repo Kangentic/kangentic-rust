@@ -1,6 +1,7 @@
 //! A start that gets a shell which was opened before it. 0.74.0 has none, so the recorded story of a start without one is
 //! what it is compared with.
 
+use futures_util::FutureExt;
 use kangentic_pty_lifecycle::Platform;
 use serde_json::{Value, json};
 use tokio::task::LocalSet;
@@ -79,12 +80,47 @@ fn a_session_that_gets_a_ready_shell_is_told_all_that_the_host_said_of_it() {
 
 #[test]
 fn the_end_of_the_app_takes_a_ready_shell_with_it() {
+    the_app_ends_with_a_shell(false);
+}
+
+#[test]
+fn the_end_of_the_app_takes_a_shell_with_it_that_a_start_is_on_its_way_to() {
+    the_app_ends_with_a_shell(true);
+}
+
+/// An answer about the folder of a shell can come after its project was closed or moved.
+#[test]
+fn a_hint_from_before_the_project_was_closed_opens_nothing() {
+    on_first_story(async |player, story| {
+        let manager = &player.manager;
+        let start = player.start_input(story.steps[0].get(1));
+        let project = start.input.project_id.clone();
+        let mut opening = std::pin::pin!(manager.open_ready_shell(start));
+        assert!(
+            opening.as_mut().now_or_never().is_none(),
+            "it looks for the folder"
+        );
+        manager.end_ready_shells_of(&project).await;
+        opening.await.unwrap();
+        rest().await;
+        assert_eq!(asked_for_shells(&entries(player)), 0);
+        let again = player.start_input(story.steps[0].get(1));
+        manager.open_ready_shell(again).await.unwrap();
+        rest().await;
+        assert_eq!(asked_for_shells(&entries(player)), 1);
+    });
+}
+
+fn the_app_ends_with_a_shell(is_claimed: bool) {
     on_first_story(async |player, story| {
         let manager = &player.manager;
         let start = player.start_input(story.steps[0].get(1));
         manager.open_ready_shell(start).await.unwrap();
         rest().await;
         entries(player);
+        if is_claimed {
+            assert!(manager.claim_ready_shell("session-1"));
+        }
         let report = manager.kill_all(true);
         assert!(
             report.pids.contains(&4001),

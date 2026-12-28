@@ -27,6 +27,8 @@ pub struct FakeHost {
     pub scrollback: RefCell<Option<String>>,
     /// Runs while the host starts a terminal.
     pub during_start: RefCell<Option<Box<dyn FnOnce()>>>,
+    /// The arguments of the last start, with what the original does not pass.
+    pub last_args: RefCell<Vec<String>>,
     listeners: Listeners,
 }
 
@@ -46,6 +48,7 @@ impl FakeHost {
             held: RefCell::default(),
             scrollback: RefCell::default(),
             during_start: RefCell::default(),
+            last_args: RefCell::default(),
             listeners: Rc::default(),
         }
     }
@@ -61,6 +64,7 @@ impl FakeHost {
 
 impl SessionHost for FakeHost {
     fn spawn(&self, params: SpawnParams) -> LocalBoxFuture<'static, Result<Rc<dyn PtyHandle>, SpawnFailure>> {
+        self.last_args.replace(params.args.clone());
         let mut recorded = json!(params);
         without_history_setup(&mut recorded["args"]);
         self.log.push(json!(["host.spawn", recorded]));

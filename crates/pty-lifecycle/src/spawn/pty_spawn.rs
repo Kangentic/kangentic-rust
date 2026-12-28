@@ -70,7 +70,7 @@ pub const KEEP_AGENT_LINES_OUT_OF_HISTORY: [&str; 3] = [
      $kept = 'Microsoft.PowerShell.AddToHistoryOption' -as [type]; \
      $not = if ($kept) { $kept::MemoryOnly } else { $false }; \
      Set-PSReadLineOption -AddToHistoryHandler { param($line) \
-     if ($line.StartsWith('Clear-Host; & ')) { $not } elseif ($own) { $own.Invoke($line) } else { $true } \
+     if ($line -clike 'Clear-Host; & *' -or $line -clike 'Clear-Host; . *launch.ps1*') { $not } elseif ($own) { $own.Invoke($line) } else { $true } \
      }.GetNewClosure() } } catch { } }",
 ];
 

@@ -444,8 +444,10 @@ impl Agents for FakeAgents {
 pub(super) struct FakeSessions {
     pub(super) fake: Rc<FakeApp>,
     pub(super) events: Rc<Events>,
-    /// The shell that waits. A start does not take it away here.
-    pub(super) ready_shell: RefCell<Option<SpawnRequest>>,
+    /// The shell that waits.
+    pub(super) ready_shell: Rc<RefCell<Option<SpawnRequest>>>,
+    /// The sessions of the starts that are on their way to a shell.
+    pub(super) claimed_shells: Rc<RefCell<Vec<String>>>,
 }
 
 impl FakeSessions {
@@ -576,10 +578,14 @@ impl CommandTerminalSessions for FakeSessions {
     fn spawn(&self, request: SpawnRequest) -> LocalBoxFuture<'static, Result<Session, StartError>> {
         let spawning = self.fake.later("spawn", question_of(&request));
         let fake = self.fake.clone();
+        let claimed = self.claimed_shells.clone();
         let input = request.input;
         Box::pin(async move {
             let told = spawning.await;
             let told = told.map_err(|error| start_error(&error.to_string(), input.agent_name.clone()))?;
+            claimed
+                .borrow_mut()
+                .retain(|claimed| input.id.as_ref() != Some(claimed));
             let mut session = json!({
                 "id": input.id, "pid": 1, "status": "running", "startedAt": "t", "exitCode": null,
                 "resuming": false, "taskId": input.task_id, "projectId": input.project_id, "cwd": input.cwd,
@@ -597,8 +603,13 @@ impl CommandTerminalSessions for FakeSessions {
     }
 
     fn open_ready_shell(&self, request: SpawnRequest) -> LocalBoxFuture<'static, Result<(), StartError>> {
-        *self.ready_shell.borrow_mut() = Some(request);
-        Box::pin(async { Ok(()) })
+        let opening = self.fake.later("open-ready-shell", json!([request.input.id]));
+        let ready = self.ready_shell.clone();
+        Box::pin(async move {
+            opening.await.unwrap();
+            *ready.borrow_mut() = Some(request);
+            Ok(())
+        })
     }
 
     fn is_shell_ready(&self, session_id: &str) -> bool {
@@ -608,8 +619,21 @@ impl CommandTerminalSessions for FakeSessions {
             .is_some_and(|request| request.input.id.as_deref() == Some(session_id))
     }
 
-    fn end_ready_shell(&self) {
-        self.ready_shell.take();
+    fn claim_ready_shell(&self, session_id: &str) -> bool {
+        let is_ready = self.is_shell_ready(session_id);
+        if is_ready {
+            self.ready_shell.take();
+            self.claimed_shells.borrow_mut().push(session_id.to_owned());
+        }
+        is_ready
+    }
+
+    fn end_ready_shell(&self, session_id: &str) {
+        if self.is_shell_ready(session_id) {
+            self.ready_shell.take();
+        }
+        let mut claimed = self.claimed_shells.borrow_mut();
+        claimed.retain(|claimed| claimed != session_id);
     }
 
     fn end_terminal(&self, session_id: &str, respawn: bool) -> CommandTerminalEnd {
@@ -1086,16 +1110,18 @@ struct Status {
     files: Vec<Changed>,
 }
 
-struct FakeCheckout(Rc<FakeApp>, String);
+/// The last part is whether git has said the commit since a step that may have moved the folder.
+struct FakeCheckout(Rc<FakeApp>, String, Cell<bool>);
 
 impl StartCheckout for FakeCheckout {
     fn head(&self) -> LocalBoxFuture<'_, Result<String, Failure>> {
+        self.2.set(true);
         let head = self.0.later("head", json!([]));
         Box::pin(async { Ok(head.await?.as_str().unwrap_or("main\n").to_owned()) })
     }
 
     fn commit(&self) -> Option<String> {
-        self.0.quiet("commit", "")
+        self.0.quiet("commit", "").filter(|_| self.2.get())
     }
 
     fn status(&self) -> LocalBoxFuture<'_, Result<Vec<GitFileStatus>, Failure>> {
@@ -1114,11 +1140,13 @@ impl StartCheckout for FakeCheckout {
     }
 
     fn check_out<'a>(&'a self, branch: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {
+        self.2.set(false);
         let checking_out = self.0.later("check-out", json!([self.1, branch]));
         Box::pin(async { checking_out.await.map(drop) })
     }
 
     fn fast_forward<'a>(&'a self, start_point: &'a str) -> LocalBoxFuture<'a, Result<(), Failure>> {
+        self.2.set(false);
         let merging = self.0.later("merge", json!([start_point]));
         Box::pin(async { merging.await.map(drop) })
     }
@@ -1128,7 +1156,7 @@ pub(super) struct FakeGit(pub(super) Rc<FakeApp>);
 
 impl StartGit for FakeGit {
     fn at(&self, directory: &str) -> Later<Rc<dyn StartCheckout>> {
-        let checkout = FakeCheckout(self.0.clone(), directory.to_owned());
+        let checkout = FakeCheckout(self.0.clone(), directory.to_owned(), Cell::new(false));
         Box::pin(async { Ok(Rc::new(checkout) as _) })
     }
 

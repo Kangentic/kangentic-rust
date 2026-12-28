@@ -275,6 +275,34 @@ fn gives_a_project_another_folder() {
     replay("relocations", app, call);
 }
 
+/// Windows moves no folder that a shell works in, also one that has no session yet.
+#[test]
+fn a_shell_that_is_ready_has_ended_before_the_folder_moves() {
+    let bench = Bench::new();
+    let world = json!({
+        "open": { "id": "p", "path": "/p" }, "projects": [{ "id": "p", "path": "/p" }], "sql": { "p": [] },
+        "answers": {
+            "at": { "$by": { "/p": "folder", "/": "folder" } },
+            "ready-shell": true, "end-ready-shells": { "$after": 500 },
+        },
+    });
+    let app = app(&bench, world);
+    let relocation = app.relocation.clone();
+    let options = ProjectRelocateOptions {
+        mode: Some(ProjectRelocateMode::Move),
+    };
+    let moving = async move { drop(relocation.relocate("p", "/p2", options).await.unwrap()) };
+    kangentic_workflow_core::agent_app::Background::spawn(&*bench, Box::pin(moving));
+    bench.settle();
+    let has = |events: &[Value], name: &str| events.iter().any(|event| event[0] == name);
+    let before = bench.events();
+    assert!(has(&before, "end-ready-shells"), "{before:?}");
+    assert!(!has(&before, "move-folder"), "{before:?}");
+    bench.tick(500.0);
+    bench.settle();
+    assert!(has(&bench.events(), "move-folder"));
+}
+
 #[test]
 fn takes_windows_paths_as_the_same_in_any_case() {
     replay("relocations-windows", app, call);

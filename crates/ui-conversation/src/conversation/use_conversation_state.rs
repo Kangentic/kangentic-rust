@@ -37,7 +37,8 @@ use super::window::{ConversationWindow, use_conversation_window};
 const LIVE_REFRESH_MS: f64 = 2500.0;
 /// How long after an answer such a conversation is read again. Without news that costs a look at its files.
 const LIVE_REST_MS: f64 = 500.0;
-/// A read that takes longer, such as one from a host, is followed by a rest of this many times its length.
+/// A read of more than 50 ms, such as one from a host, is followed by a rest of this many times its length, as long as
+/// the next one then begins no later than in 0.74.0.
 const LIVE_REST_FACTOR: f64 = 10.0;
 /// How long after a failed first read it is tried again.
 const READER_RETRY_MS: f64 = 5000.0;
@@ -838,8 +839,8 @@ impl Conversation {
     }
 }
 
-/// How long to wait after an answer that took `took_ms`. A read is never asked for later than in 0.74.0, unless the one
-/// before it took almost as long as the whole time between two of them there.
+/// How long to wait after an answer that took `took_ms`. From 227 ms on the next read begins 2.5 s after this one began,
+/// as in 0.74.0. A read of more than 2 s still gets its half second, so the next one begins a little later than there.
 fn live_rest_ms(took_ms: f64) -> f64 {
     (took_ms * LIVE_REST_FACTOR)
         .min(LIVE_REFRESH_MS - took_ms)

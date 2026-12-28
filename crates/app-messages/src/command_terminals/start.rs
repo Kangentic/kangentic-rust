@@ -398,10 +398,18 @@ impl CommandTerminals {
             },
             None => starting,
         };
-        let command = self.prepare_command(&starting, held).await?;
-        let created = command.created_conversation().map(str::to_owned);
-        let typed_opening = command.typed_opening.clone();
-        let session = self.spawn(&starting, command, &branch, reservation, held).await?;
+        let opened = async {
+            let command = self.prepare_command(&starting, held).await?;
+            let created = command.created_conversation().map(str::to_owned);
+            let typed_opening = command.typed_opening.clone();
+            let session = self.spawn(&starting, command, &branch, reservation, held).await?;
+            Ok::<_, Failure>((created, typed_opening, session))
+        }
+        .await;
+        if let Some(ready) = ready.as_ref().filter(|_| opened.is_err()) {
+            parts.sessions.end_ready_shell(&ready.session_id);
+        }
+        let (created, typed_opening, session) = opened?;
 
         // The terminal's row holds the slot from here on. Its message can take long to be typed, and the slot can be
         // free again by then.

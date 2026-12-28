@@ -9,7 +9,6 @@ use kangentic_artifact_viewer::bridge::messages::sessions::SearchCommandTerminal
 use kangentic_shared_content::error_reporting::handled_error_copy::CaughtError;
 use kangentic_shared_domain::js;
 use kangentic_shared_types::{CommandTerminalHistoryEntry, CommandTerminalHistorySearchResult, Number};
-use kangentic_ui_helpers_board::page::Spawn;
 use kangentic_ui_hooks::reactive::{Live, Whole, use_live, use_memo_with};
 use kangentic_ui_hooks::search_as_typed::SearchAsTyped;
 use kangentic_ui_stores_board::screen::use_effect_on;
@@ -26,19 +25,10 @@ const TEXT_SEARCH_REST_MS: f64 = 200.0;
 type SearchKey = (String, String);
 type TextSearch = SearchAsTyped<SearchKey, Result<CommandTerminalHistorySearchResult, CaughtError>>;
 
-/// Runs a search among the work of the page.
-struct PageWork(CommandTerminalPage);
-
-impl Spawn for PageWork {
-    fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
-        drop(self.0.start(work));
-    }
-}
-
 /// The searches in the text of the ended conversations. The newest answer goes to `answer`.
 fn text_search(page: CommandTerminalPage, answer: Live<Option<TextAnswer>>) -> TextSearch {
     let timers = Rc::clone(&page.windows.timers);
-    let work = Rc::new(PageWork(page.clone()));
+    let work = Rc::new(page.clone());
     let ask = move |(project_id, query): &SearchKey| {
         let asked = page.ask(SearchCommandTerminalHistory {
             project_id: project_id.clone(),

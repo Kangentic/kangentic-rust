@@ -210,6 +210,8 @@ pub struct SessionManager {
     ready: Rc<ReadyShells>,
     /// What the host told once of a shell that no session has yet, by the session it is for.
     ready_events: RefCell<HashMap<String, Vec<HostEvent>>>,
+    /// How often the shells of a project were ended.
+    ready_ended: Cell<usize>,
 
     relay: RefCell<Option<Rc<dyn RemoteRelay>>>,
     relay_listening: RefCell<Vec<Subscription>>,
@@ -344,6 +346,7 @@ impl SessionManager {
                 deferred_kills: DeferredKillRegistry::new(main.timers.clone()),
                 ready: ReadyShells::new(parts.host.clone(), main),
                 ready_events: RefCell::default(),
+                ready_ended: Cell::default(),
                 parts,
                 relay: RefCell::default(),
                 relay_listening: RefCell::default(),

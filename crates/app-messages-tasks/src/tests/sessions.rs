@@ -68,6 +68,15 @@ impl SessionManager for FakeApp {
         let ended = self.later("exit", json!([session_id]));
         Box::pin(async move { ended.await.map(drop) })
     }
+
+    /// 0.74.0 has no such shell, so a recording is silent about it.
+    fn end_ready_shells(&self, project_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
+        if self.quiet::<bool>("ready-shell", project_id) != Some(true) {
+            return Box::pin(async { Ok(()) });
+        }
+        let ended = self.later("end-ready-shells", json!([project_id]));
+        Box::pin(async move { ended.await.map(drop) })
+    }
 }
 
 /// Each task's work that can be called off, by its name in the recording.

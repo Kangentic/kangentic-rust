@@ -31,9 +31,7 @@ pub trait StartCheckout {
     fn head(&self) -> LocalBoxFuture<'_, Result<String, Failure>>;
 
     /// The commit the folder is on, as far as the last answers of git tell. It asks nothing.
-    fn commit(&self) -> Option<String> {
-        None
-    }
+    fn commit(&self) -> Option<String>;
 
     /// `git status`, the changed files of it.
     fn status(&self) -> LocalBoxFuture<'_, Result<Vec<GitFileStatus>, Failure>>;

@@ -320,8 +320,12 @@ impl CommandTerminalSessions for AppSessionManager {
         self.manager().is_shell_ready(session_id)
     }
 
-    fn end_ready_shell(&self) {
-        self.manager().end_ready_shell();
+    fn claim_ready_shell(&self, session_id: &str) -> bool {
+        self.manager().claim_ready_shell(session_id)
+    }
+
+    fn end_ready_shell(&self, session_id: &str) {
+        self.manager().end_ready_shell(session_id);
     }
 
     fn end_terminal(&self, session_id: &str, respawn: bool) -> CommandTerminalEnd {

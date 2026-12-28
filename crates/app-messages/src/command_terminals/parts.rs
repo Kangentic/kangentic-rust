@@ -78,8 +78,11 @@ pub trait CommandTerminalSessions: TerminalSessions {
     /// Whether the shell for this session still waits.
     fn is_shell_ready(&self, session_id: &str) -> bool;
 
-    /// Ends the shell that waits.
-    fn end_ready_shell(&self);
+    /// Keeps that shell for the start, which has work to do before it. Whether it was there.
+    fn claim_ready_shell(&self, session_id: &str) -> bool;
+
+    /// Ends the shell for this session, when no start has taken it.
+    fn end_ready_shell(&self, session_id: &str);
 
     /// `endCommandTerminal`. `respawn` marks one that starts again in its slot.
     fn end_terminal(&self, session_id: &str, respawn: bool) -> CommandTerminalEnd;

@@ -61,6 +61,11 @@ impl CommandTerminals {
             return Ok(());
         }
         sessions.open_ready_shell(request).await?;
+        if starts != self.fresh_starts.get() {
+            // The same, while the start of the shell was prepared.
+            sessions.end_ready_shell(&ready.session_id);
+            return Ok(());
+        }
         *self.ready.borrow_mut() = Some(ready);
         Ok(())
     }
@@ -158,7 +163,7 @@ impl CommandTerminals {
     }
 
     /// What a fresh start of this project takes over, once its folder is on the branch. `commit` is where the folder is,
-    /// when git has said it.
+    /// when git has said it. A start that fails before its terminal opens has to end the shell.
     pub(super) async fn take_ready(
         &self,
         project_id: &str,
@@ -171,7 +176,8 @@ impl CommandTerminals {
             .borrow_mut()
             .take_if(|ready| ready.project_id == project_id)?;
         let sessions = &self.parts.sessions;
-        if !sessions.is_shell_ready(&ready.session_id) {
+        // From here on a hint for the next terminal leaves the shell alone.
+        if !sessions.claim_ready_shell(&ready.session_id) {
             return None;
         }
         let commit = match commit {
@@ -179,7 +185,7 @@ impl CommandTerminals {
             None => self.commit_of(project_root).await,
         };
         if commit.as_ref() != Some(&ready.commit) {
-            sessions.end_ready_shell();
+            sessions.end_ready_shell(&ready.session_id);
             return None;
         }
         Some(ready)

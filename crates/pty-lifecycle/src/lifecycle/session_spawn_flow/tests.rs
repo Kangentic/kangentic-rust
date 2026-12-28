@@ -323,6 +323,31 @@ fn fakes() -> FlowStory {
     fakes
 }
 
+/// The recordings do not hold the setup, because the original has none.
+#[test]
+fn only_the_shell_of_an_agent_gets_the_setup_of_its_history() {
+    for (shell, has_agent, has_setup) in [
+        ("pwsh", true, true),
+        ("pwsh", false, false),
+        ("bash", true, false),
+    ] {
+        let fakes = fakes();
+        *fakes.sessions.shell.borrow_mut() = Ok(shell.to_owned());
+        let mut request = request(&json!({}));
+        if !has_agent {
+            request.agent = None;
+        }
+        let _started = fakes.start(request, None);
+        let args = fakes.host.last_args.take();
+        let setup = crate::spawn::pty_spawn::KEEP_AGENT_LINES_OUT_OF_HISTORY;
+        assert_eq!(
+            args.ends_with(&setup.map(str::to_owned)),
+            has_setup,
+            "{shell} {has_agent}: {args:?}"
+        );
+    }
+}
+
 fn request(input: &Value) -> SpawnRequest {
     SpawnRequest {
         input: input_of(input),

@@ -369,9 +369,16 @@ fn use_suggested_folders(
     let app = use_dialogs_app();
     let host_id = host_id.to_owned();
     let parent = draft.read().typed().parent;
+    let connection = use_hook(|| Rc::new(Cell::new((host_state, 0_u32))));
+    let (last_state, mut changes) = connection.get();
+    if last_state != host_state {
+        changes += 1;
+        connection.set((host_state, changes));
+    }
     use_search_as_typed(
-        // Also asked again when the connection changes, so a host that came back gets its suggestions.
-        Some((parent, host_state)),
+        // Also asked again when the connection changes, so a host that came back gets its suggestions. The changes are
+        // counted, because an answer from before one says nothing of the connection after it.
+        Some((parent, changes)),
         SUGGESTIONS_DELAY_MS,
         || Rc::new(PageTimers::default()),
         move |(parent, _)| {

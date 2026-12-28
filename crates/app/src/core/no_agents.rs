@@ -462,6 +462,10 @@ impl SessionManager for NoAgents {
     fn await_exit(&self, _session_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
         Box::pin(async { Ok(()) })
     }
+
+    fn end_ready_shells(&self, _project_id: &str) -> LocalBoxFuture<'static, Result<(), Failure>> {
+        Box::pin(async { Ok(()) })
+    }
 }
 
 impl ProjectSessions for NoAgents {

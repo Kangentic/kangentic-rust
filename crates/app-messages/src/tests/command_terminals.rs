@@ -91,7 +91,8 @@ fn app(bench: &Rc<Bench>, world: TerminalWorld, platform: Platform) -> App {
     let sessions = Rc::new(FakeSessions {
         fake: fake.clone(),
         events: events.clone(),
-        ready_shell: RefCell::default(),
+        ready_shell: Rc::default(),
+        claimed_shells: Rc::default(),
     });
     let history_app = Rc::new(HistoryApp {
         fake: fake.clone(),

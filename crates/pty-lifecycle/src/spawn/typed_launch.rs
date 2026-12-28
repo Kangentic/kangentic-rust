@@ -647,6 +647,20 @@ mod tests {
 
     const CRATE: &str = env!("CARGO_MANIFEST_DIR");
 
+    /// The setup knows the app's lines by how they begin, and they are written here.
+    #[test]
+    fn the_history_setup_knows_both_forms_of_an_agents_line() {
+        let [.., setup] = crate::spawn::pty_spawn::KEEP_AGENT_LINES_OUT_OF_HISTORY;
+        for shell in ["powershell.exe", "pwsh"] {
+            let clear = build_spawn_clear_prelude(shell);
+            let direct = adapt_command_for_shell("", shell, Platform::Windows);
+            assert!(setup.contains(&format!("-clike '{clear}{direct}*'")), "{shell}");
+            let form = launcher_form_for(shell);
+            let from_file = format!("-clike '{clear}{}*{}*'", form.before_path, form.file_name);
+            assert!(setup.contains(&from_file), "{shell}");
+        }
+    }
+
     #[derive(Deserialize)]
     #[serde(rename_all = "camelCase")]
     struct Direct {

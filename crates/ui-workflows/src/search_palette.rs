@@ -255,6 +255,11 @@ fn use_search(key: Option<SearchKey>, selected: Signal<usize>) -> (Shared<Groupe
         {
             let app = app.clone();
             move |key: &SearchKey| {
+                // A failure belongs to the question before, also when this one is for the same text.
+                let mut failed = failed;
+                if failed.peek().is_some() {
+                    failed.set(None);
+                }
                 Box::pin(app.board.ask(Everything {
                     input: SearchRequest {
                         query: key.query.clone(),
@@ -269,7 +274,14 @@ fn use_search(key: Option<SearchKey>, selected: Signal<usize>) -> (Shared<Groupe
             let (mut selected, mut answered, mut failed) = (selected, answered, failed);
             let hits = match hits {
                 Ok(hits) => {
-                    selected.set(0);
+                    // The same text can be asked again, and somebody may have gone down the list by then.
+                    let is_new = answered
+                        .peek()
+                        .as_ref()
+                        .is_none_or(|answered| answered.key != key);
+                    if is_new {
+                        selected.set(0);
+                    }
                     hits
                 }
                 Err(error) => {

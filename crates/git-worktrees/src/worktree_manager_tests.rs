@@ -453,6 +453,19 @@ async fn goes_to_the_branch_here_when_origin_fell_behind_it() {
     assert_eq!(upstream_of(&project), "");
 }
 
+async fn wait_for(is_so: impl Fn() -> bool) {
+    let waiting = async {
+        while !is_so() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    let waited = tokio::time::timeout(Duration::from_secs(60), waiting).await;
+    waited.unwrap();
+}
+
+/// A line of a hook, after which nobody clears the folder.
+const MARKS_FOR_ANOTHER: &str = "echo another-task > \"$(git rev-parse --absolute-git-dir)/kangentic-task\"";
+
 fn write_hook(repository: &Repository, script: &str) {
     let hook = ".git/hooks/post-checkout";
     repository.write(hook, &format!("#!/bin/sh\n{script}\n"));
@@ -472,6 +485,7 @@ async fn a_worktree_that_cannot_move_is_made_again_at_the_right_commit() {
     origin.write("first.txt", "newer");
     origin.commit("newer");
     write_hook(&clone, "echo hooked > first.txt");
+    origin_waits_until(&clone, &format!("[ -e {TREE}/first.txt ]"));
     let project = Project::of(clone).await;
     let made = project.create(&task(5)).await;
     assert_eq!(made.fork_point_sha, Some(head_of(&origin.path())));
@@ -490,10 +504,64 @@ async fn a_checkout_that_fails_leaves_the_branch_at_the_commit_the_fetch_brought
     let clone = origin.clone_here();
     let newest = origin.commit_file("on origin");
     write_hook(&clone, "echo hooked > first.txt; exit 1");
+    origin_waits_until(&clone, &format!("[ -e {TREE}/first.txt ]"));
     let project = Project::of(clone).await;
     project.ensure(&task(5)).await.unwrap_err();
     let tip = project.repository.git(&["rev-parse", BRANCH]);
     assert_eq!(tip.trim(), newest);
+}
+
+/// The hook also marks the folder as another task's, so it is not cleared for a second try.
+#[tokio::test]
+async fn a_worktree_that_cannot_be_made_again_leaves_the_branch_at_the_right_commit() {
+    let origin = Repository::new();
+    origin.commit_file("first");
+    let clone = origin.clone_here();
+    origin.write("first.txt", "newer");
+    origin.commit("newer");
+    write_hook(&clone, &format!("echo hooked > first.txt; {MARKS_FOR_ANOTHER}"));
+    origin_waits_until(&clone, &format!("[ -e {TREE}/first.txt ]"));
+    let project = Project::of(clone).await;
+    let error = project.ensure(&task(5)).await.unwrap_err();
+    assert!(crate::remote_worktree::is_worktree_not_ours(&error), "{error}");
+    let tip = project.repository.git(&["rev-parse", BRANCH]);
+    assert_eq!(tip.trim(), head_of(&origin.path()));
+}
+
+/// It is called off, and the folder cannot go either.
+#[tokio::test]
+async fn a_start_that_was_called_off_leaves_no_branch_in_a_folder_that_stays() {
+    let origin = Repository::new();
+    origin.commit_file("first");
+    let clone = origin.clone_here();
+    write_hook(&clone, MARKS_FOR_ANOTHER);
+    origin_waits_until(&clone, "[ -e let-go ]");
+    let project = Project::of(clone).await;
+    let signal = CancellationToken::new();
+    let options = CreationOptions {
+        signal: Some(&signal),
+        ..CreationOptions::default()
+    };
+    let (first_task, on) = (task(5), config(true, "main"));
+    let (result, ()) = tokio::join!(
+        project.manager.ensure_worktree(&first_task, &on, options),
+        async {
+            wait_for(|| project.repository.exists(".git/worktrees/5/kangentic-task")).await;
+            // The checkout has ended when git gives up its lock, and a call-off then ends only the fetch.
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            signal.cancel();
+        }
+    );
+    project.repository.write("let-go", "");
+    assert!(result.unwrap_err().is_abort());
+    assert!(project.repository.exists(&format!("{TREE}/first.txt")));
+    assert!(!project.manager.local_branch_exists(BRANCH).await);
+    let own = project.repository.git(&["branch", "--show-current"]);
+    assert_eq!(
+        own.trim(),
+        "main",
+        "the project's own checkout stays on its branch"
+    );
 }
 
 /// It was called off while origin was asked. The next start makes the worktree as if there had been none.
@@ -513,9 +581,7 @@ async fn a_start_that_was_called_off_during_the_fetch_can_be_made_again() {
     let (result, ()) = tokio::join!(
         project.manager.ensure_worktree(&first_task, &on, options),
         async {
-            while !project.repository.exists(&format!("{TREE}/first.txt")) {
-                tokio::time::sleep(Duration::from_millis(5)).await;
-            }
+            wait_for(|| project.repository.exists(&format!("{TREE}/first.txt"))).await;
             signal.cancel();
         }
     );

@@ -1,4 +1,4 @@
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use kangentic_agent_common::shared::child_env::Environment;
@@ -229,10 +229,113 @@ fn there_is_one_shell_at_most() {
 #[test]
 fn a_project_takes_only_its_own_shell_with_it() {
     let story = Story::with_shell();
-    story.ready.end_of_project("another");
+    drop(story.ready.end_of_project("another"));
     assert!(story.ready.is_ready("session"));
-    story.ready.end_of_project("p");
+    drop(story.ready.end_of_project("p"));
     assert_eq!(story.calls(), ["pty.kill"]);
+}
+
+/// Windows moves no folder that a shell works in, so whoever moves it waits.
+#[test]
+fn the_end_of_a_projects_shells_is_told_when_they_are_gone() {
+    let end = |story: &Story| {
+        let is_over = Rc::new(Cell::new(false));
+        let (ending, over) = (story.ready.end_of_project("p"), is_over.clone());
+        story.main.main().spawn(async move {
+            ending.await;
+            over.set(true);
+        });
+        story.main.settle();
+        is_over
+    };
+    for is_claimed in [false, true] {
+        let story = Story::with_shell();
+        if is_claimed {
+            assert!(story.ready.claim("session"));
+        }
+        let is_over = end(&story);
+        assert_eq!(story.calls(), ["pty.kill"]);
+        assert!(!is_over.get());
+        story.host.exit(1, EXIT);
+        story.main.settle();
+        assert!(is_over.get());
+    }
+
+    // One that does not end holds nobody for longer than it would hold a start.
+    let story = Story::with_shell();
+    let is_over = end(&story);
+    story.main.advance(1_999);
+    assert!(!is_over.get());
+    story.main.advance(1);
+    assert!(is_over.get());
+}
+
+/// A start has files to write before it asks for the shell, and the window may give the next hint meanwhile.
+#[test]
+fn a_hint_for_the_next_terminal_leaves_a_claimed_shell_alone() {
+    let story = Story::with_shell();
+    assert!(story.ready.claim("session"));
+    assert!(!story.ready.is_ready("session"), "the next hint opens another");
+    assert!(story.ready.is_claimed("session"));
+    story.ready.open(params("next", "/repo", GRID));
+    story.main.settle();
+    assert_eq!(story.calls(), ["host.spawn", "host.onPtyExit"]);
+
+    let started = story.start(params("session", "/repo", GRID));
+    assert_eq!(*started.borrow(), Some(1));
+    assert!(story.ready.was_taken_by("session"));
+    assert!(!story.ready.is_claimed("session"));
+    assert!(story.ready.is_ready("next"));
+    assert!(!story.ready.claim("session"), "it is gone");
+}
+
+/// The host knows both terminals by the one session. So the end of the first may not come after the second opened.
+#[test]
+fn a_start_waits_for_a_claimed_shell_that_was_ended() {
+    let story = Story::with_shell();
+    story.main.advance(59_999);
+    assert!(story.ready.claim("session"));
+    story.main.advance(59_999);
+    assert_eq!(
+        story.calls(),
+        Vec::<String>::new(),
+        "a claim gives it a new minute"
+    );
+    story.main.advance(1);
+    assert_eq!(story.calls(), ["pty.kill"]);
+
+    let started = story.start(params("session", "/repo", GRID));
+    assert_eq!(*started.borrow(), None);
+    story.host.exit(1, EXIT);
+    story.main.settle();
+    assert_eq!(*started.borrow(), Some(2));
+    assert_eq!(story.calls(), ["removeSession", "host.spawn"]);
+    assert!(!story.ready.was_taken_by("session"));
+}
+
+#[test]
+fn a_start_that_fails_ends_the_shell_it_claimed() {
+    let story = Story::with_shell();
+    assert!(story.ready.claim("session"));
+    story.ready.open(params("next", "/repo", GRID));
+    story.main.settle();
+    story.calls();
+    story.ready.end_of_session("session");
+    assert_eq!(story.calls(), ["pty.kill"]);
+    assert!(!story.ready.is_claimed("session"));
+    assert!(story.ready.is_ready("next"));
+}
+
+#[test]
+fn the_end_of_the_app_ends_every_shell_without_a_session() {
+    let story = Story::with_shell();
+    assert!(story.ready.claim("session"));
+    story.ready.open(params("next", "/repo", GRID));
+    story.main.settle();
+    story.calls();
+    story.ready.end_all();
+    assert_eq!(story.calls(), ["pty.kill", "pty.kill"]);
+    assert!(!story.ready.is_ready("next"), "it was told to end");
 }
 
 /// A host whose terminals open when the test says so.

@@ -7,9 +7,9 @@ use kangentic_ui_common::page::{self, Listener};
 use kangentic_ui_helpers_board::page::{
     Clock, Element, GuestView, Page, Rect, Spawn, StyledElement, ViewportSize,
 };
+pub use kangentic_ui_hooks::search_as_typed::ScreenWork;
 use kangentic_ui_hooks::window::WindowFocus;
 use kangentic_ui_stores_board::Subscription;
-use kangentic_ui_stores_board::screen::Screens;
 use serde_json::Value;
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_futures::JsFuture;
@@ -441,16 +441,6 @@ pub fn deep_stack() -> String {
     let stack = Reflect::get(&js_sys::Error::new(""), &"stack".into());
     let _ = Reflect::set(&class, &limit, &before);
     stack.ok().and_then(|stack| stack.as_string()).unwrap_or_default()
-}
-
-/// Runs work where the screens run, to its end.
-#[derive(Clone)]
-pub struct ScreenWork(pub Screens);
-
-impl Spawn for ScreenWork {
-    fn spawn(&self, work: LocalBoxFuture<'static, ()>) {
-        self.0.spawn(work);
-    }
 }
 
 /// Runs work with no screen around it. Such work shows nothing.

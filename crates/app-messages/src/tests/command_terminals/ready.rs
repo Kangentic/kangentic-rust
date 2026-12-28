@@ -33,8 +33,12 @@ impl Story {
     }
 
     fn of_project(answers: &Value, project: Value) -> Self {
+        Self::with_rows(answers, project, &[])
+    }
+
+    fn with_rows(answers: &Value, project: Value, rows: &[&str]) -> Self {
         let mut world = json!({
-            "projects": [project], "sql": { "p": [] },
+            "projects": [project], "sql": { "p": rows },
             "answers": {
                 "agent-name": "claude", "available": true, "commit": "one",
                 "agents": { "$by": { "claude": { "env": { "OWN": "1" } } } },
@@ -62,6 +66,17 @@ impl Story {
         let (terminals, asked) = (self.app.terminals.clone(), serde_json::from_value(input).unwrap());
         let start = Box::pin(async move { drop(terminals.spawn_transient(asked).await.unwrap()) });
         self.bench.spawn_asking(&self.app, start);
+    }
+
+    fn start_that_fails(&self) {
+        let asked = serde_json::from_value(json!({ "projectId": "p" })).unwrap();
+        let terminals = self.app.terminals.clone();
+        let start = Box::pin(async move { drop(terminals.spawn_transient(asked).await.unwrap_err()) });
+        self.bench.spawn_asking(&self.app, start);
+    }
+
+    fn claimed(&self) -> Vec<String> {
+        self.app.sessions.claimed_shells.borrow().clone()
     }
 
     fn ready_id(&self) -> Option<String> {
@@ -123,8 +138,7 @@ fn a_second_hint_keeps_the_shell_and_a_start_uses_it_up() {
 
     story.start(json!({}));
     assert_eq!(story.started()["id"], json!(first));
-    // The session manager gave it away.
-    story.app.sessions.ready_shell.take();
+    assert_eq!((story.ready_id(), story.claimed().len()), (None, 0));
     story.start(json!({}));
     assert_ne!(story.started()["id"], json!(first));
 }
@@ -140,7 +154,74 @@ fn a_shell_from_another_commit_is_ended() {
     story.app.fake.now_answers("commit", json!("two"));
     story.start(json!({}));
     assert_ne!(story.started()["id"], json!(ready));
-    assert_eq!(story.ready_id(), None);
+    assert_eq!((story.ready_id(), story.claimed().len()), (None, 0));
+}
+
+/// Its shell would wait a minute for nobody, in the folder of the project.
+#[test]
+fn a_start_that_fails_ends_the_shell_it_took() {
+    let story = Story::new(&json!({ "spawn": { "$throws": "no shell" } }));
+    story.hint();
+    assert!(story.ready_id().is_some());
+    story.start_that_fails();
+    assert_eq!((story.ready_id(), story.claimed().len()), (None, 0));
+}
+
+/// The terminal it was for has its own shell by then.
+#[test]
+fn a_hint_that_a_start_overtakes_leaves_no_shell() {
+    for slow in ["find-cli", "open-ready-shell"] {
+        let story = Story::new(&json!({ slow: { "$after": 100, "$value": {} } }));
+        story.hint();
+        assert_eq!(story.ready_id(), None);
+        story.app.fake.now_answers(slow, json!({}));
+        story.start(json!({}));
+        story.started();
+        story.bench.tick(100.0);
+        story.bench.settle();
+        assert_eq!(story.ready_id(), None, "{slow}");
+        // The next hint is for the next terminal.
+        story.hint();
+        assert!(story.ready_id().is_some(), "{slow}");
+    }
+}
+
+/// A conversation that goes on has a tag, an environment and perhaps a folder of its own.
+#[test]
+fn a_terminal_that_goes_on_with_a_conversation_leaves_the_shell_for_the_next() {
+    let ended = "INSERT INTO command_terminal_history (agent_session_id, agent_name, cwd, started_at, touched_at, \
+         ended_at, updated_at) VALUES ('aaaaaaaa-0000-4000-8000-000000000001', 'claude', '/p', \
+         '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:01.000Z', '2026-12-01T00:00:02.000Z', \
+         '2026-12-01T00:00:03.000Z')";
+    let project = json!({ "id": "p", "path": "/p", "default_agent": "claude" });
+    let story = Story::with_rows(&json!({}), project, &[ended]);
+    story.hint();
+    let ready = story.ready_id();
+    assert!(ready.is_some());
+    story.bench.events();
+    story.start(json!({ "resumeAgentSessionId": "aaaaaaaa-0000-4000-8000-000000000001" }));
+    assert_ne!(story.started()["id"], json!(ready));
+    assert_eq!(story.ready_id(), ready);
+}
+
+#[test]
+fn a_terminal_on_a_host_or_in_wsl_gets_no_shell_ahead() {
+    let on_host = json!({
+        "id": "p", "path": "/p", "default_agent": "claude", "remote": { "hostId": "host", "path": "/home/dev/app" },
+    });
+    let wsl = json!({ "find-cli": { "target": {
+        "kind": "wsl", "distro": "Ubuntu", "homeLinux": "/home/dev", "linuxCliPath": "/usr/bin/claude",
+        "homeUnc": r"\\wsl.localhost\Ubuntu\home\dev", "uncRoot": r"\\wsl.localhost\Ubuntu",
+    } } });
+    for story in [Story::of_project(&json!({}), on_host), Story::new(&wsl)] {
+        story.hint();
+        assert_eq!(story.ready_id(), None);
+        let events = story.bench.events();
+        assert!(
+            events.iter().all(|event| event[0] != "open-ready-shell"),
+            "{events:?}"
+        );
+    }
 }
 
 #[test]

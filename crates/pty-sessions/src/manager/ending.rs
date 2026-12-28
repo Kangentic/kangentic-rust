@@ -274,8 +274,8 @@ impl SessionManager {
     /// `killAll({ allowGrace })`: the app quits.
     pub fn kill_all(&self, allow_grace: bool) -> PtyKillReport {
         let shutdown = &self.parts.shutdown;
-        let ready_pid = self.ready.pid();
-        self.ready.end();
+        let ready_pids = self.ready.pids();
+        self.ready.end_all();
         let mut report = shutdown.end_all(AllSessions {
             rows: &self.registry,
             queue: &self.queue,
@@ -292,10 +292,8 @@ impl SessionManager {
         };
         let host_wait = (shutdown.exit_drain_deadline() + grace).saturating_sub(HOST_EXIT_MARGIN);
         self.host_exit_wait.set(Some(host_wait));
-        if let Some(ready_pid) = ready_pid {
-            report.pids.push(ready_pid);
-            report.killed_count += 1;
-        }
+        report.killed_count += ready_pids.len();
+        report.pids.extend(ready_pids);
         if let Some(host_pid) = self.host_pid() {
             report.pids.push(host_pid);
             report.killed_count += 1;

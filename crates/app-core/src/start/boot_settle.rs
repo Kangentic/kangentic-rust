@@ -205,8 +205,9 @@ impl BootSettle {
         BootWork(is_tracked.then(|| self.clone()))
     }
 
-    /// Ends with the first work that [`track_work`](Self::track_work) counted, which is the opening of the first
-    /// project. It never ends when none is counted, or once the app quits.
+    /// Ends as soon as any work that [`track_work`](Self::track_work) counted is over. That is mostly the opening of the
+    /// first project, and it can be that of a folder which a person adds meanwhile. It never ends when none is counted, or
+    /// once the app quits.
     pub fn first_work_done(&self) -> impl Future<Output = ()> + 'static + use<> {
         let mut boot = self.boot.borrow_mut();
         let (done, wait) = oneshot::channel();

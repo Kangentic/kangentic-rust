@@ -669,6 +669,8 @@ impl WorktreeManager {
                         "[WORKTREE] could not clear {path} after its start was called off: {error}"
                     );
                 }
+                // A folder that could not go still has the branch checked out, and git would keep it.
+                self.take_off_branch(path, branch_name).await;
                 self.remove_branch(branch_name).await;
                 return Err(called_off);
             }
@@ -676,14 +678,7 @@ impl WorktreeManager {
         let has_long_paths = match made {
             Ok(has_long_paths) => has_long_paths,
             Err(error) => {
-                if self.branch_tip(branch_name).await.is_some()
-                    && let Some(commit) = refs.peel(&start_point).await
-                {
-                    let branch = format!("refs/heads/{branch_name}");
-                    if let Err(error) = self.git.raw(&["update-ref", &branch, &commit]).await {
-                        tracing::warn!("[WORKTREE] could not move {branch_name} to {start_point}: {error}");
-                    }
-                }
+                self.point_branch_at(branch_name, &start_point, refs).await;
                 return Err(error);
             }
         };
@@ -691,11 +686,59 @@ impl WorktreeManager {
         if let Err(error) = moving.await {
             // Never on the older commit. So it is made again, in the way of 0.74.0.
             tracing::warn!("[WORKTREE] could not move {path} to {start_point}: {error}");
+            // First of all, because the folder may be in use, or the start called off before it is made again.
+            self.point_branch_at(branch_name, &start_point, refs).await;
             self.clear_the_way(tree.task, path, options).await?;
             self.remove_branch(branch_name).await;
             self.make_tree(tree, &start_point, options).await?;
         }
         Ok((start_point, has_long_paths))
+    }
+
+    /// Sets a task's new branch to the start that the fetch gave, whatever is in its folder. A failure is only logged.
+    async fn point_branch_at(&self, branch_name: &str, start_point: &str, refs: &RefReader<'_>) {
+        if self.branch_tip(branch_name).await.is_none() {
+            return;
+        }
+        let Some(commit) = refs.peel(start_point).await else {
+            return;
+        };
+        let branch = format!("refs/heads/{branch_name}");
+        if let Err(error) = self.git.raw(&["update-ref", &branch, &commit]).await {
+            tracing::warn!("[WORKTREE] could not move {branch_name} to {start_point}: {error}");
+        }
+    }
+
+    /// Takes a worktree off this branch, so that git can delete the branch. A folder that is on another one stays as it
+    /// is. In a folder without a `.git`, git would answer for the project's own checkout.
+    async fn take_off_branch(&self, worktree_path: &str, branch_name: &str) {
+        let git_file = self.worktrees.platform().join(&[worktree_path, ".git"]);
+        if !self.worktrees.exists(&git_file).await {
+            return;
+        }
+        let current = self
+            .worktrees
+            .raw(worktree_path, &["branch", "--show-current"])
+            .await;
+        if current.is_ok_and(|current| js::trim(&current) == branch_name)
+            && let Err(error) = self.worktrees.raw(worktree_path, &["switch", "--detach"]).await
+        {
+            tracing::warn!("[WORKTREE] could not take {worktree_path} off {branch_name}: {error}");
+        }
+    }
+
+    /// Makes a spare of a worktree again that was on this new branch: it is on no branch, and the branch is gone.
+    ///
+    /// # Errors
+    /// When git refuses one of the two.
+    pub(crate) async fn undo_new_branch(
+        &self,
+        worktree_path: &str,
+        branch_name: &str,
+    ) -> Result<(), WorktreeError> {
+        self.worktrees.raw(worktree_path, &["switch", "--detach"]).await?;
+        self.git.raw(&["branch", "-D", branch_name]).await?;
+        Ok(())
     }
 
     /// Moves a task's new branch, which was cut at `known`, to the start that the fetch gave. What a hook or
