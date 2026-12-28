@@ -64,7 +64,7 @@ async function main() {
   if (!(waitMinutes > 0)) throw new Error('--wait-minutes has to be a number above 0');
   const missing = LINUX_SIDE.filter((name) => !fs.existsSync(path.join(ROOT, 'scripts', 'port-bench', name)));
   if (missing.length > 0) throw new Error(`scripts/port-bench has no ${missing.join(', ')} yet`);
-  if (!fs.existsSync(path.join(options.screens, 'index.html'))) throw new Error(`${options.screens} holds no page. Build it first: cargo run -p kangentic-app -- screens`);
+  if (!fs.existsSync(path.join(options.screens, 'index.html'))) throw new Error(`${options.screens} holds no page. Build it first: cargo run -p kangentic-app -- screens --small`);
   if (git('status', '--porcelain', '--untracked-files=no') !== '') throw new Error('Commit first. The container gets the last commit');
 
   const givesUpAt = Date.now() + waitMinutes * 60_000;
