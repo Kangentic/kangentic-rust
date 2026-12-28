@@ -189,10 +189,10 @@ test('with Auto-apply off, a team file change asks once and the app never asks a
         addTeamColumn(projectDir, `Third write ${attempt}`);
         await expect(dialog).toBeVisible({ timeout: 3_000 });
       }).toPass({ timeout: 30_000, intervals: [1_000] });
-      await expect(column(page, 'Third write')).toHaveCount(0);
+      await expect(column(page, `Third write ${attempt}`)).toHaveCount(0);
       await expect(dialog).toHaveCount(1);
       await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
-      await expect(column(page, 'Third write')).toBeVisible({ timeout: 15_000 });
+      await expect(column(page, `Third write ${attempt}`)).toBeVisible({ timeout: 15_000 });
       await expect(dialog).toHaveCount(0);
     });
 
@@ -237,8 +237,7 @@ test('a team file changed while closed is applied at start, and a folder that is
   const dataDir = getTestDataDir(suite);
   const lastDir = createTempProject(`${suite}-last`);
   const movedDir = createTempProject(`${suite}-moved`);
-  const awayDir = `${movedDir}-away`;
-  fs.rmSync(awayDir, { recursive: true, force: true });
+  let awayDir = '';
   writeAppConfig(dataDir, { skipBoardConfigConfirm: false, hasMigratedSkipBoardConfigConfirmDefault: true });
   let launched = await launchApp({ dataDir });
   try {
@@ -252,7 +251,11 @@ test('a team file changed while closed is applied at start, and a folder that is
     await closeAppAndWaitForExit(launched.app);
 
     addTeamColumn(lastDir, 'Pulled while closed');
-    fs.renameSync(movedDir, awayDir);
+    // The Rust app has the folder in its own place for test projects, with a link where it was.
+    const realDir = fs.realpathSync(movedDir);
+    awayDir = `${realDir}-away`;
+    fs.rmSync(awayDir, { recursive: true, force: true });
+    fs.renameSync(realDir, awayDir);
 
     launched = await launchApp({ dataDir });
     page = launched.page;
@@ -266,7 +269,7 @@ test('a team file changed while closed is applied at start, and a folder that is
     await expect(page.getByRole('heading', { name: 'Project Folder Not Found' })).toBeVisible({ timeout: 15_000 });
     expect(fs.existsSync(movedDir), 'a folder that is gone is not made again').toBe(false);
 
-    fs.renameSync(awayDir, movedDir);
+    fs.renameSync(awayDir, realDir);
     await page.reload();
     await waitForBoard(page);
     await switchByRow(page, movedId);
@@ -276,7 +279,7 @@ test('a team file changed while closed is applied at start, and a folder that is
     await closeApp(launched.app);
     cleanupTempProject(`${suite}-last`);
     cleanupTempProject(`${suite}-moved`);
-    fs.rmSync(awayDir, { recursive: true, force: true });
+    if (awayDir) fs.rmSync(awayDir, { recursive: true, force: true });
     cleanupTestDataDir(suite);
   }
 });

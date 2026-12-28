@@ -159,7 +159,9 @@ test('an agent tool change shows on the board it belongs to, without a reload', 
   const dataDir = getTestDataDir(suite);
   const agentDir = createTempProject(`${suite}-agent`);
   const otherDir = createTempProject(`${suite}-other`);
-  const registeredDir = createTempProject(`${suite}-registered`);
+  // The Rust app takes a project of a test only from this folder, and a path in a tool call is not put there by the rig.
+  const registeredDir = path.join(dataDir, 'test-projects', `${suite}-registered`);
+  fs.cpSync(createTempProject(`${suite}-registered`), registeredDir, { recursive: true });
   writeAppConfig(dataDir);
   const { app, page } = await launchApp({ dataDir });
   let client: Client | undefined;
@@ -327,7 +329,7 @@ test('the Agent Monitor and quick find open a task of another project as that pr
       await page.locator('[data-testid="monitor-card"]').filter({ hasText: 'zebrafish far away' }).click();
       await expect(dialog).toContainText('zebrafish far away', { timeout: 15_000 });
       await dialog.getByRole('button', { name: 'Actions', exact: true }).click();
-      await page.getByText('Move to', { exact: true }).click();
+      await page.getByText('Move to', { exact: true }).hover();
       await expect(page.getByRole('button', { name: 'Only over there', exact: true })).toBeVisible();
     });
 
@@ -339,6 +341,7 @@ test('the Agent Monitor and quick find open a task of another project as that pr
       await page.keyboard.press('Escape');
       await expect(page.locator('[data-testid="monitor-card"]')).toHaveCount(0);
       await page.keyboard.press('Control+Shift+F');
+      await page.getByRole('button', { name: 'All projects', exact: true }).click();
       await page.getByTestId('search-palette-input').fill('zebrafish');
       await page.locator('[data-testid="search-palette-result"][data-result-kind="task"]')
         .filter({ hasText: 'zebrafish far away' }).click();

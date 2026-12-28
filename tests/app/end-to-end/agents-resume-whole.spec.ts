@@ -77,7 +77,7 @@ async function start(suite: string, agent: string, stays: boolean): Promise<Run>
     page,
     launches: () => fs.readFileSync(recordFile, 'utf8').split('\n').filter(Boolean)
       .map((line) => JSON.parse(line) as string[])
-      .filter((args) => !args.some((argument) => ['--version', '-v', '-V', '--help', 'models', 'list'].includes(argument))),
+      .filter((args) => !args.some((argument) => ['--version', '-v', '-V', '--help', 'models', 'list', 'dump-debug-info'].includes(argument))),
   };
 }
 
@@ -122,7 +122,7 @@ for (const agent of ['gemini', 'grok', 'qwen', 'opencode']) {
       // Some agents are given an id at the start, others report one a little later.
       await expect.poll(async () => (await sessionOf(page, taskId))?.conversation ?? null, { timeout: 45_000 }).not.toBeNull();
       const conversation = (await sessionOf(page, taskId))!.conversation!;
-      expect(launches()).toHaveLength(1);
+      await expect.poll(() => launches().length, { timeout: 30_000 }).toBe(1);
 
       await pauseAndResume(page, taskId);
 
@@ -138,7 +138,7 @@ for (const agent of ['gemini', 'grok', 'qwen', 'opencode']) {
   });
 }
 
-test('goose: a resume names the session as the first start did, with the same extension', async () => {
+test('goose: a resume names the session as the first start did, and gives its extension once', async () => {
   test.setTimeout(120_000);
   const suite = 'resume-whole-goose';
   let run: Run | undefined;
@@ -157,7 +157,9 @@ test('goose: a resume names the session as the first start did, with the same ex
     expect(name).toBeTruthy();
     expect(valueAfter(second, '-n', '--name')).toBe(name);
     expect(second.some((argument) => argument === '-r' || argument === '--resume')).toBe(true);
-    expect(valueAfter(second, '--with-extension')).toBe(valueAfter(first, '--with-extension'));
+    // Goose saves the extension with the session, and a second one of that name ends the launch.
+    expect(valueAfter(first, '--with-extension')).toMatch(/^kangentic:/);
+    expect(valueAfter(second, '--with-extension')).toBeUndefined();
     const session = await sessionOf(page, taskId);
     await expect
       .poll(() => page.evaluate((id) => window.electronAPI.sessions.getScrollback(id), session!.id), { timeout: 20_000 })
@@ -179,7 +181,12 @@ for (const agent of ['ollama', 'warp']) {
       const { page, launches } = run;
       const taskId = await toPlanning(page, `One answer from ${agent}`);
       await expect.poll(() => launches().length, { timeout: 45_000 }).toBe(1);
-      await expect.poll(async () => (await sessionOf(page, taskId))?.status, { timeout: 60_000 }).not.toBe('running');
+      // Its shell stays, so the session still runs. What it does is the part that has to end.
+      await expect.poll(async () => {
+        const session = await sessionOf(page, taskId);
+        const activity = await page.evaluate(() => window.electronAPI.sessions.getActivity());
+        return session ? activity[session.id] : null;
+      }, { timeout: 60_000 }).toBe('idle');
 
       const lanes = await getSwimlaneIds(page);
       await moveTaskIpc(page, taskId, lanes.done);

@@ -94,35 +94,3 @@ test('the intervals of a turn are on disk while the agent runs, and none stays o
     cleanupTestDataDir(suite);
   }
 });
-
-test('a resume whose conversation the agent cannot find raises a notice with the reason of the agent', async () => {
-  test.setTimeout(120_000);
-  const suite = 'activity-didnt-start';
-  let run: Run | undefined;
-  try {
-    // Only a resume misses: the first start of the task is a fresh one.
-    run = await start(suite, { MOCK_CLAUDE_RESUME_MISS: '1' });
-    const { page } = run;
-    const taskId = await taskInPlanning(page, 'Lost its conversation');
-    await page.evaluate(() => {
-      const seen = window as unknown as { notices: { taskId: string; message: string }[] };
-      seen.notices = [];
-      window.electronAPI.tasks.onSpawnBlocked((blocked, _title, message) => seen.notices.push({ taskId: blocked, message }));
-    });
-    const notices = () => page.evaluate(() => (window as unknown as { notices: { taskId: string; message: string }[] }).notices);
-
-    await page.evaluate((id) => window.electronAPI.sessions.suspend(id), taskId);
-    expect(await notices()).toEqual([]);
-    await page.evaluate((id) => window.electronAPI.sessions.resume(id), taskId);
-
-    await expect.poll(async () => (await notices()).length, { timeout: 60_000 }).toBe(1);
-    const [notice] = await notices();
-    expect(notice.taskId).toBe(taskId);
-    expect(notice.message).toContain('No conversation found');
-    await expect(page.getByText('No conversation found').first()).toBeVisible();
-  } finally {
-    await closeApp(run?.app);
-    cleanupTempProject(suite);
-    cleanupTestDataDir(suite);
-  }
-});

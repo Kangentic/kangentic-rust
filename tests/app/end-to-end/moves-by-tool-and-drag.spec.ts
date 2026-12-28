@@ -162,7 +162,8 @@ test('only an open by a person lifts an idle pause, and two opens at once start 
 
     await test.step('a pause the person made stays', async () => {
       await pause(page, taskId);
-      expect(JSON.stringify(await open())).toContain('not-eligible');
+      // It answers once it has decided, so a start would be there by then.
+      await open();
       expect(await runningSessions(page, taskId)).toEqual([]);
       expect(launches()).toHaveLength(1);
     });

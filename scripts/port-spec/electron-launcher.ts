@@ -280,6 +280,30 @@ async function toolsAddress(context: BrowserContext, page: Page, port: number): 
   return `ws://127.0.0.1:${port}/devtools/page/${targetInfo.targetId}`;
 }
 
+/** The language of the settings, which the real window reads too before its page loads (`crates/app/src/window_arguments.rs`). */
+function languageOf({ data }: Home): string[] {
+  const file = path.join(data, 'config.json');
+  const saved: unknown = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).displayLanguage : null;
+  return typeof saved === 'string' ? [`--kangentic-locale=${saved}`] : [];
+}
+
+/**
+ * Lets each page save where its windows are, as the real window does before it closes (`crates/app/src/last_word.rs`). The
+ * core reads messages in their order, so its answer to a later one says that it has the save. A dead core does not answer.
+ */
+async function hearLastWords(context: BrowserContext): Promise<void> {
+  await Promise.all(context.pages().map(async (page) => {
+    const told = page.evaluate(async () => {
+      window.dispatchEvent(new Event('beforeunload'));
+      await new Promise((resolve) => { setTimeout(resolve, 0); });
+      await (window as unknown as { electronAPI: { projects: { list(): Promise<unknown> } } }).electronAPI.projects.list();
+    }).catch(() => undefined);
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([told, new Promise((resolve) => { timer = setTimeout(resolve, 1000); })]);
+    clearTimeout(timer);
+  }));
+}
+
 /** The port's real core and its real page, with `crates/port-tools/box-window` and Chromium where its window stands. */
 async function launchPortInBox(options: LaunchOptions, home: Home, executable: string, spec: string): Promise<ElectronApplication> {
   let window: Awaited<ReturnType<typeof startBoxWindow>> | undefined;
@@ -313,6 +337,11 @@ async function launchPortInBox(options: LaunchOptions, home: Home, executable: s
       await server.close();
     };
     const context = await browser.newContext({ viewport: { width: 1920, height: 1080 }, colorScheme: options.colorScheme });
+    closePage = async () => {
+      await hearLastWords(context);
+      await browser.close();
+      await server.close();
+    };
     let main: Page | undefined;
     // The main window takes the others with it.
     await context.exposeBinding('__portBoxClose', (source) => (source.page === main ? one.close() : source.page.close()));
@@ -321,7 +350,8 @@ async function launchPortInBox(options: LaunchOptions, home: Home, executable: s
     main = page;
     if (toolsPort) window.tools(await toolsAddress(context, page, toolsPort));
     openFurtherPages(context, window, server.port);
-    await page.goto(`http://localhost:${server.port}/`);
+    const language = languageOf(home);
+    await page.goto(language.length > 0 ? pageAddress(server.port, { page: 0, arguments: language }) : `http://localhost:${server.port}/`);
     return standIn({ page, context, child: window.child, isVm: true, close: () => one.close() });
   } catch (error) {
     await one.close();

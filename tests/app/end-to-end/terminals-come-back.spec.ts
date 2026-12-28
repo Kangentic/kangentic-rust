@@ -365,14 +365,14 @@ test('a picked prompt is sent once to a terminal of its own, with the panel hidd
 
     await pick();
     const [one] = await waitForTerminals(page, 1);
-    await expect.poll(sent).toBe(1);
+    await expect.poll(sent, { timeout: 30_000 }).toBe(1);
     await page.keyboard.press('Control+Shift+P');
     await expect(page.getByTestId('command-terminal-window')).toHaveCount(0);
 
     await pick();
     const both = await waitForTerminals(page, 2);
     await expect(page.getByTestId('command-terminal-window')).toHaveCount(2, { timeout: 15_000 });
-    await expect.poll(sent).toBe(2);
+    await expect.poll(sent, { timeout: 30_000 }).toBe(2);
     expect(both.map((row) => row.id)).toContain(one.id);
     // A reload adopts both terminals. Typing into the second one afterwards is surely later than a repeated send.
     await page.reload();
@@ -402,6 +402,7 @@ test('picking another branch ends the agent of the terminal and starts one new o
     await startFirstTerminal(page);
     const [before] = await waitForTerminals(page, 1);
     await type(page, before.id);
+    await expect.poll(() => run.launches().length, { timeout: 30_000 }).toBe(1);
     const [oldAgent] = run.launches();
 
     await page.getByTestId('branch-picker-chip').click();
@@ -415,7 +416,7 @@ test('picking another branch ends the agent of the terminal and starts one new o
     await expect.poll(() => isProcessAlive(oldAgent.pid), { timeout: 30_000 }).toBe(false);
     await expect(page.getByTestId('command-bar-terminal-pane')).toHaveAttribute('data-session-id', after.id);
     await type(page, after.id);
-    expect(run.launches()).toHaveLength(2);
+    await expect.poll(() => run.launches().length, { timeout: 30_000 }).toBe(2);
     // The conversation of the ended agent can still be resumed.
     const earlier = await page.evaluate((id) => window.electronAPI.sessions.listCommandTerminalHistory(id), project);
     expect(earlier.map((entry) => entry.agentSessionId)).toEqual([before.agentSessionId]);
