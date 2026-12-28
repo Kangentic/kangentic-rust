@@ -176,9 +176,6 @@ impl ProcessesOfTheApp {
 
 impl AppProcesses for ProcessesOfTheApp {
     fn list(&self) -> Vec<ProcessMetricsProcess> {
-        let Ok(own_program) = std::env::current_exe() else {
-            return Vec::new();
-        };
         let mut system = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         // First which there are, and then the numbers of the app's own alone.
         let names = ProcessRefreshKind::nothing().with_exe(UpdateKind::OnlyIfNotSet);
@@ -193,6 +190,12 @@ impl AppProcesses for ProcessesOfTheApp {
                 program: process.exe().map(Path::to_path_buf),
             })
             .collect();
+        // Behind a link `current_exe` spells the path in another way than the list does.
+        let own_row = rows.iter().find(|row| row.pid == std::process::id());
+        let listed = own_row.and_then(|row| row.program.clone());
+        let Some(own_program) = listed.or_else(|| std::env::current_exe().ok()) else {
+            return Vec::new();
+        };
         let mut own: Vec<Pid> = of_the_app(&rows, &own_program)
             .into_iter()
             .map(Pid::from_u32)
