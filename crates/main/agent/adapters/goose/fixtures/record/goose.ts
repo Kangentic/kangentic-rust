@@ -16,9 +16,9 @@ import {
 } from '../../../../../../../src/main/agent/adapters/goose/transcript-parser';
 import type { GooseMessageRow } from '../../../../../../../src/main/agent/adapters/goose/transcript-parser';
 import { setParseWindowBytesForTests } from '../../../../../../../src/main/agent/shared/transcript-truncation';
-import { insert, withStore } from './database';
-import { entriesInOrder, usageInOrder } from './key-order';
-import type { SqlValue } from './database';
+import { insert, withStore } from '../../../opencode/fixtures/record/database';
+import { entriesInOrder, usageInOrder } from '../../../opencode/fixtures/record/key-order';
+import type { SqlValue } from '../../../opencode/fixtures/record/database';
 
 const DB = '/goose/sessions/sessions.db';
 const files = { [DB]: '' };

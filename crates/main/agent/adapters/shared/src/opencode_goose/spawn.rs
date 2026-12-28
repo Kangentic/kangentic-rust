@@ -17,7 +17,7 @@ use kangentic_boards_shared::outside::Http;
 use kangentic_shared_domain::utils::is_unix_like_shell;
 use kangentic_shared_types::{Number, OrUnknown, PermissionMode, ResolvedExecutionTarget, TranscriptEntry};
 
-use crate::store::StoreAccess;
+use super::store::StoreAccess;
 
 /// The parts of `SpawnCommandOptions` these two adapters read.
 #[derive(Clone)]
@@ -74,23 +74,23 @@ impl<'a> SpawnOptions<'a> {
     }
 
     /// `options.sessionId || null`
-    pub(crate) fn session_id(&self) -> Option<&'a str> {
+    pub fn session_id(&self) -> Option<&'a str> {
         full(self.session_id)
     }
 
     /// `options.prompt || null`
-    pub(crate) fn prompt(&self) -> Option<&'a str> {
+    pub fn prompt(&self) -> Option<&'a str> {
         full(self.prompt)
     }
 
     /// `options.eventsOutputPath || null`
-    pub(crate) fn events_output_path(&self) -> Option<&'a str> {
+    pub fn events_output_path(&self) -> Option<&'a str> {
         full(self.events_output_path)
     }
 }
 
 /// JavaScript takes an empty text for a missing one.
-pub(crate) fn full(text: Option<&str>) -> Option<&str> {
+pub fn full(text: Option<&str>) -> Option<&str> {
     text.filter(|text| !text.is_empty())
 }
 

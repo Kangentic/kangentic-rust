@@ -1,6 +1,6 @@
 [package]
 name = "kangentic-agent-opencode"
-description = "The OpenCode and Goose adapters"
+description = "The OpenCode adapter"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -8,16 +8,6 @@ publish.workspace = true
 
 [package.metadata.port]
 sources = [
-    "src/main/agent/adapters/goose/detector.ts",
-    "src/main/agent/adapters/goose/export-reader.ts",
-    "src/main/agent/adapters/goose/goose-adapter.ts",
-    "src/main/agent/adapters/goose/hook-manager.ts",
-    "src/main/agent/adapters/goose/index.ts",
-    "src/main/agent/adapters/goose/mcp-relay.ts",
-    "src/main/agent/adapters/goose/program-status-parser.ts",
-    "src/main/agent/adapters/goose/session-store.ts",
-    "src/main/agent/adapters/goose/transcript-cleanup.ts",
-    "src/main/agent/adapters/goose/transcript-parser.ts",
     "src/main/agent/adapters/opencode/answer-stream.ts",
     "src/main/agent/adapters/opencode/capability-discovery.ts",
     "src/main/agent/adapters/opencode/command-builder.ts",
@@ -49,6 +39,7 @@ open = []
 workspace = true
 
 [dependencies]
+kangentic-agent-adapters-shared = { path = "../shared" }
 kangentic-agent-common = { path = "../../common" }
 kangentic-agent-launch = { path = "../../launch" }
 kangentic-boards-shared = { path = "../../../boards/shared" }
@@ -73,6 +64,5 @@ url.workspace = true
 [dev-dependencies]
 async-trait = "0.1"
 kangentic-port-fixtures.workspace = true
-proptest.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["test-util"] }

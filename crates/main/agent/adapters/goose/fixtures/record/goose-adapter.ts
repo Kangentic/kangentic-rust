@@ -6,7 +6,7 @@ import { buildGooseHooks, gooseWindowsHookPath } from '../../../../../../../src/
 import { resumedRelayName } from '../../../../../../../src/main/agent/adapters/goose/mcp-relay';
 import type { GooseSavedExtension } from '../../../../../../../src/main/agent/adapters/goose/session-store';
 import type { SpawnCommandOptions } from '../../../../../../../src/main/agent/agent-adapter';
-import { insert, withStore } from './database';
+import { insert, withStore } from '../../../opencode/fixtures/record/database';
 
 type Options = Omit<Partial<SpawnCommandOptions>, 'cliTarget'>;
 type Launch = [options: Options, environment: Record<string, string>, config: string | null, sql: string[]];

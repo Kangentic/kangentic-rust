@@ -6,8 +6,6 @@ mod bench;
 #[expect(dead_code, reason = "these tests need less of it")]
 mod fake_disk;
 mod fake_server;
-mod goose;
-mod goose_adapter;
 mod opencode;
 mod opencode_adapter;
 mod opencode_answers;

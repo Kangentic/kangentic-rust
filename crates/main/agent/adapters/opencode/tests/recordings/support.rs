@@ -2,11 +2,13 @@
 
 use std::sync::Arc;
 
+use kangentic_agent_adapters_shared::opencode_goose::handoff::HandoffText;
+use kangentic_agent_adapters_shared::opencode_goose::store::{
+    StoreAccess, SystemDatabases, TimeWindow, untimed,
+};
 use kangentic_agent_common::files::SystemFiles;
 use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
-use kangentic_agent_opencode::handoff::HandoffText;
-use kangentic_agent_opencode::store::{StoreAccess, SystemDatabases, TimeWindow, untimed};
 use kangentic_shared_types::TranscriptPageDirection;
 use rusqlite::Connection;
 use serde::Deserialize;

@@ -1,18 +1,12 @@
-//! The OpenCode and Goose adapters.
+//! The OpenCode adapter.
 //!
-//! - [`goose`] is the Goose adapter, and [`opencode`] is the one of OpenCode.
+//! - [`opencode`] is the adapter.
 //! - [`spawn`] is what the app hands an adapter.
 //! - [`store`] opens the database a CLI keeps for itself. [`handoff`] is what the handoff's crate gives.
 //!
 //! Everything that reads a file or a database blocks. Async code runs it on tokio's threads for that.
 
-mod js;
-mod paging;
-
-pub mod goose;
-pub mod handoff;
 pub mod opencode;
-pub mod spawn;
-pub mod store;
 
-pub use paging::TranscriptTail;
+pub use kangentic_agent_adapters_shared::opencode_goose::{handoff, paging::TranscriptTail, spawn, store};
+use kangentic_agent_adapters_shared::opencode_goose::{js, paging};

@@ -4116,9 +4116,11 @@ dependencies = [
  "jiff",
  "kangentic-agent-common",
  "kangentic-agent-launch",
+ "kangentic-boards-shared",
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
+ "rusqlite",
  "serde",
  "serde_json",
  "thiserror 2.0.24",
@@ -4184,6 +4186,7 @@ dependencies = [
  "kangentic-agent-core",
  "kangentic-agent-cursor",
  "kangentic-agent-gemini",
+ "kangentic-agent-goose",
  "kangentic-agent-grok",
  "kangentic-agent-kimi",
  "kangentic-agent-launch",
@@ -4237,6 +4240,7 @@ dependencies = [
  "futures-util",
  "indexmap",
  "jiff",
+ "kangentic-agent-adapters-shared",
  "kangentic-agent-claude",
  "kangentic-agent-common",
  "kangentic-agent-launch",
@@ -4402,6 +4406,7 @@ dependencies = [
  "kangentic-agent-copilot",
  "kangentic-agent-cursor",
  "kangentic-agent-gemini",
+ "kangentic-agent-goose",
  "kangentic-agent-grok",
  "kangentic-agent-kimi",
  "kangentic-agent-launch",
@@ -4491,6 +4496,29 @@ dependencies = [
  "tokio",
  "tracing",
  "uuid",
+]
+
+[[package]]
+name = "kangentic-agent-goose"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "indexmap",
+ "kangentic-agent-adapters-shared",
+ "kangentic-agent-common",
+ "kangentic-agent-launch",
+ "kangentic-boards-shared",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "proptest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]
@@ -4616,6 +4644,7 @@ dependencies = [
  "futures-util",
  "getrandom 0.4.4",
  "indexmap",
+ "kangentic-agent-adapters-shared",
  "kangentic-agent-common",
  "kangentic-agent-launch",
  "kangentic-boards-shared",
@@ -4625,7 +4654,6 @@ dependencies = [
  "kangentic-shared-content",
  "kangentic-shared-domain",
  "kangentic-shared-types",
- "proptest",
  "rusqlite",
  "serde",
  "serde_json",

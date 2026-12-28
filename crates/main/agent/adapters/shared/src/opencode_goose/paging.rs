@@ -19,7 +19,7 @@ pub struct TranscriptTail {
 }
 
 /// What a message is found by again.
-pub(crate) trait MessageKey: PartialEq + Sized {
+pub trait MessageKey: PartialEq + Sized {
     /// The cursor behind the last message.
     const END_CURSOR: &'static str;
 
@@ -30,14 +30,14 @@ pub(crate) trait MessageKey: PartialEq + Sized {
 
 /// One message's place in the conversation.
 #[derive(Debug, Clone)]
-pub(crate) struct MessageExtent<Key> {
+pub struct MessageExtent<Key> {
     pub key: Key,
     pub size: u64,
     pub position: u64,
 }
 
 /// Every message's place, without reading a message.
-pub(crate) struct Extents<Key>(Vec<MessageExtent<Key>>);
+pub struct Extents<Key>(Vec<MessageExtent<Key>>);
 
 impl<Key: MessageKey> Extents<Key> {
     pub fn new(sizes: impl IntoIterator<Item = (Key, u64)>) -> Self {
@@ -64,6 +64,7 @@ impl<Key: MessageKey> Extents<Key> {
         index.unwrap_or(self.0.len())
     }
 
+    #[expect(clippy::len_without_is_empty, reason = "who asks for none compares with 0")]
     pub fn len(&self) -> usize {
         self.0.len()
     }

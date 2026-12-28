@@ -32,6 +32,7 @@ kangentic-agent-kimi = { path = "../adapters/kimi" }
 kangentic-agent-gemini = { path = "../adapters/gemini" }
 kangentic-agent-grok = { path = "../adapters/grok" }
 kangentic-agent-opencode = { path = "../adapters/opencode" }
+kangentic-agent-goose = { path = "../adapters/goose" }
 kangentic-analytics = { path = "../../analytics" }
 kangentic-ipc-handlers = { path = "../../ipc/handlers" }
 kangentic-ipc-helpers = { path = "../../ipc/helpers" }

@@ -7,13 +7,13 @@ use kangentic_agent_common::js_regex::JsRegex;
 use kangentic_shared_types::Number;
 use serde_json::{Map, Value};
 
-pub(crate) use kangentic_shared_domain::js::{last_units, length, trim, trim_end};
+pub use kangentic_shared_domain::js::{last_units, length, trim, trim_end};
 
 /// `JSON.parse(text)`, or `None` where it throws.
 ///
 /// A text cut in the middle of an emoji is written as `"\ud83d"`. JavaScript reads that back and `serde_json`
 /// refuses the whole document, so such a half is read as U+FFFD.
-pub(crate) fn parse_json(text: &str) -> Option<Value> {
+pub fn parse_json(text: &str) -> Option<Value> {
     serde_json::from_str(text)
         .or_else(|_| serde_json::from_str(&without_lone_halves(text)))
         .ok()
@@ -33,12 +33,12 @@ fn without_lone_halves(text: &str) -> String {
 }
 
 /// `numberOrNull(value)` and every `typeof value === 'number'` on read JSON, which holds no other number.
-pub(crate) fn number(value: Option<&Value>) -> Option<Number> {
+pub fn number(value: Option<&Value>) -> Option<Number> {
     value.and_then(Value::as_f64).map(Number::new)
 }
 
 /// `positiveNumber(value)`: 0 for everything else.
-pub(crate) fn positive_number(value: Option<&Value>) -> f64 {
+pub fn positive_number(value: Option<&Value>) -> f64 {
     let number = value.and_then(Value::as_f64);
     number.filter(|number| *number > 0.0).unwrap_or_default()
 }
@@ -47,7 +47,7 @@ pub(crate) fn positive_number(value: Option<&Value>) -> f64 {
 ///
 /// `file_url` of the browser driver writes the same, but only for the system it runs on. Here a path of Windows and
 /// one of a distro on it both come up.
-pub(crate) fn file_url(path: &str, platform: Platform) -> String {
+pub fn file_url(path: &str, platform: Platform) -> String {
     let path = if platform.is_windows() {
         path.replace('\\', "/")
     } else {
@@ -74,20 +74,20 @@ pub(crate) fn file_url(path: &str, platform: Platform) -> String {
 }
 
 /// An object of read JSON.
-pub(crate) type Record = Map<String, Value>;
+pub type Record = Map<String, Value>;
 
 /// A member that is a text.
-pub(crate) fn text_of<'record>(record: &'record Record, name: &str) -> Option<&'record str> {
+pub fn text_of<'record>(record: &'record Record, name: &str) -> Option<&'record str> {
     record.get(name).and_then(Value::as_str)
 }
 
 /// A text that is not empty.
-pub(crate) fn full_text(value: Option<&Value>) -> Option<&str> {
+pub fn full_text(value: Option<&Value>) -> Option<&str> {
     value.and_then(Value::as_str).filter(|text| !text.is_empty())
 }
 
 /// A member that is an object, or an empty one: `isRecord(value) ? value : {}`.
-pub(crate) fn record<'value>(members: &'value Record, name: &str) -> &'value Record {
+pub fn record<'value>(members: &'value Record, name: &str) -> &'value Record {
     static EMPTY: LazyLock<Record> = LazyLock::new(Record::new);
     members.get(name).and_then(Value::as_object).unwrap_or(&EMPTY)
 }

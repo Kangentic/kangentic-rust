@@ -2,9 +2,9 @@ use std::collections::HashMap;
 
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::shared::child_env::Environment;
+use kangentic_agent_goose::TranscriptTail;
+use kangentic_agent_goose::*;
 use kangentic_agent_launch::conversation::{TranscriptPageRead, TranscriptPageReadRequest};
-use kangentic_agent_opencode::TranscriptTail;
-use kangentic_agent_opencode::goose::*;
 use kangentic_shared_types::{Number, TranscriptEntry, TranscriptPageDirection};
 use proptest::prelude::*;
 use serde_json::json;

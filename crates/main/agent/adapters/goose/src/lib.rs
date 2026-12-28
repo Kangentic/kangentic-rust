@@ -9,6 +9,9 @@ mod session_store;
 mod terminal;
 mod transcript;
 
+pub use kangentic_agent_adapters_shared::opencode_goose::{handoff, paging::TranscriptTail, spawn, store};
+use kangentic_agent_adapters_shared::opencode_goose::{js, paging};
+
 pub use adapter::{GooseAdapter, GooseSessionAttachment, GooseTranscriptInput};
 pub use export::{GooseExport, parse_goose_export, read_goose_export_file};
 pub use hooks::{

@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use indexmap::IndexMap;
 use kangentic_agent_common::agent::cli_target::CliPlace;
+use kangentic_agent_goose::spawn::AdapterServices;
+use kangentic_agent_goose::{GooseAdapter, GooseTranscriptInput};
 use kangentic_agent_launch::conversation::{CallWindow, TranscriptPageRead, TranscriptPageReadRequest};
-use kangentic_agent_opencode::goose::{GooseAdapter, GooseTranscriptInput};
-use kangentic_agent_opencode::spawn::AdapterServices;
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_shared_types::{
     AgentCapabilities, AgentDetectionInfoKangenticMcp, Number, TranscriptToolCounts, TranscriptUsage,

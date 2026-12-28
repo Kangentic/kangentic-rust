@@ -114,7 +114,7 @@ impl OpenCodeAgent {
     }
 }
 
-/// The options as the crate of OpenCode and Goose has them.
+/// The options as the adapters of OpenCode and Goose have them.
 pub(super) fn spawn_options(options: &SpawnCommandOptions) -> SpawnOptions<'_> {
     SpawnOptions {
         agent_path: &options.agent_path,

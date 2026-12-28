@@ -3,7 +3,7 @@
 use std::rc::Rc;
 
 use kangentic_activity_tracking::ActivitySource;
-use kangentic_agent_opencode::goose::GooseAdapter;
+use kangentic_agent_goose::GooseAdapter;
 use kangentic_pty_host::core::agent::TerminalAgent;
 
 use crate::parts::{Runtime, StatusFile};

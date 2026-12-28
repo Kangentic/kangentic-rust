@@ -63,7 +63,7 @@ pub struct StoreAccess {
 
 impl StoreAccess {
     /// Runs `work` under `label`. `fallback` is the answer when the timer did not run it.
-    pub(crate) fn timed<T>(&self, label: &str, fallback: T, work: impl FnOnce() -> T) -> T {
+    pub fn timed<T>(&self, label: &str, fallback: T, work: impl FnOnce() -> T) -> T {
         let mut work = Some(work);
         let mut answer = None;
         (self.time_sync_work)(label, &mut || {
@@ -83,13 +83,13 @@ pub struct TimeWindow {
 }
 
 impl TimeWindow {
-    pub(crate) fn holds(self, time: Number) -> bool {
+    pub fn holds(self, time: Number) -> bool {
         self.since_ms.is_none_or(|since| time >= since) && self.until_ms.is_none_or(|until| time < until)
     }
 }
 
 /// How often a tool was called. A CLI's database does not say how long a call took.
-pub(crate) fn tool_stat(name: &str, call_count: u32, result_tokens: Option<Number>) -> PerToolStat {
+pub fn tool_stat(name: &str, call_count: u32, result_tokens: Option<Number>) -> PerToolStat {
     PerToolStat {
         tool_name: name.to_owned(),
         call_count: Number::from(call_count),
@@ -105,11 +105,11 @@ pub(crate) fn tool_stat(name: &str, call_count: u32, result_tokens: Option<Numbe
 
 /// The failures that were logged, so that a database read every few seconds says each one once.
 #[derive(Debug, Default)]
-pub(crate) struct LoggedOnce(Mutex<HashSet<String>>);
+pub struct LoggedOnce(Mutex<HashSet<String>>);
 
 impl LoggedOnce {
     /// Whether nobody asked with this key before.
-    pub(crate) fn is_new(&self, key: String) -> bool {
+    pub fn is_new(&self, key: String) -> bool {
         self.0.lock().unwrap_or_else(PoisonError::into_inner).insert(key)
     }
 }
@@ -123,7 +123,7 @@ fn value<'row>(row: &'row Row<'_>, name: &str) -> rusqlite::Result<ValueRef<'row
 }
 
 /// `typeof row.name === 'string' ? row.name : null`
-pub(crate) fn text_column(row: &Row<'_>, name: &str) -> rusqlite::Result<Option<String>> {
+pub fn text_column(row: &Row<'_>, name: &str) -> rusqlite::Result<Option<String>> {
     Ok(match value(row, name)? {
         ValueRef::Text(bytes) => Some(String::from_utf8_lossy(bytes).into_owned()),
         _ => None,
@@ -131,7 +131,7 @@ pub(crate) fn text_column(row: &Row<'_>, name: &str) -> rusqlite::Result<Option<
 }
 
 /// `typeof row.name === 'number' ? row.name : null`
-pub(crate) fn number_column(row: &Row<'_>, name: &str) -> rusqlite::Result<Option<Number>> {
+pub fn number_column(row: &Row<'_>, name: &str) -> rusqlite::Result<Option<Number>> {
     #[expect(
         clippy::cast_precision_loss,
         reason = "better-sqlite3 answers an f64 for every integer"
