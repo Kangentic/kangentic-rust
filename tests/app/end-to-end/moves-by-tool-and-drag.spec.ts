@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import Database from 'better-sqlite3';
 import {
+  claudeHomeForDataDir,
   cleanupTempProject,
   cleanupTestDataDir,
   closeApp,
@@ -55,6 +56,8 @@ interface Run {
   page: Page;
   /** The arguments of each start of an agent, in order. */
   launches: () => string[][];
+  /** The conversations the agents have on disk. */
+  conversations: () => string[];
 }
 
 async function start(suite: string): Promise<Run> {
@@ -69,7 +72,8 @@ async function start(suite: string): Promise<Run> {
     skipDeleteConfirm: true,
   }));
   const projectPath = createTempProject(suite);
-  const { app, page } = await launchApp({ dataDir });
+  // The mock writes a conversation there, as Claude does. A pause of an agent without one leaves nothing to resume.
+  const { app, page } = await launchApp({ dataDir, extraEnv: { MOCK_CLAUDE_TRANSCRIPT_FOLDER: suite } });
   await createProject(page, path.basename(projectPath), projectPath);
   return {
     dataDir,
@@ -79,6 +83,10 @@ async function start(suite: string): Promise<Run> {
     launches: () => fs.readFileSync(recordFile, 'utf8').split('\n').filter(Boolean)
       .map((line) => JSON.parse(line) as string[])
       .filter((args) => args.includes('--session-id') || args.includes('--resume')),
+    conversations: () => {
+      const folder = path.join(claudeHomeForDataDir(dataDir), 'projects', suite);
+      return fs.existsSync(folder) ? fs.readdirSync(folder) : [];
+    },
   };
 }
 
@@ -151,7 +159,7 @@ test('only an open by a person lifts an idle pause, and two opens at once start 
   let run: Run | undefined;
   try {
     run = await start(suite);
-    const { page, launches } = run;
+    const { page, launches, conversations } = run;
     const project = await projectId(page);
     const title = 'Paused work';
     const taskId = await taskInPlanning(page, title);
@@ -160,8 +168,8 @@ test('only an open by a person lifts an idle pause, and two opens at once start 
       [taskId, project] as const,
     );
 
-    // The session runs before its agent has written down that it started.
-    await expect.poll(() => launches().length, { timeout: 30_000 }).toBe(1);
+    // The session runs before its agent does.
+    await expect.poll(() => conversations().length, { timeout: 30_000 }).toBe(1);
 
     await test.step('a pause the person made stays', async () => {
       await pause(page, taskId);
