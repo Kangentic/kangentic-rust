@@ -6,15 +6,12 @@
 )]
 
 mod icons;
-mod markdown_document;
 mod markdown_editing;
-mod markdown_paste_html;
 mod markdown_repo_link;
 mod page;
 mod samples;
 mod screen_state;
 mod screen_text;
-mod strip_markdown;
 mod terminal_links;
 mod terminal_state;
 mod terminal_text;

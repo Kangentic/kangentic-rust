@@ -53,9 +53,6 @@ pub mod launch_overlay;
 pub mod link_list_menu;
 pub mod link_pill_classes;
 pub mod list_keys;
-mod markdown_attributes;
-mod markdown_autolinks;
-pub mod markdown_nodes;
 pub mod markdown_renderer;
 pub mod marks;
 pub mod messages;
@@ -92,6 +89,7 @@ pub mod tooltip;
 pub mod vendor_mark;
 pub mod virtual_rows;
 
+pub use kangentic_markdown::markdown_nodes;
 pub use pill::Pill;
 pub use portal::{Draw, Portal};
 pub use tooltip::Tooltip;

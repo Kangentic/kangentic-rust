@@ -33,6 +33,7 @@ const ELSEWHERE = [
   ['ipc-handlers', ['src/main/notifications', 'src/main/ipc'], 'a circle: they use the app of this crate'],
   ['ipc-handlers', ['src/main/i18n'], SMALL],
   ['ipc-task-handlers', ['src/main/fs/directory-move.ts'], SMALL],
+  ['markdown', ['src/renderer/utils/markdown-alert-kinds.ts', 'src/renderer/utils/markdown-document-pipeline.ts', 'src/renderer/utils/markdown-document-plugins.ts', 'src/renderer/utils/markdown-paste-html.ts', 'src/renderer/utils/strip-markdown.ts'], 'our own ends of the library, which lie in the original beside the screens'],
   ['pr', ['src/main/git-actions'], 'a circle: the delivery uses its errors, and it uses the links of a pull request'],
   ['pty-host', ['src/main/dev-ports/dev-port-allocator.ts'], SMALL],
   ['pty-lifecycle', ['src/main/pty'], 'what a terminal goes through, over several small folders of the original'],

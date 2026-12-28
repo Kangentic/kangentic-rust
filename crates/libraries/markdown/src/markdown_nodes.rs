@@ -10,11 +10,9 @@ use comrak::nodes::{
     AstNode, ListType, NodeCodeBlock, NodeLink, NodeList, NodeValue, TableAlignment,
 };
 use comrak::{Arena, Options, parse_document};
-use kangentic_ui_utils_text::markdown_document_pipeline::{
-    Element, ListItem, Node, Properties, PropertyValue,
-};
 
 use crate::markdown_autolinks::{Piece, link_addresses};
+use crate::markdown_document_pipeline::{Element, ListItem, Node, Properties, PropertyValue};
 
 /// How deep the text is read. What lies deeper is one text. A page draws fewer levels than this, and a list has
 /// two elements for each, so a document stays below the 500 elements at which `document_nodes` gives up. The

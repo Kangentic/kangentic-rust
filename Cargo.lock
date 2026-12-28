@@ -6127,6 +6127,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "kangentic-markdown"
+version = "0.74.0"
+dependencies = [
+ "comrak",
+ "dioxus",
+ "html5ever",
+ "indexmap",
+ "kangentic-port-fixtures",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "regex",
+ "serde",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "kangentic-mcp-server"
 version = "0.74.0"
 dependencies = [
@@ -7344,7 +7360,6 @@ name = "kangentic-ui-common"
 version = "0.74.0"
 dependencies = [
  "base64 0.23.1",
- "comrak",
  "dioxus",
  "dioxus-html",
  "dioxus-ssr",
@@ -7353,6 +7368,7 @@ dependencies = [
  "js-sys",
  "kangentic-core-link",
  "kangentic-i18n",
+ "kangentic-markdown",
  "kangentic-page",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
@@ -7362,7 +7378,6 @@ dependencies = [
  "kangentic-ui-utils-board",
  "kangentic-ui-utils-text",
  "qrcode",
- "regex",
  "serde",
  "serde_json",
  "thiserror 2.0.24",
@@ -7866,9 +7881,9 @@ dependencies = [
  "base64 0.23.1",
  "futures-channel",
  "futures-util",
- "html5ever",
  "indexmap",
  "kangentic-i18n",
+ "kangentic-markdown",
  "kangentic-port-fixtures",
  "kangentic-shared-content",
  "kangentic-shared-domain",

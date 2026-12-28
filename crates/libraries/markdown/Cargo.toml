@@ -1,0 +1,36 @@
+[package]
+name = "kangentic-markdown"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+rust-version.workspace = true
+description = "Markdown as nodes to draw, as a safe document and as plain text, and HTML as Markdown"
+
+# It stands in for react-markdown with remark-gfm, rehype-raw, rehype-sanitize and rehype-slug, for remove-markdown, and for
+# turndown with its plugin. These originals are the app's own ends of them.
+[package.metadata.port]
+sources = [
+    "src/renderer/utils/markdown-alert-kinds.ts",
+    "src/renderer/utils/markdown-document-pipeline.ts",
+    "src/renderer/utils/markdown-document-plugins.ts",
+    "src/renderer/utils/markdown-paste-html.ts",
+    "src/renderer/utils/strip-markdown.ts",
+]
+
+[lints]
+workspace = true
+
+[dependencies]
+# 0.51 and later need finl_unicode, whose Unicode-DFS-2016 license is not a cleared one.
+comrak.workspace = true
+dioxus.workspace = true
+html5ever = "0.40"
+indexmap.workspace = true
+kangentic-shared-domain.workspace = true
+kangentic-shared-types.workspace = true
+regex.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+kangentic-port-fixtures.workspace = true

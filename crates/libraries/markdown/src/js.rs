@@ -1,22 +1,28 @@
 //! The JavaScript text and number rules the originals rely on, past the ones `shared-domain` has.
 
 use kangentic_shared_domain::js::SPACE;
-pub(crate) use kangentic_shared_domain::js::{is_space, trim};
+pub use kangentic_shared_domain::js::{is_space, trim};
 use regex::Regex;
 
 /// The characters `.` does not match, and `^` and `$` stop at with the `m` flag.
-pub(crate) const fn is_line_break(character: char) -> bool {
+#[must_use]
+pub const fn is_line_break(character: char) -> bool {
     matches!(character, '\n' | '\r' | '\u{2028}' | '\u{2029}')
 }
 
 /// A pattern as JavaScript reads it, written with S for `\s`, N for `\S` and D for `.`. Outside a class only.
 ///
 /// Its other letters mean what they do in Rust, so write `[0-9]` for `\d`.
+///
+/// # Panics
+///
+/// When the pattern is not valid.
+#[must_use]
 #[expect(
     clippy::expect_used,
     reason = "every pattern is a constant, and the tests use each of them"
 )]
-pub(crate) fn pattern(source: &str) -> Regex {
+pub fn pattern(source: &str) -> Regex {
     let mut written = String::with_capacity(source.len());
     for character in source.chars() {
         match character {
@@ -30,7 +36,8 @@ pub(crate) fn pattern(source: &str) -> Regex {
 }
 
 /// `Number(text)`, or `None` for NaN.
-pub(crate) fn number(text: &str) -> Option<f64> {
+#[must_use]
+pub fn number(text: &str) -> Option<f64> {
     let text = trim(text);
     if text.is_empty() {
         return Some(0.0);

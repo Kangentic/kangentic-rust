@@ -90,14 +90,13 @@ workspace = true
 
 [dependencies]
 base64.workspace = true
-# 0.51 and later need finl_unicode, whose Unicode-DFS-2016 license is not a cleared one.
-comrak.workspace = true
 dioxus.workspace = true
 futures-util = { workspace = true, features = ["std"] }
 indexmap.workspace = true
 js-sys.workspace = true
 kangentic-core-link.workspace = true
 kangentic-i18n.workspace = true
+kangentic-markdown.workspace = true
 kangentic-page.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
@@ -106,7 +105,6 @@ kangentic-ui-kit.workspace = true
 kangentic-ui-utils-board.workspace = true
 kangentic-ui-utils-text.workspace = true
 qrcode = { version = "0.15", default-features = false, features = ["std"] }
-regex.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

@@ -1,4 +1,4 @@
-import { stripMarkdown } from '../../../../../../src/renderer/utils/strip-markdown';
+import { stripMarkdown } from '../../../../../src/renderer/utils/strip-markdown';
 import { randomTexts, type Random } from './random';
 
 const link = '<https://a.example/a_b_c>';

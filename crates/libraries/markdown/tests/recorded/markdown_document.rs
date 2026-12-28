@@ -1,5 +1,5 @@
-use kangentic_ui_utils_text::markdown_alert_kinds::MarkdownAlertKind;
-use kangentic_ui_utils_text::markdown_document_pipeline::{
+use kangentic_markdown::markdown_alert_kinds::MarkdownAlertKind;
+use kangentic_markdown::markdown_document_pipeline::{
     Element, Node, PipelineError, document_nodes,
 };
 

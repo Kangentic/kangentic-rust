@@ -4,8 +4,8 @@ import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import remarkRehype from 'remark-rehype';
 import { unified } from 'unified';
-import { isMarkdownAlertKind, MARKDOWN_ALERT_KINDS } from '../../../../../../src/renderer/utils/markdown-alert-kinds';
-import { DOCUMENT_REHYPE_PLUGINS } from '../../../../../../src/renderer/utils/markdown-document-pipeline';
+import { isMarkdownAlertKind, MARKDOWN_ALERT_KINDS } from '../../../../../src/renderer/utils/markdown-alert-kinds';
+import { DOCUMENT_REHYPE_PLUGINS } from '../../../../../src/renderer/utils/markdown-document-pipeline';
 import { droppedFromSlugs, propertyTable } from './markdown-tables';
 import { randomTexts, type Random } from './random';
 

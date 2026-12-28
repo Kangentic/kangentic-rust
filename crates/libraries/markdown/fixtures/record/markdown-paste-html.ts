@@ -1,4 +1,4 @@
-import { convertHtmlToMarkdown } from '../../../../../../src/renderer/utils/markdown-paste-html';
+import { convertHtmlToMarkdown } from '../../../../../src/renderer/utils/markdown-paste-html';
 import { randomTexts, type Random } from './random';
 
 const github = [

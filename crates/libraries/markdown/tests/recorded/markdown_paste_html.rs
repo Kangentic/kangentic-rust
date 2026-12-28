@@ -1,4 +1,4 @@
-use kangentic_ui_utils_text::markdown_paste_html::{PasteError, convert_html_to_markdown};
+use kangentic_markdown::markdown_paste_html::{PasteError, convert_html_to_markdown};
 
 use crate::cases;
 

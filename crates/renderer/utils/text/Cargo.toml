@@ -17,11 +17,7 @@ sources = [
     "src/renderer/utils/incoming-write-queue.ts",
     "src/renderer/utils/intent-keyboard-sensor.ts",
     "src/renderer/utils/link-open.ts",
-    "src/renderer/utils/markdown-alert-kinds.ts",
-    "src/renderer/utils/markdown-document-pipeline.ts",
-    "src/renderer/utils/markdown-document-plugins.ts",
     "src/renderer/utils/markdown-editing.ts",
-    "src/renderer/utils/markdown-paste-html.ts",
     "src/renderer/utils/markdown-repo-link.ts",
     "src/renderer/utils/minute-clock.ts",
     "src/renderer/utils/mono-font-family.ts",
@@ -51,7 +47,6 @@ sources = [
     "src/renderer/utils/shell-display-name.ts",
     "src/renderer/utils/slugify.ts",
     "src/renderer/utils/spinner-wait.ts",
-    "src/renderer/utils/strip-markdown.ts",
     "src/renderer/utils/tab-focus.ts",
     "src/renderer/utils/task-automations.ts",
     "src/renderer/utils/task-link-browser.ts",
@@ -95,9 +90,9 @@ workspace = true
 base64.workspace = true
 futures-channel.workspace = true
 futures-util = { workspace = true, features = ["std"] }
-html5ever = "0.40"
 indexmap.workspace = true
 kangentic-i18n.workspace = true
+kangentic-markdown.workspace = true
 kangentic-shared-content.workspace = true
 kangentic-shared-domain.workspace = true
 kangentic-shared-types.workspace = true

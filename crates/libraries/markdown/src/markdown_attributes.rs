@@ -1,9 +1,8 @@
 //! The properties of a Markdown node as the attributes React writes for them.
 
 use dioxus::core::{Attribute, AttributeValue};
-use kangentic_ui_utils_text::markdown_document_pipeline::{
-    Element as Node, ListItem, PropertyValue,
-};
+
+use crate::markdown_document_pipeline::{Element as Node, ListItem, PropertyValue};
 
 /// How React writes a value of a property.
 #[derive(Clone, Copy, PartialEq)]
@@ -55,7 +54,8 @@ const ATTRIBUTES: &[(&str, &str, Kind)] = &[
 const WITH_COMMAS: [&str; 3] = ["accept", "coords", "srcSet"];
 
 /// The attributes of an element, but for those in `without`, sorted as Dioxus needs them.
-pub(crate) fn attributes(node: &Node, without: &[&str]) -> Vec<Attribute> {
+#[must_use]
+pub fn attributes(node: &Node, without: &[&str]) -> Vec<Attribute> {
     let mut attributes = Vec::new();
     for (property, value) in &node.properties {
         if without.contains(&property.as_str()) {
@@ -81,7 +81,8 @@ pub(crate) fn attributes(node: &Node, without: &[&str]) -> Vec<Attribute> {
 }
 
 /// The text of a property, which React hands a component as it is.
-pub(crate) fn text(node: &Node, property: &str) -> Option<String> {
+#[must_use]
+pub fn text(node: &Node, property: &str) -> Option<String> {
     node.properties
         .get(property)
         .map(|value| text_of(property, value))

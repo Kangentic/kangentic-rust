@@ -1,4 +1,4 @@
-use kangentic_ui_utils_text::strip_markdown::strip_markdown;
+use kangentic_markdown::strip_markdown::strip_markdown;
 
 use crate::cases;
 
