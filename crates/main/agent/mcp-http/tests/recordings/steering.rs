@@ -38,7 +38,7 @@ use tokio::runtime::Handle;
 use tokio::sync::{broadcast, oneshot};
 use tokio::time::Instant;
 
-use crate::world::{Agent, Log, OWN, World, lock, merge};
+use crate::world::{Agent, Log, OWN, World, assert_no_database_is_held, lock, merge};
 
 /// 2026-08-04T12:00:00.000Z
 const NOW: i64 = 1_785_844_800_000;
@@ -79,6 +79,7 @@ impl Sessions {
     }
 
     fn fact(&self, session_id: &str, name: &str) -> Value {
+        assert_no_database_is_held();
         lock(&self.known)[session_id][name].clone()
     }
 }
@@ -103,6 +104,7 @@ impl CallerSessions for Sessions {
 
 impl AgentSessions for Sessions {
     fn is_writable(&self, session_id: &str) -> bool {
+        assert_no_database_is_held();
         let known = lock(&self.known);
         let session = known.get(session_id);
         session.is_some_and(|session| session["closed"] != true)
@@ -123,6 +125,7 @@ impl AgentSessions for Sessions {
     }
 
     fn live_session_of_task(&self, task_id: &str) -> Option<String> {
+        assert_no_database_is_held();
         text(&self.live[task_id])
     }
 

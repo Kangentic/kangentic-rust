@@ -375,10 +375,12 @@ impl SteeringTools {
     fn recorder(&self, context: &Arc<dyn CommandContext>) -> Recorder {
         let (tools, context) = (self.clone(), Arc::clone(context));
         Arc::new(move |sent| {
+            // Before the database: who calls is asked of the core's thread, and that one may wait for the database.
+            let caller = tools.caller();
             in_database(&*context, |connection| {
                 SentSessionMessageRepository::new(connection, &SystemStamps).insert(
                     sent.target_session_id,
-                    &tools.caller(),
+                    &caller,
                     sent.message,
                     sent.status,
                     sent.error,

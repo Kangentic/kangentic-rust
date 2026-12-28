@@ -1,5 +1,6 @@
 //! The made-up app of `fixtures/record/world.ts`, built from the same data.
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::ops::Deref;
 use std::sync::{Arc, LazyLock, Mutex, MutexGuard};
@@ -61,6 +62,19 @@ static AGENT_STATES: LazyLock<BTreeMap<String, String>> = LazyLock::new(|| {
         .map(|(index, case)| (case.argument(0), words(index)))
         .collect()
 });
+
+thread_local! {
+    static HAS_DATABASE: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The sessions live on the core's thread, which may wait for the database just then. Whoever asks for them
+/// while it has the database waits for ever, and so does the core.
+pub fn assert_no_database_is_held() {
+    assert!(
+        !HAS_DATABASE.get(),
+        "asks the core while it has the database"
+    );
+}
 
 pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap()
@@ -247,7 +261,9 @@ impl ToolApp for FakeApp {
         work: &mut dyn FnMut(&Connection),
     ) -> Result<(), ToolError> {
         let database = Arc::clone(&lock(&self.databases)[project_id]);
+        let had = HAS_DATABASE.replace(true);
         work(&lock(&database));
+        HAS_DATABASE.set(had);
         Ok(())
     }
 
