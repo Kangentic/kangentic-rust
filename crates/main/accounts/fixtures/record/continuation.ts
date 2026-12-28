@@ -142,6 +142,10 @@ const byHand: Array<[Setup, Step[]]> = [
   [{ accounts: [], hidden: [at('one', 100)], live: on('one') }, [LIMIT]],
   // Only one decision at a time, and an error ends it.
   [{ accounts: [at('one', 100), at('two', 40)], live: on('one') }, [{ hold: 'readUsageNow' }, LIMIT, LIMIT, REFUSED, { started: 's' }, { release: 'readUsageNow' }, { release: 'readUsageNow' }, LIMIT]],
+  // Two reads find room while the session moves, and it moves once.
+  [{ accounts: [at('one', 100), at('two', 100)], live: on('one') }, [
+    LIMIT, { account: 'two', is: { lastUsage: [weekly(5, 3600)] } }, { hold: 'continueOn' }, { recheck: true }, { recheck: true }, { release: 'continueOn' }, { recheck: true },
+  ]],
   [{ accounts: [at('one', 100), at('two', 40)], live: on('one') }, [{ fail: 'readUsageNow' }, LIMIT, LIMIT]],
   [{ accounts: [at('one', 100), at('two', 40)], live: on('one') }, [{ fail: 'continueOn' }, LIMIT, { fail: 'ordered' }, LIMIT, { fail: 'markRefused' }, REFUSED, { fail: 'ordered' }, REFUSED]],
   [{ accounts: [at('one', 100), at('two', 100)], live: on('one', { resuming: true }) }, [{ fail: 'ordered' }, { started: 's' }, LIMIT, { fail: 'ordered' }, { recheck: true }]],

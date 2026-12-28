@@ -472,6 +472,8 @@ const WINDOWS = ['browser:p:x:task', 'changes:p:t', 'changes:q:z', 'odd'];
 const DELETED: Array<[ProjectWorld, Call[]]> = [
   [deleted(), [['recovered', 'p'], DELETE, ['files'], ['text', '/p/.git/info/exclude'], send('getCurrent'), ['is-recovered', 'p']]],
   [deleted({ 'end-leftovers': ['t'], 'remove-worktree': fails('EBUSY') }, { open: { id: 'q', path: '/q' } }), [DELETE, send('getCurrent')]],
+  // The worktree of one task is still being made, so its row names none.
+  [deleted({}, { files: { ...kept, '/p/.kangentic/worktrees/5/a': 'x' }, sql: { p: [...cards, task('x', { display_id: 5 })], q: [] } }), [DELETE, ['files']]],
   [world(), [send('delete', 'nobody'), send('delete', 'broken'), now('delete', fails('The database is locked')), send('delete', 'nobody')]],
   // What stays because it is not the app's.
   [deleted({ 'is-git': false, tracking: 'tracked' }, { files: { ...kept, '/p/.claude/settings.json': '{}' } }), [DELETE, ['files']]],

@@ -6,11 +6,17 @@
 use super::*;
 use crate::test_support::{
     FakeWorktrees, FaultyDisk, Repository, Said, ScriptedRemote, TempFolder, fake_worktrees,
-    fake_worktrees_at_host, fake_worktrees_at_host_on, git_in, origin_waits_until, task, waits_until,
+    fake_worktrees_at_host, fake_worktrees_at_host_on, fake_worktrees_starting, git_in,
+    origin_waits_until, task, waits_until,
 };
 use kangentic_agent_common::Platform;
+use kangentic_agent_common::process::{
+    Child, ChildEvent, ChildHandle, ExitStatus, Processes, Signal, SignalError, SignalTarget,
+    SpawnOptions,
+};
 use kangentic_git_core::git_command_error::GitCommandError;
 use std::sync::Mutex;
+use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 /// The branch of [`task`].
 const BRANCH: &str = "fix-the-login-aaaa1111";
@@ -1073,6 +1079,23 @@ async fn a_spare_has_no_branch_until_a_task_takes_it() {
     );
 }
 
+/// The spare is whole, at the commit the base had when it was asked for.
+#[tokio::test]
+async fn a_spare_is_kept_when_a_hook_moves_the_base_and_fails() {
+    let project = Project::new().await;
+    let start = head_of(&project.repository.path());
+    let moves_the_base = "moved=$(git commit-tree -p HEAD -m moved 'HEAD^{tree}')\n\
+                          git update-ref refs/heads/main \"$moved\"\nexit 1";
+    write_hook(&project.repository, moves_the_base);
+    let spare = project
+        .manager
+        .create_spare_checkout("spare_0a1b2c3d", "main", CreationOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(head_of(&spare), start);
+    assert_ne!(head_of(&project.repository.path()), start);
+}
+
 fn setup(init_script: &str) -> WorktreeSetup {
     WorktreeSetup {
         copy_files: vec![".env".to_owned(), "shared".to_owned()],
@@ -1162,6 +1185,65 @@ async fn a_script_that_fails_fails_the_setup_and_says_how_it_ended() {
     let refused = "echo fatal: 'main' is already used by worktree at 'x' 1>&2 && exit 1";
     let error = run(refused, None).await.unwrap_err();
     assert!(matches!(error, WorktreeError::UserState(_)), "{error}");
+}
+
+/// Programs that start, say nothing and never end. They have no process, so there is none to end either.
+#[derive(Default)]
+struct Endless(Mutex<Vec<UnboundedSender<ChildEvent>>>);
+
+struct WithoutProcess;
+
+impl ChildHandle for WithoutProcess {
+    fn pid(&self) -> Option<u32> {
+        None
+    }
+
+    fn exit_status(&self) -> ExitStatus {
+        ExitStatus::default()
+    }
+
+    fn write_stdin(&self, _chunk: &[u8]) {}
+
+    fn end_stdin(&self) {}
+
+    fn kill(&self, _signal: Signal) -> bool {
+        false
+    }
+}
+
+impl Processes for Endless {
+    fn spawn(&self, _command: &str, _args: &[String], _options: &SpawnOptions) -> Child {
+        let (tells, events) = unbounded_channel();
+        self.0.lock().unwrap().push(tells);
+        Child {
+            handle: Arc::new(WithoutProcess),
+            events,
+        }
+    }
+
+    fn signal(&self, _target: SignalTarget, _signal: Option<Signal>) -> Result<(), SignalError> {
+        Err(SignalError::NoSuchProcess)
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_script_has_ten_minutes() {
+    let programs = Arc::new(Endless::default());
+    let disk = FaultyDisk::default();
+    let fake = fake_worktrees_starting(programs.clone(), Platform::current(), disk);
+    let folder = fake.host_folder("project");
+    let manager = fake.worktrees.manager(&folder).await.unwrap();
+    let started_at = Instant::now();
+    let error = manager
+        .run_worktree_init_script(&folder, Some("npm install"), CreationOptions::default())
+        .await
+        .unwrap_err();
+    assert_eq!(started_at.elapsed().as_secs(), 600);
+    assert!(
+        error.to_string().contains("timeout after 600000ms"),
+        "{error}"
+    );
+    assert_eq!(programs.0.lock().unwrap().len(), 1);
 }
 
 /// Its script would write a file, and never gets to.

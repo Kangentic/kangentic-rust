@@ -489,6 +489,9 @@ const COMPLETIONS: Array<[World, Call[]]> = [
   [busy({ suspend: after(50) }), [move(DONE), CLOSE, tick(50)]],
   [busy({ 'delete-worktree': after(50) }, { card: { worktree_path: '/w/t' } }), [move(DONE), CLOSE, tick(50)]],
   [busy({ 'end-shell-panes': after(50) }), [move(DONE), CLOSE, tick(50)]],
+  // It goes back to work while its worktree is still set aside. The first move keeps its lock until that is done.
+  // The lock played here keeps nobody out.
+  [busy({ 'delete-worktree': after(50) }, { card: { worktree_path: '/w/t' } }), [move(DONE), TO_WORK, PLACE, tick(50), PLACE, MOVES]],
   // What fails.
   [busy({ suspend: fails('The host is gone') }), [move(DONE, { origin: 'agent' }), PLACE, RECORDS]],
   [busy({ capture: fails('The cache is gone') }), [move(DONE), PLACE, RECORDS]],

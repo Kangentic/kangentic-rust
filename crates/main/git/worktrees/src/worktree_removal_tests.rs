@@ -2,7 +2,7 @@
 //! and the removals of `worktree-links.test.ts`. A reap is always a fake one, so no process is looked for.
 
 use super::*;
-use crate::disk::LinkKind;
+use crate::disk::{LinkKind, WorktreeDisk};
 use crate::test_support::{
     FakeWorktrees, FaultyDisk, Repository, Said, ScriptedRemote, TempFolder, fake_worktrees,
     fake_worktrees_at_host_on, git_in, make_link, task,
@@ -205,6 +205,9 @@ fn only_a_folder_right_below_the_worktrees_is_ever_removed() {
         // Kept from the original: a folder whose name begins with two dots counts as one outside.
         check(&at(&[".kangentic", "worktrees", "..odd"])).unwrap_err();
     }
+    // The same folders on another drive.
+    let other_drive = "D:\\dev\\app\\.kangentic\\worktrees\\5";
+    assert_removable_worktree_path(Platform::Windows, "C:\\dev\\app", other_drive).unwrap_err();
 }
 
 #[test]
@@ -845,6 +848,44 @@ async fn a_folder_link_git_never_knew_stays_whole_too() {
     );
     assert!(!real.repository.exists(TREE));
     assert!(real.repository.exists("shared/file.txt"));
+}
+
+/// Kept from the original: it takes out the links it wrote down, so git meets one that was made by hand. Whether
+/// git goes into a junction depends on its version. The app's own delete never does.
+#[tokio::test(start_paused = true)]
+async fn a_link_made_by_hand_is_still_there_when_git_is_asked() {
+    let seen: Arc<Mutex<Vec<bool>>> = Arc::default();
+    let noted = Arc::clone(&seen);
+    let project = Scripted::playing(move |line| {
+        let Some((_, tree)) = line.split_once("worktree remove ") else {
+            return Said::Prints(String::new());
+        };
+        let tree = std::path::Path::new(tree.trim_end_matches(" --force"));
+        let is_there = tree.join("lib/shared/file.txt").exists();
+        noted.lock().unwrap().push(is_there);
+        Said::Refuses
+    })
+    .await;
+    // Git's own folder of the worktree has no list of links.
+    let git_folder = project.fake.host_folder("project/.git/worktrees/5");
+    let platform = Platform::current();
+    let git_file = platform.join(&[&project.tree(), ".git"]);
+    std::fs::write(git_file, format!("gitdir: {git_folder}\n")).unwrap();
+    let shared = project.fake.host_folder("project/shared");
+    let kept = platform.join(&[&shared, "file.txt"]);
+    std::fs::write(&kept, "kept").unwrap();
+    let library = platform.join(&[&project.tree(), "lib"]);
+    std::fs::create_dir(&library).unwrap();
+    let link = platform.join(&[&library, "shared"]);
+    project
+        .disk
+        .make_link(&shared, &link, LinkKind::Junction)
+        .unwrap();
+
+    assert!(project.remove(&fast()).await);
+    assert_eq!(*seen.lock().unwrap(), [true]);
+    assert!(!project.is_there());
+    assert_eq!(std::fs::read_to_string(&kept).unwrap(), "kept");
 }
 
 /// The check is what stands between a wrong path and the owner's own folder.

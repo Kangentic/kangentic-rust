@@ -13,6 +13,7 @@ use kangentic_accounts::folder::{
     UserOwnedShape, WritePrivateJson, check_existing_folder, is_inside_or_same,
 };
 use kangentic_accounts::home_record::HOME_RECORD_FILE;
+use kangentic_accounts::inherited_home::{HomeVariables, InheritedHomes};
 use kangentic_agent_common::Platform;
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files, SystemFiles};
 use kangentic_agent_common::shared::child_env::Environment;
@@ -518,6 +519,85 @@ async fn moves_what_the_account_had_into_the_home_and_keeps_a_clash_aside() {
 }
 
 #[tokio::test]
+async fn a_conversation_that_cannot_move_into_the_home_is_kept_aside() {
+    let bench = bench();
+    bench.write("home/projects/repo/session-1.jsonl", "of the home");
+    let held = format!("{ACCOUNT}/projects/repo/session-2.jsonl");
+    bench.write(&held, "held open");
+    bench.disk.refuse("rename from", &bench.path(&held));
+    let report = bench.provision(&[projects()]).await;
+    assert_eq!(codes(&report), [AccountFolderProblemCode::KeptAside]);
+    let aside = format!("{ACCOUNT}/{}", bench.aside("projects").unwrap());
+    assert_eq!(
+        bench.read(&format!("{aside}/repo/session-2.jsonl")),
+        "held open"
+    );
+    assert!(!bench.exists("home/projects/repo/session-2.jsonl"));
+    assert!(bench.leads_to(&format!("{ACCOUNT}/projects"), "home/projects"));
+}
+
+/// The name of a kept copy has the time in milliseconds, and the clock stands still here.
+#[tokio::test]
+async fn a_second_clash_in_the_same_moment_leaves_the_first_copy() {
+    let bench = bench();
+    let (link, clash) = (
+        format!("{ACCOUNT}/projects"),
+        format!("{ACCOUNT}/projects/session-1.jsonl"),
+    );
+    bench.write("home/projects/session-1.jsonl", "of the home");
+    bench.write(&clash, "first copy");
+    let report = bench.provision(&[projects()]).await;
+    assert_eq!(codes(&report), [AccountFolderProblemCode::KeptAside]);
+    bench.remove(&link);
+    bench.write(&clash, "second copy");
+    let report = bench.provision(&[projects()]).await;
+    assert_eq!(codes(&report), [AccountFolderProblemCode::LinkFailed]);
+    assert!(report.problems[0].detail.starts_with("Could not clear "));
+    let aside = format!("{ACCOUNT}/{}", bench.aside("projects").unwrap());
+    assert_eq!(
+        bench.read(&format!("{aside}/session-1.jsonl")),
+        "first copy"
+    );
+    assert_eq!(bench.read(&clash), "second copy");
+    assert_eq!(bench.read("home/projects/session-1.jsonl"), "of the home");
+}
+
+/// A symbolic link needs a right that most users of Windows do not have. A junction needs none.
+#[cfg(windows)]
+#[tokio::test]
+async fn links_a_folder_through_a_junction() {
+    let bench = bench();
+    assert_eq!(bench.provision(&[projects()]).await, CLEAN);
+    let link = bench.path(&format!("{ACCOUNT}/projects"));
+    assert!(junction::exists(link).unwrap());
+}
+
+#[tokio::test]
+async fn drops_an_inherited_home_that_leads_to_an_account_through_a_link() {
+    let bench = bench();
+    bench.make_folder(ACCOUNT);
+    bench.link(ACCOUNT, "work/of-an-account");
+    bench.link("home", "work/of-the-user");
+    let name = "CLAUDE_CONFIG_DIR".to_owned();
+    let sources = [HomeVariables {
+        agent: "claude".to_owned(),
+        variables: vec![name.clone()],
+    }];
+    for (link, is_dropped) in [("work/of-an-account", true), ("work/of-the-user", false)] {
+        let mut environment = Environment::from_iter([(name.clone(), bench.path(link))]);
+        let dropped = InheritedHomes::default().drop_account_homes(
+            &SystemFiles,
+            Platform::current(),
+            &mut environment,
+            &bench.path("accounts"),
+            &sources,
+        );
+        assert_eq!(!dropped.is_empty(), is_dropped, "{link}");
+        assert_eq!(environment.is_empty(), is_dropped, "{link}");
+    }
+}
+
+#[tokio::test]
 async fn marks_a_history_that_cannot_be_shared() {
     let bench = bench();
     bench.disk.refuse("same disk", &bench.path(ACCOUNT));
@@ -556,6 +636,17 @@ async fn blocks_the_account_when_something_else_stands_where_conversations_go() 
     assert_eq!(user_owned(&report), ("skills", UserOwnedShape::File, None));
     assert!(!report.conversation_link_failed);
     assert_eq!(bench.recorded_home(), json!(bench.path("home")));
+    // A link of the user's stays there too, and blocks nothing.
+    let agents = format!("{ACCOUNT}/agents");
+    bench.link("elsewhere", &agents);
+    let report = bench.provision(&[linked("agents", false)]).await;
+    let other = Some(LinkTargetClass::Other);
+    assert_eq!(
+        user_owned(&report),
+        ("agents", UserOwnedShape::LinkElsewhere, other)
+    );
+    assert!(!report.conversation_link_failed);
+    assert!(bench.leads_to(&agents, "elsewhere"));
 }
 
 #[tokio::test]

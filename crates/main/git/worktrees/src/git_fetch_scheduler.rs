@@ -317,6 +317,19 @@ mod tests {
         }
     }
 
+    /// The count before a move that throws work away asks for this fetch, and a computer that is offline must not
+    /// hold it up.
+    #[tokio::test]
+    async fn git_has_five_seconds_for_each_step_of_a_fetch() {
+        let fixture = Fixture::new(false, true);
+        let path = fixture.project("p1").path;
+        let git = fixture.fake.worktrees.git();
+        git.fetch_all_remotes_if_stale(&path, false).await;
+        assert_eq!(fixture.sweeps(), 1);
+        let limit = Some(Duration::from_secs(5));
+        assert_eq!(fixture.remote.timeouts(), [limit; 2]);
+    }
+
     #[tokio::test(start_paused = true)]
     async fn what_a_sweep_logs_names_its_project() {
         let fixture = Fixture::new(false, true);

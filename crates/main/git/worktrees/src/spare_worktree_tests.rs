@@ -482,6 +482,8 @@ async fn a_task_takes_the_spare_where_it_is() {
             .count(),
         1
     );
+    let first_file = format!("{path}/first.txt");
+    std::fs::write(&first_file, "changed by hand").unwrap();
     // The base went on since.
     let newest = fixture.repository.commit_file("second");
     let phases = Arc::new(Mutex::new(Vec::new()));
@@ -507,6 +509,11 @@ async fn a_task_takes_the_spare_where_it_is() {
     assert_eq!(
         git_in(&path, &["config", "kangentic.baseBranch"]).trim(),
         "main"
+    );
+    // Kept from the original: nobody looks for a change in a spare, and the task starts with it.
+    assert_eq!(
+        std::fs::read_to_string(first_file).unwrap(),
+        "changed by hand"
     );
     assert!(fixture.records().is_empty());
     let is_held = || fixture.fake.worktrees.is_worktree_creation_in_flight(&path);

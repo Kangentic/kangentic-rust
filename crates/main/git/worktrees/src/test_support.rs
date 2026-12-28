@@ -14,7 +14,7 @@ use kangentic_agent_common::Platform;
 use kangentic_agent_common::agent::which::look_up_on_path;
 use kangentic_agent_common::clock::Clock;
 use kangentic_agent_common::files::{EntryKind, FileIdentity, FileStat, Files, SystemFiles};
-use kangentic_agent_common::process::SystemProcesses;
+use kangentic_agent_common::process::{Processes, SystemProcesses};
 use kangentic_agent_common::shared::child_env::process_environment;
 use kangentic_agent_common::telemetry::{HandledError, Telemetry};
 use kangentic_agent_common::utility_process::off_main_cli::OffMain;
@@ -761,6 +761,15 @@ pub(crate) fn fake_worktrees(disk: FaultyDisk) -> FakeWorktrees {
 }
 
 pub(crate) fn fake_worktrees_on(platform: Platform, disk: FaultyDisk) -> FakeWorktrees {
+    fake_worktrees_starting(Arc::new(SystemProcesses), platform, disk)
+}
+
+/// The same, where a program is started by these.
+pub(crate) fn fake_worktrees_starting(
+    programs: Arc<dyn Processes>,
+    platform: Platform,
+    disk: FaultyDisk,
+) -> FakeWorktrees {
     let files = Arc::new(SystemFiles);
     let clock = Arc::new(FakeClock::default());
     let reports = Arc::new(Reports::default());
@@ -770,7 +779,7 @@ pub(crate) fn fake_worktrees_on(platform: Platform, disk: FaultyDisk) -> FakeWor
         Arc::default(),
     );
     let git = Git::new(GitParts {
-        off_main: Arc::new(OffMain::new(Arc::new(SystemProcesses), platform, None)),
+        off_main: Arc::new(OffMain::new(programs, platform, None)),
         files: files.clone(),
         platform,
         environment: Arc::new(process_environment),

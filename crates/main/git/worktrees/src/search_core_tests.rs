@@ -423,8 +423,10 @@ async fn events_stop_at_their_cap() {
         ["older", "t1", "claude_agent", "2026-04-01", "exited"],
     );
     fixture.write_events("alpha", "older", &event("needle"));
+    fixture.add_task("alpha", "t2", 2, "The needle task", "", None);
     let found = fixture.search("needle", &[&alpha]).await;
     assert_eq!(snippets(&found).len(), 50);
+    assert_eq!(found.len(), 51, "the task has room of its own");
     assert_eq!(
         fixture.disk.calls("open").len(),
         1,

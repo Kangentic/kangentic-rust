@@ -152,6 +152,12 @@ const SCENARIOS: Scenario[] = [
     conversation: [conversation('s1', 'alpha', 'a1'), conversation('s2', 'alpha', null), conversation('s3', 'alpha', 'a1'), conversation('s1', 'gone', 'a1')],
   },
   { query: '#4', projects: [alpha], conversation: [conversation('s1', 'alpha', 'a1')] },
+  // No task has the number, and text that holds it is no hit either.
+  {
+    query: '#9',
+    projects: [{ ...alpha, tasks: [...alpha.tasks!, ['a5', 5, 'After #9', 'as in #9', null]], backlog: [['b9', 'Also #9', '', 0]] }],
+    conversation: [conversation('s1', 'alpha', 'a1')],
+  },
 ];
 
 const LONG = `${'before '.repeat(12)}needle${' after'.repeat(12)}`;
