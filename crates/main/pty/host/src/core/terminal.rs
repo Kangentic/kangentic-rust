@@ -13,6 +13,7 @@ use kangentic_agent_common::text_decoder::Utf8Decoder;
 use kangentic_core_link::TerminalOutput;
 use kangentic_remote_link::error::RemoteError;
 use tokio::sync::{mpsc, oneshot, watch};
+use tokio::task::yield_now;
 use tokio::time::{Instant, sleep_until};
 
 use crate::protocol::RawArguments;
@@ -201,6 +202,11 @@ pub(super) async fn follow_terminal(
                     let text = decoder.write(&bytes);
                     if !text.is_empty() {
                         listener.printed(&text);
+                    }
+                    // One thread serves every terminal. A program that prints without end lets a key in another one go
+                    // first, after each piece.
+                    if !output.is_empty() {
+                        yield_now().await;
                     }
                 }
                 None => has_ended = true,
@@ -401,6 +407,29 @@ mod tests {
             bench.prints(b"two").await;
             bench.exits(0).await;
             assert_eq!(bench.heard.take(), ["two"]);
+        })
+        .await;
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_terminal_that_always_has_more_lets_another_one_go_first() {
+        on_local_set(async {
+            let [flood, other] = [follow(QUIET), follow(QUIET)];
+            let output = flood.output.as_ref().unwrap();
+            for _ in 0..4 {
+                output.send(b"y".to_vec()).await.unwrap();
+            }
+            other
+                .output
+                .as_ref()
+                .unwrap()
+                .send(b"key".to_vec())
+                .await
+                .unwrap();
+            while other.heard.0.borrow().is_empty() {
+                yield_now().await;
+            }
+            assert!(flood.heard.take().len() < 4);
         })
         .await;
     }

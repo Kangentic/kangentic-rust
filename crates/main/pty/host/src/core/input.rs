@@ -133,6 +133,7 @@ impl<G: Grid + 'static> Core<G> {
         self.ports
             .borrow_mut()
             .insert(renderer_id, Port { number, port });
+        self.note_attention();
         number
     }
 
@@ -147,6 +148,8 @@ impl<G: Grid + 'static> Core<G> {
                     .is_some_and(|port| port.number == number)
                 {
                     ports.remove(&renderer_id);
+                    drop(ports);
+                    self.note_attention();
                 }
                 return;
             }
@@ -322,14 +325,22 @@ impl<G: Grid + 'static> Core<G> {
                 .borrow_mut()
                 .insert(renderer_id, sessions);
         }
-        let focused = self
-            .renderer_focus
-            .borrow()
-            .values()
-            .flatten()
+        self.note_attention();
+    }
+
+    /// After a change of the windows, of what they show or of their ports.
+    fn note_attention(&self) {
+        let (focus, ports) = (self.renderer_focus.borrow(), self.ports.borrow());
+        let focused = focus.values().flatten().cloned().collect();
+        let with_port = focus
+            .iter()
+            .filter(|(renderer_id, _)| ports.contains_key(*renderer_id));
+        let sent = with_port
+            .flat_map(|(_, sessions)| sessions)
             .cloned()
             .collect();
         *self.attention.focused.borrow_mut() = focused;
+        *self.attention.sent_to_ports.borrow_mut() = sent;
     }
 
     /// A window that is gone. Its port closes as it is dropped.

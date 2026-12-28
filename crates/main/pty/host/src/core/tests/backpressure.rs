@@ -91,6 +91,26 @@ async fn a_program_nobody_watches_is_never_held_up() {
     .await;
 }
 
+/// A window that joined the terminal has no port. It holds the program up by itself.
+#[tokio::test(start_paused = true)]
+async fn a_window_without_a_port_takes_all_that_waits() {
+    on_local_set(async {
+        let (rig, terminal) = shown_session().await;
+        let pending = async |rig: &Rig| units(&rig.pipeline("session-1").await["pendingBytes"]);
+        rig.feed(&terminal, &"x".repeat(MEGABYTE)).await;
+        after(17).await;
+        assert!(pending(&rig).await > 0);
+        rig.port.disconnects().await;
+        flush().await;
+        assert_eq!(pending(&rig).await, 0);
+        rig.feed(&terminal, &"x".repeat(MEGABYTE)).await;
+        after(17).await;
+        assert_eq!(pending(&rig).await, 0);
+        assert!(!is_paused(&rig).await);
+    })
+    .await;
+}
+
 #[tokio::test(start_paused = true)]
 async fn a_tapped_session_is_told_in_slices_too() {
     on_local_set(async {

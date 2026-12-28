@@ -42,6 +42,8 @@ pub(super) enum News {
 pub(super) struct Attention {
     /// Those a window shows.
     pub focused: RefCell<HashSet<String>>,
+    /// Those a window shows that gets them through a port, as the windows of a remote host do.
+    pub sent_to_ports: RefCell<HashSet<String>>,
     /// Those the app reads.
     pub tapped: RefCell<HashSet<String>>,
 }
@@ -106,8 +108,12 @@ impl OutputListener for NewsKeeper {
         self.keep(session_id, News::BracketedPaste(is_on));
     }
 
+    /// Whether a flush is cut into slices. In the original each session that a window shows is, which lets no more
+    /// than 16 MB a second through. A window that joined the terminal does not read the flushes, and holds the
+    /// program up by itself while it is behind.
     fn has_flush_consumer(&self, session_id: &str) -> bool {
-        self.attention.is_focused(session_id) || self.attention.is_tapped(session_id)
+        self.attention.sent_to_ports.borrow().contains(session_id)
+            || self.attention.is_tapped(session_id)
     }
 
     fn pending_changed(&mut self, session_id: &str, units: usize) {
