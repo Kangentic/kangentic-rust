@@ -10,6 +10,7 @@ use indexmap::IndexMap;
 use kangentic_agent_common::utility_process::off_main_exec::{ExecError, ExecOptions};
 use kangentic_analytics::analytics::caught::Caught;
 use kangentic_git_core::git_spawn::GitSpawnOptions;
+use kangentic_git_core::ref_reader::RefReader;
 use kangentic_git_core::{Git, GitError};
 use kangentic_git_worktrees::project_ownership::set_aside::SetAsideKind;
 use kangentic_mobile_bridge_relay::uploads::sweep::VerifiedOwnership;
@@ -121,6 +122,27 @@ pub trait CleanupGit {
     ) -> LocalBoxFuture<'a, Result<String, GitError>>;
 
     fn runs_on_host(&self, project_path: &str) -> bool;
+
+    /// The branches of the repository on this computer, also for a project on a host.
+    fn branches<'a>(&'a self, project_path: &'a str) -> Box<dyn BranchLook + 'a>;
+}
+
+/// Looks for branches. The original starts one `git rev-parse --verify` for each task in To Do.
+pub trait BranchLook {
+    /// Asks for all of these at once, for whoever looks for one of them later.
+    fn look_ahead(&self, names: Vec<String>) -> LocalBoxFuture<'_, ()>;
+
+    fn is_there<'a>(&'a self, name: &'a str) -> LocalBoxFuture<'a, bool>;
+}
+
+impl BranchLook for RefReader<'_> {
+    fn look_ahead(&self, names: Vec<String>) -> LocalBoxFuture<'_, ()> {
+        Box::pin(self.read_ahead(names))
+    }
+
+    fn is_there<'a>(&'a self, name: &'a str) -> LocalBoxFuture<'a, bool> {
+        Box::pin(async move { self.id_of(name).await.is_some() })
+    }
 }
 
 impl CleanupGit for Git {
@@ -164,6 +186,10 @@ impl CleanupGit for Git {
 
     fn runs_on_host(&self, project_path: &str) -> bool {
         self.remote_git_runner_for(project_path).is_some()
+    }
+
+    fn branches<'a>(&'a self, project_path: &'a str) -> Box<dyn BranchLook + 'a> {
+        Box::new(self.ref_reader(project_path))
     }
 }
 

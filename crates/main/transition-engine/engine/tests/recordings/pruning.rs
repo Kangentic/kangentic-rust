@@ -481,6 +481,23 @@ fn the_worktree_folders_of_a_reset_task_go() {
     }
 }
 
+#[test]
+fn git_is_asked_once_for_the_branches_of_all_tasks() {
+    let recorded = to_do("three", ", branch_name", ", 'b-three'");
+    // The helper gives every task one number, and no two may have the same.
+    let numbered = |task: String, number: &str| task.replace(", 5, ", number);
+    let world = World::with_rows(&[
+        to_do("one", "", ""),
+        numbered(to_do("two", "", ""), ", 6, "),
+        numbered(recorded, ", 7, "),
+    ]);
+    clean_to_do(&world);
+    assert_eq!(
+        world.looked_ahead.take(),
+        [["task-one-one", "task-two-two"]]
+    );
+}
+
 fn whole_task() -> [String; 2] {
     [
         to_do(

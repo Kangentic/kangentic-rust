@@ -36,13 +36,14 @@ use kangentic_mobile_bridge_relay::uploads::sweep::{
 use kangentic_pty_output::process_tag::reap::LeftoverEntry;
 use kangentic_shared_content::error_reporting::handled_error_copy::ErrorCode;
 use kangentic_shared_types::{
-    LeftoverProcessOutcome, Swimlane, SwimlaneRole, TaskMoveRecordOrigin, TaskUpdateInput, Workflow,
+    LeftoverProcessOutcome, Swimlane, SwimlaneRole, Task, TaskMoveRecordOrigin, TaskUpdateInput,
+    Workflow,
 };
 use rusqlite::Connection;
 use serde_json::json;
 
 use crate::cleanup_outside::{
-    CleanupApp, CleanupGit, CleanupSessions, CleanupWorktrees, DoneRemovals, EndedTask,
+    BranchLook, CleanupApp, CleanupGit, CleanupSessions, CleanupWorktrees, DoneRemovals, EndedTask,
     LateEntries, LeftRunning, LeftoverSweep,
 };
 use crate::main_thread::MainThread;
@@ -59,6 +60,11 @@ const ORPHAN_GRACE_PERIOD_MS: f64 = 10.0 * 60_000.0;
 
 /// Fewer orphans than this are cleared, however many of the folders they are.
 const ORPHAN_REFUSAL_MINIMUM: usize = 5;
+
+/// The branch a task recorded.
+fn branch_of(task: &Task) -> Option<&String> {
+    task.branch_name.as_ref().filter(|name| !name.is_empty())
+}
 
 /// `stats.mtimeMs`, which Node adds up from whole seconds and the rest.
 #[expect(
@@ -421,6 +427,10 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
         let Some((lane_id, listed)) = to_do else {
             return Ok(0);
         };
+        let known_branches = self.git.branches(project_path);
+        let without_branch = listed.iter().filter(|task| branch_of(task).is_none());
+        let expected = without_branch.map(legacy_auto_branch_name_for).collect();
+        known_branches.look_ahead(expected).await;
         let mut cleaned = 0;
         let mut branches = Vec::new();
         for task in listed {
@@ -431,6 +441,7 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
                     project_path,
                     &lane_id,
                     &task.id,
+                    &*known_branches,
                     &mut ended_sessions,
                     &mut branches,
                 )
@@ -472,6 +483,7 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
         project_path: &str,
         lane_id: &str,
         task_id: &str,
+        known_branches: &dyn BranchLook,
         ended_sessions: &mut Vec<String>,
         branches: &mut Vec<String>,
     ) -> Result<bool, Caught> {
@@ -514,7 +526,7 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
             }
         }
         let expected_branch = legacy_auto_branch_name_for(&task);
-        let branch_name = task.branch_name.as_ref().filter(|name| !name.is_empty());
+        let branch_name = branch_of(&task);
         let has_stale_fields = given(task.worktree_path.as_deref()).is_some()
             || branch_name.is_some()
             || given(task.session_id.as_deref()).is_some();
@@ -523,12 +535,8 @@ impl<Worktrees: CleanupWorktrees, Runs: CleanupGit> ResourceCleanup<Worktrees, R
             .disk
             .ask(move |files| looked_for.iter().any(|folder| files.stat(folder).is_ok()))
             .await;
-        let has_stale_branch = branch_name.is_some()
-            || self
-                .git
-                .run_here(project_path, &["rev-parse", "--verify", &expected_branch])
-                .await
-                .is_ok();
+        let has_stale_branch =
+            branch_name.is_some() || known_branches.is_there(&expected_branch).await;
         if !has_stale_fields && !has_stale_folder && !has_stale_branch {
             return Ok(false);
         }

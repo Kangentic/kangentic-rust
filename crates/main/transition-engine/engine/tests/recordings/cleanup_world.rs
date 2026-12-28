@@ -30,7 +30,7 @@ use kangentic_shared_types::{
     LeftoverProcessOutcome, LeftoverProcessPlace, Session, Task, Workflow,
 };
 use kangentic_transition_engine::cleanup_outside::{
-    CleanupApp, CleanupGit, CleanupSessions, CleanupWorktrees, DoneRemovals, EndedTask,
+    BranchLook, CleanupApp, CleanupGit, CleanupSessions, CleanupWorktrees, DoneRemovals, EndedTask,
     LateEntries, LeftRunning, LeftoverSweep, SessionEnds, TaskLock,
 };
 use kangentic_transition_engine::project_rows::ProjectRows;
@@ -242,6 +242,8 @@ pub struct World {
     pub is_move_refused: Cell<bool>,
     pub removals: RefCell<HashMap<String, RemovalAnswers>>,
     pub branches: RefCell<HashMap<String, String>>,
+    /// Each question for more than one branch.
+    pub looked_ahead: RefCell<Vec<Vec<String>>>,
     pub failing_git: RefCell<Vec<&'static str>>,
     pub listing: RefCell<Option<String>>,
     pub is_on_host: Cell<bool>,
@@ -274,6 +276,7 @@ impl World {
             is_move_refused: Cell::default(),
             removals: RefCell::default(),
             branches: RefCell::default(),
+            looked_ahead: RefCell::default(),
             failing_git: RefCell::default(),
             listing: RefCell::default(),
             is_on_host: Cell::default(),
@@ -609,6 +612,24 @@ impl CleanupGit for FakeGit {
     }
     fn runs_on_host(&self, _: &str) -> bool {
         self.0.is_on_host.get()
+    }
+    fn branches<'a>(&'a self, project_path: &'a str) -> Box<dyn BranchLook + 'a> {
+        assert_eq!(project_path, PROJECT);
+        Box::new(self)
+    }
+}
+
+/// Notes the question of the original where the port looks its answer up.
+impl BranchLook for &FakeGit {
+    fn look_ahead(&self, names: Vec<String>) -> LocalBoxFuture<'_, ()> {
+        self.0.looked_ahead.borrow_mut().push(names);
+        Box::pin(async {})
+    }
+    fn is_there<'a>(&'a self, name: &'a str) -> LocalBoxFuture<'a, bool> {
+        Box::pin(async move {
+            self.note(&["rev-parse", "--verify", name]);
+            self.0.branches.borrow().contains_key(name)
+        })
     }
 }
 
