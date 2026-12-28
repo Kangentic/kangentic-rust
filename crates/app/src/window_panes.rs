@@ -3,18 +3,21 @@
 //! the core would come behind the page as it moves.
 
 use std::collections::HashMap;
+use std::mem;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
-use kangentic_browser_pane::{PaneSystem, Rect, Tint, WindowHandle, WindowThread};
-use kangentic_browser_pane_link::{Back, PaneAsked, PaneNews, PaneServer, Saying, window_of_page};
+use kangentic_browser_pane::{PaneSystem, Place, Rect, Tint, WindowHandle, WindowThread};
+use kangentic_browser_pane_link::{
+    Back, MAIN_WINDOW, PaneAct, PaneAsk, PaneAsked, PaneNews, PaneServer, Saying, window_of_page,
+};
 use kangentic_core_link::Request as _;
 use kangentic_run_guard::RunGuard;
 #[cfg(not(target_os = "macos"))]
 use raw_window_handle::{HasWindowHandle as _, RawWindowHandle};
 use tauri::{AppHandle, State, WebviewWindow};
 
-use crate::pages::{Opening, Pages};
+use crate::pages::{Opening, Pages, page_of};
 use crate::pane_messages::{PagePanePlace, PagePaneTint, PixelRect};
 use crate::window_messages::PanesSaid;
 
@@ -166,16 +169,114 @@ fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
     lock.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Where a page put a pane last.
+/// Where a pane is.
 struct Placed {
-    /// The label of the page's window.
-    window: String,
-    place: PagePanePlace,
+    /// The window, as the line names it.
+    window: WindowHandle,
+    /// Where the window's page put it last. None since it came to this window.
+    place: Option<PagePanePlace>,
+    /// The bounds it had last, in any window.
+    bounds: Rect,
+    /// The color over it. It stays there on the way to another window.
+    tint: PagePaneTint,
+}
+
+/// Every pane of the line by its number.
+#[derive(Default)]
+struct PlacedPanes(HashMap<u64, Placed>);
+
+impl PlacedPanes {
+    /// What the core asks can bring a pane to a window. One that moves with no size keeps the one it had.
+    fn note(&mut self, ask: &mut PaneAsk) {
+        match ask {
+            PaneAsk::Create { pane, opening, .. } | PaneAsk::OpenPopup { pane, opening, .. } => {
+                self.came(*pane, opening.place.window, opening.place.bounds);
+            }
+            PaneAsk::Act {
+                pane,
+                act: PaneAct::MoveTo(place),
+                ..
+            } => {
+                if place.bounds == Rect::default()
+                    && let Some(before) = self.0.get(pane)
+                {
+                    place.bounds = before.bounds;
+                }
+                self.came(*pane, place.window, place.bounds);
+            }
+            PaneAsk::Forget { pane } => {
+                self.0.remove(pane);
+            }
+            _ => {}
+        }
+    }
+
+    fn came(&mut self, pane: u64, window: WindowHandle, bounds: Rect) {
+        let tint = self
+            .0
+            .get(&pane)
+            .map(|before| before.tint)
+            .unwrap_or_default();
+        self.0.insert(
+            pane,
+            Placed {
+                window,
+                place: None,
+                bounds,
+                tint,
+            },
+        );
+    }
+
+    /// A page of this window places the pane. Answers its last place, or none at all when another window has the pane:
+    /// the page of the window that it left can speak late.
+    fn place(
+        &mut self,
+        pane: u64,
+        window: WindowHandle,
+        now: PagePanePlace,
+    ) -> Option<Option<PagePanePlace>> {
+        let bounds = rect(now.bounds);
+        let placed = self.0.entry(pane).or_insert(Placed {
+            window,
+            place: None,
+            bounds,
+            tint: PagePaneTint::default(),
+        });
+        if placed.window != window {
+            return None;
+        }
+        placed.bounds = bounds;
+        Some(placed.place.replace(now))
+    }
+
+    /// Whether the color over the pane is another one now.
+    fn changes_tint(&mut self, pane: u64, now: PagePaneTint) -> bool {
+        let placed = self.0.get_mut(&pane);
+        placed.is_some_and(|placed| mem::replace(&mut placed.tint, now).opacity != now.opacity)
+    }
+
+    /// The ones that a page of this window shows, and no hidden page.
+    fn shown_in(&self, window: WindowHandle) -> Vec<u64> {
+        let mut here = self.in_window(window);
+        here.retain(|pane| {
+            self.0
+                .get(pane)
+                .is_some_and(|placed| placed.place.is_some())
+        });
+        here
+    }
+
+    fn in_window(&self, window: WindowHandle) -> Vec<u64> {
+        let here = self.0.iter().filter(|(_, placed)| placed.window == window);
+        here.map(|(pane, _)| *pane).collect()
+    }
 }
 
 pub struct WindowPanes {
     server: PaneServer,
-    placed: Mutex<HashMap<u64, Placed>>,
+    handles: WindowHandles,
+    placed: Mutex<PlacedPanes>,
 }
 
 fn rect(place: PixelRect) -> Rect {
@@ -217,13 +318,14 @@ fn own_pages(app: &AppHandle) -> kangentic_browser_pane_link::OwnPages {
 impl WindowPanes {
     pub fn new(app: &AppHandle, pages: &Arc<Pages>, opening: &Opening) -> Self {
         let handles = pages.handles.clone();
+        let of_server = handles.clone();
         let server = PaneServer::new(
             panes_of(
                 opening,
                 &pages.main.guard,
                 Arc::new(ThreadOfWindows(app.clone())),
             ),
-            Arc::new(move |window| handles.get(window)),
+            Arc::new(move |window| of_server.get(window)),
             Arc::new(ToCore(Arc::downgrade(pages))),
             pages.main.runtime.inner().clone(),
         );
@@ -231,31 +333,65 @@ impl WindowPanes {
         let server = server.with_own_pages(own_pages(app));
         Self {
             server,
+            handles,
             placed: Mutex::default(),
         }
     }
 
-    pub fn take(&self, asked: PaneAsked) {
+    pub fn take(&self, mut asked: PaneAsked) {
+        held(&self.placed).note(&mut asked.ask);
         self.server.take(asked);
     }
 
     pub fn core_gone(&self) {
         self.server.core_gone();
-        held(&self.placed).clear();
+        held(&self.placed).0.clear();
+    }
+
+    /// Brings the panes of a window beside the main one to that one, out of sight, before the window closes: the system
+    /// takes along what is in it. It is done when the answer comes.
+    pub fn bring_home(&self, window: &str) -> impl Future<Output = ()> + Send + use<> {
+        let main = page_of(window)
+            .map(|page| window_of_page(Some(page)))
+            .zip(self.handles.get(MAIN_WINDOW));
+        let moving: Vec<_> = main.map_or_else(Vec::new, |(window, main)| {
+            let mut placed = held(&self.placed);
+            let here = placed.in_window(window).into_iter();
+            let here = here.filter_map(|pane| Some((pane, self.server.pane(pane)?)));
+            here.map(|(number, pane)| {
+                let bounds = placed.0.get(&number).map(|placed| placed.bounds);
+                let bounds = bounds.unwrap_or_default();
+                placed.came(number, MAIN_WINDOW, bounds);
+                pane.move_to(Place {
+                    window: main,
+                    bounds,
+                    is_shown: false,
+                })
+            })
+            .collect()
+        });
+        async move {
+            for moved in moving {
+                // One that did not come goes with its window.
+                let _ = moved.await;
+            }
+        }
     }
 
     /// Puts a pane where its page says, and changes only what is another than before.
     fn place(&self, pane: u64, window: &str, now: PagePanePlace) {
         let Some(there) = self.server.pane(pane) else {
-            held(&self.placed).remove(&pane);
+            held(&self.placed).0.remove(&pane);
             return;
         };
-        let placed = Placed {
-            window: window.to_owned(),
-            place: now.clone(),
+        let window = window_of_page(page_of(window));
+        let (before, changes_tint) = {
+            let mut placed = held(&self.placed);
+            let Some(before) = placed.place(pane, window, now.clone()) else {
+                return;
+            };
+            (before, placed.changes_tint(pane, now.tint))
         };
-        let before = held(&self.placed).insert(pane, placed);
-        let before = before.map(|before| before.place);
         let before = before.as_ref();
         // Nobody waits for the answers. A pane that is gone needs no place.
         if before.is_none_or(|before| before.bounds != now.bounds) {
@@ -267,11 +403,7 @@ impl WindowPanes {
         if before.is_none_or(|before| before.takes_input != now.takes_input) {
             drop(there.take_input(now.takes_input));
         }
-        if before
-            .map_or(PagePaneTint::default(), |before| before.tint)
-            .opacity
-            != now.tint.opacity
-        {
+        if changes_tint {
             drop(there.tint(Tint {
                 color: now.tint.color,
                 opacity: now.tint.opacity,
@@ -289,15 +421,11 @@ impl WindowPanes {
 
     /// The lists that a page opens out of itself follow its window.
     pub fn window_moved(&self, window: &str) {
-        let here: Vec<u64> = {
-            let placed = held(&self.placed);
-            let here = placed.iter().filter(|(_, placed)| placed.window == window);
-            here.map(|(pane, _)| *pane).collect()
-        };
+        let here = held(&self.placed).shown_in(window_of_page(page_of(window)));
         for pane in here {
-            match self.server.pane(pane) {
-                Some(pane) => drop(pane.window_moved()),
-                None => drop(held(&self.placed).remove(&pane)),
+            // One that is not there is made still, or gone, and then the core says so.
+            if let Some(pane) = self.server.pane(pane) {
+                drop(pane.window_moved());
             }
         }
     }
@@ -313,5 +441,94 @@ pub fn pane_place(
 ) {
     if let Some(panes) = pages.panes.get() {
         panes.place(pane, page.label(), place);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const HAD: PixelRect = PixelRect {
+        x: 1,
+        y: 2,
+        width: 300,
+        height: 200,
+    };
+
+    fn as_placed() -> PagePanePlace {
+        PagePanePlace {
+            bounds: HAD,
+            is_shown: true,
+            ..PagePanePlace::default()
+        }
+    }
+
+    fn move_to(window: WindowHandle) -> PaneAsk {
+        PaneAsk::Act {
+            call: 1,
+            pane: 7,
+            act: PaneAct::MoveTo(Place {
+                window,
+                bounds: Rect::default(),
+                is_shown: false,
+            }),
+        }
+    }
+
+    #[test]
+    fn a_pane_that_moved_is_placed_anew_and_by_its_new_window_only() {
+        let own = window_of_page(Some(3));
+        let mut panes = PlacedPanes::default();
+        assert_eq!(panes.place(7, MAIN_WINDOW, as_placed()), Some(None));
+        assert_eq!(
+            panes.place(7, MAIN_WINDOW, as_placed()),
+            Some(Some(as_placed()))
+        );
+
+        let mut ask = move_to(own);
+        panes.note(&mut ask);
+        let PaneAsk::Act {
+            act: PaneAct::MoveTo(place),
+            ..
+        } = ask
+        else {
+            unreachable!()
+        };
+        assert_eq!(place.bounds, rect(HAD), "it keeps its size on the way");
+        assert_eq!(
+            (panes.in_window(own), panes.in_window(MAIN_WINDOW)),
+            (vec![7], vec![])
+        );
+        assert_eq!(
+            panes.shown_in(own),
+            Vec::<u64>::new(),
+            "no page has placed it there"
+        );
+
+        assert_eq!(
+            panes.place(7, MAIN_WINDOW, as_placed()),
+            None,
+            "a late word of the old window"
+        );
+        assert_eq!(
+            panes.place(7, own, as_placed()),
+            Some(None),
+            "the same place counts again"
+        );
+        assert_eq!(panes.shown_in(own), [7]);
+        let dark = PagePaneTint {
+            opacity: 0.5,
+            ..PagePaneTint::default()
+        };
+        assert!(panes.changes_tint(7, dark) && !panes.changes_tint(7, dark));
+        panes.note(&mut move_to(MAIN_WINDOW));
+        assert!(
+            panes.changes_tint(7, PagePaneTint::default()),
+            "the color came along, and has to go"
+        );
+        assert_eq!(panes.in_window(MAIN_WINDOW), [7]);
+        panes.note(&mut move_to(own));
+        panes.note(&mut PaneAsk::Forget { pane: 7 });
+        assert_eq!(panes.in_window(own), Vec::<u64>::new());
     }
 }

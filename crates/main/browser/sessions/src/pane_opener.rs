@@ -627,6 +627,12 @@ impl PaneOpener {
         self.parts
             .passkeys
             .mark_agent_control(Some(project), Some(owner));
+        if input.url.is_some()
+            && let Some(kept) = self.parts.lanes.kept_page_of(owner)
+        {
+            // The pane takes this page as it is, and loads nothing.
+            drop(kept.page.load(&url));
+        }
         if !host.request_open(project, owner, input.purpose) {
             return refuse("app-not-ready", APP_WINDOW_GONE);
         }

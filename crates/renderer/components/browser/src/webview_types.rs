@@ -107,6 +107,11 @@ pub struct WebviewSetup {
     pub allows_popups: bool,
     /// `plugins`: the viewer of PDF files is one.
     pub plugins: bool,
+    /// The project and the owner key of a task or a Command Terminal. A page of theirs lives on when its browser moves to
+    /// another window. None for a page that ends with its element.
+    pub owner: Option<(String, String)>,
+    /// `src` is a link that somebody clicked, so it loads in a page that lives on too.
+    pub loads_src: bool,
 }
 
 /// Opens pages.

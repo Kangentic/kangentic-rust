@@ -29,7 +29,7 @@ use web_sys::{Element, HtmlElement, KeyboardEvent, MouseEvent};
 
 use crate::pane_messages::{
     ActOnPane, CapturePane, LoadInPane, OnPane, OpenPane, OpenedPane, PageAct, PagePanePlace,
-    PagePaneTint, PaneStill, PaneTells, PixelRect, RunInPane, Wheel,
+    PagePaneTint, PaneOwner, PaneStill, PaneTells, PixelRect, RunInPane, Wheel,
 };
 
 /// The mouse has left the app's page for a pane when it was at most this far from the pane.
@@ -317,6 +317,12 @@ impl PagePane {
             partition: self.setup.partition.clone(),
             allows_popups: self.setup.allows_popups,
             hears_frames: self.hears_frames,
+            owner: self
+                .setup
+                .owner
+                .clone()
+                .map(|(project_id, key)| PaneOwner { project_id, key }),
+            loads_src: self.setup.loads_src,
         });
         let this = Weak::clone(&self.this);
         let core = self.app.core.clone();
@@ -337,6 +343,9 @@ impl PagePane {
 
     fn is_open(&self, opened: OpenedPane) {
         self.opened.set(Some(opened));
+        if opened.zoom.is_some() {
+            self.zoom.set(opened.zoom);
+        }
         self.name_element();
         self.send_place();
         for told in self.early.take() {

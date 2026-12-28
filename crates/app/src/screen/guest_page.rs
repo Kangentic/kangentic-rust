@@ -114,6 +114,8 @@ pub fn GuestPageView(page: GuestPage) -> Element {
             partition: page.partition.clone(),
             allows_popups: page.popups,
             plugins: page.plugins,
+            owner: None,
+            loads_src: false,
         };
         // Only a live link has popups, and only its view asks what the frames do.
         app_panes(&app.windows).open_page(setup, page.popups)

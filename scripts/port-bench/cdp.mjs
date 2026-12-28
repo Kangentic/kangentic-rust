@@ -34,26 +34,29 @@ export function pageOfProgram(targets) {
   return pages.find((target) => target.url.startsWith(PORT_PAGE)) ?? pages[0] ?? null;
 }
 
-async function findPage(port) {
+async function findPage(port, choose) {
   // Node 24.15 can end without a word (0xC0000409, a damaged stack in uv_tcp_connect) when it connects to a port again
   // and again before anybody listens. So Windows is asked first.
   if (process.platform === 'win32' && !isListening(port)) return null;
   try {
     const response = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(2000) });
     const targets = await response.json();
-    return pageOfProgram(targets);
+    return choose(targets);
   } catch {
     // Nothing listens yet.
     return null;
   }
 }
 
-/** Wait for the program's page and connect to it. `isAlive` ends the wait when the program is gone. */
-export async function attachToPage(port, { timeoutMs, isAlive, everyMs = POLL_MS }) {
+/**
+ * Wait for the program's page and connect to it. `isAlive` ends the wait when the program is gone. `choose` picks another
+ * page from the list.
+ */
+export async function attachToPage(port, { timeoutMs, isAlive, everyMs = POLL_MS, choose = pageOfProgram }) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (!isAlive()) throw new Error('the program ended before it showed a page');
-    const target = await findPage(port);
+    const target = await findPage(port, choose);
     if (target) return Page.connect(target.webSocketDebuggerUrl);
     await sleep(everyMs);
   }

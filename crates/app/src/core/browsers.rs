@@ -85,6 +85,7 @@ pub struct PartsOfPanes {
     pub seeder: Arc<JarSeeder>,
     pub jars: Arc<PaneCookieJars>,
     pub reasons: Arc<PaneReasons>,
+    pub windows: Arc<WindowsOfBrowser>,
     pub lanes: OnceLock<Arc<LaneManager>>,
     pub opener: OnceLock<Arc<PaneOpener>>,
 }
@@ -234,6 +235,7 @@ impl BrowserSide {
             seeder: Arc::clone(&seeder),
             jars: Arc::clone(&jars),
             reasons: Arc::clone(&reasons),
+            windows: Arc::clone(&windows),
             lanes: OnceLock::new(),
             opener: OnceLock::new(),
         });
@@ -255,6 +257,10 @@ impl BrowserSide {
             reports: Arc::clone(&reports),
             runtime: runtime.clone(),
         }));
+        let stays = Arc::downgrade(&shown);
+        lanes.set_keeper(Some(Arc::new(move |guest| {
+            stays.upgrade()?.keep_page(guest)
+        })));
         let viewports = Arc::new(Viewports::new(ViewportsParts {
             guests: Arc::clone(&guests),
             overrides: Arc::clone(&overrides),

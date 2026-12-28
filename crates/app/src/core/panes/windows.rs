@@ -14,7 +14,10 @@ use kangentic_browser_sessions::guests::Guest;
 use kangentic_browser_sessions::pop_out::{PopOutOwner, PopOutWindow, PopOutWindows};
 use kangentic_ipc_handlers::main_thread::MainThread;
 use kangentic_pop_out::{BoundsSaveHold, OpenOptions, PopOutWindowManager};
-use kangentic_shared_types::{PopOutDescriptor, PopOutProjectParams, PopOutTaskParams, ipc};
+use kangentic_shared_domain::browser::parse_command_terminal_browser_owner;
+use kangentic_shared_types::{
+    Number, PopOutDescriptor, PopOutProjectParams, PopOutTaskDetailParams, PopOutTaskParams, ipc,
+};
 use serde_json::json;
 
 use super::shown::ShownPanes;
@@ -24,6 +27,7 @@ use crate::core::pushes::Pushes;
 use crate::core::shared::OnTheDesk;
 use crate::core::window_link::WindowLink;
 use crate::displays::{as_displays, rect};
+use crate::pane_messages::PaneOwner;
 use crate::window_messages::{Desks, Happened, Place, Standing, WindowAct, WindowCall};
 
 fn held<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -280,6 +284,24 @@ impl WindowsOfBrowser {
         }
     }
 
+    /// The pages of the windows beside the main one that show this owner's browser.
+    pub fn pages_of(&self, owner: &PaneOwner) -> Vec<u32> {
+        let (project, key) = (owner.project_id.clone(), owner.key.clone());
+        self.desk.ask(Vec::new(), move |beside| {
+            let whole = match parse_command_terminal_browser_owner(&key) {
+                Some(terminal) => terminals_of(terminal.project_id),
+                None => task_of(&project, &key),
+            };
+            let of_browser = browser_of(&PopOutOwner {
+                project_id: project,
+                owner_key: key,
+            });
+            let windows = [of_browser, whole].into_iter();
+            let windows = windows.filter_map(|window| beside.manager.window_for(&window));
+            windows.map(|window| window.web_contents_id()).collect()
+        })
+    }
+
     fn window(&self, page: Option<u32>) -> WindowOf {
         WindowOf {
             link: self.link.clone(),
@@ -294,6 +316,28 @@ fn browser_of(owner: &PopOutOwner) -> PopOutDescriptor {
     PopOutDescriptor::Browser(PopOutTaskParams {
         task_id: owner.owner_key.clone(),
         project_id: owner.project_id.clone(),
+    })
+}
+
+/// A window is found by its ids alone, so the names stay empty here.
+fn terminals_of(project_id: &str) -> PopOutDescriptor {
+    PopOutDescriptor::CommandTerminal(PopOutProjectParams {
+        project_id: project_id.to_owned(),
+        project_name: String::new(),
+        focus_session_id: None,
+    })
+}
+
+fn task_of(project_id: &str, task_id: &str) -> PopOutDescriptor {
+    PopOutDescriptor::TaskDetail(PopOutTaskDetailParams {
+        task_id: task_id.to_owned(),
+        project_id: project_id.to_owned(),
+        artifacts_view: None,
+        artifact_id: None,
+        version: None,
+        place: None,
+        task_display_id: Number::new(0.0),
+        task_title: String::new(),
     })
 }
 
@@ -358,11 +402,7 @@ impl PopOutWindows for WindowsOfBrowser {
     }
 
     fn has_command_terminal(&self, project_id: &str) -> bool {
-        let terminals = PopOutDescriptor::CommandTerminal(PopOutProjectParams {
-            project_id: project_id.to_owned(),
-            project_name: String::new(),
-            focus_session_id: None,
-        });
+        let terminals = terminals_of(project_id);
         self.desk
             .ask(false, move |beside| beside.manager.has(&terminals))
     }
@@ -376,7 +416,7 @@ pub struct Places {
 
 impl PanePlaces for Places {
     fn window_of(&self, guest: &Guest) -> Option<Arc<dyn AppWindow>> {
-        let page = self.shown.get(guest.id)?.window;
+        let page = self.shown.get(guest.id)?.window();
         Some(Arc::new(self.windows.window(page)))
     }
 
@@ -401,7 +441,7 @@ impl PanePlaces for Places {
              return [box.width, box.height]; }})()",
             guest.id
         );
-        let page = shown.window;
+        let page = shown.window();
         let measured = self
             .windows
             .link

@@ -99,6 +99,11 @@ pub trait BrowserSurfaces {
     /// `browserPaneRegistry.unregisterByWebContentsId`
     fn unregister(&self, guest: GuestId, reason: PaneUnregisterReason);
 
+    /// Whether a page lives on when this page of the app takes its pane out. In the original none does.
+    fn lives_on(&self, _page: SenderPage, _guest: GuestId) -> bool {
+        false
+    }
+
     /// `browserPaneRegistry.ownerKeyForWebContents`
     fn owner_of(&self, guest: GuestId) -> Option<String>;
 
@@ -214,6 +219,10 @@ pub trait BrowserStores {
 pub trait PagesAhead: Send + Sync {
     /// This page of the app asked for the sign-ins of a jar, and shows a browser page of the jar once it has them.
     fn open_ahead(&self, page: SenderPage, partition: &str);
+
+    /// This page of the app takes its pane out. Whether the browser page lives on, because another window of its owner has
+    /// it or is about to.
+    fn lives_on(&self, page: SenderPage, guest: GuestId) -> bool;
 }
 
 /// The browser of the app: the real [`BrowserSurfaces`] and [`BrowserStores`].
@@ -251,6 +260,10 @@ impl BrowserSurfaces for AppBrowser {
 
     fn unregister(&self, guest: GuestId, reason: PaneUnregisterReason) {
         self.registry.unregister_guest(guest, reason);
+    }
+
+    fn lives_on(&self, page: SenderPage, guest: GuestId) -> bool {
+        self.ahead.lives_on(page, guest)
     }
 
     fn owner_of(&self, guest: GuestId) -> Option<String> {

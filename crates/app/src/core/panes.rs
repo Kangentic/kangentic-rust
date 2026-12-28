@@ -7,5 +7,6 @@
 pub mod messages;
 pub mod outside;
 pub mod popups;
+pub mod seat;
 pub mod shown;
 pub mod windows;

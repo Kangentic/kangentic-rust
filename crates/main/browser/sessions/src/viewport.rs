@@ -1075,6 +1075,7 @@ mod tests {
                     height: size.height,
                 }),
                 visibility: BrowserPaneVisibility::Showing,
+                moves: 0,
             };
             case.assert_returns(&capture.and_then(|capture| {
                 capture_note_for(

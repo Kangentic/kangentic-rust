@@ -289,7 +289,7 @@ async fn change(guest: &Guest, request: ThrottleRequest) -> Result<(), BodyError
 }
 
 /// Lifts all three, each whether or not the others worked.
-async fn lift(guest: &Guest) -> bool {
+pub(crate) async fn lift(guest: &Guest) -> bool {
     let network = guest.driver.set_network_conditions(None).await;
     let cpu = guest.driver.set_cpu_throttling_rate(1.0).await;
     let holds = guest.driver.set_request_holds(Vec::new()).await;

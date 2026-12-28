@@ -211,12 +211,19 @@ fn BrowserPaneActive(
         browser_partition_for_owner(identity.project_id.as_deref(), Some(&identity.task_id))
     });
     let page = use_hook(|| {
-        Rc::new(OpenWebview(app.webviews.open(WebviewSetup {
-            src: first_url.clone(),
-            partition: partition.clone(),
-            allows_popups: true,
-            plugins: false,
-        })))
+        Rc::new(OpenWebview(
+            app.webviews.open(WebviewSetup {
+                src: first_url.clone(),
+                partition: partition.clone(),
+                allows_popups: true,
+                plugins: false,
+                owner: identity
+                    .project_id
+                    .clone()
+                    .map(|project_id| (project_id, identity.task_id.clone())),
+                loads_src: first_request.is_some(),
+            }),
+        ))
     });
     let pane = use_hook(|| {
         let start = PaneStart {

@@ -43,6 +43,12 @@ use crate::browser::{
 use crate::main_thread::MainThread;
 use crate::task_detail_ownership::{DetailPages, TaskDetails};
 
+/// The page of the app that asks.
+const PAGE: SenderPage = SenderPage {
+    id: 1,
+    is_destroyed: false,
+};
+
 impl PaneSessions for FakeApp {
     fn is_agent_starting(&self, session_id: &str) -> bool {
         self.quiet("agent-starting", session_id).unwrap_or_default()
@@ -523,17 +529,13 @@ fn message(messages: &Rc<BrowserMessages>, values: &Values<'_>) -> Answer {
         ipc::BROWSER_JAR_ENSURE => {
             let (task, project) = (first(), second());
             soon(async move {
-                let page = SenderPage {
-                    id: 1,
-                    is_destroyed: false,
-                };
-                app.ensure_jar(page, &task, project.as_deref()).await;
+                app.ensure_jar(PAGE, &task, project.as_deref()).await;
                 Ok(())
             })
         }
         ipc::BROWSER_PANE_REGISTER => quiet_when_nothing(said(app.register_pane(values.get(2)))),
         ipc::BROWSER_PANE_UNREGISTER => {
-            app.unregister_pane(values.get(2));
+            app.unregister_pane(PAGE, values.get(2));
             Answer::Nothing
         }
         ipc::BROWSER_PANE_USER_CLOSE => {

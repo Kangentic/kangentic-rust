@@ -1,7 +1,8 @@
 //! Keeps an agent's page when the user closes the window around its pane, and gives it back.
 //!
-//! A pane's page ends with the pane. For an agent that still works, a lane opens at the same address. When the
-//! owner's pane comes back, the lane closes.
+//! A pane's page ends with the pane. For an agent that still works, the app keeps the page itself as a lane when it
+//! can, and else a lane opens at the same address, as in the original. When the owner's pane comes back, it has the kept
+//! page again, and any other lane closes.
 
 use std::sync::Arc;
 
@@ -71,12 +72,22 @@ fn hand_off(
     if !host.has_live_session(&owner) || lanes.has_lane_for(&owner) {
         return;
     }
-    let opening = lanes.open(OpenLane {
+    let lane = OpenLane {
         task_id: owner.clone(),
         project_id,
         owner_session_id: entry.owner_session_id.clone(),
         url: url.clone(),
-    });
+    };
+    if let Some(lane_id) = lanes.keep_page(&lane, entry.guest) {
+        tracing::info!(
+            "[browser-pane] handoff task={} wc={} lane={lane_id} (pane unmounted: {}; the page goes on)",
+            short(&owner),
+            entry.guest,
+            reason.as_str()
+        );
+        return;
+    }
+    let opening = lanes.open(lane);
     let (host, opener) = (Arc::clone(host), Arc::clone(lanes));
     lanes.runtime().spawn(async move {
         let task = short(&owner);
@@ -105,6 +116,12 @@ fn hand_off(
 fn reclaim(lanes: &LaneManager, guests: &Guests, entry: &BrowserPaneEntry) {
     if entry.kind == BrowserSurfaceKind::Lane || guests.live(entry.guest).is_none() {
         return;
+    }
+    if lanes.give_back(entry.guest) {
+        tracing::info!(
+            "[browser-pane] reclaimed task={} (the visible pane has the page again)",
+            short(&entry.task_id)
+        );
     }
     if lanes.destroy_for_owner(&entry.task_id, PaneUnregisterReason::LaneDestroyed) > 0 {
         tracing::info!(

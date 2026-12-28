@@ -71,6 +71,9 @@ pub struct BrowserPaneEntry {
     pub widget_size: Option<ViewportSize>,
     /// Whether the user can see it. An agent can drive it either way.
     pub visibility: BrowserPaneVisibility,
+    /// How often it came to another window and went on living there. The original loads a new page each time.
+    #[serde(skip)]
+    pub moves: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -164,8 +167,9 @@ pub struct ProjectPanes {
 pub struct AwaitedPane {
     pub task_id: String,
     pub project_id: String,
-    /// The pages it must not be, such as the one that is about to go.
-    pub exclude: Vec<GuestId>,
+    /// The pages it must not be, such as the one that is about to go. Each with its [`BrowserPaneEntry::moves`]: one
+    /// that has moved since is as good as a new one.
+    pub exclude: Vec<(GuestId, u32)>,
 }
 
 pub type PaneRegisteredHandler = Arc<dyn Fn(&BrowserPaneEntry) + Send + Sync>;
@@ -180,6 +184,34 @@ struct State {
     panes: Vec<BrowserPaneEntry>,
     retired: Vec<RetiredSurface>,
     deliberate_closes: HashSet<String>,
+    /// On their way to another window, whose page has not registered them yet.
+    moving: HashSet<GuestId>,
+}
+
+impl State {
+    fn retire(&mut self, entry: &BrowserPaneEntry, reason: PaneUnregisterReason, retired_at: i64) {
+        self.retired.push(RetiredSurface {
+            handle: entry.session_id.clone(),
+            task_id: entry.task_id.clone(),
+            project_id: entry.project_id.clone(),
+            kind: entry.kind,
+            reason,
+            retired_at,
+        });
+        let too_many = self.retired.len().saturating_sub(RETIRED_SURFACE_MEMORY);
+        self.retired.drain(..too_many);
+    }
+
+    /// Takes out the lane of a page that a pane has again.
+    fn take_lane_of(&mut self, guest: GuestId, now: i64) -> Option<BrowserPaneEntry> {
+        let is_it = |entry: &BrowserPaneEntry| {
+            entry.guest == guest && entry.kind == BrowserSurfaceKind::Lane
+        };
+        let place = self.panes.iter().position(is_it)?;
+        let lane = self.panes.remove(place);
+        self.retire(&lane, PaneUnregisterReason::LaneDestroyed, now);
+        Some(lane)
+    }
 }
 
 #[derive(Default)]
@@ -285,12 +317,19 @@ impl PaneRegistry {
 
     pub fn register(&self, input: RegisterSurface) -> BrowserPaneEntry {
         let now = self.guests.now();
+        let kind = input.kind.unwrap_or(BrowserSurfaceKind::Pane);
         let mut state = lock(&self.state);
+        let has_moved = state.moving.remove(&input.guest);
+        // Its handle says that nobody sees it, so the pane gets one of its own.
+        let was_lane = (kind == BrowserSurfaceKind::Pane)
+            .then(|| state.take_lane_of(input.guest, now))
+            .flatten();
         let existing = state
             .panes
             .iter_mut()
             .find(|entry| entry.guest == input.guest);
         if let Some(existing) = existing {
+            existing.moves += u32::from(has_moved);
             existing.owner_session_id = input.owner_session_id;
             existing.task_id = input.task_id;
             existing.project_id = input.project_id;
@@ -309,7 +348,6 @@ impl PaneRegistry {
             self.announce_registered(&entry);
             return entry;
         }
-        let kind = input.kind.unwrap_or(BrowserSurfaceKind::Pane);
         let entry = BrowserPaneEntry {
             session_id: input.handle.unwrap_or_else(|| mint_handle("pane_")),
             owner_session_id: input.owner_session_id,
@@ -325,6 +363,7 @@ impl PaneRegistry {
                 BrowserSurfaceKind::Lane => BrowserPaneVisibility::Offscreen,
                 BrowserSurfaceKind::Pane => BrowserPaneVisibility::Showing,
             }),
+            moves: was_lane.as_ref().map_or(0, |lane| lane.moves + 1),
         };
         // A handle that is brought twice names the newer page, as in the original's map.
         match state
@@ -336,6 +375,10 @@ impl PaneRegistry {
             None => state.panes.push(entry.clone()),
         }
         drop(state);
+        if was_lane.is_some() {
+            // The size was the hidden window's, and that is gone.
+            self.viewports.forget(input.guest);
+        }
         tracing::info!(
             "[browser-pane] bound handle={} owner={} task={} wc={} kind={}",
             entry.session_id,
@@ -372,16 +415,8 @@ impl PaneRegistry {
             };
             let entry = state.panes.remove(place);
             let is_deliberate = state.deliberate_closes.remove(handle);
-            state.retired.push(RetiredSurface {
-                handle: handle.to_owned(),
-                task_id: entry.task_id.clone(),
-                project_id: entry.project_id.clone(),
-                kind: entry.kind,
-                reason,
-                retired_at,
-            });
-            let too_many = state.retired.len().saturating_sub(RETIRED_SURFACE_MEMORY);
-            state.retired.drain(..too_many);
+            state.moving.remove(&entry.guest);
+            state.retire(&entry, reason, retired_at);
             (entry, is_deliberate)
         };
         self.viewports.forget(entry.guest);
@@ -411,6 +446,11 @@ impl PaneRegistry {
         for handle in handles {
             state.deliberate_closes.insert(handle.as_ref().to_owned());
         }
+    }
+
+    /// The page lives on in another window, and that window's page registers it next.
+    pub fn note_moving(&self, guest: GuestId) {
+        lock(&self.state).moving.insert(guest);
     }
 
     pub fn unregister(&self, handle: &str, reason: PaneUnregisterReason) {
@@ -657,7 +697,10 @@ impl PaneRegistry {
             let candidates = self.by_task(&target.task_id, Some(&target.project_id));
             candidates.into_iter().find(|entry| {
                 entry.kind == BrowserSurfaceKind::Pane
-                    && !target.exclude.contains(&entry.guest)
+                    && !target
+                        .exclude
+                        .iter()
+                        .any(|(guest, moves)| *guest == entry.guest && *moves >= entry.moves)
                     && self.guests.live(entry.guest).is_some()
             })
         };
@@ -693,6 +736,7 @@ impl PaneRegistry {
         let panes = {
             let mut state = lock(&self.state);
             state.deliberate_closes.clear();
+            state.moving.clear();
             std::mem::take(&mut state.panes)
         };
         for entry in panes {

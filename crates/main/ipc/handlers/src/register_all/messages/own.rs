@@ -510,8 +510,8 @@ fn browser_panes(to: &mut impl Answers, part: &impl Has<BrowserMessages>) {
     now(to, part, |part, _, asked: RegisterPane| {
         part.register_pane(asked.input)
     });
-    now(to, part, |part, _, asked: UnregisterPane| {
-        part.unregister_pane(asked.web_contents_id);
+    now(to, part, |part, page, asked: UnregisterPane| {
+        part.unregister_pane(page, asked.web_contents_id);
         Ok(())
     });
     now(to, part, |part, _, asked: ClosePaneByUser| {

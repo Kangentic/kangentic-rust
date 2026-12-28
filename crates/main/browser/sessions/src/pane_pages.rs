@@ -234,7 +234,9 @@ const fn scale_of(purpose: HiddenPageUse, place: &HiddenPlace) -> f64 {
     }
 }
 
-fn pixels(size: ViewportSize, scale: f64) -> Rect {
+/// The bounds of a hidden page of this size at the corner of its window.
+#[must_use]
+pub fn pixels(size: ViewportSize, scale: f64) -> Rect {
     #[expect(
         clippy::cast_possible_truncation,
         reason = "a size on a screen, and `as` stops at the ends"

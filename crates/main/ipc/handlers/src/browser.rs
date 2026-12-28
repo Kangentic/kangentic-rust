@@ -361,8 +361,10 @@ impl BrowserMessages {
     }
 
     /// `BROWSER_PANE_UNREGISTER`
-    pub fn unregister_pane(&self, guest: Number) {
-        if let Some(guest) = guest_id(guest) {
+    pub fn unregister_pane(&self, page: SenderPage, guest: Number) {
+        if let Some(guest) = guest_id(guest)
+            && !self.parts.surfaces.lives_on(page, guest)
+        {
             let reason = PaneUnregisterReason::RendererUnmount;
             self.parts.surfaces.unregister(guest, reason);
         }

@@ -612,6 +612,7 @@ fn pane(recorded: &Value) -> BrowserPaneStatus {
             kind: BrowserSurfaceKind::Pane,
             widget_size: None,
             visibility: BrowserPaneVisibility::Showing,
+            moves: 0,
         },
         alive: recorded["alive"] == true,
         debugger_attached: false,

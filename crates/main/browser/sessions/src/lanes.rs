@@ -29,6 +29,7 @@ use crate::registry::{
     BrowserSurfaceKind, PaneRegistry, PaneUnregisterReason, RegisterSurface, mint_handle, short,
 };
 use crate::sync::{guarded, lock};
+use crate::throttle::{describe_throttle, lift};
 
 pub const DEFAULT_LANE_WIDTH: f64 = 1280.0;
 pub const DEFAULT_LANE_HEIGHT: f64 = 800.0;
@@ -66,6 +67,13 @@ pub struct OpenLane {
 pub struct OpenedLane {
     pub lane_id: String,
     pub guest: Arc<Guest>,
+}
+
+/// The page of a pane that is gone, which goes on with nobody seeing it.
+pub struct KeptPage {
+    pub guest: Arc<Guest>,
+    /// It has the size of a lane already.
+    pub window: Arc<dyn HiddenPage>,
 }
 
 /// Why a page for one look was not used. The work's own errors are the work's.
@@ -124,6 +132,8 @@ struct Lane {
     owner_session_id: Option<String>,
     guest: Arc<Guest>,
     window: Arc<dyn HiddenPage>,
+    /// It was a pane's page before.
+    was_kept: bool,
 }
 
 /// An owner whose lane has no window yet.
@@ -163,6 +173,7 @@ impl State {
 
 type ChangeListener = Arc<dyn Fn() + Send + Sync>;
 type ClosedItselfListener = Arc<dyn Fn(&str) + Send + Sync>;
+type Keeper = Arc<dyn Fn(GuestId) -> Option<KeptPage> + Send + Sync>;
 
 pub struct LaneManagerParts {
     pub windows: Arc<dyn HiddenPages>,
@@ -181,10 +192,22 @@ pub struct LaneManager {
     state: Mutex<State>,
     changed: Mutex<Option<ChangeListener>>,
     closed_itself: Mutex<Option<ClosedItselfListener>>,
+    keeper: Mutex<Option<Keeper>>,
 }
 
 fn swept() -> DriveRefusal {
     DriveRefusal::new("lane-swept", LANE_SWEPT_DETAIL)
+}
+
+/// Takes off what an agent or a person had set for the pane. A lane begins without any of it.
+async fn lay_bare(guest: &Guest) {
+    if guest.driver.device_metrics().is_some() {
+        guest.driver.clear_device_metrics().await;
+    }
+    if describe_throttle(guest).is_some() {
+        // A page that refuses stays slow, and an agent can lift it.
+        lift(guest).await;
+    }
 }
 
 async fn load_lane_url(guest: &Guest, url: &str) -> Result<(), CommandError> {
@@ -223,6 +246,7 @@ impl LaneManager {
             state: Mutex::default(),
             changed: Mutex::default(),
             closed_itself: Mutex::default(),
+            keeper: Mutex::default(),
         }
     }
 
@@ -234,6 +258,104 @@ impl LaneManager {
     /// Called with the owner of a page that closed itself, as a page does after it sent its form.
     pub fn set_closed_itself_listener(&self, listener: Option<ClosedItselfListener>) {
         *lock(&self.closed_itself) = listener;
+    }
+
+    /// Who can keep the page of a pane that goes. It answers with none for a page that ends with its pane, and then the
+    /// owner gets a new page at the same address, as in the original.
+    pub fn set_keeper(&self, keeper: Option<Keeper>) {
+        *lock(&self.keeper) = keeper;
+    }
+
+    /// The owner's page, when it was a pane's before.
+    #[must_use]
+    pub fn kept_page_of(&self, owner: &str) -> Option<Arc<Guest>> {
+        let state = lock(&self.state);
+        let lane = state
+            .lanes
+            .iter()
+            .find(|lane| lane.was_kept && lane.owner == owner)?;
+        (!lane.guest.is_destroyed()).then(|| Arc::clone(&lane.guest))
+    }
+
+    /// Makes the page of a pane that goes the owner's lane, inside this call. None when the page cannot be kept.
+    pub(crate) fn keep_page(self: &Arc<Self>, input: &OpenLane, guest: GuestId) -> Option<String> {
+        let keeper = lock(&self.keeper).clone()?;
+        let KeptPage { guest, window } = keeper(guest)?;
+        let lane_id = mint_handle(LANE_ID_PREFIX);
+        let lane = Lane {
+            lane_id: lane_id.clone(),
+            owner: input.task_id.clone(),
+            owner_session_id: input.owner_session_id.clone(),
+            guest: Arc::clone(&guest),
+            window: Arc::clone(&window),
+            was_kept: true,
+        };
+        if !self.add_if_only(lane) {
+            window.close();
+            return None;
+        }
+        guest.page.set_zoom_factor(1.0);
+        self.parts
+            .passkeys
+            .mark_agent_control(Some(&input.project_id), Some(&input.task_id));
+        self.parts.registry.register(RegisterSurface {
+            owner_session_id: input.owner_session_id.clone(),
+            task_id: input.task_id.clone(),
+            project_id: Some(input.project_id.clone()),
+            guest: guest.id,
+            url: Some(input.url.clone()),
+            handle: Some(lane_id.clone()),
+            kind: Some(BrowserSurfaceKind::Lane),
+            visibility: None,
+        });
+        // Another thread can have closed it before there was an entry to take out.
+        if !self.is_open(&lane_id) {
+            self.parts
+                .registry
+                .unregister(&lane_id, PaneUnregisterReason::LaneDestroyed);
+            return None;
+        }
+        let (lanes, id) = (Arc::downgrade(self), guest.id);
+        let (its_lane, owner) = (lane_id.clone(), input.task_id.clone());
+        // Also when the page is gone already. A pane may have it again by then.
+        guest.keep(guest.page.on_gone(Box::new(move || {
+            if let Some(lanes) = lanes.upgrade().filter(|lanes| lanes.is_open(&its_lane)) {
+                lanes.page_ended(id, &its_lane, &owner);
+            }
+        })));
+        let passkeys = Arc::clone(&self.parts.passkeys);
+        self.parts.runtime.spawn(async move {
+            lay_bare(&guest).await;
+            passkeys.arm(&guest, PasskeyGuardSurface::Lane).await;
+        });
+        self.announce();
+        Some(lane_id)
+    }
+
+    fn add_if_only(&self, lane: Lane) -> bool {
+        let mut state = lock(&self.state);
+        let is_only = !state.lanes.iter().any(|other| other.owner == lane.owner)
+            && !state
+                .opening
+                .iter()
+                .any(|opening| opening.owner == lane.owner);
+        if is_only {
+            state.lanes.push(lane);
+        }
+        is_only
+    }
+
+    /// A pane has this page again, so it is no lane any more, and stays open.
+    pub(crate) fn give_back(&self, guest: GuestId) -> bool {
+        let mut state = lock(&self.state);
+        let place = state.lanes.iter().position(|lane| lane.guest.id == guest);
+        let Some(lane) = place.map(|place| state.lanes.remove(place)) else {
+            return false;
+        };
+        drop(state);
+        drop(lane);
+        self.announce();
+        true
     }
 
     #[must_use]
@@ -480,6 +602,7 @@ impl LaneManager {
             owner_session_id: input.owner_session_id.clone(),
             guest: Arc::clone(guest),
             window: Arc::clone(window),
+            was_kept: false,
         });
         true
     }

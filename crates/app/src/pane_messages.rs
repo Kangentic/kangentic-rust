@@ -48,15 +48,33 @@ pub struct OpenPane {
     pub allows_popups: bool,
     /// Whether it tells what the frames inside it do.
     pub hears_frames: bool,
+    /// Whose browser it is. A page of this owner that lives on from another window comes here, and `src` is not loaded.
+    /// None for a page that is never handed on.
+    #[serde(default)]
+    pub owner: Option<PaneOwner>,
+    /// A link that was clicked: `src` loads in a page that lives on too.
+    #[serde(default)]
+    pub loads_src: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// A task or a Command Terminal of a project.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PaneOwner {
+    pub project_id: String,
+    pub key: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenedPane {
     /// `getWebContentsId()`
     pub guest: u32,
     /// The number that names it in the window's program. None where no window can show it.
     pub pane: Option<u64>,
+    /// How large a page that lives on is drawn. None for a new one.
+    #[serde(default)]
+    pub zoom: Option<f64>,
 }
 
 impl Request for OpenPane {
