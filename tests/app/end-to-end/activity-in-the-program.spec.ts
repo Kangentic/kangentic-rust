@@ -1,6 +1,5 @@
 /**
- * A person loses the record of how long their agents worked when it is only written at a quit, and is left with a card
- * that says nothing when an agent did not start.
+ * A person loses the record of how long their agents worked when it is only written at a quit.
  *
  * `node scripts/port-box.mjs specs activity-in-the-program` plays it.
  */
