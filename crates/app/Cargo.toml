@@ -6,6 +6,7 @@ edition.workspace = true
 publish.workspace = true
 rust-version.workspace = true
 description = "The app's window, the root of its screens, and the live command"
+autotests = false
 
 # `src/main/index.ts` and `src/renderer/App.tsx` belong to later tasks.
 [package.metadata.port]
@@ -13,6 +14,14 @@ sources = []
 
 [lints]
 workspace = true
+
+[[test]]
+name = "all"
+path = "tests/main.rs"
+
+[[test]]
+name = "memory_pools"
+path = "tests/memory_pools.rs"
 
 [features]
 # Lets `crates/port-tools/spec-page` draw the root, for the original's tests. Never on in a build of the app.
