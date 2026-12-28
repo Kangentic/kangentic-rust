@@ -46,7 +46,7 @@ pub(crate) fn to_number(text: &str) -> Option<f64> {
 }
 
 /// `new Date(milliseconds).toISOString()`. `None` past the last date there is.
-pub(crate) fn to_iso_string(milliseconds: i64) -> Option<String> {
+pub fn to_iso_string(milliseconds: i64) -> Option<String> {
     const YEAR_2000_MS: i64 = 946_684_800_000;
     if milliseconds.abs() > LAST_MS {
         return None;

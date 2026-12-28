@@ -4867,6 +4867,7 @@ dependencies = [
  "kangentic-ipc-task-handlers",
  "kangentic-mobile-bridge",
  "kangentic-mobile-bridge-relay",
+ "kangentic-monitor",
  "kangentic-notifications",
  "kangentic-pop-out",
  "kangentic-pr",
@@ -5835,6 +5836,7 @@ dependencies = [
  "kangentic-i18n",
  "kangentic-ipc-helpers",
  "kangentic-mobile-bridge-relay",
+ "kangentic-monitor",
  "kangentic-pop-out",
  "kangentic-port-fixtures",
  "kangentic-pr",
@@ -5964,6 +5966,26 @@ dependencies = [
  "tracing",
  "url",
  "webpki-roots",
+]
+
+[[package]]
+name = "kangentic-monitor"
+version = "0.74.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "indexmap",
+ "jiff",
+ "kangentic-boards-shared",
+ "kangentic-i18n",
+ "kangentic-port-fixtures",
+ "kangentic-shared-content",
+ "kangentic-shared-domain",
+ "kangentic-shared-types",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
 ]
 
 [[package]]

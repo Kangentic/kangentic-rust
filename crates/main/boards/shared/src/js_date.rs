@@ -17,7 +17,7 @@ use regex::Regex;
 use crate::js::pattern;
 
 /// `Date.parse(text)`, as milliseconds since 1970. `None` for `NaN`.
-pub(crate) fn parse_date(text: &str, zone: &TimeZone) -> Option<i64> {
+pub fn parse_date(text: &str, zone: &TimeZone) -> Option<i64> {
     static SHORT_OFFSET: LazyLock<Regex> =
         LazyLock::new(|| pattern(r"^([+-]?[0-9-]+T[0-9:.]+[+-][0-9]{2})([0-9]{2})$"));
     let iso = match SHORT_OFFSET.captures(text) {

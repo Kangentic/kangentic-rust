@@ -72,10 +72,6 @@ sources = [
     "src/main/boards/shared/types.ts",
     "src/main/boards/shared/unclassified-defect.ts",
     "src/main/boards/sign-in-keep-alive.ts",
-    "src/main/monitor/monitor-aggregator.ts",
-    "src/main/monitor/monitor-peek-tracker.ts",
-    "src/main/monitor/monitor-snapshot-sources.ts",
-    "src/main/monitor/task-detail-bundle.ts",
 ]
 open = []
 

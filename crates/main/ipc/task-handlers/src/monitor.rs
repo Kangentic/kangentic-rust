@@ -12,13 +12,13 @@ use std::time::Duration;
 
 use futures_util::future::LocalBoxFuture;
 use indexmap::IndexMap;
-use kangentic_boards_shared::monitor::{
-    MonitorPeekTracker, MonitorProjects, MonitorSessions, ProjectSettings, build_monitor_snapshot,
-    build_task_detail_bundle,
-};
 use kangentic_boards_shared::outside::Clock;
 use kangentic_browser_sessions::registry::PaneRegistry;
 use kangentic_database::Stamps;
+use kangentic_monitor::{
+    MonitorPeekTracker, MonitorProjects, MonitorSessions, ProjectSettings, build_monitor_snapshot,
+    build_task_detail_bundle,
+};
 use kangentic_shared_types::{MonitorSnapshot, TaskDetailBundle};
 use tokio::sync::mpsc;
 

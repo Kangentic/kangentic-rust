@@ -13,7 +13,6 @@ use kangentic_automations::app::{AnswerAgents, BackgroundAccounts, PasteErrors, 
 use kangentic_automations::turn_app::{
     AgentSessions, CommentHost, KeyScheduler, MessageRules, PromptVariables, TerminalPaste, TurnWaits,
 };
-use kangentic_boards_shared::monitor::MonitorSessions;
 use kangentic_config::config::RuntimeSettings;
 use kangentic_ipc_handlers::app::RestartedSessions;
 use kangentic_ipc_handlers::auto_spawn_reconcile::{TaskStarts, TypedMessages};
@@ -33,6 +32,7 @@ use kangentic_ipc_task_handlers::projects::{
     AgentPasses, HostedTerminals, ProjectSessions, TerminalRestores,
 };
 use kangentic_ipc_task_handlers::task_move::outside::{Keystrokes, MoveSessions};
+use kangentic_monitor::MonitorSessions;
 use kangentic_pr::git_actions::action_target::GitActionSessions;
 use kangentic_retrieval_index::retrieval_service::IndexedSessions;
 use kangentic_transition_engine::injection_plan::EffortReports;

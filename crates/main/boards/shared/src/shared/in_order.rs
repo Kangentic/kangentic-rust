@@ -8,7 +8,7 @@ use tokio::sync::{OnceCell, oneshot};
 use crate::error::BoardError;
 
 /// Locks, also after a thread panicked while it held the lock.
-pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -86,9 +86,7 @@ pub(crate) fn to_the_end<T: Send + 'static>(
 }
 
 /// Runs work that blocks on a thread that may wait.
-pub(crate) async fn blocking<T: Send + 'static>(
-    work: impl FnOnce() -> T + Send + 'static,
-) -> Result<T, BoardError> {
+pub async fn blocking<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> Result<T, BoardError> {
     tokio::task::spawn_blocking(work)
         .await
         .map_err(|error| unfinished(&error))

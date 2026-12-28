@@ -55,6 +55,7 @@ kangentic-ipc-helpers = { path = "../helpers" }
 kangentic-artifacts = { path = "../../artifacts" }
 kangentic-automations = { path = "../../automations" }
 kangentic-boards-shared = { path = "../../boards/shared" }
+kangentic-monitor = { path = "../../monitor" }
 kangentic-browser-sessions = { path = "../../browser/sessions" }
 kangentic-database = { path = "../../db/database" }
 kangentic-db-repositories = { path = "../../db/repositories" }

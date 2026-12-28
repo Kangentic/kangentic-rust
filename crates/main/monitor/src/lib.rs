@@ -9,7 +9,14 @@ mod peek_tracker;
 mod snapshot;
 mod task_detail;
 #[cfg(test)]
+#[expect(dead_code, reason = "other crates use more of it")]
+#[path = "../../boards/shared/src/testing.rs"]
+mod testing;
+#[cfg(test)]
 mod tests;
+
+// The modules name these as `crate::error`.
+use kangentic_boards_shared::{error, js, js_date, outside, shared};
 
 use async_trait::async_trait;
 use kangentic_shared_domain::sessions::SessionOwner;

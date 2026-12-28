@@ -156,6 +156,7 @@ kangentic-artifacts = { path = "../main/artifacts" }
 kangentic-automations = { path = "../main/automations" }
 kangentic-boards-shared = { path = "../main/boards/shared" }
 kangentic-boards-jira = { path = "../main/boards/adapters/jira" }
+kangentic-monitor = { path = "../main/monitor" }
 kangentic-browser-cdp = { path = "../main/browser/cdp" }
 kangentic-browser-pane = { path = "../main/browser/pane" }
 kangentic-browser-sessions = { path = "../main/browser/sessions" }

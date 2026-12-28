@@ -11,9 +11,6 @@ use indexmap::IndexMap;
 use kangentic_analytics::analytics::umami::UmamiProps;
 use kangentic_analytics::analytics::usage::AnalyticsFeature;
 use kangentic_boards_shared::error::BoardError;
-use kangentic_boards_shared::monitor::{
-    ManagedSession, MonitorProjects, MonitorSessions, ProjectSettings, SessionSignal,
-};
 use kangentic_boards_shared::outside::SystemClock;
 use kangentic_browser_sessions::registry::MembershipSubscription;
 use kangentic_config::config::app_config;
@@ -33,6 +30,7 @@ use kangentic_ipc_task_handlers::leftover_processes::{
 use kangentic_ipc_task_handlers::monitor::{
     AppMonitorReads, MonitorMessages, MonitorParts, MonitorPushes, track_peeks,
 };
+use kangentic_monitor::{ManagedSession, MonitorProjects, MonitorSessions, ProjectSettings, SessionSignal};
 use kangentic_pop_out::MessageTarget as _;
 use kangentic_pty_output::process_tag::scan::ProcessIdentity;
 use kangentic_shared_types::{
